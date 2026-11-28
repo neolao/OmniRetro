@@ -5,9 +5,13 @@ depends_on: [008]
 # Customize Touch Controls
 
 ## Description
-The user adjusts the size and position of the touch controls to their hands and screen.
+The user adjusts the virtual gamepad to their hands, screen and system: each button's size and position, and its transparency. This is a personal, per-device setting, not tied to a game.
 
 ## Acceptance Criteria
-- [ ] User can change the size and position of the controls from the in-game menu, with a live preview
-- [ ] The layout is saved per orientation and restored at the next game
-- [ ] User can reset the layout to the default
+- [ ] In an edit mode opened from the in-game menu, the user moves and resizes each button separately, with a live preview over the game
+- [ ] The user sets the controls' opacity, from almost invisible to fully opaque
+- [ ] A layout is saved per system and per orientation, and restored at the next game of that system in that orientation
+- [ ] User can reset the current system's layout to the default
+
+## Notes
+Stays on the device: never written to the config folder (item 028) nor in a shared game config (item 027). Adding, removing and shortcut buttons are item 029.
