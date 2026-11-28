@@ -14,4 +14,4 @@ The user adjusts the virtual gamepad to their hands, screen and system: each but
 - [ ] User can reset the current system's layout to the default
 
 ## Notes
-The layout saved per system becomes that system's default profile once item 030 is done. Stays on the device: never written to the config folder (item 028) nor in a shared game config (item 027). Adding, removing and shortcut buttons are item 029.
+The layout saved per system and orientation becomes that system's default profile for that orientation once item 030 is done. Stays on the device: never written to the config folder (item 028) nor in a shared game config (item 027). Adding, removing and shortcut buttons are item 029.
