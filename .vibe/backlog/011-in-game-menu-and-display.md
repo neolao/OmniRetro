@@ -2,7 +2,7 @@
 status: todo
 depends_on: [005]
 ---
-# In-Game Menu, Core Options And Display
+# In-Game Menu And Display Filters
 
 ## Description
 During a game, the user opens a menu to save or load, restart, change core options and pick how the picture looks.

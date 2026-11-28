@@ -1,5 +1,6 @@
 ---
 status: todo
+depends_on: [015, 016]
 ---
 # Harden Manifest And Permissions
 
@@ -12,4 +13,4 @@ The app keeps only what it needs: no cloud backup of its data, no cleartext traf
 - [ ] Each permission declared in the manifest is used by a feature, and a comment names it
 
 ## Notes
-Lesson from Lemuroid item 008. Review again once items 015 and 016 add permissions and exported components.
+Lesson from Lemuroid item 008. Done after items 015 and 016, which add permissions and exported components.
