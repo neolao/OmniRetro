@@ -1,5 +1,5 @@
 # Module: app
-**Role:** Android application module; currently a Compose placeholder screen.
-**Files:** `app/src/main/kotlin/dev/neolao/omniretro/MainActivity.kt`, `app/src/main/kotlin/dev/neolao/omniretro/AppInfo.kt`
-**Exports:** `MainActivity`, `AppInfo.NAME`
-**Depends on:** none
+**Role:** Android application: home screen with a ROM picker, and the game screen running an embedded Libretro core.
+**Files:** `app/src/main/kotlin/dev/neolao/omniretro/MainActivity.kt`, `app/src/main/kotlin/dev/neolao/omniretro/AppInfo.kt`, `app/src/main/kotlin/dev/neolao/omniretro/ui/OmniRetroTheme.kt`
+**Exports:** `MainActivity`, `AppInfo.NAME`, `OmniRetroTheme(content)`
+**Depends on:** `modules/rom.md`, `modules/game.md`

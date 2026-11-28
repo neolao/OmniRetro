@@ -5,7 +5,9 @@ An Android retro-gaming frontend. Games run embedded through LibretroDroid or in
 <!-- vibe:begin:features -->
 ## Features
 
-OmniRetro is a bare scaffold: it opens a screen showing its name. No game feature exists yet.
+- Open a Game Boy Advance game (`.gba`, or a `.zip` holding one) from your phone's files and play it, with sound.
+- Play with a connected gamepad (default button mapping).
+- A file OmniRetro cannot play is refused with a message naming it; a damaged game shows an error screen instead of crashing.
 <!-- vibe:end:features -->
 
 <!-- vibe:begin:install -->
@@ -21,7 +23,9 @@ Prerequisites: JDK 17 and the Android SDK (platform 35).
 <!-- vibe:begin:usage -->
 ## Usage
 
-Open the installed app: it shows the name "OmniRetro".
+1. Open OmniRetro and tap **Open ROM**.
+2. Pick a `.gba` file, or a `.zip` holding one: the game starts.
+3. Press Back to leave the game.
 
 For development:
 

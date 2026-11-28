@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="open_rom">Open ROM</string>
+    <string name="error_unsupported">%1$s is not supported: no bundled core can play it.</string>
+    <string name="error_corrupt_zip">%1$s is not a valid zip file.</string>
+    <string name="error_empty">%1$s is empty.</string>
+    <string name="error_unreadable">%1$s could not be read.</string>
+    <string name="game_loading">Loading…</string>
+    <string name="game_error">The game could not be started.</string>
+    <string name="game_back">Back</string>
+</resources>
