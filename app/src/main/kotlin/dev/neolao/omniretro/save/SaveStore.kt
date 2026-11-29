@@ -5,6 +5,10 @@ import dev.neolao.omniretro.folder.Folder
 import kotlinx.coroutines.sync.Mutex
 import java.io.IOException
 import java.security.MessageDigest
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 /** One lock for every read and write of a save, shared by all game screens of the process. */
 val saveLock = Mutex()
@@ -176,7 +180,7 @@ private fun dropBackup(
     try {
         deleteIfPresent(dir, backupName(name))
     } catch (e: IOException) {
-        // The write is done: reporting it failed would make the session mistake its own save for a foreign one.
+        // The new save is in place and an undeletable backup is left to the next recovery; reporting Failed would show a false write error.
     }
 }
 
@@ -204,22 +208,24 @@ private fun rollBack(
 
 /**
  * The save RAM of one play session: remembers the last bytes known in the folder so that an
- * unchanged or empty save memory is not written, never writes when not [writable], and never
- * replaces a save another device changed meanwhile: the session's bytes go to [setAside] instead.
+ * unchanged or empty save memory is not written, and never replaces a save another device
+ * changed meanwhile: the session's bytes go to its own file in [setAside] instead, named after
+ * [startedAt] (UTC), so no session replaces what another one set aside.
  */
 class SaveSession(
     private val folder: Folder,
     private val name: String,
     loaded: ByteArray?,
-    private val writable: Boolean,
     private val setAside: Folder,
+    private val startedAt: Long = System.currentTimeMillis(),
 ) {
+    private var asideName: String? = null
     private var known: ByteArray? = loaded
     private var attempted: ByteArray? = null
     private var conflicted = false
 
     fun save(sram: ByteArray): SaveWrite {
-        if (!writable || sram.isEmpty() || sram.contentEquals(known)) {
+        if (sram.isEmpty() || sram.contentEquals(known)) {
             return SaveWrite.Skipped
         }
         if (!conflicted) {
@@ -249,15 +255,41 @@ class SaveSession(
     }
 
     /** The session carried on in [other]: a save of the game already there is never replaced. */
-    fun movedTo(other: Folder): SaveSession = SaveSession(other, name, known, writable, setAside)
+    fun movedTo(other: Folder): SaveSession =
+        SaveSession(other, name, known, setAside, startedAt).also { it.asideName = asideName }
 
     private fun setAside(sram: ByteArray): SaveWrite {
-        val result = writeSave(setAside, name, sram)
+        val asideName: String
+        try {
+            asideName = asideNameOrChoose()
+        } catch (e: IOException) {
+            return SaveWrite.Failed(e)
+        }
+        val result = writeSave(setAside, asideName, sram)
         if (result != SaveWrite.Written) {
             return result
         }
         known = sram.copyOf()
         return SaveWrite.Conflict
+    }
+
+    /** Chosen once per session: `<game>.<time>.srm`, or a numbered variant when a file already has that name. */
+    private fun asideNameOrChoose(): String {
+        val chosen = asideName
+        if (chosen != null) {
+            return chosen
+        }
+        val format = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT)
+        format.timeZone = TimeZone.getTimeZone("UTC")
+        val base = name.removeSuffix(SAVE_EXTENSION) + "." + format.format(Date(startedAt))
+        var candidate = base + SAVE_EXTENSION
+        var number = 1
+        while (setAside.find(candidate) != null) {
+            candidate = "$base-$number$SAVE_EXTENSION"
+            number++
+        }
+        asideName = candidate
+        return candidate
     }
 }
 
@@ -353,7 +385,7 @@ fun copySaves(
 
 private enum class CopyOutcome { Copied, Skipped, Failed }
 
-// shortcut: a same-name file appearing between the check and the write is replaced, only the app writes here meanwhile.
+// shortcut: a same-name save arriving from another device between the check and the write is replaced (a window of milliseconds), upgrade if copies must be race-free.
 private fun copyOne(
     from: Folder,
     to: Folder,

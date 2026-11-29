@@ -44,7 +44,7 @@ class GameSaves(
         folder: Folder,
         loaded: ByteArray?,
     ) {
-        session = SaveSession(folder, name, loaded, writable = true, setAside = setAside)
+        session = SaveSession(folder, name, loaded, setAside)
     }
 
     /** Nothing is read from or written to any folder. */

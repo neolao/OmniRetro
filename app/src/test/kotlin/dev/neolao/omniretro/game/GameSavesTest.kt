@@ -22,7 +22,10 @@ class GameSavesTest {
 
     private fun saves() = GameSaves("game.srm", FileFolder(dir("aside")))
 
-    private fun saved(dir: String): ByteArray = File(dir(dir), "game.srm").readBytes()
+    private fun saved(dir: String): ByteArray {
+        val files = dir(dir).listFiles()!!.filter { it.isFile }
+        return if (dir == "aside") files.single().readBytes() else File(dir(dir), "game.srm").readBytes()
+    }
 
     private fun names(dir: String): Set<String> = dir(dir).list()!!.toSet()
 

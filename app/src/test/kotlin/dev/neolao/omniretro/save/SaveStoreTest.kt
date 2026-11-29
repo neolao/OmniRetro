@@ -33,6 +33,10 @@ private class LateFailFolder(private val inner: Folder, private val lateName: St
     }
 }
 
+// 1970-01-02 01:01:01 UTC
+private const val STARTED_AT = 90_061_000L
+private const val ASIDE = "game.19700102-010101.srm"
+
 class SaveStoreTest {
     @get:Rule
     val tmp = TemporaryFolder()
@@ -334,8 +338,8 @@ class SaveStoreTest {
 
     private fun session(
         known: ByteArray?,
-        writable: Boolean = true,
-    ) = SaveSession(folder(), "game.srm", known, writable, folder("aside"))
+        startedAt: Long = STARTED_AT,
+    ) = SaveSession(folder(), "game.srm", known, folder("aside"), startedAt)
 
     @Test
     fun `session skips the write when bytes are unchanged since load`() {
@@ -370,7 +374,7 @@ class SaveStoreTest {
     @Test
     fun `session retries the same bytes after a failed write`() {
         val flaky = FaultyFolder(folder(), failAt = 1)
-        val session = SaveSession(flaky, "game.srm", null, true, folder("aside"))
+        val session = SaveSession(flaky, "game.srm", null, folder("aside"))
         assertTrue(session.save(byteArrayOf(1)) is SaveWrite.Failed)
         assertFalse(File(dir(), "game.srm").exists())
         assertEquals(SaveWrite.Written, session.save(byteArrayOf(1)))
@@ -381,22 +385,16 @@ class SaveStoreTest {
     fun `a conflict whose set-aside write fails fails, keeps the save and retries the set-aside later`() {
         writeSave(folder(), "game.srm", byteArrayOf(1))
         val aside = FaultyFolder(folder("aside"), failAt = 1)
-        val session = SaveSession(folder(), "game.srm", byteArrayOf(1), true, aside)
+        val session = SaveSession(folder(), "game.srm", byteArrayOf(1), aside, STARTED_AT)
         writeSave(folder(), "game.srm", byteArrayOf(8))
 
         assertTrue(session.save(byteArrayOf(2)) is SaveWrite.Failed)
         assertArrayEquals(byteArrayOf(8), File(dir(), "game.srm").readBytes())
-        assertFalse(File(dir("aside"), "game.srm").exists())
+        assertFalse(File(dir("aside"), ASIDE).exists())
 
         assertEquals(SaveWrite.Conflict, session.save(byteArrayOf(2)))
         assertArrayEquals(byteArrayOf(8), File(dir(), "game.srm").readBytes())
-        assertArrayEquals(byteArrayOf(2), File(dir("aside"), "game.srm").readBytes())
-    }
-
-    @Test
-    fun `read only session never writes`() {
-        assertEquals(SaveWrite.Skipped, session(null, writable = false).save(byteArrayOf(1, 2, 3)))
-        assertFalse(File(dir(), "game.srm").exists())
+        assertArrayEquals(byteArrayOf(2), File(dir("aside"), ASIDE).readBytes())
     }
 
     @Test
@@ -408,7 +406,7 @@ class SaveStoreTest {
         assertEquals(SaveWrite.Conflict, session.save(byteArrayOf(2)))
 
         assertArrayEquals(byteArrayOf(8, 8), File(dir(), "game.srm").readBytes())
-        assertArrayEquals(byteArrayOf(2), File(dir("aside"), "game.srm").readBytes())
+        assertArrayEquals(byteArrayOf(2), File(dir("aside"), ASIDE).readBytes())
     }
 
     @Test
@@ -429,7 +427,7 @@ class SaveStoreTest {
         assertEquals(SaveWrite.Conflict, session.save(byteArrayOf(3)))
 
         assertArrayEquals(byteArrayOf(8), File(dir(), "game.srm").readBytes())
-        assertArrayEquals(byteArrayOf(3), File(dir("aside"), "game.srm").readBytes())
+        assertArrayEquals(byteArrayOf(3), File(dir("aside"), ASIDE).readBytes())
     }
 
     @Test
@@ -449,7 +447,7 @@ class SaveStoreTest {
         assertEquals(SaveWrite.Conflict, moved.save(byteArrayOf(2)))
 
         assertArrayEquals(byteArrayOf(9), File(dir("other"), "game.srm").readBytes())
-        assertArrayEquals(byteArrayOf(2), File(dir("aside"), "game.srm").readBytes())
+        assertArrayEquals(byteArrayOf(2), File(dir("aside"), ASIDE).readBytes())
     }
 
     @Test
@@ -463,7 +461,7 @@ class SaveStoreTest {
     fun `session fails without writing when the current save is unreadable`() {
         File(dir(), "game.srm").mkdirs()
         assertTrue(session(byteArrayOf(1)).save(byteArrayOf(2)) is SaveWrite.Failed)
-        assertFalse(File(dir("aside"), "game.srm").exists())
+        assertFalse(File(dir("aside"), ASIDE).exists())
     }
 
     @Test
@@ -478,7 +476,7 @@ class SaveStoreTest {
     @Test
     fun `a session whose backup could not be deleted does not see its own save as a foreign change`() {
         writeSave(folder(), "game.srm", old)
-        val session = SaveSession(FaultyFolder(folder(), failAt = LAST_CHANGE), "game.srm", old, true, folder("aside"))
+        val session = SaveSession(FaultyFolder(folder(), failAt = LAST_CHANGE), "game.srm", old, folder("aside"))
         assertEquals(SaveWrite.Written, session.save(new))
         assertEquals(SaveWrite.Written, session.save(byteArrayOf(9)))
         assertArrayEquals(byteArrayOf(9), loaded(folder()))
@@ -488,7 +486,7 @@ class SaveStoreTest {
     @Test
     fun `a failed write that left its bytes in the folder is not a conflict at the next save`() {
         writeSave(folder(), "game.srm", old)
-        val session = SaveSession(LateFailFolder(folder(), "game.srm"), "game.srm", old, true, folder("aside"))
+        val session = SaveSession(LateFailFolder(folder(), "game.srm"), "game.srm", old, folder("aside"))
         assertTrue(session.save(new) is SaveWrite.Failed)
         assertArrayEquals(new, loaded(folder()))
         assertEquals(SaveWrite.Skipped, session.save(new))
@@ -499,11 +497,55 @@ class SaveStoreTest {
     @Test
     fun `a foreign change after a failed attempt is still a conflict`() {
         writeSave(folder(), "game.srm", old)
-        val session = SaveSession(FaultyFolder(folder(), failAt = 1), "game.srm", old, true, folder("aside"))
+        val session = SaveSession(FaultyFolder(folder(), failAt = 1), "game.srm", old, folder("aside"), STARTED_AT)
         assertTrue(session.save(new) is SaveWrite.Failed)
         writeSave(folder(), "game.srm", byteArrayOf(7, 7, 7, 7))
         assertEquals(SaveWrite.Conflict, session.save(new))
         assertArrayEquals(byteArrayOf(7, 7, 7, 7), loaded(folder()))
-        assertArrayEquals(new, loaded(folder("aside")))
+        assertArrayEquals(new, loaded(folder("aside"), ASIDE))
+    }
+
+    @Test
+    fun `two sessions of the same game each keep their own set-aside file`() {
+        writeSave(folder(), "game.srm", byteArrayOf(8))
+        val first = session(byteArrayOf(1), startedAt = STARTED_AT)
+        val second = session(byteArrayOf(1), startedAt = STARTED_AT + 5_000L)
+        assertEquals(SaveWrite.Conflict, first.save(byteArrayOf(2)))
+        assertEquals(SaveWrite.Conflict, second.save(byteArrayOf(3)))
+        assertEquals(setOf(ASIDE, "game.19700102-010106.srm"), files("aside"))
+        assertArrayEquals(byteArrayOf(2), File(dir("aside"), ASIDE).readBytes())
+        assertArrayEquals(byteArrayOf(3), File(dir("aside"), "game.19700102-010106.srm").readBytes())
+    }
+
+    @Test
+    fun `a second set-aside of one session replaces only its own file`() {
+        writeSave(folder(), "game.srm", byteArrayOf(8))
+        File(dir("aside"), "game.19700101-000000.srm").writeBytes(byteArrayOf(5))
+        val session = session(byteArrayOf(1))
+        session.save(byteArrayOf(2))
+        session.save(byteArrayOf(3))
+        assertEquals(setOf(ASIDE, "game.19700101-000000.srm"), files("aside"))
+        assertArrayEquals(byteArrayOf(3), File(dir("aside"), ASIDE).readBytes())
+        assertArrayEquals(byteArrayOf(5), File(dir("aside"), "game.19700101-000000.srm").readBytes())
+    }
+
+    @Test
+    fun `the set-aside name survives a move of the session`() {
+        writeSave(folder("other"), "game.srm", byteArrayOf(9))
+        val moved = session(byteArrayOf(1)).movedTo(folder("other"))
+        moved.save(byteArrayOf(2))
+        File(dir("other"), "game.srm").writeBytes(byteArrayOf(9, 9))
+        moved.movedTo(folder("other")).save(byteArrayOf(3))
+        assertEquals(setOf(ASIDE), files("aside"))
+        assertArrayEquals(byteArrayOf(3), File(dir("aside"), ASIDE).readBytes())
+    }
+
+    @Test
+    fun `a set-aside file of another session with the same time is not replaced`() {
+        writeSave(folder(), "game.srm", byteArrayOf(8))
+        File(dir("aside"), ASIDE).writeBytes(byteArrayOf(5))
+        assertEquals(SaveWrite.Conflict, session(byteArrayOf(1)).save(byteArrayOf(2)))
+        assertArrayEquals(byteArrayOf(5), File(dir("aside"), ASIDE).readBytes())
+        assertArrayEquals(byteArrayOf(2), File(dir("aside"), "game.19700102-010101-1.srm").readBytes())
     }
 }
