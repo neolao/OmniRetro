@@ -1,5 +1,6 @@
 package dev.neolao.omniretro
 
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -26,6 +28,7 @@ import dev.neolao.omniretro.game.GameActivity
 import dev.neolao.omniretro.rom.RomResolution
 import dev.neolao.omniretro.rom.prepareRom
 import dev.neolao.omniretro.save.gameName
+import dev.neolao.omniretro.settings.SettingsActivity
 import dev.neolao.omniretro.ui.OmniRetroTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -57,6 +60,9 @@ class MainActivity : ComponentActivity() {
                 ) {
                     Button(onClick = { picker.launch(arrayOf("*/*")) }) {
                         Text(stringResource(R.string.open_rom))
+                    }
+                    TextButton(onClick = { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)) }) {
+                        Text(stringResource(R.string.settings))
                     }
                     message?.let { Text(it) }
                 }

@@ -11,13 +11,19 @@ enum class Core(val libraryFileName: String) {
     MGBA("libmgba_libretro_android.so"),
 }
 
-/** Single table of what can be played: file extension (lowercase) to the core running it. */
-private val CORE_BY_EXTENSION = mapOf("gba" to Core.MGBA)
+/** What a file extension plays: the [core] running it and the [system] folder name its saves go to. */
+private class Platform(val system: String, val core: Core)
+
+/** Single table of what can be played: file extension (lowercase) to its platform. */
+private val PLATFORM_BY_EXTENSION = mapOf("gba" to Platform("gba", Core.MGBA))
+
+/** The system folder names of everything that can be played, each once. */
+val KNOWN_SYSTEMS: List<String> = PLATFORM_BY_EXTENSION.values.map { it.system }.distinct()
 
 private const val ZIP_EXTENSION = "zip"
 
 sealed interface RomResolution {
-    data class Prepared(val file: File, val core: Core) : RomResolution
+    data class Prepared(val file: File, val core: Core, val system: String) : RomResolution
 
     sealed interface Failure : RomResolution {
         val fileName: String
@@ -46,11 +52,11 @@ fun resolveRom(
     if (extension == ZIP_EXTENSION) {
         return resolveZip(displayName, input, targetDir)
     }
-    val core = CORE_BY_EXTENSION[extension]
-    if (core == null) {
+    val platform = PLATFORM_BY_EXTENSION[extension]
+    if (platform == null) {
         return RomResolution.Failure.Unsupported(displayName)
     }
-    return writeRom(displayName, baseName(displayName), core, input, targetDir)
+    return writeRom(displayName, baseName(displayName), platform, input, targetDir)
 }
 
 /**
@@ -96,10 +102,10 @@ private fun resolveZip(
                 break
             }
             sawEntry = true
-            val core = CORE_BY_EXTENSION[entry.name.substringAfterLast('.', "").lowercase()]
+            val platform = PLATFORM_BY_EXTENSION[entry.name.substringAfterLast('.', "").lowercase()]
             val name = baseName(entry.name)
-            if (!entry.isDirectory && core != null && name.isNotEmpty()) {
-                return writeRom(zipName, name, core, zip, targetDir)
+            if (!entry.isDirectory && platform != null && name.isNotEmpty()) {
+                return writeRom(zipName, name, platform, zip, targetDir)
             }
         }
         if (sawEntry) {
@@ -116,7 +122,7 @@ private fun resolveZip(
 private fun writeRom(
     sourceName: String,
     fileName: String,
-    core: Core,
+    platform: Platform,
     source: InputStream,
     targetDir: File,
 ): RomResolution {
@@ -132,7 +138,7 @@ private fun writeRom(
         file.delete()
         return RomResolution.Failure.Empty(sourceName)
     }
-    return RomResolution.Prepared(file, core)
+    return RomResolution.Prepared(file, platform.core, platform.system)
 }
 
 internal fun baseName(path: String): String = path.substringAfterLast('/').substringAfterLast('\\')

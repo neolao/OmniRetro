@@ -1,19 +1,25 @@
 package dev.neolao.omniretro.save
 
+import dev.neolao.omniretro.folder.Entry
+import dev.neolao.omniretro.folder.Folder
 import kotlinx.coroutines.sync.Mutex
-import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
+import java.security.MessageDigest
 
 /** One lock for every read and write of a save, shared by all game screens of the process. */
 val saveLock = Mutex()
+
+private const val SCRATCH_PREFIX = ".syncthing."
+private const val SAVE_EXTENSION = ".srm"
+private const val CONFLICT_MARK = ".sync-conflict-"
+private const val PROBE_NAME = ".syncthing.omniretro-probe.srm"
 
 sealed interface SaveRead {
     data class Loaded(val bytes: ByteArray) : SaveRead
 
     data object Missing : SaveRead
 
-    /** The file exists but cannot be read: it must never be treated as [Missing]. */
+    /** The save exists but cannot be read: it must never be treated as [Missing]. */
     data class Unreadable(val cause: Exception) : SaveRead
 }
 
@@ -22,71 +28,309 @@ sealed interface SaveWrite {
 
     data object Skipped : SaveWrite
 
+    /** The folder's save changed during the session: it was kept and the session's bytes were set aside. */
+    data object Conflict : SaveWrite
+
     data class Failed(val cause: Exception) : SaveWrite
 }
 
-fun readSave(file: File): SaveRead {
+/**
+ * Scratch names of one save. Syncthing never syncs names starting with `.syncthing.`; the hash
+ * keeps them short, as the save name may already be close to the file name length limit.
+ */
+private fun scratchName(
+    name: String,
+    extension: String,
+): String {
+    val hash = MessageDigest.getInstance("SHA-256").digest(name.toByteArray())
+    return SCRATCH_PREFIX + "omniretro-" + hash.take(4).joinToString("") { "%02x".format(it) } + extension
+}
+
+private fun deleteIfPresent(
+    dir: Folder,
+    name: String,
+) {
+    val entry = dir.find(name)
+    if (entry != null) {
+        dir.delete(entry)
+    }
+}
+
+/** Gives back a save interrupted between its steps, then looks [name] up exactly. */
+fun readSave(
+    dir: Folder,
+    name: String,
+): SaveRead {
     try {
-        if (!file.exists()) {
+        recover(dir, name)
+        val entry = dir.find(name)
+        if (entry == null) {
             return SaveRead.Missing
         }
-        return SaveRead.Loaded(file.readBytes())
+        return SaveRead.Loaded(dir.read(entry))
     } catch (e: IOException) {
-        return SaveRead.Unreadable(e)
-    } catch (e: SecurityException) {
         return SaveRead.Unreadable(e)
     }
 }
 
-/** Writes through a temp file in the same folder, so [file] is either the old or the new content. */
+private fun recover(
+    dir: Folder,
+    name: String,
+) {
+    val backupName = scratchName(name, ".bak")
+    val backup = dir.find(backupName)
+    if (backup != null) {
+        if (dir.find(name) == null) {
+            val given = dir.rename(backup, name)
+            if (given != name) {
+                throw IOException("Backup restored as $given instead of $name")
+            }
+        } else {
+            dir.delete(backup)
+        }
+    }
+    deleteIfPresent(dir, scratchName(name, ".tmp"))
+}
+
+/**
+ * Writes [bytes] as [name] so that a failure or a crash at any step leaves the old or the new
+ * content, never a partial one: temp written and synced, old moved to a backup, temp moved to
+ * [name], backup deleted. A folder cannot rename over a file, hence the backup.
+ */
 fun writeSave(
-    file: File,
+    dir: Folder,
+    name: String,
     bytes: ByteArray,
 ): SaveWrite {
-    var temp: File? = null
     try {
-        val dir = file.absoluteFile.parentFile
-        dir.mkdirs()
-        // A short fixed prefix: the game name may already be close to the file name length limit.
-        val created = File.createTempFile("save", ".tmp", dir)
-        temp = created
-        FileOutputStream(created).use {
-            it.write(bytes)
-            it.flush()
-            it.fd.sync()
-        }
-        if (!created.renameTo(file)) {
-            throw IOException("Cannot move $created over $file")
-        }
+        replace(dir, name, bytes)
         return SaveWrite.Written
     } catch (e: IOException) {
-        temp?.delete()
+        removeTemp(dir, name)
         return SaveWrite.Failed(e)
-    } catch (e: SecurityException) {
-        temp?.delete()
-        return SaveWrite.Failed(e)
+    }
+}
+
+private fun replace(
+    dir: Folder,
+    name: String,
+    bytes: ByteArray,
+) {
+    val tempName = scratchName(name, ".tmp")
+    val backupName = scratchName(name, ".bak")
+    deleteIfPresent(dir, tempName)
+    if (dir.find(name) != null) {
+        deleteIfPresent(dir, backupName)
+    }
+    val temp = dir.create(tempName)
+    dir.writeSynced(temp, bytes)
+    val old = dir.find(name)
+    if (old != null) {
+        val given = dir.rename(old, backupName)
+        if (given != backupName) {
+            throw IOException("Backup named $given instead of $backupName")
+        }
+    }
+    val placed = dir.rename(temp, name)
+    if (placed != name) {
+        // The backup stays: the next read restores it.
+        deleteIfPresent(dir, placed)
+        throw IOException("Save named $placed instead of $name")
+    }
+    deleteIfPresent(dir, backupName)
+}
+
+private fun removeTemp(
+    dir: Folder,
+    name: String,
+) {
+    try {
+        deleteIfPresent(dir, scratchName(name, ".tmp"))
+    } catch (e: IOException) {
+        // The write already failed and is reported; the next read removes a leftover temp file.
     }
 }
 
 /**
- * The save RAM of one play session: remembers the last bytes known on disk so that an
- * unchanged or empty save memory is not written, and never writes when not [writable].
+ * The save RAM of one play session: remembers the last bytes known in the folder so that an
+ * unchanged or empty save memory is not written, never writes when not [writable], and never
+ * replaces a save another device changed meanwhile: the session's bytes go to [setAside] instead.
  */
 class SaveSession(
-    private val file: File,
+    private val folder: Folder,
+    private val name: String,
     loaded: ByteArray?,
     private val writable: Boolean,
+    private val setAside: Folder,
 ) {
     private var known: ByteArray? = loaded
+    private var conflicted = false
 
     fun save(sram: ByteArray): SaveWrite {
         if (!writable || sram.isEmpty() || sram.contentEquals(known)) {
             return SaveWrite.Skipped
         }
-        val result = writeSave(file, sram)
+        if (!conflicted) {
+            val current = readSave(folder, name)
+            if (current is SaveRead.Unreadable) {
+                return SaveWrite.Failed(current.cause)
+            }
+            conflicted = current is SaveRead.Loaded && !current.bytes.contentEquals(known)
+        }
+        if (conflicted) {
+            return setAside(sram)
+        }
+        val result = writeSave(folder, name, sram)
         if (result == SaveWrite.Written) {
             known = sram.copyOf()
         }
         return result
     }
+
+    /** The session carried on in [other]: a save of the game already there is never replaced. */
+    fun movedTo(other: Folder): SaveSession = SaveSession(other, name, known, writable, setAside)
+
+    private fun setAside(sram: ByteArray): SaveWrite {
+        val result = writeSave(setAside, name, sram)
+        if (result != SaveWrite.Written) {
+            return result
+        }
+        known = sram.copyOf()
+        return SaveWrite.Conflict
+    }
+}
+
+data class CopyReport(
+    val copied: List<String>,
+    val skipped: List<String>,
+    val failed: List<String>,
+)
+
+private fun isSaveName(name: String): Boolean =
+    name.endsWith(SAVE_EXTENSION) && !name.startsWith(SCRATCH_PREFIX) && !name.contains(CONFLICT_MARK)
+
+private fun saveNames(dir: Folder): List<String> = dir.names().filter { isSaveName(it) }.sorted()
+
+/** How many saves [root] holds in the folders of [systems]; throws [IOException] when it cannot be listed. */
+fun countSaves(
+    root: Folder,
+    systems: List<String>,
+): Int {
+    var count = 0
+    for (system in systems) {
+        val dir = root.subfolder(system, create = false)
+        if (dir != null) {
+            count += saveNames(dir).size
+        }
+    }
+    return count
+}
+
+/**
+ * [copySaves] for each of [systems], from `<system>` of [from] into `<system>` of [to] (created);
+ * names in the report are `<system>/<name>`. When a destination folder cannot be created, every
+ * save of that system is reported failed. Throws [IOException] when a source cannot be listed.
+ */
+fun copyAllSaves(
+    from: Folder,
+    to: Folder,
+    systems: List<String>,
+): CopyReport {
+    val copied = mutableListOf<String>()
+    val skipped = mutableListOf<String>()
+    val failed = mutableListOf<String>()
+    for (system in systems) {
+        val source = from.subfolder(system, create = false)
+        if (source == null) {
+            continue
+        }
+        val target = createSubfolder(to, system)
+        if (target == null) {
+            failed.addAll(saveNames(source).map { "$system/$it" })
+            continue
+        }
+        val report = copySaves(source, target)
+        copied.addAll(report.copied.map { "$system/$it" })
+        skipped.addAll(report.skipped.map { "$system/$it" })
+        failed.addAll(report.failed.map { "$system/$it" })
+    }
+    return CopyReport(copied, skipped, failed)
+}
+
+private fun createSubfolder(
+    parent: Folder,
+    name: String,
+): Folder? {
+    try {
+        return parent.subfolder(name, create = true)
+    } catch (e: IOException) {
+        return null
+    }
+}
+
+/**
+ * Copies the saves of [from] that [to] does not have yet; a same-name file is never overwritten
+ * and nothing is deleted from [from]. One failure does not stop the others.
+ * Throws [IOException] when [from] cannot be listed.
+ */
+fun copySaves(
+    from: Folder,
+    to: Folder,
+): CopyReport {
+    val copied = mutableListOf<String>()
+    val skipped = mutableListOf<String>()
+    val failed = mutableListOf<String>()
+    for (name in saveNames(from)) {
+        when (copyOne(from, to, name)) {
+            CopyOutcome.Copied -> copied.add(name)
+            CopyOutcome.Skipped -> skipped.add(name)
+            CopyOutcome.Failed -> failed.add(name)
+        }
+    }
+    return CopyReport(copied, skipped, failed)
+}
+
+private enum class CopyOutcome { Copied, Skipped, Failed }
+
+// shortcut: a same-name file appearing between the check and the write is replaced, only the app writes here meanwhile.
+private fun copyOne(
+    from: Folder,
+    to: Folder,
+    name: String,
+): CopyOutcome {
+    val existing: Entry?
+    try {
+        existing = to.find(name)
+    } catch (e: IOException) {
+        return CopyOutcome.Failed
+    }
+    if (existing != null) {
+        return CopyOutcome.Skipped
+    }
+    val read = readSave(from, name)
+    if (read !is SaveRead.Loaded) {
+        return CopyOutcome.Failed
+    }
+    if (writeSave(to, name, read.bytes) != SaveWrite.Written) {
+        return CopyOutcome.Failed
+    }
+    return CopyOutcome.Copied
+}
+
+/** Whether [dir] supports the whole write protocol, checked with a hidden probe file that is removed. */
+fun probeFolder(dir: Folder): Boolean {
+    val first = byteArrayOf(1)
+    val second = byteArrayOf(2, 3)
+    val worked =
+        writeSave(dir, PROBE_NAME, first) == SaveWrite.Written &&
+            writeSave(dir, PROBE_NAME, second) == SaveWrite.Written &&
+            readSave(dir, PROBE_NAME).let { it is SaveRead.Loaded && it.bytes.contentEquals(second) }
+    try {
+        deleteIfPresent(dir, PROBE_NAME)
+        deleteIfPresent(dir, scratchName(PROBE_NAME, ".tmp"))
+        deleteIfPresent(dir, scratchName(PROBE_NAME, ".bak"))
+    } catch (e: IOException) {
+        return false
+    }
+    return worked
 }

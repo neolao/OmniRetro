@@ -45,6 +45,7 @@ class RomResolverTest {
 
         val prepared = result as RomResolution.Prepared
         assertEquals(Core.MGBA, prepared.core)
+        assertEquals("gba", prepared.system)
         assertEquals(File(dir, "game.gba"), prepared.file)
         assertArrayEquals(romBytes, prepared.file.readBytes())
     }
@@ -56,6 +57,7 @@ class RomResolverTest {
         val result = resolve("archive.zip", zipOf("inner.gba" to romBytes), dir)
 
         val prepared = result as RomResolution.Prepared
+        assertEquals("gba", prepared.system)
         assertEquals(File(dir, "inner.gba"), prepared.file)
         assertArrayEquals(romBytes, prepared.file.readBytes())
     }

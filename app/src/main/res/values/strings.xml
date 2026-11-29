@@ -8,9 +8,30 @@
     <string name="game_loading">Loading…</string>
     <string name="game_error">The game could not be started.</string>
     <string name="game_back">Back</string>
-    <string name="save_unreadable">The save of %1$s exists but cannot be read.</string>
+    <string name="save_unreadable">The save of %1$s exists but cannot be read. Progress in this session will not be kept if you play without saving.</string>
     <string name="save_play_without_saving">Play without saving</string>
     <string name="save_write_failed">The save of %1$s was not written.</string>
     <string name="save_retry">Retry</string>
     <string name="save_quit_anyway">Quit anyway</string>
+    <string name="save_choose_folder">Choose a folder</string>
+    <string name="save_folder_unavailable">The save folder for %1$s cannot be reached. Reconnect the storage or choose the folder again. Progress in this session will not be kept if you play without saving.</string>
+    <string name="save_conflict">The save of %1$s was changed on another device while you played. That save was kept; your progress was set aside in the app.</string>
+    <string name="ok">OK</string>
+    <string name="folder_refused">This folder cannot hold saves safely. Choose another folder.</string>
+    <string name="folder_not_usable">This folder cannot be used for this game right now. Choose another folder.</string>
+    <string name="settings">Settings</string>
+    <string name="settings_save_folder">Save folder</string>
+    <string name="settings_save_folder_app_storage">App storage</string>
+    <string name="settings_save_folder_unavailable">Not accessible. Tap to choose the folder again.</string>
+    <plurals name="settings_copy_offer">
+        <item quantity="one">Copy %1$d save from app storage to this folder? Saves already in the folder are never replaced.</item>
+        <item quantity="other">Copy %1$d saves from app storage to this folder? Saves already in the folder are never replaced.</item>
+    </plurals>
+    <string name="settings_copy">Copy</string>
+    <string name="settings_not_now">Not now</string>
+    <string name="settings_copying">Copying saves…</string>
+    <string name="settings_copy_failed">The saves could not be copied.</string>
+    <string name="settings_copy_copied">%1$d copied</string>
+    <string name="settings_copy_skipped">Not copied, already in the folder:</string>
+    <string name="settings_copy_failed_names">Failed:</string>
 </resources>
