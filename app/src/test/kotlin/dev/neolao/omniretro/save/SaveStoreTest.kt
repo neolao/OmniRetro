@@ -1,8 +1,10 @@
 package dev.neolao.omniretro.save
 
 import dev.neolao.omniretro.folder.Crash
+import dev.neolao.omniretro.folder.Entry
 import dev.neolao.omniretro.folder.FaultyFolder
 import dev.neolao.omniretro.folder.FileFolder
+import dev.neolao.omniretro.folder.Folder
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,6 +14,24 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.IOException
+
+/** Over an old save, a write makes six changes: create, write, three renames, backup delete. */
+private const val LAST_CHANGE = 6
+
+/** Performs every rename, then fails the one to [lateName]: the provider renamed, its answer failed. */
+private class LateFailFolder(private val inner: Folder, private val lateName: String) : Folder by inner {
+    override fun rename(
+        entry: Entry,
+        name: String,
+    ): String {
+        val given = inner.rename(entry, name)
+        if (name == lateName) {
+            throw IOException("failed after renaming to $name")
+        }
+        return given
+    }
+}
 
 class SaveStoreTest {
     @get:Rule
@@ -124,7 +144,9 @@ class SaveStoreTest {
                 }
                 val fired = faulty.changes >= step
                 if (!crash) {
-                    val expected = if (fired) "Failed" else "Written"
+                    // Deleting the backup comes after the new save is in place: that failure is no failure.
+                    val lastStep = fired && faulty.changes == step && step == LAST_CHANGE
+                    val expected = if (fired && !lastStep) "Failed" else "Written"
                     assertEquals("step $step", expected, result?.let { it::class.simpleName })
                 }
                 val after = loaded(FileFolder(root))
@@ -442,5 +464,46 @@ class SaveStoreTest {
         File(dir(), "game.srm").mkdirs()
         assertTrue(session(byteArrayOf(1)).save(byteArrayOf(2)) is SaveWrite.Failed)
         assertFalse(File(dir("aside"), "game.srm").exists())
+    }
+
+    @Test
+    fun `a backup that cannot be deleted after the new save is in place is still a written save`() {
+        writeSave(folder(), "game.srm", old)
+        val faulty = FaultyFolder(folder(), failAt = LAST_CHANGE)
+        assertEquals(SaveWrite.Written, writeSave(faulty, "game.srm", new))
+        assertArrayEquals(new, loaded(folder()))
+        assertEquals(setOf("game.srm"), files())
+    }
+
+    @Test
+    fun `a session whose backup could not be deleted does not see its own save as a foreign change`() {
+        writeSave(folder(), "game.srm", old)
+        val session = SaveSession(FaultyFolder(folder(), failAt = LAST_CHANGE), "game.srm", old, true, folder("aside"))
+        assertEquals(SaveWrite.Written, session.save(new))
+        assertEquals(SaveWrite.Written, session.save(byteArrayOf(9)))
+        assertArrayEquals(byteArrayOf(9), loaded(folder()))
+        assertTrue(files("aside").isEmpty())
+    }
+
+    @Test
+    fun `a failed write that left its bytes in the folder is not a conflict at the next save`() {
+        writeSave(folder(), "game.srm", old)
+        val session = SaveSession(LateFailFolder(folder(), "game.srm"), "game.srm", old, true, folder("aside"))
+        assertTrue(session.save(new) is SaveWrite.Failed)
+        assertArrayEquals(new, loaded(folder()))
+        assertEquals(SaveWrite.Skipped, session.save(new))
+        assertArrayEquals(new, loaded(folder()))
+        assertTrue(files("aside").isEmpty())
+    }
+
+    @Test
+    fun `a foreign change after a failed attempt is still a conflict`() {
+        writeSave(folder(), "game.srm", old)
+        val session = SaveSession(FaultyFolder(folder(), failAt = 1), "game.srm", old, true, folder("aside"))
+        assertTrue(session.save(new) is SaveWrite.Failed)
+        writeSave(folder(), "game.srm", byteArrayOf(7, 7, 7, 7))
+        assertEquals(SaveWrite.Conflict, session.save(new))
+        assertArrayEquals(byteArrayOf(7, 7, 7, 7), loaded(folder()))
+        assertArrayEquals(new, loaded(folder("aside")))
     }
 }

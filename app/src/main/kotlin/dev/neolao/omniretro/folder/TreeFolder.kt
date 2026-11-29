@@ -19,13 +19,7 @@ class TreeFolder internal constructor(
     private fun <T> guarded(block: () -> T): T {
         try {
             return block()
-        } catch (e: SecurityException) {
-            throw IOException(e)
-        } catch (e: IllegalArgumentException) {
-            throw IOException(e)
-        } catch (e: IllegalStateException) {
-            throw IOException(e)
-        } catch (e: UnsupportedOperationException) {
+        } catch (e: RuntimeException) {
             throw IOException(e)
         }
     }

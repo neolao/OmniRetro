@@ -1,5 +1,6 @@
 package dev.neolao.omniretro.folder
 
+import android.provider.DocumentsContract
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -8,14 +9,26 @@ import org.junit.Assert.fail
 import org.junit.Test
 import java.io.IOException
 
-/** A provider over a map of documents, whose answers and failures the tests choose. */
+private class Node(var parent: String, var name: String, val isFolder: Boolean, var bytes: ByteArray = ByteArray(0))
+
+/** A provider over a small tree of documents, whose answers and failures the tests choose. */
 private class FakeStore : DocumentStore {
-    val names = linkedMapOf<String, String>()
+    val nodes = linkedMapOf<String, Node>()
     var failure: Exception? = null
     var nullAnswers = false
     var nameGivenOnCreate: ((String) -> String)? = null
     var nameGivenOnRename: ((String) -> String)? = null
     private var nextId = 1
+
+    fun add(
+        id: String,
+        name: String,
+        parent: String = "root",
+        isFolder: Boolean = false,
+        bytes: ByteArray = ByteArray(0),
+    ) {
+        nodes[id] = Node(parent, name, isFolder, bytes)
+    }
 
     private fun check() {
         val failure = failure
@@ -29,12 +42,12 @@ private class FakeStore : DocumentStore {
         if (nullAnswers) {
             return null
         }
-        return names.map { Document(it.key, it.value, isFolder = false) }
+        return nodes.filter { it.value.parent == folderId }.map { Document(it.key, it.value.name, it.value.isFolder) }
     }
 
     override fun displayName(id: String): String? {
         check()
-        return names[id]
+        return nodes[id]?.name
     }
 
     override fun create(
@@ -47,7 +60,8 @@ private class FakeStore : DocumentStore {
             return null
         }
         val id = "doc${nextId++}"
-        names[id] = nameGivenOnCreate?.invoke(name) ?: name
+        val isFolder = mime == DocumentsContract.Document.MIME_TYPE_DIR
+        nodes[id] = Node(folderId, nameGivenOnCreate?.invoke(name) ?: name, isFolder)
         return id
     }
 
@@ -59,18 +73,18 @@ private class FakeStore : DocumentStore {
         if (nullAnswers) {
             return null
         }
-        names[id] = nameGivenOnRename?.invoke(name) ?: name
+        nodes.getValue(id).name = nameGivenOnRename?.invoke(name) ?: name
         return id
     }
 
     override fun delete(id: String): Boolean {
         check()
-        return names.remove(id) != null
+        return nodes.remove(id) != null
     }
 
     override fun read(id: String): ByteArray? {
         check()
-        return null
+        return nodes[id]?.bytes
     }
 
     override fun writeSynced(
@@ -78,6 +92,7 @@ private class FakeStore : DocumentStore {
         bytes: ByteArray,
     ) {
         check()
+        nodes.getValue(id).bytes = bytes
     }
 }
 
@@ -87,7 +102,7 @@ class TreeFolderTest {
 
     @Test
     fun `finds a file by its exact name and returns null for another`() {
-        store.names["a"] = "game.srm"
+        store.add("a", "game.srm")
         assertEquals("a", folder.find("game.srm")?.id)
         assertNull(folder.find("game.SRM"))
     }
@@ -101,25 +116,25 @@ class TreeFolderTest {
         } catch (expected: IOException) {
             assertTrue(expected.message!!.contains("game.srm (1)"))
         }
-        assertTrue(store.names.isEmpty())
+        assertTrue(store.nodes.isEmpty())
     }
 
     @Test
     fun `creates a document under the asked name`() {
         val entry = folder.create("game.srm")
-        assertEquals("game.srm", store.names[entry.id])
+        assertEquals("game.srm", store.nodes[entry.id]?.name)
     }
 
     @Test
     fun `rename returns the name the provider actually gave`() {
-        store.names["a"] = "old.srm"
+        store.add("a", "old.srm")
         store.nameGivenOnRename = { "$it (1)" }
         assertEquals("new.srm (1)", folder.rename(Entry("old.srm", "a"), "new.srm"))
     }
 
     @Test
     fun `rename returns the asked name when the provider keeps it`() {
-        store.names["a"] = "old.srm"
+        store.add("a", "old.srm")
         assertEquals("new.srm", folder.rename(Entry("old.srm", "a"), "new.srm"))
     }
 
@@ -131,10 +146,24 @@ class TreeFolderTest {
                 IllegalArgumentException("bad uri"),
                 IllegalStateException("provider died"),
                 UnsupportedOperationException("no rename"),
+                NullPointerException("provider bug"),
+                RuntimeException("anything else"),
             )
         for (failure in failures) {
             store.failure = failure
-            for (call in listOf({ folder.find("a") }, { folder.create("a") }, { folder.delete(Entry("a", "x")) })) {
+            val calls =
+                listOf<() -> Any?>(
+                    { folder.find("a") },
+                    { folder.create("a") },
+                    { folder.delete(Entry("a", "x")) },
+                    { folder.rename(Entry("a", "x"), "b") },
+                    { folder.names() },
+                    { folder.read(Entry("a", "x")) },
+                    { folder.writeSynced(Entry("a", "x"), byteArrayOf(1)) },
+                    { folder.subfolder("a", create = true) },
+                    { folder.displayName() },
+                )
+            for (call in calls) {
                 try {
                     call()
                     fail("expected an IOException for $failure")
@@ -177,5 +206,79 @@ class TreeFolderTest {
         } catch (expected: IOException) {
             // not deleted
         }
+    }
+
+    @Test
+    fun `subfolder returns an existing folder of that name`() {
+        store.add("sub", "gba", isFolder = true)
+        store.add("file", "other.srm")
+        val sub = folder.subfolder("gba", create = false)
+        store.add("inner", "a.srm", parent = "sub")
+        assertEquals("inner", sub?.find("a.srm")?.id)
+        assertNull(sub?.find("other.srm"))
+    }
+
+    @Test
+    fun `subfolder refuses a file of that name`() {
+        store.add("file", "gba")
+        try {
+            folder.subfolder("gba", create = true)
+            fail("expected an IOException")
+        } catch (expected: IOException) {
+            assertTrue(expected.message!!.contains("not a folder"))
+        }
+    }
+
+    @Test
+    fun `subfolder creates a folder when asked and checks its name`() {
+        val sub = folder.subfolder("gba", create = true)
+        assertTrue(sub != null)
+        val created = store.nodes.values.single()
+        assertEquals("gba", created.name)
+        assertTrue(created.isFolder)
+        store.nameGivenOnCreate = { "$it (1)" }
+        try {
+            folder.subfolder("snes", create = true)
+            fail("expected an IOException")
+        } catch (expected: IOException) {
+            assertTrue(expected.message!!.contains("snes (1)"))
+        }
+    }
+
+    @Test
+    fun `subfolder returns null when absent and not asked to create`() {
+        assertNull(folder.subfolder("gba", create = false))
+        assertTrue(store.nodes.isEmpty())
+    }
+
+    @Test
+    fun `names lists the files of this folder only, not folders`() {
+        store.add("f1", "a.srm")
+        store.add("d1", "gba", isFolder = true)
+        store.add("f2", "b.srm", parent = "d1")
+        assertEquals(listOf("a.srm"), folder.names())
+    }
+
+    @Test
+    fun `read returns the bytes writeSynced wrote`() {
+        val entry = folder.create("game.srm")
+        folder.writeSynced(entry, byteArrayOf(4, 5, 6))
+        assertTrue(byteArrayOf(4, 5, 6).contentEquals(folder.read(entry)))
+    }
+
+    @Test
+    fun `reading a document the provider cannot open is an IOException`() {
+        try {
+            folder.read(Entry("a", "missing"))
+            fail("expected an IOException")
+        } catch (expected: IOException) {
+            // not readable
+        }
+    }
+
+    @Test
+    fun `displayName gives the name of this folder`() {
+        store.add("root", "Saves", parent = "")
+        assertEquals("Saves", folder.displayName())
     }
 }

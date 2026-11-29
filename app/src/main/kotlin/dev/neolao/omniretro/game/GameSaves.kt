@@ -1,0 +1,112 @@
+package dev.neolao.omniretro.game
+
+import dev.neolao.omniretro.folder.Folder
+import dev.neolao.omniretro.save.SaveSession
+import dev.neolao.omniretro.save.SaveWrite
+import dev.neolao.omniretro.save.saveLock
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.IOException
+
+private const val SERIALIZE_TIMEOUT_MS = 5_000L
+
+/** What the game screen must show after a save. */
+sealed interface SaveOutcome {
+    /** Nothing to show: saved, unchanged, or not saving at all. */
+    data object Saved : SaveOutcome
+
+    data class ShowWriteFailed(val cause: Exception) : SaveOutcome
+
+    /** The save was changed elsewhere; only the first one of the session is shown. */
+    data object ShowConflict : SaveOutcome
+}
+
+/**
+ * The saves of one game screen: the [SaveSession] and every rule around taking the save RAM from
+ * the core and writing it. [name] is the save file name, [setAside] where a conflicting session's bytes go.
+ */
+class GameSaves(
+    private val name: String,
+    private val setAside: Folder,
+) {
+    private var session: SaveSession? = null
+    private var started = false
+    private var conflictShown = false
+
+    /** Saves go to [folder]; [loaded] is the save read from it, if any. */
+    fun start(
+        folder: Folder,
+        loaded: ByteArray?,
+    ) {
+        session = SaveSession(folder, name, loaded, writable = true, setAside = setAside)
+    }
+
+    /** Nothing is read from or written to any folder. */
+    fun playWithoutSaving() {
+        session = null
+    }
+
+    /** The core rendered a frame: its save RAM is now worth taking. */
+    fun markStarted() {
+        started = true
+    }
+
+    /** Carries the session on in [folder]; false when there is no session to carry. */
+    fun moveTo(folder: Folder): Boolean {
+        val current = session
+        if (current == null) {
+            return false
+        }
+        session = current.movedTo(folder)
+        return true
+    }
+
+    /** Takes the save RAM from [readSram] and writes it, whatever the main thread does meanwhile. */
+    suspend fun save(readSram: suspend () -> ByteArray): SaveOutcome {
+        val current = session
+        if (current == null || !started) {
+            return SaveOutcome.Saved
+        }
+        // Not cancellable: the activity may be destroyed while the save is being taken.
+        return withContext(NonCancellable) {
+            saveLock.withLock { outcomeOf(serializeAndWrite(current, readSram)) }
+        }
+    }
+
+    private suspend fun serializeAndWrite(
+        current: SaveSession,
+        readSram: suspend () -> ByteArray,
+    ): SaveWrite {
+        try {
+            // serializeSRAM blocks and ignores cancellation: it runs in its own scope so the wait can time out.
+            val pending = CoroutineScope(Dispatchers.IO).async { readSram() }
+            val sram = withTimeoutOrNull(SERIALIZE_TIMEOUT_MS) { pending.await() }
+            if (sram == null) {
+                pending.cancel()
+                return SaveWrite.Failed(IOException("Timed out reading the save memory from the core"))
+            }
+            return withContext(Dispatchers.IO) { current.save(sram) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return SaveWrite.Failed(e)
+        }
+    }
+
+    private fun outcomeOf(result: SaveWrite): SaveOutcome {
+        if (result is SaveWrite.Failed) {
+            return SaveOutcome.ShowWriteFailed(result.cause)
+        }
+        if (result == SaveWrite.Conflict && !conflictShown) {
+            conflictShown = true
+            return SaveOutcome.ShowConflict
+        }
+        return SaveOutcome.Saved
+    }
+}

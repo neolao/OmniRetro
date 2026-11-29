@@ -45,29 +45,21 @@ import dev.neolao.omniretro.rom.RomResolution
 import dev.neolao.omniretro.save.FolderChoice
 import dev.neolao.omniretro.save.SaveOpening
 import dev.neolao.omniretro.save.SaveRead
-import dev.neolao.omniretro.save.SaveSession
-import dev.neolao.omniretro.save.SaveWrite
 import dev.neolao.omniretro.save.openSaveFolder
 import dev.neolao.omniretro.save.saveFileName
 import dev.neolao.omniretro.save.saveLock
 import dev.neolao.omniretro.settings.chooseSaveFolder
 import dev.neolao.omniretro.settings.saveRoot
 import dev.neolao.omniretro.ui.OmniRetroTheme
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.IOException
 
 private const val LOG_TAG = "OmniRetro"
-private const val SERIALIZE_TIMEOUT_MS = 5_000L
 
 private sealed interface GameState {
     data object Loading : GameState
@@ -79,7 +71,7 @@ private sealed interface GameState {
     /** The existing save cannot be read: play without saving, or go back. */
     data object SaveUnreadable : GameState
 
-    /** The save could not be written: retry, or quit and lose it. */
+    /** The save could not be written: retry, choose another folder, or quit and lose it. */
     data object SaveWriteFailed : GameState
 
     /** The chosen save folder cannot be reached: choose it again, play without saving, or go back. */
@@ -88,8 +80,6 @@ private sealed interface GameState {
     /** The save was changed on another device: it was kept and the session's progress set aside. */
     data object SaveConflict : GameState
 }
-
-private class SaveFolders(val saves: Folder, val setAside: Folder)
 
 /** What a folder pick is for, remembered while the picker is on screen (it pauses the activity). */
 private enum class PickPurpose {
@@ -103,16 +93,12 @@ private enum class PickPurpose {
 class GameActivity : ComponentActivity() {
     private var state by mutableStateOf<GameState>(GameState.Loading)
     private var retroView by mutableStateOf<GLRetroView?>(null)
-    private var session: SaveSession? = null
-    private var started = false
+    private var saves: GameSaves? = null
     private var closing = false
     private lateinit var gameName: String
     private lateinit var saveName: String
     private lateinit var system: String
-    private lateinit var setAside: Folder
-    private var saveFolders: SaveFolders? = null
     private var pendingPick: PickPurpose? = null
-    private var conflictShown = false
     private var folderMessage by mutableStateOf<String?>(null)
     private val folderPicker =
         registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { onFolderPicked(it) }
@@ -140,7 +126,7 @@ class GameActivity : ComponentActivity() {
         system = intent.getStringExtra(EXTRA_SYSTEM).orEmpty()
         val aside = openSetAside()
         if (name != null && aside != null) {
-            setAside = aside
+            saves = GameSaves(saveName, aside)
             loadSaveThenStart()
         } else {
             state = GameState.Error
@@ -187,14 +173,20 @@ class GameActivity : ComponentActivity() {
     }
 
     private fun startFrom(opening: SaveOpening.Ready) {
-        saveFolders = SaveFolders(opening.saves, setAside)
+        val current = saves
         val read = opening.read
+        if (current == null) {
+            state = GameState.Error
+            return
+        }
         if (read is SaveRead.Unreadable) {
             Log.w(LOG_TAG, "Cannot read save $saveName", read.cause)
             state = GameState.SaveUnreadable
             return
         }
-        start(loadedBytes(read), writable = true)
+        val loaded = loadedBytes(read)
+        current.start(opening.saves, loaded)
+        startGame(loaded)
     }
 
     private fun loadedBytes(read: SaveRead): ByteArray? {
@@ -249,29 +241,19 @@ class GameActivity : ComponentActivity() {
 
     private fun moveSessionTo(opening: SaveOpening.Ready) {
         val read = opening.read
-        val current = session
-        if (read is SaveRead.Unreadable || current == null) {
-            if (read is SaveRead.Unreadable) {
-                Log.w(LOG_TAG, "Cannot read save $saveName", read.cause)
-            }
+        if (read is SaveRead.Unreadable) {
+            Log.w(LOG_TAG, "Cannot read save $saveName", read.cause)
             folderMessage = getString(R.string.folder_not_usable)
             return
         }
-        saveFolders = SaveFolders(opening.saves, setAside)
-        session = current.movedTo(opening.saves)
+        if (saves?.moveTo(opening.saves) != true) {
+            folderMessage = getString(R.string.folder_not_usable)
+            return
+        }
         saveThen { if (closing) finish() }
     }
 
-    private fun start(
-        saveRam: ByteArray?,
-        writable: Boolean,
-    ) {
-        val folders = saveFolders
-        if (folders == null) {
-            state = GameState.Error
-            return
-        }
-        session = SaveSession(folders.saves, saveName, saveRam, writable, folders.setAside)
+    private fun startGame(saveRam: ByteArray?) {
         state = GameState.Loading
         retroView = buildRetroView(saveRam)
     }
@@ -282,16 +264,16 @@ class GameActivity : ComponentActivity() {
      */
     private fun saveThen(onSaved: () -> Unit) {
         lifecycleScope.launch {
-            val result = saveRam()
-            if (result is SaveWrite.Failed) {
+            val outcome = saveRam()
+            if (outcome is SaveOutcome.ShowWriteFailed) {
+                Log.w(LOG_TAG, "Cannot write save $saveName", outcome.cause)
                 state = GameState.SaveWriteFailed
                 return@launch
             }
             if (state == GameState.SaveWriteFailed) {
                 state = GameState.Running
             }
-            if (result == SaveWrite.Conflict && !conflictShown) {
-                conflictShown = true
+            if (outcome == SaveOutcome.ShowConflict) {
                 state = GameState.SaveConflict
                 return@launch
             }
@@ -299,41 +281,13 @@ class GameActivity : ComponentActivity() {
         }
     }
 
-    private suspend fun saveRam(): SaveWrite {
+    private suspend fun saveRam(): SaveOutcome {
         val view = retroView
-        val current = session
-        if (view == null || current == null || !started) {
-            return SaveWrite.Skipped
+        val current = saves
+        if (view == null || current == null) {
+            return SaveOutcome.Saved
         }
-        // Not cancellable: the activity may be destroyed while the save is being taken.
-        return withContext(NonCancellable) {
-            saveLock.withLock { serializeAndWrite(view, current) }
-        }
-    }
-
-    private suspend fun serializeAndWrite(
-        view: GLRetroView,
-        current: SaveSession,
-    ): SaveWrite {
-        val result =
-            try {
-                // serializeSRAM blocks and ignores cancellation: it runs in its own scope so the wait can time out.
-                val pending = CoroutineScope(Dispatchers.IO).async { view.serializeSRAM() }
-                val sram = withTimeoutOrNull(SERIALIZE_TIMEOUT_MS) { pending.await() }
-                if (sram == null) {
-                    SaveWrite.Failed(IOException("Timed out reading the save memory from the core"))
-                } else {
-                    withContext(Dispatchers.IO) { current.save(sram) }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                SaveWrite.Failed(e)
-            }
-        if (result is SaveWrite.Failed) {
-            Log.w(LOG_TAG, "Cannot write save $saveName", result.cause)
-        }
-        return result
+        return current.save { view.serializeSRAM() }
     }
 
     // The save is taken before the view goes away: LibretroDroid only stops its emulation thread on destroy.
@@ -370,7 +324,7 @@ class GameActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             view.getGLRetroEvents().first { it is GLRetroView.GLRetroEvents.FrameRendered }
-            started = true
+            saves?.markStarted()
             if (state == GameState.Loading) {
                 state = GameState.Running
             }
@@ -473,11 +427,8 @@ class GameActivity : ComponentActivity() {
     }
 
     private fun playWithoutSaving() {
-        if (saveFolders == null) {
-            // Never touched: a session that is not writable neither reads nor writes its folder.
-            saveFolders = SaveFolders(setAside, setAside)
-        }
-        start(null, writable = false)
+        saves?.playWithoutSaving()
+        startGame(null)
     }
 
     override fun onKeyDown(

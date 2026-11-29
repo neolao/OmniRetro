@@ -165,10 +165,25 @@ private fun replace(
         move(dir, name, backupName(name))
     }
     move(dir, completeName(name), name)
-    deleteIfPresent(dir, backupName(name))
+    dropBackup(dir, name)
 }
 
-/** After a failed write: the old save is put back when it was moved, and the scratch files are removed. */
+/** The new save is in place: a backup that cannot be deleted now is removed by the next [recover], and is no failure. */
+private fun dropBackup(
+    dir: Folder,
+    name: String,
+) {
+    try {
+        deleteIfPresent(dir, backupName(name))
+    } catch (e: IOException) {
+        // The write is done: reporting it failed would make the session mistake its own save for a foreign one.
+    }
+}
+
+/**
+ * After a failed write: the old save is put back when it was moved, and the scratch files are removed.
+ * When the old save cannot be put back, the scratch files are kept: [recover] relies on them.
+ */
 private fun rollBack(
     dir: Folder,
     name: String,
@@ -200,6 +215,7 @@ class SaveSession(
     private val setAside: Folder,
 ) {
     private var known: ByteArray? = loaded
+    private var attempted: ByteArray? = null
     private var conflicted = false
 
     fun save(sram: ByteArray): SaveWrite {
@@ -211,7 +227,14 @@ class SaveSession(
             if (current is SaveRead.Unreadable) {
                 return SaveWrite.Failed(current.cause)
             }
+            // A write that failed late may have left its bytes in the folder: they are the session's own.
+            if (current is SaveRead.Loaded && current.bytes.contentEquals(attempted)) {
+                known = current.bytes
+            }
             conflicted = current is SaveRead.Loaded && !current.bytes.contentEquals(known)
+            if (!conflicted && sram.contentEquals(known)) {
+                return SaveWrite.Skipped
+            }
         }
         if (conflicted) {
             return setAside(sram)
@@ -219,6 +242,8 @@ class SaveSession(
         val result = writeSave(folder, name, sram)
         if (result == SaveWrite.Written) {
             known = sram.copyOf()
+        } else {
+            attempted = sram.copyOf()
         }
         return result
     }
