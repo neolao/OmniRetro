@@ -15,7 +15,7 @@ val saveLock = Mutex()
 private const val SCRATCH_PREFIX = ".syncthing."
 private const val SAVE_EXTENSION = ".srm"
 private const val CONFLICT_MARK = ".sync-conflict-"
-private const val PROBE_NAME = ".syncthing.omniretro-probe.srm"
+private const val PROBE_NAME = SCRATCH_PREFIX + "omniretro-probe" + SAVE_EXTENSION
 
 sealed interface SaveRead {
     data class Loaded(val bytes: ByteArray) : SaveRead
@@ -223,7 +223,7 @@ class SaveSession(
     private var attempted: ByteArray? = null
     private var conflicted = false
 
-    // False after a move until the new folder was read: [known] then only tells a foreign save from the session's own.
+    // False after a move until the folder is known to hold [known] (matching read or successful write): [known] then only tells a foreign save from the session's own.
     private var knownInFolder = true
 
     fun save(sram: ByteArray): SaveWrite {

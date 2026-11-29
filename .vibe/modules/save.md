@@ -1,5 +1,5 @@
 # Module: save
-**Role:** Pure (no Android types) storage of a game's save RAM (`.srm`): file naming after the opened file, read with typed results that never mistake an unreadable file for a missing one, atomic write (temp file, sync, rename), and a session that skips unchanged or empty saves.
-**Files:** `app/src/main/kotlin/dev/neolao/omniretro/save/SaveName.kt`, `app/src/main/kotlin/dev/neolao/omniretro/save/SaveStore.kt`
-**Exports:** `gameName(displayName)`, `saveFileName(gameName)`, `readSave(file): SaveRead`, `writeSave(file, bytes): SaveWrite`, `SaveSession`, `saveLock` (process-wide mutex serializing save reads and writes)
-**Depends on:** `modules/rom.md` (`baseName`)
+**Role:** Pure (no Android types) save RAM storage over a folder port: naming after the opened file, crash-safe write (temp, complete copy, backup, swap; recovery before every read), typed reads that never mistake an unreadable save for a missing one, a session that never replaces a save changed by another device (bytes set aside per session), copy of saves between folders without overwriting, folder probe, save-root resolution and folder opening.
+**Files:** `app/src/main/kotlin/dev/neolao/omniretro/save/SaveName.kt`, `app/src/main/kotlin/dev/neolao/omniretro/save/SaveStore.kt`, `app/src/main/kotlin/dev/neolao/omniretro/save/SaveRoot.kt`, `app/src/main/kotlin/dev/neolao/omniretro/save/SaveOpening.kt`
+**Exports:** `gameName(displayName)`, `saveFileName(gameName)`, `readSave(dir, name): SaveRead`, `writeSave(dir, name, bytes): SaveWrite`, `SaveSession` (`save`, `movedTo`), `saveLock`, `countSaves`, `copyAllSaves`, `copySaves`, `CopyReport`, `probeFolder(dir)`, `SaveRoot` (`AppStorage|Chosen|Unavailable`), `resolveSaveRoot(...)`, `FolderChoice`, `chooseFolder(...)`, `SaveOpening` (`Ready|Unreachable|Failed`), `openSaveFolder(root, system, saveName)`
+**Depends on:** `modules/folder.md`, `modules/rom.md` (`baseName`)

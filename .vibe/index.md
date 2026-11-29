@@ -4,14 +4,16 @@
 ## Modules
 - [`modules/app.md`](modules/app.md) — home screen with ROM picker, theme
 - [`modules/rom.md`](modules/rom.md) — pure ROM resolution (extensions, zip, typed failures)
-- [`modules/save.md`](modules/save.md) — pure save RAM storage (naming, typed read, atomic write)
-- [`modules/game.md`](modules/game.md) — game screen on LibretroDroid, vendored mGBA core
+- [`modules/folder.md`](modules/folder.md) — folder port with app-private and picked-folder (SAF) adapters
+- [`modules/save.md`](modules/save.md) — pure save storage: crash-safe write, conflicts, copy, save root
+- [`modules/settings.md`](modules/settings.md) — settings screen and save-folder wiring
+- [`modules/game.md`](modules/game.md) — game screen on LibretroDroid, save flow, vendored mGBA core
 
 ## Observed patterns
 - Single Gradle module `app`, package `dev.neolao.omniretro`, one sub-package per zone.
-- Logic that can avoid Android types lives in `rom/` and is unit-tested on the JVM; activities stay thin.
-- Writes that must not corrupt a file go through a temp file in the same folder, then a rename.
-- File I/O runs on `Dispatchers.IO`; failures are sealed `RomResolution.Failure` values, not exceptions.
+- Logic that can avoid Android types lives in `rom/`, `save/`, `folder/` and `game/GameSaves` and is unit-tested on the JVM, with fakes for folders.
+- A save is written through scratch files named `.syncthing.*` (temp, complete, backup) and recovered before every read.
+- File I/O runs on `Dispatchers.IO` under one save lock; failures are sealed result types, not exceptions.
 - Unit tests live in `app/src/test/kotlin/`, JUnit 4; screens are checked on an emulator, not by tests.
 
 ## Other context files

@@ -1,5 +1,5 @@
 # Module: app
-**Role:** Android application: home screen with a ROM picker, and the game screen running an embedded Libretro core.
+**Role:** Android application: home screen with a ROM picker and a Settings entry, and the game screen running an embedded Libretro core.
 **Files:** `app/src/main/kotlin/dev/neolao/omniretro/MainActivity.kt`, `app/src/main/kotlin/dev/neolao/omniretro/AppInfo.kt`, `app/src/main/kotlin/dev/neolao/omniretro/ui/OmniRetroTheme.kt`
 **Exports:** `MainActivity`, `AppInfo.NAME`, `OmniRetroTheme(content)`
-**Depends on:** `modules/rom.md`, `modules/game.md`
+**Depends on:** `modules/rom.md`, `modules/game.md`, `modules/settings.md`
