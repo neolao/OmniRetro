@@ -8,4 +8,9 @@
     <string name="game_loading">Loading…</string>
     <string name="game_error">The game could not be started.</string>
     <string name="game_back">Back</string>
+    <string name="save_unreadable">The save of %1$s exists but cannot be read.</string>
+    <string name="save_play_without_saving">Play without saving</string>
+    <string name="save_write_failed">The save of %1$s was not written.</string>
+    <string name="save_retry">Retry</string>
+    <string name="save_quit_anyway">Quit anyway</string>
 </resources>

@@ -7,6 +7,8 @@ An Android retro-gaming frontend. Games run embedded through LibretroDroid or in
 
 - Open a Game Boy Advance game (`.gba`, or a `.zip` holding one) from your phone's files and play it, with sound.
 - Play with a connected gamepad (default button mapping).
+- Your in-game saves are kept: they are written each time you leave the game screen, named after the game file (`<game>.srm`, as RetroArch does), and never replaced by a half-written file.
+- If a save cannot be read or written, a message names the game and lets you decide (play without saving, retry, or quit).
 - A file OmniRetro cannot play is refused with a message naming it; a damaged game shows an error screen instead of crashing.
 <!-- vibe:end:features -->
 
@@ -25,7 +27,7 @@ Prerequisites: JDK 17 and the Android SDK (platform 35).
 
 1. Open OmniRetro and tap **Open ROM**.
 2. Pick a `.gba` file, or a `.zip` holding one: the game starts.
-3. Press Back to leave the game.
+3. Press Back to leave the game: its in-game save is written first.
 
 For development:
 

@@ -135,4 +135,4 @@ private fun writeRom(
     return RomResolution.Prepared(file, core)
 }
 
-private fun baseName(path: String): String = path.substringAfterLast('/').substringAfterLast('\\')
+internal fun baseName(path: String): String = path.substringAfterLast('/').substringAfterLast('\\')

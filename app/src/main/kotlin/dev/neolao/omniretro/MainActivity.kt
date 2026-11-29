@@ -25,6 +25,7 @@ import androidx.lifecycle.lifecycleScope
 import dev.neolao.omniretro.game.GameActivity
 import dev.neolao.omniretro.rom.RomResolution
 import dev.neolao.omniretro.rom.prepareRom
+import dev.neolao.omniretro.save.gameName
 import dev.neolao.omniretro.ui.OmniRetroTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -70,9 +71,11 @@ class MainActivity : ComponentActivity() {
             lifecycleScope.launch {
                 // The copy is blocking: wait for the previous one so two copies never write the same file.
                 previous?.cancelAndJoin()
-                val resolution = withContext(Dispatchers.IO) { prepare(uri) }
+                val displayName = withContext(Dispatchers.IO) { displayNameOf(uri) }
+                val resolution = withContext(Dispatchers.IO) { prepare(uri, displayName) }
                 when (resolution) {
-                    is RomResolution.Prepared -> startActivity(GameActivity.intent(this@MainActivity, resolution))
+                    is RomResolution.Prepared ->
+                        startActivity(GameActivity.intent(this@MainActivity, resolution, gameName(displayName)))
                     is RomResolution.Failure -> message = failureMessage(resolution)
                 }
             }
@@ -84,8 +87,10 @@ class MainActivity : ComponentActivity() {
         romOpening?.cancel()
     }
 
-    private fun prepare(uri: Uri): RomResolution {
-        val displayName = displayNameOf(uri)
+    private fun prepare(
+        uri: Uri,
+        displayName: String,
+    ): RomResolution {
         return prepareRom(
             displayName,
             { contentResolver.openInputStream(uri) },

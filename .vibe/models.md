@@ -15,3 +15,19 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`
 |---|---|
 | MGBA | plays `.gba`; native library `libmgba_libretro_android.so` |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`
+
+## SaveRead
+| Variant | Fields | Notes |
+|---|---|---|
+| Loaded | bytes: ByteArray | existing save content |
+| Missing | — | no save yet: the game starts fresh |
+| Unreadable | cause: Exception | the file exists but cannot be read; never treated as Missing |
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/save/SaveStore.kt`
+
+## SaveWrite
+| Variant | Fields | Notes |
+|---|---|---|
+| Written | — | the save replaced the previous file atomically |
+| Skipped | — | unchanged, empty, or the session does not write |
+| Failed | cause: Exception | the previous file is left intact |
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/save/SaveStore.kt`

@@ -61,6 +61,8 @@ Review agents active on this project (run by the internal review of every featur
 | Agent | Active | Reason |
 |---|---|---|
 | `vibe:review-tests`, `vibe:review-naming`, `vibe:review-security`, `vibe:review-dependencies`, `vibe:review-robustness`, `vibe:review-hygiene`, `vibe:review-antipatterns`, `vibe:review-simplicity`, `vibe:review-overengineering`, `vibe:review-architecture` | ✅ | always active |
+| `vibe:review-correctness`, `vibe:review-comments`, `vibe:review-signatures`, `vibe:review-coordination` | ✅ | always active |
+| `vibe:review-docs` | ✅ | `.vibe/` Markdown documentation exists |
 | `vibe:review-solid` | ✅ | OO modular architecture planned (several launch backends behind one contract) |
 | `vibe:review-performance` | ✅ | real-time emulation render/audio loop (LibretroDroid) |
 | `vibe:review-web-security` | ❌ | no HTTP endpoints exposed |
