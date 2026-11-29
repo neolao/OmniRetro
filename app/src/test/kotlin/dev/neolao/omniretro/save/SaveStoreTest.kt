@@ -321,6 +321,40 @@ class SaveStoreTest {
     }
 
     @Test
+    fun `copy keeps a leftover complete copy of the destination instead of the older source`() {
+        writeSave(folder("from"), "a.srm", old)
+        File(dir("to"), completeName("a.srm")).writeBytes(new)
+
+        val report = copySaves(folder("from"), folder("to"))
+
+        assertEquals(listOf("a.srm"), report.skipped)
+        assertArrayEquals(new, loaded(folder("to"), "a.srm"))
+        assertArrayEquals(old, File(dir("from"), "a.srm").readBytes())
+    }
+
+    @Test
+    fun `copy keeps a leftover backup of the destination instead of the older source`() {
+        writeSave(folder("from"), "a.srm", old)
+        File(dir("to"), backupName("a.srm")).writeBytes(new)
+
+        val report = copySaves(folder("from"), folder("to"))
+
+        assertEquals(listOf("a.srm"), report.skipped)
+        assertArrayEquals(new, loaded(folder("to"), "a.srm"))
+    }
+
+    @Test
+    fun `copy fails a save whose destination is unreadable and leaves the source untouched`() {
+        writeSave(folder("from"), "a.srm", old)
+        File(dir("to"), "a.srm").mkdirs()
+
+        val report = copySaves(folder("from"), folder("to"))
+
+        assertEquals(listOf("a.srm"), report.failed)
+        assertArrayEquals(old, File(dir("from"), "a.srm").readBytes())
+    }
+
+    @Test
     fun `probe accepts a working folder and leaves nothing behind`() {
         assertTrue(probeFolder(folder()))
         assertEquals(emptySet<String>(), files())
@@ -448,6 +482,30 @@ class SaveStoreTest {
 
         assertArrayEquals(byteArrayOf(9), File(dir("other"), "game.srm").readBytes())
         assertArrayEquals(byteArrayOf(2), File(dir("aside"), ASIDE).readBytes())
+    }
+
+    @Test
+    fun `a session moved to an empty folder writes the bytes it already knew`() {
+        val moved = session(byteArrayOf(1)).movedTo(folder("other"))
+        assertEquals(SaveWrite.Written, moved.save(byteArrayOf(1)))
+        assertArrayEquals(byteArrayOf(1), File(dir("other"), "game.srm").readBytes())
+    }
+
+    @Test
+    fun `a session moved to a folder holding exactly its bytes skips without conflict`() {
+        writeSave(folder("other"), "game.srm", byteArrayOf(1))
+        val moved = session(byteArrayOf(1)).movedTo(folder("other"))
+        assertEquals(SaveWrite.Skipped, moved.save(byteArrayOf(1)))
+        assertTrue(files("aside").isEmpty())
+    }
+
+    @Test
+    fun `a session moved back after a late failure does not see its own bytes as a conflict`() {
+        writeSave(folder(), "game.srm", old)
+        val session = SaveSession(LateFailFolder(folder(), "game.srm"), "game.srm", old, folder("aside"))
+        assertTrue(session.save(new) is SaveWrite.Failed)
+        assertEquals(SaveWrite.Skipped, session.movedTo(folder()).save(new))
+        assertTrue(files("aside").isEmpty())
     }
 
     @Test

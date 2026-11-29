@@ -1,6 +1,5 @@
 package dev.neolao.omniretro.save
 
-import dev.neolao.omniretro.folder.Entry
 import dev.neolao.omniretro.folder.Folder
 import kotlinx.coroutines.sync.Mutex
 import java.io.IOException
@@ -224,8 +223,11 @@ class SaveSession(
     private var attempted: ByteArray? = null
     private var conflicted = false
 
+    // False after a move until the new folder was read: [known] then only tells a foreign save from the session's own.
+    private var knownInFolder = true
+
     fun save(sram: ByteArray): SaveWrite {
-        if (sram.isEmpty() || sram.contentEquals(known)) {
+        if (sram.isEmpty() || (knownInFolder && sram.contentEquals(known))) {
             return SaveWrite.Skipped
         }
         if (!conflicted) {
@@ -238,7 +240,10 @@ class SaveSession(
                 known = current.bytes
             }
             conflicted = current is SaveRead.Loaded && !current.bytes.contentEquals(known)
-            if (!conflicted && sram.contentEquals(known)) {
+            if (!conflicted && current is SaveRead.Loaded) {
+                knownInFolder = true
+            }
+            if (!conflicted && knownInFolder && sram.contentEquals(known)) {
                 return SaveWrite.Skipped
             }
         }
@@ -248,6 +253,7 @@ class SaveSession(
         val result = writeSave(folder, name, sram)
         if (result == SaveWrite.Written) {
             known = sram.copyOf()
+            knownInFolder = true
         } else {
             attempted = sram.copyOf()
         }
@@ -256,7 +262,11 @@ class SaveSession(
 
     /** The session carried on in [other]: a save of the game already there is never replaced. */
     fun movedTo(other: Folder): SaveSession =
-        SaveSession(other, name, known, setAside, startedAt).also { it.asideName = asideName }
+        SaveSession(other, name, known, setAside, startedAt).also {
+            it.asideName = asideName
+            it.attempted = attempted
+            it.knownInFolder = false
+        }
 
     private fun setAside(sram: ByteArray): SaveWrite {
         val asideName: String
@@ -270,6 +280,7 @@ class SaveSession(
             return result
         }
         known = sram.copyOf()
+        knownInFolder = true
         return SaveWrite.Conflict
     }
 
@@ -391,13 +402,12 @@ private fun copyOne(
     to: Folder,
     name: String,
 ): CopyOutcome {
-    val existing: Entry?
-    try {
-        existing = to.find(name)
-    } catch (e: IOException) {
+    // Reading recovers a leftover complete copy or backup first: it is a save of the destination too.
+    val existing = readSave(to, name)
+    if (existing is SaveRead.Unreadable) {
         return CopyOutcome.Failed
     }
-    if (existing != null) {
+    if (existing is SaveRead.Loaded) {
         return CopyOutcome.Skipped
     }
     val read = readSave(from, name)

@@ -9,7 +9,7 @@ private const val FILE_MIME = "application/octet-stream"
 
 /**
  * A [Folder] over a folder picked with the system folder picker, through a [DocumentStore] (no
- * `moveDocument` and no `DocumentFile`: minSdk 23). [documentId] identifies the folder.
+ * `moveDocument`: API 24, minSdk 23). [documentId] identifies the folder.
  * Providers fail in many ways: every one surfaces as an [IOException].
  */
 class TreeFolder internal constructor(
