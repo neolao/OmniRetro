@@ -35,7 +35,8 @@ sealed interface SaveWrite {
 }
 
 /**
- * Scratch names of one save. Syncthing never syncs names starting with `.syncthing.`; the hash
+ * Scratch names of one save: [tempName] while being written, [completeName] once fully written and
+ * synced, [backupName] for the old save while it is swapped. Syncthing never syncs names starting with `.syncthing.`; the hash
  * keeps them short, as the save name may already be close to the file name length limit.
  */
 private fun scratchName(
@@ -45,6 +46,12 @@ private fun scratchName(
     val hash = MessageDigest.getInstance("SHA-256").digest(name.toByteArray())
     return SCRATCH_PREFIX + "omniretro-" + hash.take(4).joinToString("") { "%02x".format(it) } + extension
 }
+
+internal fun tempName(name: String) = scratchName(name, ".tmp")
+
+internal fun completeName(name: String) = scratchName(name, ".new")
+
+internal fun backupName(name: String) = scratchName(name, ".bak")
 
 private fun deleteIfPresent(
     dir: Folder,
@@ -73,29 +80,63 @@ fun readSave(
     }
 }
 
+/**
+ * Renames [from] to [to] and checks the provider kept the name: a provider may pick another one,
+ * in which case the document is put back under [from] and the move fails. Entries are found by name
+ * each time: a provider may change the id of a renamed document.
+ */
+private fun move(
+    dir: Folder,
+    from: String,
+    to: String,
+) {
+    val entry = dir.find(from)
+    if (entry == null) {
+        throw IOException("$from is missing")
+    }
+    val given = dir.rename(entry, to)
+    if (given == to) {
+        return
+    }
+    try {
+        val stray = dir.find(given)
+        if (stray != null) {
+            dir.rename(stray, from)
+        }
+    } catch (e: IOException) {
+        // The move already fails and is reported; the stray document cannot be helped further.
+    }
+    throw IOException("$from named $given instead of $to")
+}
+
+/**
+ * Settles a save interrupted between its steps. A save in place stays authoritative: the interrupted
+ * write is dropped. Without one, a complete copy is promoted, else the backup is restored; a temp file
+ * never marked complete is dropped.
+ */
 private fun recover(
     dir: Folder,
     name: String,
 ) {
-    val backupName = scratchName(name, ".bak")
-    val backup = dir.find(backupName)
-    if (backup != null) {
-        if (dir.find(name) == null) {
-            val given = dir.rename(backup, name)
-            if (given != name) {
-                throw IOException("Backup restored as $given instead of $name")
-            }
-        } else {
-            dir.delete(backup)
+    val complete = completeName(name)
+    val backup = backupName(name)
+    if (dir.find(name) == null) {
+        if (dir.find(complete) != null) {
+            move(dir, complete, name)
+        } else if (dir.find(backup) != null) {
+            move(dir, backup, name)
         }
     }
-    deleteIfPresent(dir, scratchName(name, ".tmp"))
+    deleteIfPresent(dir, tempName(name))
+    deleteIfPresent(dir, complete)
+    deleteIfPresent(dir, backup)
 }
 
 /**
  * Writes [bytes] as [name] so that a failure or a crash at any step leaves the old or the new
- * content, never a partial one: temp written and synced, old moved to a backup, temp moved to
- * [name], backup deleted. A folder cannot rename over a file, hence the backup.
+ * content, never a partial one: temp written and synced, renamed to the complete name, old moved to
+ * a backup, complete copy moved to [name], backup deleted. A folder cannot rename over a file, hence
+ * the backup; the complete name tells [recover] a copy is whole.
  */
 fun writeSave(
     dir: Folder,
@@ -106,7 +147,7 @@ fun writeSave(
         replace(dir, name, bytes)
         return SaveWrite.Written
     } catch (e: IOException) {
-        removeTemp(dir, name)
+        rollBack(dir, name)
         return SaveWrite.Failed(e)
     }
 }
@@ -116,38 +157,33 @@ private fun replace(
     name: String,
     bytes: ByteArray,
 ) {
-    val tempName = scratchName(name, ".tmp")
-    val backupName = scratchName(name, ".bak")
-    deleteIfPresent(dir, tempName)
-    if (dir.find(name) != null) {
-        deleteIfPresent(dir, backupName)
-    }
-    val temp = dir.create(tempName)
+    recover(dir, name)
+    val temp = dir.create(tempName(name))
     dir.writeSynced(temp, bytes)
-    val old = dir.find(name)
-    if (old != null) {
-        val given = dir.rename(old, backupName)
-        if (given != backupName) {
-            throw IOException("Backup named $given instead of $backupName")
-        }
+    move(dir, tempName(name), completeName(name))
+    if (dir.find(name) != null) {
+        move(dir, name, backupName(name))
     }
-    val placed = dir.rename(temp, name)
-    if (placed != name) {
-        // The backup stays: the next read restores it.
-        deleteIfPresent(dir, placed)
-        throw IOException("Save named $placed instead of $name")
-    }
-    deleteIfPresent(dir, backupName)
+    move(dir, completeName(name), name)
+    deleteIfPresent(dir, backupName(name))
 }
 
-private fun removeTemp(
+/** After a failed write: the old save is put back when it was moved, and the scratch files are removed. */
+private fun rollBack(
     dir: Folder,
     name: String,
 ) {
     try {
-        deleteIfPresent(dir, scratchName(name, ".tmp"))
+        if (dir.find(name) == null && dir.find(backupName(name)) != null) {
+            move(dir, backupName(name), name)
+        }
+        if (dir.find(name) != null || dir.find(backupName(name)) == null) {
+            deleteIfPresent(dir, tempName(name))
+            deleteIfPresent(dir, completeName(name))
+            deleteIfPresent(dir, backupName(name))
+        }
     } catch (e: IOException) {
-        // The write already failed and is reported; the next read removes a leftover temp file.
+        // The write already failed and is reported; the next read settles what is left.
     }
 }
 
@@ -327,8 +363,9 @@ fun probeFolder(dir: Folder): Boolean {
             readSave(dir, PROBE_NAME).let { it is SaveRead.Loaded && it.bytes.contentEquals(second) }
     try {
         deleteIfPresent(dir, PROBE_NAME)
-        deleteIfPresent(dir, scratchName(PROBE_NAME, ".tmp"))
-        deleteIfPresent(dir, scratchName(PROBE_NAME, ".bak"))
+        deleteIfPresent(dir, tempName(PROBE_NAME))
+        deleteIfPresent(dir, completeName(PROBE_NAME))
+        deleteIfPresent(dir, backupName(PROBE_NAME))
     } catch (e: IOException) {
         return false
     }

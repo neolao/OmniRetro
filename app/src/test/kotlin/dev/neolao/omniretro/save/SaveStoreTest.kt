@@ -116,10 +116,16 @@ class SaveStoreTest {
                 val root = dir("run-$crash-$step")
                 File(root, "game.srm").writeBytes(old)
                 val faulty = FaultyFolder(FileFolder(root), failAt = step, crash = crash)
+                var result: SaveWrite? = null
                 try {
-                    writeSave(faulty, "game.srm", new)
+                    result = writeSave(faulty, "game.srm", new)
                 } catch (expected: Crash) {
                     assertTrue(crash)
+                }
+                val fired = faulty.changes >= step
+                if (!crash) {
+                    val expected = if (fired) "Failed" else "Written"
+                    assertEquals("step $step", expected, result?.let { it::class.simpleName })
                 }
                 val after = loaded(FileFolder(root))
                 assertTrue(
@@ -127,12 +133,12 @@ class SaveStoreTest {
                     after.contentEquals(old) || after.contentEquals(new),
                 )
                 assertEquals("step $step crash=$crash", setOf("game.srm"), root.list()!!.toSet())
-                if (faulty.changes < step) {
+                if (!fired) {
                     break
                 }
                 step++
             }
-            assertTrue("protocol has several steps", step > 4)
+            assertTrue("protocol has several steps", step > 5)
         }
     }
 
@@ -162,23 +168,81 @@ class SaveStoreTest {
         val provider =
             FaultyFolder(folder(), renamedTo = { if (it == "game.srm") "game (1).srm" else it })
         assertTrue(writeSave(provider, "game.srm", new) is SaveWrite.Failed)
+        // The provider also refuses the rollback: the complete copy and the backup stay for the next read.
+        val after = loaded(folder())
+        assertTrue(after.contentEquals(old) || after.contentEquals(new))
+        assertEquals(setOf("game.srm"), files())
+    }
+
+    @Test
+    fun `read restores the backup when the save is missing and no copy is complete`() {
+        File(dir(), backupName("game.srm")).writeBytes(old)
         assertArrayEquals(old, loaded(folder()))
         assertEquals(setOf("game.srm"), files())
     }
 
     @Test
-    fun `read restores the backup when the save is missing`() {
-        val bak = ".syncthing.omniretro-"
-        val crashed = FaultyFolder(folder(), failAt = 4, crash = true)
+    fun `a crash after the old save moved to the backup gives the new bytes`() {
         File(dir(), "game.srm").writeBytes(old)
         try {
-            writeSave(crashed, "game.srm", new)
+            writeSave(FaultyFolder(folder(), failAt = 5, crash = true), "game.srm", new)
         } catch (expected: Crash) {
-            // died after the old save was moved aside
+            // died between the backup and the final rename
         }
-        assertTrue(files().any { it.startsWith(bak) && it.endsWith(".bak") })
-        assertFalse("game.srm" in files())
+        assertEquals(setOf(backupName("game.srm"), completeName("game.srm")), files())
+        assertArrayEquals(new, loaded(folder()))
+        assertEquals(setOf("game.srm"), files())
+    }
+
+    @Test
+    fun `a complete copy alone gives the new bytes`() {
+        File(dir(), completeName("game.srm")).writeBytes(new)
+        assertArrayEquals(new, loaded(folder()))
+        assertEquals(setOf("game.srm"), files())
+    }
+
+    @Test
+    fun `a complete copy next to the save is dropped and the save stays`() {
+        File(dir(), "game.srm").writeBytes(old)
+        File(dir(), completeName("game.srm")).writeBytes(new)
         assertArrayEquals(old, loaded(folder()))
+        assertEquals(setOf("game.srm"), files())
+    }
+
+    @Test
+    fun `a lone temp file never marked complete is deleted and the save is missing`() {
+        File(dir(), tempName("game.srm")).writeBytes(new)
+        assertEquals(SaveRead.Missing, readSave(folder(), "game.srm"))
+        assertEquals(emptySet<String>(), files())
+    }
+
+    @Test
+    fun `a provider that renames the backup fails the write and keeps the old save`() {
+        File(dir(), "game.srm").writeBytes(old)
+        val backup = backupName("game.srm")
+        val provider = FaultyFolder(folder(), renamedTo = { if (it == backup) "game (1).srm" else it })
+        assertTrue(writeSave(provider, "game.srm", new) is SaveWrite.Failed)
+        assertArrayEquals(old, loaded(folder()))
+        assertEquals(setOf("game.srm"), files())
+    }
+
+    @Test
+    fun `a provider that renames the complete copy fails the write and leaves no stray document`() {
+        File(dir(), "game.srm").writeBytes(old)
+        val complete = completeName("game.srm")
+        val provider = FaultyFolder(folder(), renamedTo = { if (it == complete) "game (1).srm" else it })
+        assertTrue(writeSave(provider, "game.srm", new) is SaveWrite.Failed)
+        assertArrayEquals(old, loaded(folder()))
+        assertEquals(setOf("game.srm"), files())
+    }
+
+    @Test
+    fun `a provider that renames the restore target makes the read fail and loses nothing`() {
+        File(dir(), backupName("game.srm")).writeBytes(old)
+        val provider = FaultyFolder(folder(), renamedTo = { if (it == "game.srm") "game (1).srm" else it })
+        assertTrue(readSave(provider, "game.srm") is SaveRead.Unreadable)
+        assertEquals(setOf(backupName("game.srm")), files())
+        assertArrayEquals(old, File(dir(), backupName("game.srm")).readBytes())
     }
 
     @Test
@@ -282,11 +346,29 @@ class SaveStoreTest {
     }
 
     @Test
-    fun `session retries after a failed write`() {
-        val notADir = tmp.newFile("saves4")
-        val session = SaveSession(FileFolder(notADir), "game.srm", null, true, folder("aside"))
+    fun `session retries the same bytes after a failed write`() {
+        val flaky = FaultyFolder(folder(), failAt = 1)
+        val session = SaveSession(flaky, "game.srm", null, true, folder("aside"))
         assertTrue(session.save(byteArrayOf(1)) is SaveWrite.Failed)
-        assertTrue(session.save(byteArrayOf(1)) is SaveWrite.Failed)
+        assertFalse(File(dir(), "game.srm").exists())
+        assertEquals(SaveWrite.Written, session.save(byteArrayOf(1)))
+        assertArrayEquals(byteArrayOf(1), File(dir(), "game.srm").readBytes())
+    }
+
+    @Test
+    fun `a conflict whose set-aside write fails fails, keeps the save and retries the set-aside later`() {
+        writeSave(folder(), "game.srm", byteArrayOf(1))
+        val aside = FaultyFolder(folder("aside"), failAt = 1)
+        val session = SaveSession(folder(), "game.srm", byteArrayOf(1), true, aside)
+        writeSave(folder(), "game.srm", byteArrayOf(8))
+
+        assertTrue(session.save(byteArrayOf(2)) is SaveWrite.Failed)
+        assertArrayEquals(byteArrayOf(8), File(dir(), "game.srm").readBytes())
+        assertFalse(File(dir("aside"), "game.srm").exists())
+
+        assertEquals(SaveWrite.Conflict, session.save(byteArrayOf(2)))
+        assertArrayEquals(byteArrayOf(8), File(dir(), "game.srm").readBytes())
+        assertArrayEquals(byteArrayOf(2), File(dir("aside"), "game.srm").readBytes())
     }
 
     @Test

@@ -43,11 +43,11 @@ import dev.neolao.omniretro.folder.Folder
 import dev.neolao.omniretro.rom.Core
 import dev.neolao.omniretro.rom.RomResolution
 import dev.neolao.omniretro.save.FolderChoice
+import dev.neolao.omniretro.save.SaveOpening
 import dev.neolao.omniretro.save.SaveRead
-import dev.neolao.omniretro.save.SaveRoot
 import dev.neolao.omniretro.save.SaveSession
 import dev.neolao.omniretro.save.SaveWrite
-import dev.neolao.omniretro.save.readSave
+import dev.neolao.omniretro.save.openSaveFolder
 import dev.neolao.omniretro.save.saveFileName
 import dev.neolao.omniretro.save.saveLock
 import dev.neolao.omniretro.settings.chooseSaveFolder
@@ -91,18 +91,13 @@ private sealed interface GameState {
 
 private class SaveFolders(val saves: Folder, val setAside: Folder)
 
-/** The outcome of resolving the save root and reading the game's save from it. */
-private sealed interface Opening {
-    class Ready(val saves: Folder, val chosen: Boolean, val read: SaveRead) : Opening
+/** What a folder pick is for, remembered while the picker is on screen (it pauses the activity). */
+private enum class PickPurpose {
+    /** The game has not started: the folder is where its save is read from. */
+    Start,
 
-    /** The chosen folder cannot be reached or used. */
-    data object Unreachable : Opening
-
-    /** App storage cannot be opened. */
-    data object Failed : Opening
-
-    /** The folder just picked failed the write probe. */
-    data object Refused : Opening
+    /** The game is running and its save cannot be written: the session moves to the folder. */
+    MoveSession,
 }
 
 class GameActivity : ComponentActivity() {
@@ -116,7 +111,7 @@ class GameActivity : ComponentActivity() {
     private lateinit var system: String
     private lateinit var setAside: Folder
     private var saveFolders: SaveFolders? = null
-    private var usingChosenFolder = false
+    private var pendingPick: PickPurpose? = null
     private var conflictShown = false
     private var folderMessage by mutableStateOf<String?>(null)
     private val folderPicker =
@@ -166,48 +161,33 @@ class GameActivity : ComponentActivity() {
     }
 
     /** Resolves the save root and reads the game's save from it. Blocking: off the main thread, under the save lock. */
-    private fun openSaves(): Opening {
-        val root = saveRoot(this)
-        return when (root) {
-            is SaveRoot.Unavailable -> Opening.Unreachable
-            is SaveRoot.AppStorage -> openSystemFolder(root.folder, chosen = false)
-            is SaveRoot.Chosen -> openSystemFolder(root.folder, chosen = true)
-        }
-    }
-
-    private fun openSystemFolder(
-        root: Folder,
-        chosen: Boolean,
-    ): Opening {
-        try {
-            val saves = root.subfolder(system, create = true)
-            if (saves != null) {
-                return Opening.Ready(saves, chosen, readSave(saves, saveName))
+    private fun openSaves(): SaveOpening {
+        val opening = openSaveFolder(saveRoot(this), system, saveName)
+        val cause =
+            when (opening) {
+                is SaveOpening.Unreachable -> opening.cause
+                is SaveOpening.Failed -> opening.cause
+                is SaveOpening.Ready -> null
             }
-        } catch (e: IOException) {
-            Log.w(LOG_TAG, "Cannot open the save folder of $system", e)
+        if (cause != null) {
+            Log.w(LOG_TAG, "Cannot open the save folder of $system", cause)
         }
-        // A chosen folder that cannot be used is never replaced by app storage.
-        if (chosen) {
-            return Opening.Unreachable
-        }
-        return Opening.Failed
+        return opening
     }
 
     private fun loadSaveThenStart() {
         lifecycleScope.launch {
             val opening = withContext(Dispatchers.IO) { saveLock.withLock { openSaves() } }
             when (opening) {
-                is Opening.Ready -> startFrom(opening)
-                is Opening.Unreachable -> state = GameState.FolderUnavailable
+                is SaveOpening.Ready -> startFrom(opening)
+                is SaveOpening.Unreachable -> state = GameState.FolderUnavailable
                 else -> state = GameState.Error
             }
         }
     }
 
-    private fun startFrom(opening: Opening.Ready) {
+    private fun startFrom(opening: SaveOpening.Ready) {
         saveFolders = SaveFolders(opening.saves, setAside)
-        usingChosenFolder = opening.chosen
         val read = opening.read
         if (read is SaveRead.Unreadable) {
             Log.w(LOG_TAG, "Cannot read save $saveName", read.cause)
@@ -224,40 +204,50 @@ class GameActivity : ComponentActivity() {
         return null
     }
 
+    private fun pickFolder(purpose: PickPurpose) {
+        pendingPick = purpose
+        folderPicker.launch(null)
+    }
+
     /** After the picker: the folder is probed and adopted, then the save is read from it. */
     private fun onFolderPicked(tree: Uri?) {
-        if (tree == null) {
+        val purpose = pendingPick
+        pendingPick = null
+        if (tree == null || purpose == null) {
             return
         }
         folderMessage = null
         lifecycleScope.launch {
             val opening = withContext(Dispatchers.IO) { saveLock.withLock { chooseThenOpen(tree) } }
-            if (opening is Opening.Refused) {
+            if (opening == null) {
                 folderMessage = getString(R.string.folder_refused)
-            } else if (opening is Opening.Ready) {
-                useNewFolder(opening)
+            } else if (opening is SaveOpening.Ready) {
+                useNewFolder(purpose, opening)
             } else {
                 folderMessage = getString(R.string.folder_not_usable)
             }
         }
     }
 
-    private fun chooseThenOpen(tree: Uri): Opening {
+    /** Null when the picked folder failed the write probe. */
+    private fun chooseThenOpen(tree: Uri): SaveOpening? {
         if (chooseSaveFolder(this, tree) == FolderChoice.Refused) {
-            return Opening.Refused
+            return null
         }
         return openSaves()
     }
 
-    private fun useNewFolder(opening: Opening.Ready) {
-        if (state == GameState.FolderUnavailable) {
-            startFrom(opening)
-        } else if (state == GameState.SaveWriteFailed) {
-            moveSessionTo(opening)
+    private fun useNewFolder(
+        purpose: PickPurpose,
+        opening: SaveOpening.Ready,
+    ) {
+        when (purpose) {
+            PickPurpose.Start -> startFrom(opening)
+            PickPurpose.MoveSession -> moveSessionTo(opening)
         }
     }
 
-    private fun moveSessionTo(opening: Opening.Ready) {
+    private fun moveSessionTo(opening: SaveOpening.Ready) {
         val read = opening.read
         val current = session
         if (read is SaveRead.Unreadable || current == null) {
@@ -268,7 +258,6 @@ class GameActivity : ComponentActivity() {
             return
         }
         saveFolders = SaveFolders(opening.saves, setAside)
-        usingChosenFolder = opening.chosen
         session = current.movedTo(opening.saves)
         saveThen { if (closing) finish() }
     }
@@ -351,8 +340,10 @@ class GameActivity : ComponentActivity() {
     // A finishing screen was already saved by Back, or the user chose to quit without saving.
     override fun onPause() {
         if (!isFinishing) {
-            // Leaving the screen drops a pending close: a later Retry only saves.
-            closing = false
+            // Leaving the screen drops a pending close: a later Retry only saves. Picking a folder is not leaving.
+            if (pendingPick == null) {
+                closing = false
+            }
             saveThen { }
         }
         super.onPause()
@@ -413,7 +404,7 @@ class GameActivity : ComponentActivity() {
                         message = stringResource(R.string.save_folder_unavailable, gameName),
                         actions =
                             listOf(
-                                stringResource(R.string.save_choose_folder) to { folderPicker.launch(null) },
+                                stringResource(R.string.save_choose_folder) to { pickFolder(PickPurpose.Start) },
                                 stringResource(R.string.save_play_without_saving) to { playWithoutSaving() },
                                 stringResource(R.string.game_back) to { finish() },
                             ),
@@ -431,13 +422,11 @@ class GameActivity : ComponentActivity() {
     private fun SaveWriteFailedScreen() {
         val retry = stringResource(R.string.save_retry) to { saveThen { if (closing) finish() } }
         val quit = stringResource(R.string.save_quit_anyway) to { finish() }
-        val choose = stringResource(R.string.save_choose_folder) to { folderPicker.launch(null) }
-        val actions = mutableListOf(retry)
-        if (usingChosenFolder) {
-            actions.add(choose)
-        }
-        actions.add(quit)
-        SaveProblemScreen(message = stringResource(R.string.save_write_failed, gameName), actions = actions)
+        val choose = stringResource(R.string.save_choose_folder) to { pickFolder(PickPurpose.MoveSession) }
+        SaveProblemScreen(
+            message = stringResource(R.string.save_write_failed, gameName),
+            actions = listOf(retry, choose, quit),
+        )
     }
 
     private fun dismissConflict() {

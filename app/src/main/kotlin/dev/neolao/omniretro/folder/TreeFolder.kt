@@ -3,25 +3,19 @@ package dev.neolao.omniretro.folder
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.DocumentsContract
-import java.io.FileOutputStream
 import java.io.IOException
 
 private const val FILE_MIME = "application/octet-stream"
 
 /**
- * A [Folder] over a folder picked with the system folder picker, through [DocumentsContract]
- * (no `moveDocument` and no `DocumentFile`: minSdk 23). [documentId] identifies the folder in [tree].
+ * A [Folder] over a folder picked with the system folder picker, through a [DocumentStore] (no
+ * `moveDocument` and no `DocumentFile`: minSdk 23). [documentId] identifies the folder.
  * Providers fail in many ways: every one surfaces as an [IOException].
  */
-class TreeFolder(
-    private val resolver: ContentResolver,
-    private val tree: Uri,
+class TreeFolder internal constructor(
+    private val store: DocumentStore,
     private val documentId: String,
 ) : Folder {
-    private class Child(val id: String, val name: String, val isFolder: Boolean)
-
-    private fun documentUri(id: String): Uri = DocumentsContract.buildDocumentUriUsingTree(tree, id)
-
     private fun <T> guarded(block: () -> T): T {
         try {
             return block()
@@ -36,45 +30,23 @@ class TreeFolder(
         }
     }
 
-    private fun children(): List<Child> {
-        val uri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, documentId)
-        val columns =
-            arrayOf(
-                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                DocumentsContract.Document.COLUMN_MIME_TYPE,
-            )
-        val cursor = guarded { resolver.query(uri, columns, null, null, null) }
-        if (cursor == null) {
-            throw IOException("Cannot list $uri")
+    private fun children(): List<Document> {
+        val found = guarded { store.children(documentId) }
+        if (found == null) {
+            throw IOException("Cannot list $documentId")
         }
-        cursor.use {
-            val found = mutableListOf<Child>()
-            while (it.moveToNext()) {
-                val isFolder = it.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR
-                found.add(Child(it.getString(0), it.getString(1).orEmpty(), isFolder))
-            }
-            return found
-        }
+        return found
     }
 
     /** The display name of this folder, for showing the user which folder was chosen. */
-    fun displayName(): String = displayNameOf(documentUri(documentId))
+    fun displayName(): String = displayNameOf(documentId)
 
-    private fun displayNameOf(uri: Uri): String {
-        val cursor =
-            guarded {
-                resolver.query(uri, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)
-            }
-        if (cursor == null) {
-            throw IOException("Cannot query $uri")
+    private fun displayNameOf(id: String): String {
+        val name = guarded { store.displayName(id) }
+        if (name == null) {
+            throw IOException("Cannot query $id")
         }
-        cursor.use {
-            if (!it.moveToFirst()) {
-                throw IOException("No document at $uri")
-            }
-            return it.getString(0).orEmpty()
-        }
+        return name
     }
 
     override fun find(name: String): Entry? {
@@ -93,7 +65,7 @@ class TreeFolder(
     ): Folder? {
         val child = children().firstOrNull { it.name == name }
         if (child != null && child.isFolder) {
-            return TreeFolder(resolver, tree, child.id)
+            return TreeFolder(store, child.id)
         }
         if (child != null) {
             throw IOException("$name is not a folder")
@@ -102,7 +74,7 @@ class TreeFolder(
             return null
         }
         val id = createNamed(DocumentsContract.Document.MIME_TYPE_DIR, name)
-        return TreeFolder(resolver, tree, id)
+        return TreeFolder(store, id)
     }
 
     override fun create(name: String): Entry = Entry(name, createNamed(FILE_MIME, name))
@@ -112,23 +84,23 @@ class TreeFolder(
         mime: String,
         name: String,
     ): String {
-        val created = guarded { DocumentsContract.createDocument(resolver, documentUri(documentId), mime, name) }
+        val created = guarded { store.create(documentId, mime, name) }
         if (created == null) {
             throw IOException("Cannot create $name")
         }
         val given = displayNameOf(created)
         if (given != name) {
-            guarded { DocumentsContract.deleteDocument(resolver, created) }
+            guarded { store.delete(created) }
             throw IOException("Created as $given instead of $name")
         }
-        return DocumentsContract.getDocumentId(created)
+        return created
     }
 
     override fun rename(
         entry: Entry,
         name: String,
     ): String {
-        val renamed = guarded { DocumentsContract.renameDocument(resolver, documentUri(entry.id), name) }
+        val renamed = guarded { store.rename(entry.id, name) }
         if (renamed == null) {
             throw IOException("Cannot rename ${entry.id} to $name")
         }
@@ -136,35 +108,25 @@ class TreeFolder(
     }
 
     override fun delete(entry: Entry) {
-        val deleted = guarded { DocumentsContract.deleteDocument(resolver, documentUri(entry.id)) }
+        val deleted = guarded { store.delete(entry.id) }
         if (!deleted) {
             throw IOException("Cannot delete ${entry.id}")
         }
     }
 
     override fun read(entry: Entry): ByteArray {
-        val input = guarded { resolver.openInputStream(documentUri(entry.id)) }
-        if (input == null) {
+        val bytes = guarded { store.read(entry.id) }
+        if (bytes == null) {
             throw IOException("Cannot open ${entry.id}")
         }
-        return input.use { it.readBytes() }
+        return bytes
     }
 
     override fun writeSynced(
         entry: Entry,
         bytes: ByteArray,
     ) {
-        val descriptor = guarded { resolver.openFileDescriptor(documentUri(entry.id), "w") }
-        if (descriptor == null) {
-            throw IOException("Cannot open ${entry.id} for writing")
-        }
-        // The stream is not closed on its own: closing it would close the descriptor the `use` closes.
-        descriptor.use {
-            val out = FileOutputStream(it.fileDescriptor)
-            out.write(bytes)
-            out.flush()
-            it.fileDescriptor.sync()
-        }
+        guarded { store.writeSynced(entry.id, bytes) }
     }
 
     companion object {
@@ -172,6 +134,6 @@ class TreeFolder(
         fun root(
             resolver: ContentResolver,
             tree: Uri,
-        ): TreeFolder = TreeFolder(resolver, tree, DocumentsContract.getTreeDocumentId(tree))
+        ): TreeFolder = TreeFolder(ResolverDocumentStore(resolver, tree), DocumentsContract.getTreeDocumentId(tree))
     }
 }
