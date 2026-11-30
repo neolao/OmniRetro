@@ -55,6 +55,8 @@ private sealed interface CopyDialog {
     data object Failed : CopyDialog
 }
 
+private const val REPLACING_KEY = "replacing"
+
 private class RomFolderRow(val uri: String, val id: String, val name: String)
 
 class SettingsActivity : ComponentActivity() {
@@ -69,6 +71,7 @@ class SettingsActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        replacing = savedInstanceState?.getString(REPLACING_KEY)
         setContent {
             val picker =
                 rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -94,6 +97,12 @@ class SettingsActivity : ComponentActivity() {
                 RemoveDialog()
             }
         }
+    }
+
+    // The system picker may outlive this activity: keep which folder is being re-picked.
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(REPLACING_KEY, replacing)
     }
 
     // The folder may have been disconnected while away: check it each time the screen is shown.

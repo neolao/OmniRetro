@@ -4,6 +4,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayOutputStream
+import java.nio.charset.StandardCharsets
+import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -238,5 +240,125 @@ class LibraryScanTest {
         assertEquals("zipped.zip", game.path)
         assertEquals("zipped.zip", game.fileName)
         assertEquals("gba", game.system)
+    }
+
+    private val firstCrc = 0xAF5BF9A6L
+
+    @Test
+    fun `the game of a zip is its first playable entry, skipping notes and directories`() {
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { zip ->
+            zip.putNextEntry(ZipEntry("notes.txt"))
+            zip.write(1)
+            zip.closeEntry()
+            zip.putNextEntry(ZipEntry("a/"))
+            zip.closeEntry()
+            zip.putNextEntry(ZipEntry("a/first.gba"))
+            zip.write("first game".toByteArray())
+            zip.closeEntry()
+            zip.putNextEntry(ZipEntry("second.gba"))
+            zip.write("second game".toByteArray())
+            zip.closeEntry()
+        }
+        val tree = FakeReadTree().apply { put("pack.zip", out.toByteArray()) }
+
+        val entry = scan(LibraryIndex(), "roms" to tree).folders.getValue("roms").entries.getValue("pack.zip")
+
+        assertEquals(firstCrc, entry.crc)
+        assertEquals("gba", entry.system)
+    }
+
+    @Test
+    fun `a zip with an entry name that is not valid UTF-8 is a file without game, not read again`() {
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out, StandardCharsets.ISO_8859_1).use { zip ->
+            zip.putNextEntry(ZipEntry("caf\u00E9\u00FF.gba"))
+            zip.write(zipped)
+            zip.closeEntry()
+        }
+        val tree = FakeReadTree().apply { put("cp437.zip", out.toByteArray()) }
+
+        val first = scan(LibraryIndex(), "roms" to tree)
+        assertEquals(null, first.folders.getValue("roms").entries.getValue("cp437.zip").system)
+        tree.opened.clear()
+        scan(first, "roms" to tree)
+
+        assertTrue(tree.opened.isEmpty())
+    }
+
+    @Test
+    fun `a truncated zip is a file without game, not left out`() {
+        val tree = FakeReadTree().apply { put("cut.zip", zipOf("inner/zipped.gba" to zipped).copyOf(50)) }
+
+        val entry = scan(LibraryIndex(), "roms" to tree).folders.getValue("roms").entries.getValue("cut.zip")
+
+        assertEquals(null, entry.system)
+    }
+
+    @Test
+    fun `takes the crc from the entry header when the zip stores it there`() {
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { zip ->
+            val entry = ZipEntry("zipped.gba")
+            entry.method = ZipEntry.STORED
+            entry.size = zipped.size.toLong()
+            entry.compressedSize = zipped.size.toLong()
+            entry.crc = CRC32().apply { update(zipped) }.value
+            zip.putNextEntry(entry)
+            zip.write(zipped)
+            zip.closeEntry()
+        }
+        val tree = FakeReadTree().apply { put("stored.zip", out.toByteArray()) }
+
+        val entry = scan(LibraryIndex(), "roms" to tree).folders.getValue("roms").entries.getValue("stored.zip")
+
+        assertEquals(zippedCrc, entry.crc)
+        assertEquals("gba", entry.system)
+    }
+
+    @Test
+    fun `a zip whose stream breaks partway is left out of the index and retried at the next scan`() {
+        val tree = FakeReadTree().apply { put("broken.zip", zipOf("inner/zipped.gba" to zipped)) }
+        tree.breaksAfter["broken.zip"] = 60
+
+        val first = scan(LibraryIndex(), "roms" to tree)
+        assertTrue(first.folders.getValue("roms").entries.isEmpty())
+        tree.breaksAfter.clear()
+        val second = scan(first, "roms" to tree)
+
+        assertEquals(zippedCrc, second.folders.getValue("roms").entries.getValue("broken.zip").crc)
+    }
+
+    @Test
+    fun `a file with the same size and date is not read again even if its bytes changed, as 0 and 0 from a provider`() {
+        val tree = FakeReadTree().apply { put("a.gba", "AAAA".toByteArray(), lastModified = 0) }
+        val first = scan(LibraryIndex(), "roms" to tree)
+        tree.put("a.gba", "BBBB".toByteArray(), lastModified = 0)
+        tree.opened.clear()
+
+        val second = scan(first, "roms" to tree)
+
+        assertTrue(tree.opened.isEmpty())
+        assertEquals(first, second)
+    }
+
+    @Test
+    fun `identical files are separate games with the same title, ordered by folder then path`() {
+        val a =
+            FakeReadTree().apply {
+                put("a.gba", known)
+                put("copy/a.gba", known)
+            }
+        val b = FakeReadTree().apply { put("a.gba", known) }
+
+        val games = visibleGames(scan(LibraryIndex(), "roms2" to b, "roms1" to a), database, listOf("gba"))
+
+        assertEquals(listOf("Known Game (World)").let { it + it + it }, games.map { it.title })
+        assertEquals(
+            listOf("roms1" to "a.gba", "roms1" to "copy/a.gba", "roms2" to "a.gba"),
+            games.map {
+                it.folderId to it.path
+            },
+        )
     }
 }

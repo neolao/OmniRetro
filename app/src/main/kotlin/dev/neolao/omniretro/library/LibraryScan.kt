@@ -3,15 +3,13 @@ package dev.neolao.omniretro.library
 import dev.neolao.omniretro.folder.CONFLICT_MARK
 import dev.neolao.omniretro.folder.ReadTree
 import dev.neolao.omniretro.folder.TreeNode
+import dev.neolao.omniretro.rom.ZipGame
 import dev.neolao.omniretro.rom.isZip
 import dev.neolao.omniretro.rom.platformOf
-import dev.neolao.omniretro.rom.platformOfZipEntry
-import java.io.EOFException
+import dev.neolao.omniretro.rom.readZipGame
 import java.io.IOException
 import java.io.InputStream
 import java.util.zip.CRC32
-import java.util.zip.ZipException
-import java.util.zip.ZipInputStream
 
 /** A ROM folder to scan: its [id] and its [tree], null when it cannot be reached. */
 class RomFolderSource(val id: String, val tree: ReadTree?)
@@ -100,6 +98,7 @@ private fun scanFile(
     before: Map<String, LibraryEntry>,
     entries: MutableMap<String, LibraryEntry>,
 ) {
+    // Size and date are trusted as given: a provider that reports none (0 and 0) hides a same-size edit.
     val known = before[path]
     if (known != null && known.size == node.size && known.lastModified == node.lastModified) {
         entries[path] = known
@@ -129,25 +128,15 @@ private fun readZip(
     input: InputStream,
     node: TreeNode,
 ): LibraryEntry {
-    val noGame = LibraryEntry(node.size, node.lastModified, 0, null, node.name)
-    try {
-        val zip = ZipInputStream(input)
-        while (true) {
-            val entry = zip.nextEntry
-            if (entry == null) {
-                return noGame
-            }
-            val platform = platformOfZipEntry(entry)
-            if (platform != null) {
-                val crc = if (entry.crc == NO_CRC) crcOf(zip) else entry.crc
-                return LibraryEntry(node.size, node.lastModified, crc, platform.system, node.name)
-            }
+    val outcome =
+        readZipGame(input) { entry, platform, zip ->
+            val crc = if (entry.crc == NO_CRC) crcOf(zip) else entry.crc
+            LibraryEntry(node.size, node.lastModified, crc, platform.system, node.name)
         }
-    } catch (e: ZipException) {
-        return noGame
-    } catch (e: EOFException) {
-        return noGame
+    if (outcome is ZipGame.Found) {
+        return outcome.value
     }
+    return LibraryEntry(node.size, node.lastModified, 0, null, node.name)
 }
 
 private fun crcOf(input: InputStream): Long {

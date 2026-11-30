@@ -14,6 +14,9 @@ class FakeReadTree(val files: MutableMap<String, FakeFile> = mutableMapOf()) : R
     val unreadable = mutableSetOf<String>()
     val unlistable = mutableSetOf<String>()
 
+    /** Files whose stream throws an IOException after this many bytes. */
+    val breaksAfter = mutableMapOf<String, Int>()
+
     override val rootId = ""
 
     fun put(
@@ -48,6 +51,24 @@ class FakeReadTree(val files: MutableMap<String, FakeFile> = mutableMapOf()) : R
         if (id in unreadable) {
             throw IOException("cannot read $id")
         }
-        return ByteArrayInputStream(files.getValue(id).bytes)
+        val bytes = files.getValue(id).bytes
+        val limit = breaksAfter[id]
+        if (limit == null) {
+            return ByteArrayInputStream(bytes)
+        }
+        return BreakingStream(bytes, limit)
+    }
+}
+
+private class BreakingStream(bytes: ByteArray, private val limit: Int) : InputStream() {
+    private val source = ByteArrayInputStream(bytes)
+    private var count = 0
+
+    override fun read(): Int {
+        if (count >= limit) {
+            throw IOException("stream broken")
+        }
+        count++
+        return source.read()
     }
 }

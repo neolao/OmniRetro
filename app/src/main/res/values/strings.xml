@@ -34,7 +34,6 @@
     <string name="settings_copy_copied">%1$d copied</string>
     <string name="settings_copy_skipped">Not copied, already in the folder:</string>
     <string name="settings_copy_failed_names">Failed:</string>
-    <string name="library_scanning">Looking for games…</string>
     <string name="library_no_folder">Add the folder where your ROMs are, and your games will show up here.</string>
     <string name="library_no_game">No game found in your ROM folders.</string>
     <string name="library_open_settings">Open Settings</string>

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turns a libretro clrmamepro .dat file into the TSV the app reads: CRC8HEX<TAB>title, sorted by CRC."""
+"""Turns a libretro clrmamepro .dat file into the TSV the app reads, sorted by CRC. Format: see README.md."""
 import re
 import sys
 

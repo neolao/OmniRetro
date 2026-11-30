@@ -4,3 +4,10 @@
 (https://github.com/libretro/libretro-database, licence CC-BY-SA-4.0), pinned at commit ede7f0e392cc58af98e9755363bafa3e0bc6bc01.
 
 Regenerate: `python3 -I tools/gamedb/generate.py "metadat/no-intro/Nintendo - Game Boy Advance.dat" app/src/main/assets/gamedb/gba.tsv "libretro/libretro-database@ede7f0e392cc58af98e9755363bafa3e0bc6bc01 metadat/no-intro/Nintendo - Game Boy Advance.dat" CC-BY-SA-4.0`
+
+## Format
+
+One file per system. The first line may be a `# source: ...; licence: ...` comment. Every other line is
+`CRC8HEX<TAB>title`: the ROM CRC32 as exactly 8 hexadecimal digits (leading zeros kept), a tab, then the title, in UTF-8.
+Lines starting with `#` are comments. The app (`GameDatabase`) ignores a line that does not fit this format,
+so `GameDatabaseTest` parses the shipped file and checks that no data line is dropped.

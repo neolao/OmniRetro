@@ -29,11 +29,13 @@ class LibraryTest {
     private var stored = LibraryIndex()
     private val saved = CopyOnWriteArrayList<LibraryIndex>()
     private var saveFailure: IOException? = null
-    private val errors = CopyOnWriteArrayList<IOException>()
+    private val errors = CopyOnWriteArrayList<Throwable>()
+    private var scanFailure: RuntimeException? = null
+    private var loadFailure: RuntimeException? = null
     private var folders = listOf("A")
     private val scanned = CopyOnWriteArrayList<LibraryIndex>()
     private var scanResult = gameIndex("A" to "zelda")
-    private val scanStarted = CountDownLatch(1)
+    private var scanStarted = CountDownLatch(1)
     private var scanGate: CountDownLatch? = null
 
     @After
@@ -42,7 +44,10 @@ class LibraryTest {
     private fun library() =
         Library(
             scope = scope,
-            load = { stored },
+            load = {
+                loadFailure?.let { failure -> throw failure }
+                stored
+            },
             save = {
                 saved += it
                 saveFailure?.let { failure -> throw failure }
@@ -53,6 +58,7 @@ class LibraryTest {
                 scanned += previous
                 scanStarted.countDown()
                 scanGate?.await(5, TimeUnit.SECONDS)
+                scanFailure?.let { failure -> throw failure }
                 scanResult
             },
             onError = { errors += it },
@@ -212,5 +218,74 @@ class LibraryTest {
         library.awaitIdle()
         assertEquals(2, scanned.size)
         assertEquals(2, saved.size)
+    }
+
+    @Test
+    fun `a scan that throws is reported and the next request scans again`() {
+        scanFailure = IllegalStateException("boom")
+        val library = library()
+        library.requestScan()
+        val failed = library.awaitIdle()
+        assertFalse(failed.scanning)
+        assertEquals(listOf("boom"), errors.map { it.message })
+
+        scanFailure = null
+        library.requestScan()
+        val state = library.awaitIdle()
+        assertEquals(2, scanned.size)
+        assertEquals(listOf("zelda"), state.games.map { it.title })
+    }
+
+    @Test
+    fun `a failing load starts from an empty index and later scans still run`() {
+        loadFailure = IllegalStateException("corrupt index")
+        val library = library()
+        library.requestScan()
+        val state = library.awaitIdle()
+        assertEquals(listOf("corrupt index"), errors.map { it.message })
+        assertEquals(listOf(LibraryIndex()), scanned.toList())
+        assertEquals(listOf("zelda"), state.games.map { it.title })
+    }
+
+    @Test
+    fun `shows no empty state while a scan runs, even with nothing loaded`() {
+        scanGate = CountDownLatch(1)
+        val library = library()
+        library.requestScan()
+        assertTrue(scanStarted.await(5, TimeUnit.SECONDS))
+        val during = library.awaitState { it.loaded }
+        scanGate!!.countDown()
+        assertFalse(during.showEmptyState)
+    }
+
+    @Test
+    fun `shows the empty state once a scan completed with no game`() {
+        scanResult = LibraryIndex()
+        val library = library()
+        library.requestScan()
+        assertTrue(library.awaitIdle().showEmptyState)
+    }
+
+    @Test
+    fun `keeps the empty state during a rescan once a scan completed with no game`() {
+        scanResult = LibraryIndex()
+        val library = library()
+        library.requestScan()
+        library.awaitIdle()
+        scanGate = CountDownLatch(1)
+        scanStarted = CountDownLatch(1)
+        library.requestScan()
+        assertTrue(scanStarted.await(5, TimeUnit.SECONDS))
+        val during = library.state.value
+        scanGate!!.countDown()
+        assertTrue(during.scanning)
+        assertTrue(during.showEmptyState)
+    }
+
+    @Test
+    fun `shows no empty state when there are games or before the index is loaded`() {
+        assertFalse(LibraryState(loaded = false).showEmptyState)
+        val game = Game("t", "A", "t.gba", "t.gba", "gba")
+        assertFalse(LibraryState(games = listOf(game), loaded = true).showEmptyState)
     }
 }

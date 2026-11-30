@@ -94,17 +94,13 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun GameList(state: LibraryState) {
-        if (!state.loaded) {
-            return
-        }
         if (state.games.isNotEmpty()) {
             LazyColumn(Modifier.fillMaxSize()) {
                 items(state.games) { game -> GameRow(game) }
             }
             return
         }
-        if (state.scanning) {
-            Text(stringResource(R.string.library_scanning), Modifier.padding(vertical = 16.dp))
+        if (!state.showEmptyState) {
             return
         }
         val text = if (state.hasFolders) R.string.library_no_game else R.string.library_no_folder

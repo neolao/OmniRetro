@@ -11,7 +11,6 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileNotFoundException
 import java.util.zip.ZipEntry
-import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 class RomResolverTest {
@@ -227,17 +226,24 @@ class RomResolverTest {
     }
 
     @Test
-    fun `the launch and the scan pick the same zip entry`() {
+    fun `launches the first playable entry of a zip, skipping notes`() {
         val zip = zipOf("notes.txt" to romBytes, "a/first.gba" to byteArrayOf(9), "second.gba" to romBytes)
-        val picked =
-            ZipInputStream(ByteArrayInputStream(zip)).use { input ->
-                generateSequence { input.nextEntry }.firstOrNull { platformOfZipEntry(it) != null }?.name
-            }
+
         val prepared = resolve("x.zip", zip) as RomResolution.Prepared
 
-        assertEquals("a/first.gba", picked)
         assertEquals("first.gba", prepared.file.name)
-        assertEquals("gba", platformOf("Game.GBA")?.system)
-        assertEquals(null, platformOf("game.nes"))
+        assertArrayEquals(byteArrayOf(9), prepared.file.readBytes())
+    }
+
+    @Test
+    fun `reports a corrupt zip for an entry name that is not valid UTF-8`() {
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out, Charsets.ISO_8859_1).use { zip ->
+            zip.putNextEntry(ZipEntry("caf\u00E9\u00FF.gba"))
+            zip.write(romBytes)
+            zip.closeEntry()
+        }
+
+        assertEquals(RomResolution.Failure.CorruptZip("x.zip"), resolve("x.zip", out.toByteArray()))
     }
 }

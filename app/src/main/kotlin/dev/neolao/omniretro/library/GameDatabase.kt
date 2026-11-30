@@ -4,7 +4,7 @@ import java.io.InputStream
 
 private const val CRC_HEX_LENGTH = 8
 
-/** Game titles of one system by CRC32 (as an unsigned value), from lines `CRC8HEX<TAB>title`; `#` starts a comment. */
+/** Game titles of one system by CRC32 (as an unsigned value). The file format is described in `tools/gamedb/README.md`. */
 class GameDatabase(private val titles: Map<Long, String>) {
     val size: Int get() = titles.size
 

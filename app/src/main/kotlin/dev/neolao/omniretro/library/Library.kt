@@ -18,7 +18,11 @@ data class LibraryState(
     val hasFolders: Boolean = false,
     val loaded: Boolean = false,
     val scanning: Boolean = false,
-)
+    val scanned: Boolean = false,
+) {
+    /** No empty-list message during the first scan, which may still find games. */
+    val showEmptyState: Boolean get() = loaded && games.isEmpty() && (scanned || !scanning)
+}
 
 /**
  * The games of the ROM folders, kept up to date by background scans on [scope]. One scan runs at a
@@ -32,7 +36,7 @@ class Library(
     private val romFolders: () -> List<RomFolderSource>,
     private val gamesOf: (LibraryIndex) -> List<Game>,
     private val scan: (List<RomFolderSource>, LibraryIndex) -> LibraryIndex,
-    private val onError: (IOException) -> Unit,
+    private val onError: (Throwable) -> Unit,
 ) {
     private val lock = Any()
     private var index = LibraryIndex()
@@ -43,13 +47,22 @@ class Library(
 
     private val loading: Job =
         scope.launch {
-            val stored = load()
+            val stored = loadOrEmpty()
             synchronized(lock) {
                 index = stored
                 publish()
                 mutableState.update { it.copy(loaded = true) }
             }
         }
+
+    private fun loadOrEmpty(): LibraryIndex {
+        try {
+            return load()
+        } catch (e: RuntimeException) {
+            onError(e)
+            return LibraryIndex()
+        }
+    }
 
     /** Scans the ROM folders in the background, after the running scan if there is one. */
     fun requestScan() {
@@ -75,27 +88,43 @@ class Library(
         return true
     }
 
-    private fun end(): Boolean {
+    private suspend fun scanUntilDone() {
+        loading.join()
+        try {
+            do {
+                scanOnce()
+                val more = synchronized(lock) { nextRound() }
+            } while (more)
+        } finally {
+            synchronized(lock) { finish() }
+        }
+    }
+
+    /** True when a request came during the scan; call under [lock]. */
+    private fun nextRound(): Boolean {
         if (again) {
             again = false
             return true
         }
-        running = false
-        mutableState.update { it.copy(scanning = false) }
         return false
     }
 
-    private suspend fun scanUntilDone() {
-        loading.join()
-        do {
-            scanOnce()
-            val more = synchronized(lock) { end() }
-        } while (more)
+    /** Frees the scanner whatever ended the scans; call under [lock]. */
+    private fun finish() {
+        again = false
+        running = false
+        mutableState.update { it.copy(scanning = false, scanned = true) }
     }
 
     private fun scanOnce() {
         val before = synchronized(lock) { index }
-        val after = scan(romFolders(), before)
+        val after: LibraryIndex
+        try {
+            after = scan(romFolders(), before)
+        } catch (e: RuntimeException) {
+            onError(e)
+            return
+        }
         synchronized(lock) {
             index = after
             publish()

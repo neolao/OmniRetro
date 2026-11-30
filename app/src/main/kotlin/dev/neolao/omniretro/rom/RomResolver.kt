@@ -108,6 +108,35 @@ private fun resolveZip(
     input: InputStream,
     targetDir: File,
 ): RomResolution {
+    val outcome =
+        readZipGame(input) { entry, platform, zip ->
+            writeRom(zipName, baseName(entry.name), platform, zip, targetDir)
+        }
+    return when (outcome) {
+        is ZipGame.Found -> outcome.value
+        ZipGame.NoPlayableEntry -> RomResolution.Failure.Unsupported(zipName)
+        ZipGame.Corrupt -> RomResolution.Failure.CorruptZip(zipName)
+    }
+}
+
+sealed interface ZipGame<out T> {
+    data class Found<T>(val value: T) : ZipGame<T>
+
+    data object NoPlayableEntry : ZipGame<Nothing>
+
+    /** Empty, truncated or unreadable zip structure (including entry names that are not valid UTF-8). */
+    data object Corrupt : ZipGame<Nothing>
+}
+
+/**
+ * Walks the zip to its game, the first playable entry, and gives [read] that entry, its platform and
+ * the stream positioned on its data. The launch and the library scan both go through here, so they
+ * pick the same entry and agree on what a corrupt zip is. An [IOException] other than a corrupt zip is left to the caller.
+ */
+fun <T> readZipGame(
+    input: InputStream,
+    read: (ZipEntry, Platform, ZipInputStream) -> T,
+): ZipGame<T> {
     try {
         val zip = ZipInputStream(input)
         var sawEntry = false
@@ -119,17 +148,20 @@ private fun resolveZip(
             sawEntry = true
             val platform = platformOfZipEntry(entry)
             if (platform != null) {
-                return writeRom(zipName, baseName(entry.name), platform, zip, targetDir)
+                return ZipGame.Found(read(entry, platform, zip))
             }
         }
         if (sawEntry) {
-            return RomResolution.Failure.Unsupported(zipName)
+            return ZipGame.NoPlayableEntry
         }
-        return RomResolution.Failure.CorruptZip(zipName)
+        return ZipGame.Corrupt
     } catch (e: ZipException) {
-        return RomResolution.Failure.CorruptZip(zipName)
+        return ZipGame.Corrupt
     } catch (e: EOFException) {
-        return RomResolution.Failure.CorruptZip(zipName)
+        return ZipGame.Corrupt
+    } catch (e: IllegalArgumentException) {
+        // ZipInputStream throws it for an entry name that is not valid UTF-8.
+        return ZipGame.Corrupt
     }
 }
 

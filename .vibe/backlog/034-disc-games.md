@@ -14,4 +14,4 @@ CD-based games (PlayStation, Sega CD, PC Engine CD, PSP) come in disc image form
 - [ ] The `.bin` files referenced by a `.cue` are not listed as separate games
 
 ## Notes
-Disc control goes through the libretro disk interface; check what LibretroDroid exposes. Lemuroid lesson 016: read only the header bytes needed to find a disc's serial.
+Disc control goes through the libretro disk interface; check what LibretroDroid exposes. Lemuroid lesson 016: read only the header bytes needed to find a disc's serial. Identification by serial was deferred here from item 006 (the library identifies games by CRC only): add the serial lookup to the game database and the scan.

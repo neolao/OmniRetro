@@ -3,6 +3,7 @@ package dev.neolao.omniretro.library
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.io.File
 
 class GameDatabaseTest {
     private val tsv =
@@ -33,5 +34,24 @@ class GameDatabaseTest {
     fun `ignores malformed lines and comments`() {
         assertNull(load().title(0x123L))
         assertEquals(3, load().size)
+    }
+
+    // The tests run in the app module directory.
+    private val shipped = File("src/main/assets/gamedb/gba.tsv")
+
+    @Test
+    fun `the shipped gba database resolves a known title and keeps every data line`() {
+        val dataLines = shipped.readLines().count { !it.startsWith("#") && it.isNotBlank() }
+        val db = shipped.inputStream().use { GameDatabase.parse(it) }
+
+        assertEquals("Astro Boy - Omega Factor (Europe) (En,Ja,Fr,De,Es,It)", db.title(0x1E2E8937L))
+        assertEquals(dataLines, db.size)
+    }
+
+    @Test
+    fun `the shipped gba database resolves a crc with leading zeros`() {
+        val db = shipped.inputStream().use { GameDatabase.parse(it) }
+
+        assertEquals("Ice Age 2 - The Meltdown (USA)", db.title(0x000206C0L))
     }
 }
