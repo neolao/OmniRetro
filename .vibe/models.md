@@ -107,7 +107,17 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/Game.kt`
 | loaded | Boolean | stored index read |
 | scanning | Boolean | a scan is running |
 | scanned | Boolean | a scan has ended in this process; the empty-list message waits for it |
+| found | Int | playable games confirmed by the running scan pass; 0 when no scan runs |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/Library.kt`
+
+## FoundEntry
+| Field | Type | Notes |
+|---|---|---|
+| folderId | String | ROM folder id |
+| path | String | file path in the folder |
+| entry | LibraryEntry | size, date, CRC, system |
+| read | Boolean | true when the scan read the file, false when it reused the previous entry |
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryScan.kt`
 
 ## ZipGame
 | Variant | Notes |

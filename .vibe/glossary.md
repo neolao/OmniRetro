@@ -33,10 +33,15 @@ A folder the user added in Settings so its games, subfolders included, appear in
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/settings/RomFolderChoice.kt`, `app/src/main/kotlin/dev/neolao/omniretro/library/RomFolders.kt`_
 
 ## Library
-The games found in the ROM folders, one per file, listed on the home screen with their title and system. It is rebuilt by a scan each time the home screen comes back; a file unchanged in size and date is not read again.
+The games found in the ROM folders, one per file, listed on the home screen with their title and system. It is rebuilt by a scan each time the home screen comes back; a file unchanged in size and date is not read again. During a scan, games appear as they are confirmed and the home shows how many were found; a vanished file leaves the list only when the scan ends.
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/library/Library.kt`, `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryScan.kt`_
 
 ## Game database
 The list of known games of a system with their CRC and their libretro name, bundled with the app and generated from libretro-database (CC BY-SA 4.0). A game whose CRC is not in it is shown by its file name.
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/library/GameDatabase.kt`, `tools/gamedb/generate.py`_
 
+
+## Setup
+The two-step guide that asks for the ROM folders, then the save folder, each with an explanation and a way to skip. It opens on each fresh app launch while no ROM folder is set, and from Settings with "Set up again".
+**Do not confuse with:** Settings (where the same folders are changed at any time).
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/settings/SetupActivity.kt`, `app/src/main/kotlin/dev/neolao/omniretro/settings/Setup.kt`_

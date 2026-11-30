@@ -5,8 +5,9 @@ An Android retro-gaming frontend. Games run embedded through LibretroDroid or in
 <!-- vibe:begin:features -->
 ## Features
 
+- A short setup on first launch asks for your ROM folders and your save folder, explains what each is for, and lets you skip either. It comes back at each launch until a ROM folder is added, and **Set up again** in **Settings** reopens it.
 - Add your ROM folders in **Settings**: the Game Boy Advance games they hold, in subfolders and zips too, are listed on the home screen by their name from the libretro database (or by file name when unknown). A tap starts the game.
-- The list follows your folders: games added or removed, for example by Syncthing, show up or disappear each time you come back to the home screen. A folder that cannot be reached is flagged in Settings and can be chosen again; its games come back once it is reachable.
+- The list follows your folders: games added or removed, for example by Syncthing, show up or disappear each time you come back to the home screen. While it looks, the home screen shows "Looking for games… N found", and games appear in the list as they are found. A folder that cannot be reached is flagged in Settings and can be chosen again; its games come back once it is reachable.
 - Open a Game Boy Advance game (`.gba`, or a `.zip` holding one) from your phone's files and play it, with sound.
 - Play with a connected gamepad (default button mapping).
 - Your in-game saves are kept: they are written each time you leave the game screen, named after the game file (`<game>.srm`, as RetroArch does), and never replaced by a half-written file.
@@ -14,6 +15,7 @@ An Android retro-gaming frontend. Games run embedded through LibretroDroid or in
 - When you choose a folder, the saves already in the app can be copied there; a save already in the folder is not replaced.
 - A save changed on another device while you play is never overwritten: your progress is set aside in the app and you are told. Syncthing conflict copies are ignored.
 - If a save cannot be read or written, or the chosen folder cannot be reached, a message names the game and lets you decide (choose a folder, play without saving, retry, or quit).
+- OmniRetro has its own launcher icon, with a themed (monochrome) variant on recent Android versions.
 - A file OmniRetro cannot play is refused with a message naming it; a damaged game shows an error screen instead of crashing.
 <!-- vibe:end:features -->
 
@@ -30,10 +32,10 @@ Prerequisites: JDK 17 and the Android SDK (platform 35).
 <!-- vibe:begin:usage -->
 ## Usage
 
-1. Open OmniRetro, tap **Settings**, then **Add folder** under **ROM folders**, and pick the folder holding your games (for example the synced `roms` folder of your handheld).
+1. Open OmniRetro: the setup asks for the folder holding your games (for example the synced `roms` folder of your handheld) with **Add folder**, then **Next**, and for the folder where saves go with **Choose folder**, then **Done**. Either step can be skipped. Later, ROM folders are added in **Settings** under **ROM folders**.
 2. Back on the home screen, tap a game in the list: it starts. To play a single file instead, tap **Open ROM** and pick a `.gba` file, or a `.zip` holding one.
 3. Press Back to leave the game: its in-game save is written first.
-4. To keep saves in a folder of your choice, tap **Settings**, then **Save folder**, and pick the folder.
+4. To keep saves in a folder of your choice, tap **Settings**, then **Choose folder** under **Save folder**, and pick the folder.
 5. To stop listing a folder's games, tap **Remove** next to it in **Settings**: the files themselves are not deleted.
 
 For development:
