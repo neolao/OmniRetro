@@ -37,6 +37,8 @@ class LibraryTest {
     private var scanResult = gameIndex("A" to "zelda")
     private var scanStarted = CountDownLatch(1)
     private var scanGate: CountDownLatch? = null
+    private var scanScript: (onEntry: (FoundEntry) -> Unit) -> Unit = {}
+    private val snapshots = CopyOnWriteArrayList<Pair<List<String>, Int>>()
 
     @After
     fun tearDown() = scope.cancel()
@@ -54,10 +56,11 @@ class LibraryTest {
             },
             romFolders = { folders.map { RomFolderSource(it, null) } },
             gamesOf = { visibleGames(it, emptyMap(), listOf("gba")) },
-            scan = { _, previous ->
+            scan = { _, previous, onEntry ->
                 scanned += previous
                 scanStarted.countDown()
                 scanGate?.await(5, TimeUnit.SECONDS)
+                scanScript(onEntry)
                 scanFailure?.let { failure -> throw failure }
                 scanResult
             },
@@ -302,5 +305,134 @@ class LibraryTest {
         assertFalse(LibraryState(loaded = false).showEmptyState)
         val game = Game("t", "A", "t.gba", "t.gba", "gba")
         assertFalse(LibraryState(games = listOf(game), loaded = true).showEmptyState)
+    }
+
+    private fun found(
+        name: String,
+        read: Boolean = true,
+        folderId: String = "A",
+    ) = FoundEntry(folderId, name, LibraryEntry(1, 1, 1, "gba", "$name.gba"), read)
+
+    private fun Library.snapshot() {
+        val state = state.value
+        snapshots += state.games.map { it.title } to state.found
+    }
+
+    @Test
+    fun `lists the games one by one while scanning and counts them`() {
+        val library = library()
+        scanResult = gameIndex("A" to "a", "A" to "b", "A" to "c")
+        scanScript = { onEntry ->
+            for (name in listOf("a", "b", "c")) {
+                onEntry(found(name))
+                library.snapshot()
+            }
+        }
+        library.requestScan()
+        val state = library.awaitIdle()
+
+        assertEquals(
+            listOf(listOf("a") to 1, listOf("a", "b") to 2, listOf("a", "b", "c") to 3),
+            snapshots.toList(),
+        )
+        assertEquals(0, state.found)
+        assertEquals(listOf("a", "b", "c"), state.games.map { it.title })
+    }
+
+    @Test
+    fun `keeps a game whose file vanished until the scan ends`() {
+        stored = gameIndex("A" to "kept", "A" to "gone")
+        scanResult = gameIndex("A" to "kept")
+        val library = library()
+        scanScript = { onEntry ->
+            onEntry(found("kept", read = true))
+            library.snapshot()
+        }
+        library.requestScan()
+        val state = library.awaitIdle()
+
+        assertEquals(listOf(listOf("gone", "kept") to 1), snapshots.toList())
+        assertEquals(listOf("kept"), state.games.map { it.title })
+    }
+
+    @Test
+    fun `publishes unchanged entries only every 50`() {
+        scanResult = gameIndex("A" to "g0")
+        val library = library()
+        scanScript = { onEntry ->
+            for (number in 1..49) {
+                onEntry(found("g$number", read = false))
+            }
+            library.snapshot()
+            onEntry(found("g50", read = false))
+            library.snapshot()
+        }
+        library.requestScan()
+        library.awaitIdle()
+
+        assertEquals(0, snapshots[0].second)
+        assertEquals(50, snapshots[1].second)
+        assertEquals(50, snapshots[1].first.size)
+    }
+
+    @Test
+    fun `does not bring back the games of a folder removed during the scan`() {
+        folders = listOf("A", "B")
+        scanResult = gameIndex("A" to "a", "A" to "a2")
+        val library = library()
+        scanScript = { onEntry ->
+            onEntry(found("a"))
+            onEntry(found("b", folderId = "B"))
+            folders = listOf("A")
+            onEntry(found("a2"))
+            library.snapshot()
+        }
+        library.requestScan()
+        library.awaitIdle()
+
+        assertEquals(listOf(listOf("a", "a2") to 2), snapshots.toList())
+    }
+
+    @Test
+    fun `restarts the count at zero for a second round`() {
+        val library = library()
+        var round = 0
+        scanResult = gameIndex("A" to "a", "A" to "b")
+        scanScript = { onEntry ->
+            round += 1
+            if (round == 1) {
+                library.requestScan()
+            }
+            library.snapshot()
+            onEntry(found("a"))
+            onEntry(found("b"))
+            library.snapshot()
+        }
+        library.requestScan()
+        library.awaitIdle()
+
+        assertEquals(
+            listOf(emptyList<String>() to 0, listOf("a", "b") to 2, listOf("a", "b") to 0, listOf("a", "b") to 2),
+            snapshots.toList(),
+        )
+    }
+
+    @Test
+    fun `falls back to the last index when a scan fails after finding games`() {
+        stored = gameIndex("A" to "old")
+        scanFailure = IllegalStateException("boom")
+        val library = library()
+        scanScript = { onEntry ->
+            onEntry(found("new"))
+            library.snapshot()
+        }
+        library.requestScan()
+        val state = library.awaitIdle()
+
+        assertEquals(listOf(listOf("new", "old") to 1), snapshots.toList())
+        assertEquals(listOf("old"), state.games.map { it.title })
+        assertEquals(0, state.found)
+        assertFalse(state.scanning)
+        assertEquals(1, errors.size)
     }
 }

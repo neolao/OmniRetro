@@ -19,6 +19,7 @@
     <string name="ok">OK</string>
     <string name="folder_refused">This folder cannot hold saves safely. Choose another folder.</string>
     <string name="folder_not_usable">This folder cannot be used for this game right now. Choose another folder.</string>
+    <string name="library_scanning">Looking for games… %1$d found</string>
     <string name="settings">Settings</string>
     <string name="settings_save_folder">Save folder</string>
     <string name="settings_save_folder_app_storage">App storage</string>
@@ -49,4 +50,14 @@
     <string name="settings_rom_folder_remove_message">Its games leave the list. The files in the folder are not deleted.</string>
     <string name="settings_cancel">Cancel</string>
     <string name="settings_credits">Game titles from libretro-database, CC BY-SA 4.0</string>
+    <string name="settings_set_up_again">Set up again</string>
+    <string name="setup_step">%1$d/%2$d</string>
+    <string name="setup_rom_title">Your ROM folders</string>
+    <string name="setup_rom_explanation">Choose the folder where your games are. Its subfolders are included. OmniRetro only reads it and never deletes files.</string>
+    <string name="setup_save_title">Save folder</string>
+    <string name="setup_save_explanation">Choose where your saves are written, for example a folder synced with a handheld by Syncthing. Without a choice, saves stay in the app.</string>
+    <string name="setup_choose_folder">Choose folder</string>
+    <string name="setup_skip">Skip</string>
+    <string name="setup_next">Next</string>
+    <string name="setup_done">Done</string>
 </resources>

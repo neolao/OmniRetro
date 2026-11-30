@@ -4,7 +4,9 @@
     <application
         android:name=".OmniRetroApplication"
         android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
         android:label="OmniRetro"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity
             android:name=".MainActivity"
@@ -16,6 +18,9 @@
         </activity>
         <activity
             android:name=".settings.SettingsActivity"
+            android:exported="false" />
+        <activity
+            android:name=".settings.SetupActivity"
             android:exported="false" />
         <activity
             android:name=".game.GameActivity"

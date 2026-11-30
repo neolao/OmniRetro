@@ -39,10 +39,14 @@ class LibraryScanTest {
         return out.toByteArray()
     }
 
+    private val found = mutableListOf<FoundEntry>()
+
     private fun scan(
         previous: LibraryIndex,
         vararg trees: Pair<String, FakeReadTree?>,
-    ): LibraryIndex = scanLibrary(trees.map { RomFolderSource(it.first, it.second) }, previous)
+    ): LibraryIndex = scanLibrary(trees.map { RomFolderSource(it.first, it.second) }, previous) { found += it }
+
+    private fun foundPaths() = found.map { it.path to it.read }
 
     private fun titles(index: LibraryIndex) = visibleGames(index, database, listOf("gba")).map { it.title }
 
@@ -360,5 +364,70 @@ class LibraryScanTest {
                 it.folderId to it.path
             },
         )
+    }
+
+    @Test
+    fun `reports each game of a first scan as freshly read`() {
+        val index = scan(LibraryIndex(), "roms" to nominalTree())
+
+        assertEquals(
+            listOf("known.gba" to true, "sub/Unknown Thing.GBA" to true, "zipped.zip" to true),
+            foundPaths(),
+        )
+        assertEquals(setOf("roms"), found.map { it.folderId }.toSet())
+        assertEquals(index.folders.getValue("roms").entries.values.toList(), found.map { it.entry })
+    }
+
+    @Test
+    fun `reports an unchanged file as not read and a new or changed file as read`() {
+        val tree = nominalTree()
+        val first = scan(LibraryIndex(), "roms" to tree)
+        found.clear()
+        tree.put("new.gba", "new game".toByteArray())
+        tree.put("zipped.zip", zipOf("z.gba" to "other".toByteArray()), lastModified = 2L)
+
+        scan(first, "roms" to tree)
+
+        assertEquals(
+            listOf(
+                "known.gba" to false,
+                "sub/Unknown Thing.GBA" to false,
+                "zipped.zip" to true,
+                "new.gba" to true,
+            ),
+            foundPaths(),
+        )
+    }
+
+    @Test
+    fun `does not report a file that cannot be read`() {
+        val tree = nominalTree()
+        tree.unreadable += "known.gba"
+
+        scan(LibraryIndex(), "roms" to tree)
+
+        assertEquals(listOf("sub/Unknown Thing.GBA", "zipped.zip"), found.map { it.path })
+    }
+
+    @Test
+    fun `does not report the entries carried over from a subfolder that cannot be listed`() {
+        val tree = nominalTree()
+        val first = scan(LibraryIndex(), "roms" to tree)
+        found.clear()
+        tree.unlistable += "sub"
+
+        scan(first, "roms" to tree)
+
+        assertEquals(listOf("known.gba" to false, "zipped.zip" to false), foundPaths())
+    }
+
+    @Test
+    fun `does not report anything for an unreachable folder`() {
+        val first = scan(LibraryIndex(), "roms" to nominalTree())
+        found.clear()
+
+        scan(first, "roms" to null)
+
+        assertEquals(emptyList<Pair<String, Boolean>>(), foundPaths())
     }
 }

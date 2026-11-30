@@ -1,0 +1,173 @@
+package dev.neolao.omniretro.settings
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import dev.neolao.omniretro.R
+import dev.neolao.omniretro.save.CopyReport
+import dev.neolao.omniretro.save.FolderChoice
+import dev.neolao.omniretro.save.SaveRoot
+import dev.neolao.omniretro.save.saveLock
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+private sealed interface CopyDialog {
+    data class Offer(val count: Int) : CopyDialog
+
+    data object Copying : CopyDialog
+
+    data class Done(val report: CopyReport) : CopyDialog
+
+    data object Failed : CopyDialog
+}
+
+/**
+ * The current save folder, the Choose folder action and the copy of the app's saves, shared by Settings and
+ * the setup. [onChosenChange] reports whether a folder is chosen (not app storage), each time the state is refreshed.
+ * [chooseModifier] lets the host put the focus on the Choose folder action.
+ */
+@Composable
+fun SaveFolderSection(
+    onChosenChange: (Boolean) -> Unit,
+    chooseModifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var root by remember { mutableStateOf<SaveRoot?>(null) }
+    var refusal by remember { mutableStateOf<String?>(null) }
+    var dialog by remember { mutableStateOf<CopyDialog?>(null) }
+
+    suspend fun refresh() {
+        val current = withContext(Dispatchers.IO) { saveRoot(context) }
+        root = current
+        onChosenChange(current !is SaveRoot.AppStorage)
+    }
+
+    fun choose(tree: Uri) {
+        refusal = null
+        scope.launch {
+            val choice = withContext(Dispatchers.IO) { saveLock.withLock { chooseSaveFolder(context, tree) } }
+            if (choice == FolderChoice.Refused) {
+                refusal = context.getString(R.string.folder_refused)
+                return@launch
+            }
+            refresh()
+            val count = withContext(Dispatchers.IO) { saveLock.withLock { countAppSaves(context) } }
+            if (count > 0) {
+                dialog = CopyDialog.Offer(count)
+            }
+        }
+    }
+
+    fun copy() {
+        dialog = CopyDialog.Copying
+        scope.launch {
+            val report = withContext(Dispatchers.IO) { saveLock.withLock { copyAppSavesToChosenFolder(context) } }
+            if (report == null) {
+                dialog = CopyDialog.Failed
+            } else {
+                dialog = CopyDialog.Done(report)
+            }
+        }
+    }
+
+    val picker =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            if (uri != null) {
+                choose(uri)
+            }
+        }
+
+    // The folder may have been disconnected while away: check it each time the screen is shown.
+    RefreshOnResume(scope) { refresh() }
+
+    Column {
+        Text(folderState(root), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        OutlinedButton(onClick = { picker.launch(null) }, modifier = chooseModifier.padding(top = 8.dp)) {
+            Text(stringResource(R.string.setup_choose_folder))
+        }
+        refusal?.let { Text(it, Modifier.padding(top = 8.dp)) }
+    }
+    CopyDialogs(dialog, onDismiss = { dialog = null }, onCopy = { copy() })
+}
+
+@Composable
+private fun folderState(root: SaveRoot?): String {
+    if (root is SaveRoot.Chosen) {
+        return root.displayName
+    }
+    if (root is SaveRoot.Unavailable) {
+        return stringResource(R.string.settings_save_folder_unavailable)
+    }
+    return stringResource(R.string.settings_save_folder_app_storage)
+}
+
+@Composable
+private fun CopyDialogs(
+    dialog: CopyDialog?,
+    onDismiss: () -> Unit,
+    onCopy: () -> Unit,
+) {
+    when (dialog) {
+        null -> Unit
+        is CopyDialog.Offer ->
+            AlertDialog(
+                onDismissRequest = onDismiss,
+                text = { Text(pluralStringResource(R.plurals.settings_copy_offer, dialog.count, dialog.count)) },
+                confirmButton = { TextButton(onClick = onCopy) { Text(stringResource(R.string.settings_copy)) } },
+                dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_not_now)) } },
+            )
+        CopyDialog.Copying ->
+            AlertDialog(
+                onDismissRequest = {},
+                text = { Text(stringResource(R.string.settings_copying)) },
+                confirmButton = {},
+            )
+        is CopyDialog.Done ->
+            AlertDialog(
+                onDismissRequest = onDismiss,
+                text = { Text(reportText(dialog.report)) },
+                confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) } },
+            )
+        CopyDialog.Failed ->
+            AlertDialog(
+                onDismissRequest = onDismiss,
+                text = { Text(stringResource(R.string.settings_copy_failed)) },
+                confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) } },
+            )
+    }
+}
+
+@Composable
+private fun reportText(report: CopyReport): String {
+    val lines = mutableListOf(stringResource(R.string.settings_copy_copied, report.copied.size))
+    if (report.skipped.isNotEmpty()) {
+        lines.add(stringResource(R.string.settings_copy_skipped))
+        lines.addAll(report.skipped)
+    }
+    if (report.failed.isNotEmpty()) {
+        lines.add(stringResource(R.string.settings_copy_failed_names))
+        lines.addAll(report.failed)
+    }
+    return lines.joinToString("\n")
+}

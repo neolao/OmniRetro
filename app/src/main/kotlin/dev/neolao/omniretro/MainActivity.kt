@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,6 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,7 +41,10 @@ import dev.neolao.omniretro.library.findGame
 import dev.neolao.omniretro.rom.RomResolution
 import dev.neolao.omniretro.rom.prepareRom
 import dev.neolao.omniretro.save.gameName
+import dev.neolao.omniretro.settings.Settings
 import dev.neolao.omniretro.settings.SettingsActivity
+import dev.neolao.omniretro.settings.SetupActivity
+import dev.neolao.omniretro.settings.shouldShowSetup
 import dev.neolao.omniretro.ui.OmniRetroTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -59,6 +65,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (shouldShowSetup(savedInstanceState == null, Settings(this).romFolderUris)) {
+            startActivity(Intent(this, SetupActivity::class.java))
+        }
         setContent {
             val picker =
                 rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -77,6 +86,7 @@ class MainActivity : ComponentActivity() {
                             Text(stringResource(R.string.settings))
                         }
                     }
+                    ScanProgress(state)
                     message?.let { Text(it) }
                     GameList(state)
                 }
@@ -93,10 +103,26 @@ class MainActivity : ComponentActivity() {
     private fun openSettings() = startActivity(Intent(this, SettingsActivity::class.java))
 
     @Composable
+    private fun ScanProgress(state: LibraryState) {
+        AnimatedVisibility(state.scanning) {
+            Column(Modifier.padding(vertical = 8.dp)) {
+                Text(
+                    stringResource(R.string.library_scanning, state.found),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 4.dp))
+            }
+        }
+    }
+
+    @Composable
     private fun GameList(state: LibraryState) {
         if (state.games.isNotEmpty()) {
             LazyColumn(Modifier.fillMaxSize()) {
-                items(state.games) { game -> GameRow(game) }
+                items(state.games, key = { "${it.folderId}/${it.path}" }) { game -> GameRow(game) }
             }
             return
         }

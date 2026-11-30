@@ -14,6 +14,9 @@ import java.util.zip.CRC32
 /** A ROM folder to scan: its [id] and its [tree], null when it cannot be reached. */
 class RomFolderSource(val id: String, val tree: ReadTree?)
 
+/** A file of the pass that is a known entry: [read] is true when the scan read it, false when it reused [entry]. */
+class FoundEntry(val folderId: String, val path: String, val entry: LibraryEntry, val read: Boolean)
+
 private const val BUFFER_SIZE = 64 * 1024
 private const val NO_CRC = -1L
 
@@ -22,23 +25,27 @@ private const val NO_CRC = -1L
  * A file with the size and date it had in [previous] is not read again. A file that cannot be read is
  * left out of the index so the next scan tries it again. A folder or subfolder that cannot be listed
  * keeps its previous entries: a failed listing never means the files are gone.
+ * [onEntry] gets each entry found or reused by this pass, not the ones carried over from a failed listing.
  */
 fun scanLibrary(
     folders: List<RomFolderSource>,
     previous: LibraryIndex,
+    onEntry: (FoundEntry) -> Unit,
 ): LibraryIndex {
     val result = LinkedHashMap<String, FolderIndex>()
     for (folder in folders) {
         val before = previous.folders[folder.id]?.entries.orEmpty()
-        result[folder.id] = scanFolder(folder.tree, before)
+        result[folder.id] = scanFolder(folder, before, onEntry)
     }
     return LibraryIndex(result)
 }
 
 private fun scanFolder(
-    tree: ReadTree?,
+    folder: RomFolderSource,
     before: Map<String, LibraryEntry>,
+    onEntry: (FoundEntry) -> Unit,
 ): FolderIndex {
+    val tree = folder.tree
     if (tree == null) {
         return FolderIndex(false, before)
     }
@@ -48,66 +55,76 @@ private fun scanFolder(
         } catch (e: IOException) {
             return FolderIndex(false, before)
         }
-    val entries = LinkedHashMap<String, LibraryEntry>()
-    scanChildren(tree, rootChildren, "", before, entries)
-    return FolderIndex(true, entries)
+    val scan = FolderScan(tree, folder.id, before, onEntry)
+    scan.scanChildren(rootChildren, "")
+    return FolderIndex(true, scan.entries)
 }
 
-private fun scanChildren(
-    tree: ReadTree,
-    children: List<TreeNode>,
-    prefix: String,
-    before: Map<String, LibraryEntry>,
-    entries: MutableMap<String, LibraryEntry>,
+/** The scan of one reachable folder: [entries] fills up as files are found. */
+private class FolderScan(
+    private val tree: ReadTree,
+    private val folderId: String,
+    private val before: Map<String, LibraryEntry>,
+    private val onEntry: (FoundEntry) -> Unit,
 ) {
-    for (node in children) {
-        if (isIgnored(node.name)) {
-            continue
-        }
-        val path = prefix + node.name
-        if (node.isFolder) {
-            scanSubfolder(tree, node, path, before, entries)
-        } else if (isCandidate(node.name)) {
-            scanFile(tree, node, path, before, entries)
+    val entries = LinkedHashMap<String, LibraryEntry>()
+
+    fun scanChildren(
+        children: List<TreeNode>,
+        prefix: String,
+    ) {
+        for (node in children) {
+            if (isIgnored(node.name)) {
+                continue
+            }
+            val path = prefix + node.name
+            if (node.isFolder) {
+                scanSubfolder(node, path)
+            } else if (isCandidate(node.name)) {
+                scanFile(node, path)
+            }
         }
     }
-}
 
-private fun scanSubfolder(
-    tree: ReadTree,
-    node: TreeNode,
-    path: String,
-    before: Map<String, LibraryEntry>,
-    entries: MutableMap<String, LibraryEntry>,
-) {
-    val children =
-        try {
-            tree.children(node.id)
-        } catch (e: IOException) {
-            val folderPrefix = "$path/"
-            entries.putAll(before.filterKeys { it.startsWith(folderPrefix) })
+    private fun scanSubfolder(
+        node: TreeNode,
+        path: String,
+    ) {
+        val children =
+            try {
+                tree.children(node.id)
+            } catch (e: IOException) {
+                val folderPrefix = "$path/"
+                entries.putAll(before.filterKeys { it.startsWith(folderPrefix) })
+                return
+            }
+        scanChildren(children, "$path/")
+    }
+
+    private fun scanFile(
+        node: TreeNode,
+        path: String,
+    ) {
+        // Size and date are trusted as given: a provider that reports none (0 and 0) hides a same-size edit.
+        val known = before[path]
+        if (known != null && known.size == node.size && known.lastModified == node.lastModified) {
+            found(path, known, read = false)
             return
         }
-    scanChildren(tree, children, "$path/", before, entries)
-}
-
-private fun scanFile(
-    tree: ReadTree,
-    node: TreeNode,
-    path: String,
-    before: Map<String, LibraryEntry>,
-    entries: MutableMap<String, LibraryEntry>,
-) {
-    // Size and date are trusted as given: a provider that reports none (0 and 0) hides a same-size edit.
-    val known = before[path]
-    if (known != null && known.size == node.size && known.lastModified == node.lastModified) {
-        entries[path] = known
-        return
+        try {
+            found(path, readEntry(tree, node), read = true)
+        } catch (e: IOException) {
+            // Left out on purpose: the next scan tries this file again.
+        }
     }
-    try {
-        entries[path] = readEntry(tree, node)
-    } catch (e: IOException) {
-        // Left out on purpose: the next scan tries this file again.
+
+    private fun found(
+        path: String,
+        entry: LibraryEntry,
+        read: Boolean,
+    ) {
+        entries[path] = entry
+        onEntry(FoundEntry(folderId, path, entry, read))
     }
 }
 

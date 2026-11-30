@@ -8,9 +8,23 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.IOException
 
+private const val PUBLISH_EVERY_UNCHANGED = 50
+
+/** [folder] with the entries of this pass over its own; a folder the pass reached is reachable. */
+private fun overlay(
+    folder: FolderIndex,
+    found: Map<String, LibraryEntry>?,
+): FolderIndex {
+    if (found == null) {
+        return folder
+    }
+    return FolderIndex(true, folder.entries + found)
+}
+
 /**
  * What the home screen shows. [loaded] is true once the stored index was read; [hasFolders] says
- * whether any ROM folder is set; [unreachable] holds the ids of the folders the last scan could not read.
+ * whether any ROM folder is set; [unreachable] holds the ids of the folders the last scan could not read;
+ * [found] counts the playable games confirmed so far by the running scan pass.
  */
 data class LibraryState(
     val games: List<Game> = emptyList(),
@@ -19,6 +33,7 @@ data class LibraryState(
     val loaded: Boolean = false,
     val scanning: Boolean = false,
     val scanned: Boolean = false,
+    val found: Int = 0,
 ) {
     /** No empty-list message during the first scan, which may still find games. */
     val showEmptyState: Boolean get() = loaded && games.isEmpty() && (scanned || !scanning)
@@ -35,13 +50,15 @@ class Library(
     private val save: (LibraryIndex) -> Unit,
     private val romFolders: () -> List<RomFolderSource>,
     private val gamesOf: (LibraryIndex) -> List<Game>,
-    private val scan: (List<RomFolderSource>, LibraryIndex) -> LibraryIndex,
+    private val scan: (List<RomFolderSource>, LibraryIndex, (FoundEntry) -> Unit) -> LibraryIndex,
     private val onError: (Throwable) -> Unit,
 ) {
     private val lock = Any()
     private var index = LibraryIndex()
     private var running = false
     private var again = false
+    private val partial = LinkedHashMap<String, MutableMap<String, LibraryEntry>>()
+    private var unchangedSincePublish = 0
     private val mutableState = MutableStateFlow(LibraryState())
     val state: StateFlow<LibraryState> = mutableState
 
@@ -113,19 +130,28 @@ class Library(
     private fun finish() {
         again = false
         running = false
+        partial.clear()
+        publish()
         mutableState.update { it.copy(scanning = false, scanned = true) }
     }
 
     private fun scanOnce() {
-        val before = synchronized(lock) { index }
+        val before =
+            synchronized(lock) {
+                partial.clear()
+                unchangedSincePublish = 0
+                publish()
+                index
+            }
         val after: LibraryIndex
         try {
-            after = scan(romFolders(), before)
+            after = scan(romFolders(), before, ::onFound)
         } catch (e: RuntimeException) {
             onError(e)
             return
         }
         synchronized(lock) {
+            partial.clear()
             index = after
             publish()
         }
@@ -136,13 +162,46 @@ class Library(
         }
     }
 
-    /** Publishes the games of the current folders; call under [lock]. */
+    private fun onFound(found: FoundEntry) {
+        synchronized(lock) {
+            partial.getOrPut(found.folderId) { LinkedHashMap() }[found.path] = found.entry
+            if (!found.read) {
+                unchangedSincePublish += 1
+            }
+            if (found.read || unchangedSincePublish >= PUBLISH_EVERY_UNCHANGED) {
+                unchangedSincePublish = 0
+                publish()
+            }
+        }
+    }
+
+    /** The index folders and the folders found by this pass, limited to [ids]; call under [lock]. */
+    private fun shownFolders(ids: Set<String>): Map<String, FolderIndex> {
+        val shown = LinkedHashMap<String, FolderIndex>()
+        for ((id, folder) in index.folders) {
+            if (id in ids) {
+                shown[id] = overlay(folder, partial[id])
+            }
+        }
+        for ((id, entries) in partial) {
+            if (id in ids && id !in shown) {
+                shown[id] = FolderIndex(true, entries)
+            }
+        }
+        return shown
+    }
+
+    /** Publishes the games of the current folders, with this pass's entries over the index; call under [lock]. */
     private fun publish() {
         val sources = romFolders()
         val ids = sources.map { it.id }.toSet()
-        val shown = LibraryIndex(index.folders.filterKeys { it in ids })
+        val shown = LibraryIndex(shownFolders(ids))
+        val foundGames = LibraryIndex(partial.filterKeys { it in ids }.mapValues { FolderIndex(true, it.value) })
+        val found = if (partial.isEmpty()) 0 else gamesOf(foundGames).size
         val games = gamesOf(shown)
         val unreachable = shown.folders.filterValues { !it.reachable }.keys
-        mutableState.update { it.copy(games = games, unreachable = unreachable, hasFolders = ids.isNotEmpty()) }
+        mutableState.update {
+            it.copy(games = games, unreachable = unreachable, hasFolders = ids.isNotEmpty(), found = found)
+        }
     }
 }
