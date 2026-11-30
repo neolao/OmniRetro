@@ -11,6 +11,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileNotFoundException
 import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 class RomResolverTest {
@@ -223,5 +224,20 @@ class RomResolverTest {
         val result = prepareRom("game.gba", { throw IllegalArgumentException("bad uri") }, tmp.newFolder("rom"), {})
 
         assertEquals(RomResolution.Failure.Unreadable("game.gba"), result)
+    }
+
+    @Test
+    fun `the launch and the scan pick the same zip entry`() {
+        val zip = zipOf("notes.txt" to romBytes, "a/first.gba" to byteArrayOf(9), "second.gba" to romBytes)
+        val picked =
+            ZipInputStream(ByteArrayInputStream(zip)).use { input ->
+                generateSequence { input.nextEntry }.firstOrNull { platformOfZipEntry(it) != null }?.name
+            }
+        val prepared = resolve("x.zip", zip) as RomResolution.Prepared
+
+        assertEquals("a/first.gba", picked)
+        assertEquals("first.gba", prepared.file.name)
+        assertEquals("gba", platformOf("Game.GBA")?.system)
+        assertEquals(null, platformOf("game.nes"))
     }
 }

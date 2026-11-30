@@ -1,0 +1,57 @@
+package dev.neolao.omniretro.library
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class LibraryIndexTest {
+    private val index =
+        LibraryIndex(
+            mapOf(
+                "primary:roms" to
+                    FolderIndex(
+                        reachable = false,
+                        entries =
+                            mapOf(
+                                "a.gba" to LibraryEntry(10, 20, 0x00000001L, "gba", "a.gba"),
+                                "we\tird\nsub\\dir/na\rme.gba" to
+                                    LibraryEntry(1, 2, 0xFFFFFFFFL, "gba", "na\rme.gba"),
+                                "x.zip" to LibraryEntry(3, 4, 0, null, "x.zip"),
+                            ),
+                    ),
+                "tab\tfolder" to FolderIndex(true, emptyMap()),
+            ),
+        )
+
+    @Test
+    fun `decodes what it encoded`() {
+        assertEquals(index, decodeLibraryIndex(encodeLibraryIndex(index)))
+    }
+
+    @Test
+    fun `encodes the crc as eight hex digits and no title`() {
+        val text = encodeLibraryIndex(index)
+
+        assertEquals(true, text.lines().any { it.startsWith("E\ta.gba\t10\t20\t00000001\tgba\t") })
+    }
+
+    @Test
+    fun `gives an empty index for an unknown version`() {
+        val text = encodeLibraryIndex(index).replaceFirst("1\n", "99\n")
+
+        assertEquals(LibraryIndex(), decodeLibraryIndex(text))
+    }
+
+    @Test
+    fun `gives an empty index for garbage and empty text`() {
+        assertEquals(LibraryIndex(), decodeLibraryIndex("\u0000\u0001 garbage"))
+        assertEquals(LibraryIndex(), decodeLibraryIndex(""))
+    }
+
+    @Test
+    fun `gives an empty index when a line is malformed or an entry has no folder`() {
+        val good = encodeLibraryIndex(index)
+        assertEquals(LibraryIndex(), decodeLibraryIndex(good + "E\tonly\ttwo\n"))
+        assertEquals(LibraryIndex(), decodeLibraryIndex(good.replace("10\t20", "ten\t20")))
+        assertEquals(LibraryIndex(), decodeLibraryIndex("omniretro-library\t1\nE\ta.gba\t1\t2\t00000001\tgba\ta.gba\n"))
+    }
+}

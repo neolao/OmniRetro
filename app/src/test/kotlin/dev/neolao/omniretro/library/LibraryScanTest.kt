@@ -1,0 +1,242 @@
+package dev.neolao.omniretro.library
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+class LibraryScanTest {
+    private val known = "known game".toByteArray()
+    private val zipped = "zipped game".toByteArray()
+    private val unknown = "unknown game".toByteArray()
+
+    // CRC32 values computed independently with python zlib.crc32.
+    private val knownCrc = 0x8F783ECBL
+    private val zippedCrc = 0x8F4E29FEL
+    private val unknownCrc = 0xA96CDB08L
+
+    private val database =
+        mapOf(
+            "gba" to
+                GameDatabase(
+                    mapOf(knownCrc to "Known Game (World)", zippedCrc to "Zipped Game (Europe)"),
+                ),
+        )
+
+    private fun zipOf(vararg entries: Pair<String, ByteArray>): ByteArray {
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { zip ->
+            for ((name, bytes) in entries) {
+                zip.putNextEntry(ZipEntry(name))
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+        }
+        return out.toByteArray()
+    }
+
+    private fun scan(
+        previous: LibraryIndex,
+        vararg trees: Pair<String, FakeReadTree?>,
+    ): LibraryIndex = scanLibrary(trees.map { RomFolderSource(it.first, it.second) }, previous)
+
+    private fun titles(index: LibraryIndex) = visibleGames(index, database, listOf("gba")).map { it.title }
+
+    private fun nominalTree() =
+        FakeReadTree().apply {
+            put("known.gba", known)
+            put("sub/Unknown Thing.GBA", unknown)
+            put("zipped.zip", zipOf("inner/zipped.gba" to zipped))
+            put("known.srm", byteArrayOf(1))
+            put("gamelist.xml", byteArrayOf(1))
+            put("images/x.png", byteArrayOf(1))
+            put("@eaDir/known.gba", known)
+            put(".syncthing.x.tmp", byteArrayOf(1))
+            put(".syncthing.y.gba", known)
+            put("game.sync-conflict-20260101-ABC.gba", known)
+        }
+
+    @Test
+    fun `lists known unknown and zipped games sorted and ignores everything else`() {
+        val tree = nominalTree()
+        val index = scan(LibraryIndex(), "roms" to tree)
+
+        assertEquals(listOf("Known Game (World)", "Unknown Thing", "Zipped Game (Europe)"), titles(index))
+        assertEquals(listOf("known.gba", "sub/Unknown Thing.GBA", "zipped.zip"), tree.opened.sorted())
+    }
+
+    @Test
+    fun `stores the crc of the game inside a zip, never the title`() {
+        val index = scan(LibraryIndex(), "roms" to nominalTree())
+        val entries = index.folders.getValue("roms").entries
+
+        assertEquals(zippedCrc, entries.getValue("zipped.zip").crc)
+        assertEquals(unknownCrc, entries.getValue("sub/Unknown Thing.GBA").crc)
+        assertEquals("gba", entries.getValue("sub/Unknown Thing.GBA").system)
+    }
+
+    @Test
+    fun `does not open anything when nothing changed`() {
+        val tree = nominalTree()
+        val first = scan(LibraryIndex(), "roms" to tree)
+        tree.opened.clear()
+
+        val second = scan(first, "roms" to tree)
+
+        assertEquals(emptyList<String>(), tree.opened)
+        assertEquals(first, second)
+    }
+
+    @Test
+    fun `opens only added and modified files on a rescan`() {
+        val tree = nominalTree()
+        val first = scan(LibraryIndex(), "roms" to tree)
+        tree.opened.clear()
+        tree.files.remove("known.gba")
+        tree.put("new.gba", "new game".toByteArray())
+        tree.put("zipped.zip", zipOf("z.gba" to "other".toByteArray()), lastModified = 2L)
+
+        val second = scan(first, "roms" to tree)
+
+        assertEquals(listOf("new.gba", "zipped.zip"), tree.opened.sorted())
+        assertEquals(listOf("new", "Unknown Thing", "zipped"), titles(second))
+        tree.opened.clear()
+        scan(second, "roms" to tree)
+        assertEquals(emptyList<String>(), tree.opened)
+    }
+
+    @Test
+    fun `reads a file again when only its size changed`() {
+        val tree = FakeReadTree().apply { put("a.gba", known, lastModified = 5L) }
+        val first = scan(LibraryIndex(), "roms" to tree)
+        tree.put("a.gba", known + 1, lastModified = 5L)
+        tree.opened.clear()
+
+        scan(first, "roms" to tree)
+
+        assertEquals(listOf("a.gba"), tree.opened)
+    }
+
+    @Test
+    fun `does not reopen a zip without a game or a corrupt zip`() {
+        val tree =
+            FakeReadTree().apply {
+                put("text.zip", zipOf("readme.txt" to known))
+                put("empty.zip", zipOf())
+                put("corrupt.zip", "not a zip at all".toByteArray())
+                put("ok.gba", known)
+            }
+        val first = scan(LibraryIndex(), "roms" to tree)
+        assertEquals(listOf("Known Game (World)"), titles(first))
+        assertEquals(4, tree.opened.size)
+        tree.opened.clear()
+
+        scan(first, "roms" to tree)
+
+        assertEquals(emptyList<String>(), tree.opened)
+    }
+
+    @Test
+    fun `skips an unreadable file, indexes the others and retries it next scan`() {
+        val tree = nominalTree()
+        tree.unreadable += "known.gba"
+        val first = scan(LibraryIndex(), "roms" to tree)
+        assertEquals(listOf("Unknown Thing", "Zipped Game (Europe)"), titles(first))
+        tree.opened.clear()
+        tree.unreadable.clear()
+
+        val second = scan(first, "roms" to tree)
+
+        assertEquals(listOf("known.gba"), tree.opened)
+        assertEquals(3, titles(second).size)
+    }
+
+    @Test
+    fun `hides the games of an unreachable folder and shows them again without reading`() {
+        val tree = nominalTree()
+        val first = scan(LibraryIndex(), "roms" to tree)
+
+        val gone = scan(first, "roms" to null)
+        assertEquals(emptyList<String>(), titles(gone))
+        assertEquals(first.folders.getValue("roms").entries, gone.folders.getValue("roms").entries)
+        assertEquals(false, gone.folders.getValue("roms").reachable)
+
+        tree.opened.clear()
+        val back = scan(gone, "roms" to tree)
+        assertEquals(emptyList<String>(), tree.opened)
+        assertEquals(3, titles(back).size)
+        assertEquals(true, back.folders.getValue("roms").reachable)
+    }
+
+    @Test
+    fun `treats a root that cannot be listed as unreachable`() {
+        val tree = nominalTree()
+        val first = scan(LibraryIndex(), "roms" to tree)
+        tree.unlistable += ""
+
+        val second = scan(first, "roms" to tree)
+
+        assertEquals(false, second.folders.getValue("roms").reachable)
+        assertEquals(first.folders.getValue("roms").entries, second.folders.getValue("roms").entries)
+    }
+
+    @Test
+    fun `keeps the previous entries of a subfolder that cannot be listed`() {
+        val tree = nominalTree()
+        val first = scan(LibraryIndex(), "roms" to tree)
+        tree.unlistable += "sub"
+        tree.opened.clear()
+
+        val second = scan(first, "roms" to tree)
+
+        assertTrue(second.folders.getValue("roms").reachable)
+        assertEquals(first.folders.getValue("roms").entries, second.folders.getValue("roms").entries)
+        assertEquals(emptyList<String>(), tree.opened)
+    }
+
+    @Test
+    fun `drops a removed folder and keeps same relative paths of two folders apart`() {
+        val one = FakeReadTree().apply { put("a.gba", known) }
+        val two = FakeReadTree().apply { put("a.gba", unknown) }
+        val both = scan(LibraryIndex(), "one" to one, "two" to two)
+        assertEquals(listOf("a", "Known Game (World)"), titles(both))
+        assertEquals(2, visibleGames(both, database, listOf("gba")).map { it.folderId }.distinct().size)
+
+        val onlyTwo = scan(both, "two" to two)
+
+        assertEquals(setOf("two"), onlyTwo.folders.keys)
+        assertEquals(listOf("a"), titles(onlyTwo))
+    }
+
+    @Test
+    fun `lists no game of a system that cannot be played`() {
+        val index = scan(LibraryIndex(), "roms" to nominalTree())
+
+        assertEquals(emptyList<String>(), visibleGames(index, database, listOf("nes")).map { it.title })
+    }
+
+    @Test
+    fun `sorts titles ignoring case`() {
+        val tree =
+            FakeReadTree().apply {
+                put("b.gba", byteArrayOf(1))
+                put("A.gba", byteArrayOf(2))
+                put("c.gba", byteArrayOf(3))
+            }
+
+        assertEquals(listOf("A", "b", "c"), titles(scan(LibraryIndex(), "roms" to tree)))
+    }
+
+    @Test
+    fun `a game carries what launching it needs`() {
+        val index = scan(LibraryIndex(), "roms" to nominalTree())
+        val game = visibleGames(index, database, listOf("gba")).first { it.title == "Zipped Game (Europe)" }
+
+        assertEquals("roms", game.folderId)
+        assertEquals("zipped.zip", game.path)
+        assertEquals("zipped.zip", game.fileName)
+        assertEquals("gba", game.system)
+    }
+}

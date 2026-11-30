@@ -1,6 +1,8 @@
 package dev.neolao.omniretro.save
 
+import dev.neolao.omniretro.folder.CONFLICT_MARK
 import dev.neolao.omniretro.folder.Folder
+import dev.neolao.omniretro.folder.SCRATCH_PREFIX
 import kotlinx.coroutines.sync.Mutex
 import java.io.IOException
 import java.security.MessageDigest
@@ -12,9 +14,7 @@ import java.util.TimeZone
 /** One lock for every read and write of a save, shared by all game screens of the process. */
 val saveLock = Mutex()
 
-private const val SCRATCH_PREFIX = ".syncthing."
 private const val SAVE_EXTENSION = ".srm"
-private const val CONFLICT_MARK = ".sync-conflict-"
 private const val PROBE_NAME = SCRATCH_PREFIX + "omniretro-probe" + SAVE_EXTENSION
 
 sealed interface SaveRead {

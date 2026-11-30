@@ -4,6 +4,7 @@ import java.io.EOFException
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.util.zip.ZipEntry
 import java.util.zip.ZipException
 import java.util.zip.ZipInputStream
 
@@ -12,7 +13,7 @@ enum class Core(val libraryFileName: String) {
 }
 
 /** What a file extension plays: the [core] running it and the [system] folder name its saves go to. */
-private class Platform(val system: String, val core: Core)
+class Platform(val system: String, val core: Core)
 
 /** Single table of what can be played: file extension (lowercase) to its platform. */
 private val PLATFORM_BY_EXTENSION = mapOf("gba" to Platform("gba", Core.MGBA))
@@ -21,6 +22,21 @@ private val PLATFORM_BY_EXTENSION = mapOf("gba" to Platform("gba", Core.MGBA))
 val KNOWN_SYSTEMS: List<String> = PLATFORM_BY_EXTENSION.values.map { it.system }.distinct()
 
 private const val ZIP_EXTENSION = "zip"
+
+/** The platform a file name plays on, from its extension; null when it cannot be played. */
+fun platformOf(fileName: String): Platform? = PLATFORM_BY_EXTENSION[extensionOf(fileName)]
+
+fun isZip(fileName: String): Boolean = extensionOf(fileName) == ZIP_EXTENSION
+
+/** The platform of a zip entry if it is the playable kind of file; the first such entry is the game. */
+fun platformOfZipEntry(entry: ZipEntry): Platform? {
+    if (entry.isDirectory || baseName(entry.name).isEmpty()) {
+        return null
+    }
+    return platformOf(entry.name)
+}
+
+private fun extensionOf(fileName: String): String = fileName.substringAfterLast('.', "").lowercase()
 
 sealed interface RomResolution {
     data class Prepared(val file: File, val core: Core, val system: String) : RomResolution
@@ -48,11 +64,10 @@ fun resolveRom(
     input: InputStream,
     targetDir: File,
 ): RomResolution {
-    val extension = displayName.substringAfterLast('.', "").lowercase()
-    if (extension == ZIP_EXTENSION) {
+    if (isZip(displayName)) {
         return resolveZip(displayName, input, targetDir)
     }
-    val platform = PLATFORM_BY_EXTENSION[extension]
+    val platform = platformOf(displayName)
     if (platform == null) {
         return RomResolution.Failure.Unsupported(displayName)
     }
@@ -102,10 +117,9 @@ private fun resolveZip(
                 break
             }
             sawEntry = true
-            val platform = PLATFORM_BY_EXTENSION[entry.name.substringAfterLast('.', "").lowercase()]
-            val name = baseName(entry.name)
-            if (!entry.isDirectory && platform != null && name.isNotEmpty()) {
-                return writeRom(zipName, name, platform, zip, targetDir)
+            val platform = platformOfZipEntry(entry)
+            if (platform != null) {
+                return writeRom(zipName, baseName(entry.name), platform, zip, targetDir)
             }
         }
         if (sawEntry) {
