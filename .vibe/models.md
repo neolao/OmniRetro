@@ -64,3 +64,64 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/save/SaveStore.kt`
 | ShowWriteFailed(cause) | show the write-failure screen |
 | ShowConflict | show the conflict warning (first conflict of the session) |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/game/GameSaves.kt`
+
+## LibraryIndex
+| Field | Type | Notes |
+|---|---|---|
+| folders | Map<String, FolderIndex> | by ROM folder id (`authority|treeDocumentId`) |
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryIndex.kt`
+
+## FolderIndex
+| Field | Type | Notes |
+|---|---|---|
+| reachable | Boolean | false when the last scan could not list the folder; its games are hidden, not dropped |
+| entries | Map<String, LibraryEntry> | by path relative to the folder |
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryIndex.kt`
+
+## LibraryEntry
+| Field | Type | Notes |
+|---|---|---|
+| size | Long | bytes, as the provider reports it |
+| lastModified | Long | ms; with size, decides whether the file is read again |
+| crc | Long | unsigned CRC32 of the ROM (of the game entry for a zip) |
+| system | String? | null for a zip without game or a corrupt zip |
+| fileName | String | the file's name, used for the save name |
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryIndex.kt`
+
+## Game
+| Field | Type | Notes |
+|---|---|---|
+| title | String | libretro database name, else file name without extension |
+| folderId | String | ROM folder id |
+| path | String | relative to the ROM folder |
+| fileName | String | names the save |
+| system | String | e.g. `gba` |
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/Game.kt`
+
+## LibraryState
+| Field | Type | Notes |
+|---|---|---|
+| games | List<Game> | playable games of reachable, current folders, sorted by title |
+| unreachable | Set<String> | ids of folders the last scan could not read |
+| hasFolders | Boolean | any ROM folder set |
+| loaded | Boolean | stored index read |
+| scanning | Boolean | a scan is running |
+| scanned | Boolean | a scan has ended in this process; the empty-list message waits for it |
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/Library.kt`
+
+## ZipGame
+| Variant | Notes |
+|---|---|
+| Found(value) | what the caller's `read` returned for the first playable entry |
+| NoPlayableEntry | a valid zip without game |
+| Corrupt | not a zip, truncated, or an entry name that is not valid UTF-8 |
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`
+
+## RomFolderResult
+| Variant | Notes |
+|---|---|
+| Done | folder added or replaced |
+| Overlaps | same as, inside or containing a ROM folder already listed |
+| NoAccess | read permission could not be kept |
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/settings/RomFolderChoice.kt`
+

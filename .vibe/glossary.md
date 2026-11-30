@@ -1,7 +1,7 @@
 # Ubiquitous Language
 
 ## ROM
-A game file picked by the user (`.gba`, or a `.zip` holding one). It is copied into the app's cache before a core runs it.
+A game file (`.gba`, or a `.zip` holding one), picked by the user or found in a ROM folder. It is copied into the app's cache before a core runs it.
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`, `app/src/main/kotlin/dev/neolao/omniretro/MainActivity.kt`_
 
 ## Core
@@ -26,3 +26,17 @@ _Sources: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`_
 The progress of a play session kept in the app when the same game's save was changed on another device meanwhile: the other device's save is kept, the session's bytes go to a file of their own, never overwritten.
 **Do not confuse with:** a Syncthing conflict copy (`*.sync-conflict-*`), made by Syncthing and ignored by OmniRetro.
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/save/SaveStore.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/GameSaves.kt`_
+
+## ROM folder
+A folder the user added in Settings so its games, subfolders included, appear in the library. OmniRetro only reads it; removing it from the list never deletes its files. One ROM folder may not contain another.
+**Do not confuse with:** the save folder (where saves are written).
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/settings/RomFolderChoice.kt`, `app/src/main/kotlin/dev/neolao/omniretro/library/RomFolders.kt`_
+
+## Library
+The games found in the ROM folders, one per file, listed on the home screen with their title and system. It is rebuilt by a scan each time the home screen comes back; a file unchanged in size and date is not read again.
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/library/Library.kt`, `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryScan.kt`_
+
+## Game database
+The list of known games of a system with their CRC and their libretro name, bundled with the app and generated from libretro-database (CC BY-SA 4.0). A game whose CRC is not in it is shown by its file name.
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/library/GameDatabase.kt`, `tools/gamedb/generate.py`_
+

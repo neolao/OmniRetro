@@ -5,6 +5,8 @@ An Android retro-gaming frontend. Games run embedded through LibretroDroid or in
 <!-- vibe:begin:features -->
 ## Features
 
+- Add your ROM folders in **Settings**: the Game Boy Advance games they hold, in subfolders and zips too, are listed on the home screen by their name from the libretro database (or by file name when unknown). A tap starts the game.
+- The list follows your folders: games added or removed, for example by Syncthing, show up or disappear each time you come back to the home screen. A folder that cannot be reached is flagged in Settings and can be chosen again; its games come back once it is reachable.
 - Open a Game Boy Advance game (`.gba`, or a `.zip` holding one) from your phone's files and play it, with sound.
 - Play with a connected gamepad (default button mapping).
 - Your in-game saves are kept: they are written each time you leave the game screen, named after the game file (`<game>.srm`, as RetroArch does), and never replaced by a half-written file.
@@ -28,10 +30,11 @@ Prerequisites: JDK 17 and the Android SDK (platform 35).
 <!-- vibe:begin:usage -->
 ## Usage
 
-1. Open OmniRetro and tap **Open ROM**.
-2. Pick a `.gba` file, or a `.zip` holding one: the game starts.
+1. Open OmniRetro, tap **Settings**, then **Add folder** under **ROM folders**, and pick the folder holding your games (for example the synced `roms` folder of your handheld).
+2. Back on the home screen, tap a game in the list: it starts. To play a single file instead, tap **Open ROM** and pick a `.gba` file, or a `.zip` holding one.
 3. Press Back to leave the game: its in-game save is written first.
-4. To keep saves in a folder of your choice, tap **Settings**, then **Save folder**, and pick the folder (for example the synced `roms` folder of your handheld).
+4. To keep saves in a folder of your choice, tap **Settings**, then **Save folder**, and pick the folder.
+5. To stop listing a folder's games, tap **Remove** next to it in **Settings**: the files themselves are not deleted.
 
 For development:
 
