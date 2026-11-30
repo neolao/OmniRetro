@@ -68,8 +68,11 @@ private fun releaseGrant(
     context: Context,
     uri: String,
 ) {
+    // A ROM folder on the same tree still needs the read grant.
+    val isRomFolder = Settings(context).romFolderUris.any { romFolderId(it) == romFolderId(uri) }
+    val flags = if (isRomFolder) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else READ_WRITE
     try {
-        context.contentResolver.releasePersistableUriPermission(Uri.parse(uri), READ_WRITE)
+        context.contentResolver.releasePersistableUriPermission(Uri.parse(uri), flags)
     } catch (e: SecurityException) {
         Log.w(LOG_TAG, "Cannot release access to $uri", e)
     }

@@ -5,8 +5,25 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.InputStream
 
-internal class Document(val id: String, val name: String, val isFolder: Boolean)
+/** A child of a folder; [size] and [lastModified] (milliseconds) are 0 when the provider does not say. */
+internal class Document(
+    val id: String,
+    val name: String,
+    val isFolder: Boolean,
+    val size: Long = 0,
+    val lastModified: Long = 0,
+)
+
+/** Runs a provider call; whatever a provider throws surfaces as an [IOException]. */
+internal fun <T> guarded(block: () -> T): T {
+    try {
+        return block()
+    } catch (e: RuntimeException) {
+        throw IOException(e)
+    }
+}
 
 /**
  * The calls [TreeFolder] makes on a documents provider, on document ids only so that its name checks
@@ -35,6 +52,9 @@ internal interface DocumentStore {
 
     fun read(id: String): ByteArray?
 
+    /** A stream on the content, to read as it comes; the caller closes it. */
+    fun open(id: String): InputStream?
+
     /** Replaces the content, flushed to storage before returning. */
     fun writeSynced(
         id: String,
@@ -56,6 +76,8 @@ internal class ResolverDocumentStore(
                 DocumentsContract.Document.COLUMN_DOCUMENT_ID,
                 DocumentsContract.Document.COLUMN_DISPLAY_NAME,
                 DocumentsContract.Document.COLUMN_MIME_TYPE,
+                DocumentsContract.Document.COLUMN_SIZE,
+                DocumentsContract.Document.COLUMN_LAST_MODIFIED,
             )
         val cursor = resolver.query(uri, columns, null, null, null)
         if (cursor == null) {
@@ -65,7 +87,9 @@ internal class ResolverDocumentStore(
             val found = mutableListOf<Document>()
             while (it.moveToNext()) {
                 val isFolder = it.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR
-                found.add(Document(it.getString(0), it.getString(1).orEmpty(), isFolder))
+                val size = if (it.isNull(3)) 0 else it.getLong(3)
+                val lastModified = if (it.isNull(4)) 0 else it.getLong(4)
+                found.add(Document(it.getString(0), it.getString(1).orEmpty(), isFolder, size, lastModified))
             }
             return found
         }
@@ -117,6 +141,8 @@ internal class ResolverDocumentStore(
         }
         return input.use { it.readBytes() }
     }
+
+    override fun open(id: String): InputStream? = resolver.openInputStream(documentUri(id))
 
     override fun writeSynced(
         id: String,

@@ -16,14 +16,6 @@ class TreeFolder internal constructor(
     private val store: DocumentStore,
     private val documentId: String,
 ) : Folder {
-    private fun <T> guarded(block: () -> T): T {
-        try {
-            return block()
-        } catch (e: RuntimeException) {
-            throw IOException(e)
-        }
-    }
-
     private fun children(): List<Document> {
         val found = guarded { store.children(documentId) }
         if (found == null) {

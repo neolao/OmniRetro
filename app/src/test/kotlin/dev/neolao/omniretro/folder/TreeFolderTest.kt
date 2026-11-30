@@ -7,7 +7,9 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import java.io.ByteArrayInputStream
 import java.io.IOException
+import java.io.InputStream
 
 private class Node(var parent: String, var name: String, val isFolder: Boolean, var bytes: ByteArray = ByteArray(0))
 
@@ -93,6 +95,11 @@ private class FakeStore : DocumentStore {
     ) {
         check()
         nodes.getValue(id).bytes = bytes
+    }
+
+    override fun open(id: String): InputStream? {
+        check()
+        return nodes[id]?.let { ByteArrayInputStream(it.bytes) }
     }
 }
 

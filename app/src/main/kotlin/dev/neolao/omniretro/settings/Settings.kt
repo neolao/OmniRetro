@@ -3,6 +3,8 @@ package dev.neolao.omniretro.settings
 import android.content.Context
 
 private const val SAVE_FOLDER_KEY = "save_folder_uri"
+private const val ROM_FOLDERS_KEY = "rom_folder_uris"
+private const val ROM_FOLDERS_SEPARATOR = '\n'
 
 /** The user's settings, kept in the app's preferences. */
 class Settings(context: Context) {
@@ -12,4 +14,15 @@ class Settings(context: Context) {
     var saveFolderUri: String?
         get() = preferences.getString(SAVE_FOLDER_KEY, null)
         set(value) = preferences.edit().putString(SAVE_FOLDER_KEY, value).apply()
+
+    /** The picked ROM folders as tree URIs, in the order they were added. */
+    var romFolderUris: List<String>
+        get() {
+            val stored = preferences.getString(ROM_FOLDERS_KEY, "").orEmpty()
+            return stored.split(ROM_FOLDERS_SEPARATOR).filter { it.isNotEmpty() }
+        }
+        set(value) {
+            val stored = value.joinToString(ROM_FOLDERS_SEPARATOR.toString())
+            preferences.edit().putString(ROM_FOLDERS_KEY, stored).apply()
+        }
 }

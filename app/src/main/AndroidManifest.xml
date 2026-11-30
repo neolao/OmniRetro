@@ -2,6 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <application
+        android:name=".OmniRetroApplication"
         android:allowBackup="false"
         android:label="OmniRetro"
         android:theme="@android:style/Theme.Material.NoActionBar">

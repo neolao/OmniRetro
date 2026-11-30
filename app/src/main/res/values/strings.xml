@@ -34,4 +34,20 @@
     <string name="settings_copy_copied">%1$d copied</string>
     <string name="settings_copy_skipped">Not copied, already in the folder:</string>
     <string name="settings_copy_failed_names">Failed:</string>
+    <string name="library_scanning">Looking for games…</string>
+    <string name="library_no_folder">Add the folder where your ROMs are, and your games will show up here.</string>
+    <string name="library_no_game">No game found in your ROM folders.</string>
+    <string name="library_open_settings">Open Settings</string>
+    <string name="game_unavailable">This game is no longer available. The list is being refreshed.</string>
+    <string name="settings_rom_folders">ROM folders</string>
+    <string name="settings_rom_folders_empty">No ROM folder yet.</string>
+    <string name="settings_rom_folder_add">Add folder</string>
+    <string name="settings_rom_folder_remove">Remove</string>
+    <string name="settings_rom_folder_unavailable">Not accessible. Tap to choose the folder again.</string>
+    <string name="settings_rom_folder_overlap">Already in your ROM folders.</string>
+    <string name="settings_rom_folder_no_access">Access to this folder could not be kept. Choose another folder.</string>
+    <string name="settings_rom_folder_remove_title">Remove %1$s?</string>
+    <string name="settings_rom_folder_remove_message">Its games leave the list. The files in the folder are not deleted.</string>
+    <string name="settings_cancel">Cancel</string>
+    <string name="settings_credits">Game titles from libretro-database, CC BY-SA 4.0</string>
 </resources>
