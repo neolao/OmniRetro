@@ -28,7 +28,7 @@ class LibraryTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var stored = LibraryIndex()
     private val saved = CopyOnWriteArrayList<LibraryIndex>()
-    private var saveFailure: IOException? = null
+    private var saveFailure: Exception? = null
     private val errors = CopyOnWriteArrayList<Throwable>()
     private var scanFailure: RuntimeException? = null
     private var loadFailure: RuntimeException? = null
@@ -227,6 +227,7 @@ class LibraryTest {
         library.requestScan()
         val failed = library.awaitIdle()
         assertFalse(failed.scanning)
+        assertTrue(failed.showEmptyState)
         assertEquals(listOf("boom"), errors.map { it.message })
 
         scanFailure = null
@@ -234,6 +235,20 @@ class LibraryTest {
         val state = library.awaitIdle()
         assertEquals(2, scanned.size)
         assertEquals(listOf("zelda"), state.games.map { it.title })
+    }
+
+    @Test
+    fun `an unexpected failure after a scan still frees the scanner for the next request`() {
+        saveFailure = IllegalStateException("disk gone")
+        val library = library()
+        library.requestScan()
+        val failed = library.awaitState { it.scanned }
+        assertFalse(failed.scanning)
+
+        saveFailure = null
+        library.requestScan()
+        library.awaitState { saved.size == 2 }
+        assertEquals(2, scanned.size)
     }
 
     @Test
