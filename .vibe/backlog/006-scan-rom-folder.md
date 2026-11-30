@@ -1,5 +1,5 @@
 ---
-status: todo
+status: in_progress
 depends_on: [002]
 ---
 # Scan ROM Folders Into A Library
