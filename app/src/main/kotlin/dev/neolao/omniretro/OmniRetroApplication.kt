@@ -4,6 +4,7 @@ import android.app.Application
 import android.util.Log
 import dev.neolao.omniretro.library.GameDatabase
 import dev.neolao.omniretro.library.Library
+import dev.neolao.omniretro.library.countPlayable
 import dev.neolao.omniretro.library.readIndexFile
 import dev.neolao.omniretro.library.scanLibrary
 import dev.neolao.omniretro.library.visibleGames
@@ -35,6 +36,7 @@ class OmniRetroApplication : Application() {
             save = { writeIndexFile(indexFile(), it) },
             romFolders = ::romFolders,
             gamesOf = { visibleGames(it, databases, KNOWN_SYSTEMS) },
+            countOf = { countPlayable(it, KNOWN_SYSTEMS) },
             scan = ::scanLibrary,
             onError = { Log.w(LOG_TAG, "Cannot save the library index", it) },
         )

@@ -50,6 +50,7 @@ class Library(
     private val save: (LibraryIndex) -> Unit,
     private val romFolders: () -> List<RomFolderSource>,
     private val gamesOf: (LibraryIndex) -> List<Game>,
+    private val countOf: (LibraryIndex) -> Int,
     private val scan: (List<RomFolderSource>, LibraryIndex, (FoundEntry) -> Unit) -> LibraryIndex,
     private val onError: (Throwable) -> Unit,
 ) {
@@ -131,8 +132,11 @@ class Library(
         again = false
         running = false
         partial.clear()
-        publish()
-        mutableState.update { it.copy(scanning = false, scanned = true) }
+        try {
+            publish(finished = true)
+        } finally {
+            mutableState.update { it.copy(scanning = false, scanned = true, found = 0) }
+        }
     }
 
     private fun scanOnce() {
@@ -153,7 +157,7 @@ class Library(
         synchronized(lock) {
             partial.clear()
             index = after
-            publish()
+            publish(mutableState.value.found)
         }
         try {
             save(after)
@@ -191,17 +195,38 @@ class Library(
         return shown
     }
 
-    /** Publishes the games of the current folders, with this pass's entries over the index; call under [lock]. */
-    private fun publish() {
+    /** The playable games confirmed by this pass in the current folders; call under [lock]. */
+    private fun countFound(): Int {
+        val ids = romFolders().map { it.id }.toSet()
+        return countOf(LibraryIndex(partial.filterKeys { it in ids }.mapValues { FolderIndex(true, it.value) }))
+    }
+
+    /**
+     * Publishes the games of the current folders, with this pass's entries over the index; call under [lock].
+     * [found] is the count to show, the pass's own by default; [finished] ends the scan in the same update.
+     */
+    private fun publish(
+        found: Int = countFound(),
+        finished: Boolean = false,
+    ) {
         val sources = romFolders()
         val ids = sources.map { it.id }.toSet()
         val shown = LibraryIndex(shownFolders(ids))
-        val foundGames = LibraryIndex(partial.filterKeys { it in ids }.mapValues { FolderIndex(true, it.value) })
-        val found = if (partial.isEmpty()) 0 else gamesOf(foundGames).size
         val games = gamesOf(shown)
         val unreachable = shown.folders.filterValues { !it.reachable }.keys
         mutableState.update {
-            it.copy(games = games, unreachable = unreachable, hasFolders = ids.isNotEmpty(), found = found)
+            val published =
+                it.copy(
+                    games = games,
+                    unreachable = unreachable,
+                    hasFolders = ids.isNotEmpty(),
+                    found = found,
+                )
+            if (finished) {
+                published.copy(scanning = false, scanned = true)
+            } else {
+                published
+            }
         }
     }
 }

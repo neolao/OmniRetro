@@ -38,6 +38,8 @@ class LibraryTest {
     private var scanStarted = CountDownLatch(1)
     private var scanGate: CountDownLatch? = null
     private var scanScript: (onEntry: (FoundEntry) -> Unit) -> Unit = {}
+    private var onSave: () -> Unit = {}
+    private var gamesOfFailure: RuntimeException? = null
     private val snapshots = CopyOnWriteArrayList<Pair<List<String>, Int>>()
 
     @After
@@ -52,10 +54,15 @@ class LibraryTest {
             },
             save = {
                 saved += it
+                onSave()
                 saveFailure?.let { failure -> throw failure }
             },
             romFolders = { folders.map { RomFolderSource(it, null) } },
-            gamesOf = { visibleGames(it, emptyMap(), listOf("gba")) },
+            gamesOf = {
+                gamesOfFailure?.let { failure -> throw failure }
+                visibleGames(it, emptyMap(), listOf("gba"))
+            },
+            countOf = { countPlayable(it, listOf("gba")) },
             scan = { _, previous, onEntry ->
                 scanned += previous
                 scanStarted.countDown()
@@ -434,5 +441,34 @@ class LibraryTest {
         assertEquals(0, state.found)
         assertFalse(state.scanning)
         assertEquals(1, errors.size)
+    }
+
+    @Test
+    fun `keeps the pass count while scanning until the scanner is released`() {
+        val library = library()
+        scanResult = gameIndex("A" to "a", "A" to "b")
+        scanScript = { onEntry ->
+            onEntry(found("a"))
+            onEntry(found("b"))
+        }
+        onSave = { library.snapshot() }
+        library.requestScan()
+        val state = library.awaitIdle()
+
+        assertEquals(listOf(listOf("a", "b") to 2), snapshots.toList())
+        assertTrue(state.scanned)
+        assertEquals(0, state.found)
+    }
+
+    @Test
+    fun `clears scanning even when the final publish fails`() {
+        val library = library()
+        onSave = { gamesOfFailure = IllegalStateException("boom") }
+        library.requestScan()
+        val state = library.awaitIdle()
+
+        assertFalse(state.scanning)
+        assertTrue(state.scanned)
+        assertEquals(0, state.found)
     }
 }

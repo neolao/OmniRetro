@@ -9,6 +9,31 @@ data class Game(
     val system: String,
 )
 
+private fun playableEntries(
+    index: LibraryIndex,
+    playableSystems: Collection<String>,
+): List<Triple<String, String, LibraryEntry>> {
+    val playable = ArrayList<Triple<String, String, LibraryEntry>>()
+    for ((folderId, folder) in index.folders) {
+        if (!folder.reachable) {
+            continue
+        }
+        for ((path, entry) in folder.entries) {
+            val system = entry.system
+            if (system != null && system in playableSystems) {
+                playable += Triple(folderId, path, entry)
+            }
+        }
+    }
+    return playable
+}
+
+/** How many games [visibleGames] would list for the same arguments, without building them. */
+fun countPlayable(
+    index: LibraryIndex,
+    playableSystems: Collection<String>,
+): Int = playableEntries(index, playableSystems).size
+
 /**
  * The games of the reachable folders whose system is in [playableSystems], sorted by title ignoring case.
  * The title is the one of the system's database in [databases], else the file name without extension.
@@ -18,19 +43,11 @@ fun visibleGames(
     databases: Map<String, GameDatabase>,
     playableSystems: Collection<String>,
 ): List<Game> {
-    val games = ArrayList<Game>()
-    for ((folderId, folder) in index.folders) {
-        if (!folder.reachable) {
-            continue
-        }
-        for ((path, entry) in folder.entries) {
-            val system = entry.system
-            if (system == null || system !in playableSystems) {
-                continue
-            }
-            val title = databases[system]?.title(entry.crc) ?: entry.fileName.substringBeforeLast('.')
-            games += Game(title, folderId, path, entry.fileName, system)
-        }
+    val keyed = ArrayList<Pair<String, Game>>()
+    for ((folderId, path, entry) in playableEntries(index, playableSystems)) {
+        val system = checkNotNull(entry.system)
+        val title = databases[system]?.title(entry.crc) ?: entry.fileName.substringBeforeLast('.')
+        keyed += title.lowercase() to Game(title, folderId, path, entry.fileName, system)
     }
-    return games.sortedWith(compareBy({ it.title.lowercase() }, { it.folderId }, { it.path }))
+    return keyed.sortedWith(compareBy({ it.first }, { it.second.folderId }, { it.second.path })).map { it.second }
 }

@@ -3,6 +3,7 @@ package dev.neolao.omniretro.settings
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
@@ -102,7 +103,13 @@ fun SaveFolderSection(
     RefreshOnResume(scope) { refresh() }
 
     Column {
-        Text(folderState(root), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val unavailable = root is SaveRoot.Unavailable
+        Text(
+            folderState(root),
+            Modifier.clickable(enabled = unavailable) { picker.launch(null) },
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         OutlinedButton(onClick = { picker.launch(null) }, modifier = chooseModifier.padding(top = 8.dp)) {
             Text(stringResource(R.string.setup_choose_folder))
         }
