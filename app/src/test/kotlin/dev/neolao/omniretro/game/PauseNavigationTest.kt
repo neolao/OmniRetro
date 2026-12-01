@@ -1,0 +1,45 @@
+package dev.neolao.omniretro.game
+
+import dev.neolao.omniretro.state.StateFile
+import dev.neolao.omniretro.state.StateRead
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.io.IOException
+
+class PauseNavigationTest {
+    @Test
+    fun `back in the menu resumes the game`() {
+        assertEquals(PauseBack.Resume, PauseScreen.Menu.back())
+    }
+
+    @Test
+    fun `back in a grid returns to the menu`() {
+        assertEquals(PauseBack.Show(PauseScreen.Menu), PauseScreen.Grid(SlotMode.Save).back())
+        assertEquals(PauseBack.Show(PauseScreen.Menu), PauseScreen.Grid(SlotMode.Load).back())
+    }
+
+    @Test
+    fun `back in a confirmation returns to its grid`() {
+        val confirm = PauseScreen.Confirm(SlotMode.Load, 2)
+        assertEquals(PauseBack.Show(PauseScreen.Grid(SlotMode.Load)), confirm.back())
+    }
+
+    @Test
+    fun `only an occupied slot asks to be overwritten and every readable slot asks to be loaded`() {
+        assertEquals(true, SlotMode.Save.asksConfirmation(occupied = true))
+        assertEquals(false, SlotMode.Save.asksConfirmation(occupied = false))
+        assertEquals(true, SlotMode.Load.asksConfirmation(occupied = true))
+    }
+
+    @Test
+    fun `loading needs a readable state while saving fits any slot`() {
+        val loaded = StateRead.Loaded(StateFile("mgba", 1, null, null, byteArrayOf(), byteArrayOf()))
+        val unreadable = StateRead.Unreadable(IOException("bad"))
+        assertEquals(true, SlotMode.Load.actionable(loaded))
+        assertEquals(false, SlotMode.Load.actionable(unreadable))
+        assertEquals(false, SlotMode.Load.actionable(StateRead.Missing))
+        assertEquals(false, SlotMode.Load.actionable(null))
+        assertEquals(true, SlotMode.Save.actionable(StateRead.Missing))
+        assertEquals(true, SlotMode.Save.actionable(unreadable))
+    }
+}

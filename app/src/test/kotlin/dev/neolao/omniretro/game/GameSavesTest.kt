@@ -7,6 +7,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Rule
@@ -39,6 +40,18 @@ class GameSavesTest {
             saves.markStarted()
             assertEquals(SaveOutcome.Saved, saves.save { first })
             assertArrayEquals(first, saved("main"))
+        }
+
+    @Test
+    fun `the save memory a save took is kept for the state written with it`() =
+        runBlocking {
+            val saves = saves()
+            saves.start(FileFolder(dir("main")), null)
+            saves.markStarted()
+            saves.save { first }
+            assertArrayEquals(first, saves.lastSaveRam)
+            saves.save { delay(Long.MAX_VALUE).let { first } }
+            assertNull(saves.lastSaveRam)
         }
 
     @Test

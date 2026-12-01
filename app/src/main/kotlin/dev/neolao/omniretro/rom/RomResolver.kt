@@ -8,8 +8,9 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipException
 import java.util.zip.ZipInputStream
 
-enum class Core(val libraryFileName: String) {
-    MGBA("libmgba_libretro_android.so"),
+/** [id] is recorded in save states: it must never change for a core already shipped. */
+enum class Core(val id: String, val libraryFileName: String) {
+    MGBA("mgba", "libmgba_libretro_android.so"),
 }
 
 /** What a file extension plays: the [core] running it and the [system] folder name its saves go to. */

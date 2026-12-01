@@ -1,0 +1,236 @@
+package dev.neolao.omniretro.game
+
+import android.graphics.BitmapFactory
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import dev.neolao.omniretro.R
+import dev.neolao.omniretro.state.STATE_SLOT_COUNT
+import dev.neolao.omniretro.state.StateRead
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.text.DateFormat
+import java.util.Date
+
+private val SCRIM = Color(0xE6101223)
+private const val SLOTS_PER_ROW = 2
+private val ENTRY_WIDTH = 280.dp
+private val PICTURE_HEIGHT = 80.dp
+
+/**
+ * What the pause panel shows and does. [quick] is the quick save as stored, null while it is being read;
+ * [statesAvailable] is false without a save folder; [error] is what the last action did wrong.
+ */
+class PauseActions(
+    val quick: StateRead?,
+    val statesAvailable: Boolean,
+    val error: String?,
+    val loadSlots: suspend () -> List<StateRead>?,
+    val onResume: () -> Unit,
+    val onQuickSave: () -> Unit,
+    val onQuickLoad: () -> Unit,
+    val onSaveSlot: (Int) -> Unit,
+    val onLoadSlot: (Int) -> Unit,
+    val onQuit: () -> Unit,
+)
+
+@Composable
+fun PausePanel(actions: PauseActions) {
+    var screen by remember { mutableStateOf<PauseScreen>(PauseScreen.Menu) }
+    var slots by remember { mutableStateOf<List<StateRead>?>(null) }
+    BackHandler {
+        val back = screen.back()
+        if (back is PauseBack.Show) {
+            screen = back.screen
+        } else {
+            actions.onResume()
+        }
+    }
+    Column(
+        Modifier.fillMaxSize().background(SCRIM).verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        actions.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(8.dp)) }
+        val current = screen
+        when (current) {
+            PauseScreen.Menu -> Menu(actions, onGrid = { mode -> screen = PauseScreen.Grid(mode) })
+            is PauseScreen.Grid -> {
+                LaunchedEffect(Unit) { slots = actions.loadSlots().orEmpty() }
+                Grid(current.mode, slots) { number -> pick(current.mode, number, slots, actions) { screen = it } }
+            }
+            is PauseScreen.Confirm -> Confirmation(current, slots, actions) { screen = PauseScreen.Grid(current.mode) }
+        }
+    }
+}
+
+private fun pick(
+    mode: SlotMode,
+    number: Int,
+    slots: List<StateRead>?,
+    actions: PauseActions,
+    show: (PauseScreen) -> Unit,
+) {
+    val occupied = slots?.getOrNull(number - 1) is StateRead.Loaded
+    if (mode.asksConfirmation(occupied)) {
+        show(PauseScreen.Confirm(mode, number))
+    } else {
+        actions.onSaveSlot(number)
+    }
+}
+
+@Composable
+private fun Menu(
+    actions: PauseActions,
+    onGrid: (SlotMode) -> Unit,
+) {
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { first.requestFocus() }
+    val states = actions.statesAvailable
+    val quickLoadable = actions.quick is StateRead.Loaded
+    Entry(stringResource(R.string.pause_resume), actions.onResume, Modifier.focusRequester(first))
+    Entry(stringResource(R.string.pause_quick_save), actions.onQuickSave, enabled = states)
+    Entry(stringResource(R.string.pause_quick_load), actions.onQuickLoad, enabled = states && quickLoadable)
+    if (states && actions.quick is StateRead.Missing) {
+        Text(stringResource(R.string.pause_no_quick_save), style = MaterialTheme.typography.bodySmall)
+    }
+    Entry(stringResource(R.string.pause_save_slot), { onGrid(SlotMode.Save) }, enabled = states)
+    Entry(stringResource(R.string.pause_load_slot), { onGrid(SlotMode.Load) }, enabled = states)
+    if (!states) {
+        Text(stringResource(R.string.pause_states_unavailable), style = MaterialTheme.typography.bodySmall)
+    }
+    Entry(stringResource(R.string.pause_quit), actions.onQuit)
+}
+
+@Composable
+private fun Entry(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    Button(onClick, modifier.width(ENTRY_WIDTH).padding(vertical = 2.dp), enabled = enabled) { Text(label) }
+}
+
+@Composable
+private fun Grid(
+    mode: SlotMode,
+    slots: List<StateRead>?,
+    onPick: (Int) -> Unit,
+) {
+    if (slots == null) {
+        Text(stringResource(R.string.pause_slots_loading))
+        return
+    }
+    for (row in (1..STATE_SLOT_COUNT).chunked(SLOTS_PER_ROW)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 4.dp)) {
+            for (number in row) {
+                Slot(number, slots.getOrNull(number - 1), actionable = mode.actionable(slots.getOrNull(number - 1))) {
+                    onPick(number)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Slot(
+    number: Int,
+    read: StateRead?,
+    actionable: Boolean,
+    onClick: () -> Unit,
+) {
+    OutlinedButton(onClick, Modifier.width(ENTRY_WIDTH / 2 + 40.dp), enabled = actionable) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(stringResource(R.string.pause_slot, number))
+            if (read is StateRead.Loaded) {
+                Picture(read.file.png)
+                Text(formatDate(read.file.takenAt), style = MaterialTheme.typography.bodySmall)
+            } else if (read is StateRead.Unreadable) {
+                Text(stringResource(R.string.pause_slot_unreadable), style = MaterialTheme.typography.bodySmall)
+            } else {
+                Text(stringResource(R.string.pause_slot_empty), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Picture(png: ByteArray) {
+    val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, png) {
+        value = withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(png, 0, png.size)?.asImageBitmap() }
+    }
+    val decoded = bitmap
+    if (decoded != null) {
+        Image(decoded, contentDescription = null, modifier = Modifier.height(PICTURE_HEIGHT))
+    }
+}
+
+@Composable
+private fun Confirmation(
+    screen: PauseScreen.Confirm,
+    slots: List<StateRead>?,
+    actions: PauseActions,
+    onCancel: () -> Unit,
+) {
+    val cancelFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { cancelFocus.requestFocus() }
+    val read = slots?.getOrNull(screen.slot - 1)
+    val date = if (read is StateRead.Loaded) formatDate(read.file.takenAt) else ""
+    if (screen.mode == SlotMode.Save) {
+        Text(stringResource(R.string.pause_overwrite_title, screen.slot), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.pause_overwrite_message, date), Modifier.padding(bottom = 8.dp))
+    } else {
+        Text(stringResource(R.string.pause_load_title, screen.slot), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.pause_load_message, date), Modifier.padding(bottom = 8.dp))
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+        OutlinedButton(
+            onCancel,
+            Modifier.focusRequester(cancelFocus),
+        ) { Text(stringResource(R.string.settings_cancel)) }
+        val confirm = {
+            if (screen.mode == SlotMode.Save) {
+                actions.onSaveSlot(
+                    screen.slot,
+                )
+            } else {
+                actions.onLoadSlot(screen.slot)
+            }
+        }
+        val label = if (screen.mode == SlotMode.Save) R.string.pause_overwrite else R.string.pause_load
+        Button(confirm, Modifier.padding(start = 8.dp)) { Text(stringResource(label)) }
+    }
+}
+
+internal fun formatDate(epochMillis: Long): String =
+    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(epochMillis))

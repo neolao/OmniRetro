@@ -16,6 +16,19 @@ import java.io.IOException
 
 private const val SERIALIZE_TIMEOUT_MS = 5_000L
 
+/**
+ * Takes a value from the core: its serialize calls block and ignore cancellation, so [read] runs in its
+ * own scope and the wait times out; null when the core did not answer in time.
+ */
+internal suspend fun <T : Any> readFromCore(read: suspend () -> T): T? {
+    val pending = CoroutineScope(Dispatchers.IO).async { read() }
+    val value = withTimeoutOrNull(SERIALIZE_TIMEOUT_MS) { pending.await() }
+    if (value == null) {
+        pending.cancel()
+    }
+    return value
+}
+
 /** What the game screen must show after a save. */
 sealed interface SaveOutcome {
     /** Nothing to show: saved, unchanged, or not saving at all. */
@@ -36,7 +49,12 @@ class GameSaves(
     private val setAside: Folder,
 ) {
     private var session: SaveSession? = null
-    private var started = false
+    var started = false
+        private set
+
+    /** The save RAM the last [save] took from the core, for what must be recorded with it. */
+    var lastSaveRam: ByteArray? = null
+        private set
     private var conflictShown = false
 
     /** Saves go to [folder]; [loaded] is the save read from it, if any. */
@@ -70,6 +88,7 @@ class GameSaves(
     /** Takes the save RAM from [readSram] and writes it, whatever the main thread does meanwhile. */
     suspend fun save(readSram: suspend () -> ByteArray): SaveOutcome {
         val current = session
+        lastSaveRam = null
         if (current == null || !started) {
             return SaveOutcome.Saved
         }
@@ -84,13 +103,11 @@ class GameSaves(
         readSram: suspend () -> ByteArray,
     ): SaveWrite {
         try {
-            // serializeSRAM blocks and ignores cancellation: it runs in its own scope so the wait can time out.
-            val pending = CoroutineScope(Dispatchers.IO).async { readSram() }
-            val sram = withTimeoutOrNull(SERIALIZE_TIMEOUT_MS) { pending.await() }
+            val sram = readFromCore(readSram)
             if (sram == null) {
-                pending.cancel()
                 return SaveWrite.Failed(IOException("Timed out reading the save memory from the core"))
             }
+            lastSaveRam = sram
             return withContext(Dispatchers.IO) { current.save(sram) }
         } catch (e: CancellationException) {
             throw e

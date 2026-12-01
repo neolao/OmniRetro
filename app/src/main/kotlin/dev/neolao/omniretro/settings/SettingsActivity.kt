@@ -43,6 +43,7 @@ class SettingsActivity : ComponentActivity() {
                 style = MaterialTheme.typography.titleMedium,
             )
             SaveFolderSection(onChosenChange = {})
+            ResumeSection()
             Text(
                 stringResource(R.string.settings_rom_folders),
                 Modifier.padding(top = 16.dp),

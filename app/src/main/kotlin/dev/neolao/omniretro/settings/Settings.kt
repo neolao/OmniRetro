@@ -5,6 +5,7 @@ import android.content.Context
 private const val SAVE_FOLDER_KEY = "save_folder_uri"
 private const val ROM_FOLDERS_KEY = "rom_folder_uris"
 private const val VIBRATE_ON_TOUCH_KEY = "vibrate_on_touch"
+private const val RESUME_WHERE_LEFT_KEY = "resume_where_left"
 private const val ROM_FOLDERS_SEPARATOR = '\n'
 
 /** The user's settings, kept in the app's preferences. */
@@ -31,4 +32,9 @@ class Settings(context: Context) {
     var vibrateOnTouch: Boolean
         get() = preferences.getBoolean(VIBRATE_ON_TOUCH_KEY, true)
         set(value) = preferences.edit().putBoolean(VIBRATE_ON_TOUCH_KEY, value).apply()
+
+    /** Whether a game is written on leaving and picked up again where it was left. */
+    var resumeWhereLeft: Boolean
+        get() = preferences.getBoolean(RESUME_WHERE_LEFT_KEY, true)
+        set(value) = preferences.edit().putBoolean(RESUME_WHERE_LEFT_KEY, value).apply()
 }

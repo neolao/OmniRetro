@@ -2,12 +2,19 @@ package dev.neolao.omniretro.game
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.hardware.input.InputManager
 import android.net.Uri
+import android.opengl.GLSurfaceView
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.PixelCopy
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
@@ -57,6 +64,11 @@ import dev.neolao.omniretro.save.saveLock
 import dev.neolao.omniretro.settings.Settings
 import dev.neolao.omniretro.settings.chooseSaveFolder
 import dev.neolao.omniretro.settings.saveRoot
+import dev.neolao.omniretro.state.ResumeDecision
+import dev.neolao.omniretro.state.StateFile
+import dev.neolao.omniretro.state.StateKind
+import dev.neolao.omniretro.state.StateRead
+import dev.neolao.omniretro.state.decideResume
 import dev.neolao.omniretro.touch.ContentSize
 import dev.neolao.omniretro.touch.InputDeviceInfo
 import dev.neolao.omniretro.touch.TouchLayout
@@ -65,20 +77,41 @@ import dev.neolao.omniretro.touch.hasGamepad
 import dev.neolao.omniretro.touch.isGamepad
 import dev.neolao.omniretro.touch.splitScreen
 import dev.neolao.omniretro.ui.OmniRetroTheme
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import kotlin.coroutines.resume
+import kotlin.coroutines.suspendCoroutine
+import kotlin.math.max
+import kotlin.math.min
 
 private const val LOG_TAG = "OmniRetro"
+
+/** Pause screenshots are taken at most this wide: they are kept in every state file. */
+private const val SCREENSHOT_MAX_WIDTH = 480
 
 private sealed interface GameState {
     data object Loading : GameState
 
     data object Running : GameState
+
+    /** The pause panel is open and the emulation is stopped. */
+    data object Paused : GameState
+
+    /** The autosave and the save RAM differ: the player picks which progress to play on, [loaded] being the save RAM. */
+    data class ChooseProgress(
+        val autosave: StateFile,
+        val saveModified: Long?,
+        val loaded: ByteArray?,
+    ) : GameState
 
     data object Error : GameState
 
@@ -108,6 +141,12 @@ class GameActivity : ComponentActivity() {
     private var state by mutableStateOf<GameState>(GameState.Loading)
     private var retroView by mutableStateOf<GLRetroView?>(null)
     private var saves: GameSaves? = null
+    private var states: GameStates? = null
+    private var statesAvailable by mutableStateOf(false)
+    private var quickRead by mutableStateOf<StateRead?>(null)
+    private var pauseError by mutableStateOf<String?>(null)
+    private var screenshot: Deferred<ByteArray>? = null
+    private var stateBusy = false
     private var closing = false
     private lateinit var gameName: String
     private lateinit var saveName: String
@@ -143,6 +182,10 @@ class GameActivity : ComponentActivity() {
             this,
             object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
+                    if (state == GameState.Running) {
+                        openPause()
+                        return
+                    }
                     closing = true
                     saveThen { finish() }
                 }
@@ -150,8 +193,10 @@ class GameActivity : ComponentActivity() {
         )
         system = intent.getStringExtra(EXTRA_SYSTEM).orEmpty()
         val aside = openSetAside()
-        if (name != null && aside != null) {
+        val core = coreOfIntent()
+        if (name != null && aside != null && core != null) {
             saves = GameSaves(saveName, aside)
+            states = GameStates(gameName, core.id)
             loadSaveThenStart()
         } else {
             state = GameState.Error
@@ -211,7 +256,50 @@ class GameActivity : ComponentActivity() {
         }
         val loaded = loadedBytes(read)
         current.start(opening.saves, loaded)
-        startGame(loaded)
+        states?.start(opening.saves, loaded)
+        lifecycleScope.launch { resumeOrStart(opening, loaded) }
+    }
+
+    private suspend fun resumeOrStart(
+        opening: SaveOpening.Ready,
+        loaded: ByteArray?,
+    ) {
+        val autosave = states?.read(StateKind.Auto) ?: StateRead.Missing
+        val decision = decideResume(Settings(this).resumeWhereLeft, autosave, opening.read)
+        when (decision) {
+            ResumeDecision.StartFromSave -> startGame(loaded)
+            is ResumeDecision.Resume -> startGame(loaded, decision.file.state)
+            ResumeDecision.AutosaveUnreadable -> {
+                toast(R.string.resume_failed)
+                startGame(loaded)
+            }
+            is ResumeDecision.Choose -> {
+                val modified = saveModified(opening)
+                state = GameState.ChooseProgress(decision.file, modified, loaded)
+            }
+            ResumeDecision.SaveUnreadable -> state = GameState.SaveUnreadable
+        }
+    }
+
+    /** When the save file was last written, or null when the folder does not tell. */
+    private suspend fun saveModified(opening: SaveOpening.Ready): Long? =
+        withContext(Dispatchers.IO) {
+            saveLock.withLock {
+                try {
+                    opening.saves.find(saveName)?.modified
+                } catch (e: IOException) {
+                    Log.w(LOG_TAG, "Cannot date save $saveName", e)
+                    null
+                }
+            }
+        }
+
+    private fun toast(message: Int) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun toast(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 
     private fun loadedBytes(read: SaveRead): ByteArray? {
@@ -275,12 +363,17 @@ class GameActivity : ComponentActivity() {
             folderMessage = getString(R.string.folder_not_usable)
             return
         }
+        states?.moveTo(opening.saves)
         saveThen { if (closing) finish() }
     }
 
-    private fun startGame(saveRam: ByteArray?) {
+    /** [resume] is the autosave to go back to once the game rendered its first frame. */
+    private fun startGame(
+        saveRam: ByteArray?,
+        resume: ByteArray? = null,
+    ) {
         state = GameState.Loading
-        retroView = buildRetroView(saveRam)
+        retroView = buildRetroView(saveRam, resume)
     }
 
     /**
@@ -296,7 +389,14 @@ class GameActivity : ComponentActivity() {
                 return@launch
             }
             if (state == GameState.SaveWriteFailed) {
-                state = GameState.Running
+                runAgain()
+            }
+            val autosave = autosave()
+            if (autosave is StateSaving.Failed) {
+                Log.w(LOG_TAG, "Cannot write the autosave of $gameName", autosave.cause)
+                if (closing) {
+                    toast(R.string.pause_autosave_failed)
+                }
             }
             if (outcome == SaveOutcome.ShowConflict) {
                 state = GameState.SaveConflict
@@ -313,6 +413,18 @@ class GameActivity : ComponentActivity() {
             return SaveOutcome.Saved
         }
         return current.save { view.serializeSRAM() }
+    }
+
+    /** The auto state, written after the save RAM it goes with. */
+    private suspend fun autosave(): StateSaving {
+        val view = retroView
+        val current = states
+        val written = saves
+        if (view == null || current == null || written == null) {
+            return StateSaving.Skipped
+        }
+        val enabled = written.started && Settings(this).resumeWhereLeft
+        return current.autosave(enabled, written.lastSaveRam) { view.serializeState() }
     }
 
     // The save is taken before the view goes away: LibretroDroid only stops its emulation thread on destroy.
@@ -342,9 +454,14 @@ class GameActivity : ComponentActivity() {
         gamepadPresent = hasGamepad(devices.map { InputDeviceInfo(it.sources, it.isVirtual) })
     }
 
-    private fun buildRetroView(saveRam: ByteArray?): GLRetroView? {
+    private fun coreOfIntent(): Core? = intent.getStringExtra(EXTRA_CORE)?.let { Core.valueOf(it) }
+
+    private fun buildRetroView(
+        saveRam: ByteArray?,
+        resume: ByteArray?,
+    ): GLRetroView? {
         val romPath = intent.getStringExtra(EXTRA_ROM_PATH)
-        val core = intent.getStringExtra(EXTRA_CORE)?.let { Core.valueOf(it) }
+        val core = coreOfIntent()
         if (romPath == null || core == null) {
             state = GameState.Error
             return null
@@ -363,6 +480,9 @@ class GameActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             view.getGLRetroEvents().first { it is GLRetroView.GLRetroEvents.FrameRendered }
+            if (resume != null && !unserialize(view, resume)) {
+                toast(R.string.resume_failed)
+            }
             saves?.markStarted()
             if (state == GameState.Loading) {
                 state = GameState.Running
@@ -386,9 +506,12 @@ class GameActivity : ComponentActivity() {
                 val sink = if (view != null) libretroSink(view) else noSink
                 TouchControls(placement, sink, vibrateOnTouch)
             }
-            when (state) {
+            val s = state
+            when (s) {
                 GameState.Loading -> Text(stringResource(R.string.game_loading), Modifier.align(Alignment.Center))
                 GameState.Running -> Unit
+                GameState.Paused -> PausePanel(pauseActions())
+                is GameState.ChooseProgress -> ChooseProgressScreen(s)
                 GameState.Error -> ErrorScreen()
                 GameState.SaveUnreadable ->
                     SaveProblemScreen(
@@ -458,7 +581,185 @@ class GameActivity : ComponentActivity() {
         if (closing) {
             finish()
         } else {
-            state = GameState.Running
+            runAgain()
+        }
+    }
+
+    @Composable
+    private fun ChooseProgressScreen(choice: GameState.ChooseProgress) {
+        val left = stringResource(R.string.resume_choose_left_off, formatDate(choice.autosave.takenAt))
+        val saveDate = choice.saveModified
+        val saved =
+            if (saveDate == null) {
+                stringResource(R.string.resume_choose_latest_save)
+            } else {
+                stringResource(R.string.resume_choose_save, formatDate(saveDate))
+            }
+        SaveProblemScreen(
+            message = stringResource(R.string.resume_choose_title),
+            actions =
+                listOf(
+                    left to { startGame(choice.loaded, choice.autosave.state) },
+                    saved to { startGame(choice.loaded) },
+                ),
+        )
+    }
+
+    private fun openPause() {
+        val view = retroView
+        if (view == null) {
+            return
+        }
+        pauseError = null
+        quickRead = null
+        statesAvailable = states?.available == true
+        view.renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
+        view.audioEnabled = false
+        state = GameState.Paused
+        screenshot = lifecycleScope.async { screenshotPng(view) }
+        lifecycleScope.launch { quickRead = states?.read(StateKind.Quick) ?: StateRead.Missing }
+    }
+
+    /** Back to the game: the emulation runs again and the touch controls come back. */
+    private fun runAgain() {
+        retroView?.renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
+        retroView?.audioEnabled = true
+        screenshot = null
+        state = GameState.Running
+    }
+
+    /** The picture of the game as a PNG, or no bytes when the system cannot take it. */
+    private suspend fun screenshotPng(view: GLRetroView): ByteArray {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N || view.width == 0 || view.height == 0) {
+            return ByteArray(0)
+        }
+        val scale = min(1f, SCREENSHOT_MAX_WIDTH.toFloat() / view.width)
+        val bitmap =
+            Bitmap.createBitmap(
+                max(1, (view.width * scale).toInt()),
+                max(1, (view.height * scale).toInt()),
+                Bitmap.Config.ARGB_8888,
+            )
+        val copied =
+            try {
+                suspendCoroutine { next ->
+                    PixelCopy.request(view, bitmap, { next.resume(it) }, Handler(Looper.getMainLooper()))
+                }
+            } catch (e: IllegalArgumentException) {
+                Log.w(LOG_TAG, "Cannot copy the game picture", e)
+                PixelCopy.ERROR_UNKNOWN
+            }
+        if (copied != PixelCopy.SUCCESS) {
+            return ByteArray(0)
+        }
+        return withContext(Dispatchers.Default) {
+            val png = ByteArrayOutputStream()
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, png)
+            png.toByteArray()
+        }
+    }
+
+    private fun pauseActions() =
+        PauseActions(
+            quick = quickRead,
+            statesAvailable = statesAvailable,
+            error = pauseError,
+            loadSlots = { states?.slots() },
+            onResume = { runAgain() },
+            onQuickSave = { saveState(StateKind.Quick, getString(R.string.pause_quick_saved)) },
+            onQuickLoad = { loadState(StateKind.Quick, getString(R.string.pause_quick_loaded)) },
+            onSaveSlot = { saveState(StateKind.Slot(it), getString(R.string.pause_slot_saved, it)) },
+            onLoadSlot = { loadState(StateKind.Slot(it), getString(R.string.pause_slot_loaded, it)) },
+            onQuit = {
+                closing = true
+                saveThen { finish() }
+            },
+        )
+
+    /** Runs one state action at a time; its failure text stays in the panel. */
+    private fun stateAction(action: suspend () -> Unit) {
+        if (stateBusy) {
+            return
+        }
+        stateBusy = true
+        pauseError = null
+        lifecycleScope.launch {
+            try {
+                action()
+            } finally {
+                stateBusy = false
+            }
+        }
+    }
+
+    private fun saveState(
+        kind: StateKind,
+        message: String,
+    ) {
+        stateAction {
+            val view = retroView
+            val current = states
+            if (view == null || current == null) {
+                return@stateAction
+            }
+            val png = screenshot?.await() ?: ByteArray(0)
+            val outcome = current.write(kind, png, saveRamNow(view)) { view.serializeState() }
+            if (outcome is StateSaving.Failed) {
+                Log.w(LOG_TAG, "Cannot write the state of $gameName", outcome.cause)
+            }
+            afterStateAction(outcome == StateSaving.Saved, message, R.string.pause_save_failed)
+        }
+    }
+
+    private fun loadState(
+        kind: StateKind,
+        message: String,
+    ) {
+        stateAction {
+            val view = retroView
+            val loading = states?.load(kind)
+            val loaded = view != null && loading is StateLoading.Loaded && unserialize(view, loading.state)
+            afterStateAction(loaded, message, R.string.pause_load_failed)
+        }
+    }
+
+    /** On success the game goes on with [message]; on failure the panel says what failed. */
+    private fun afterStateAction(
+        succeeded: Boolean,
+        message: String,
+        failure: Int,
+    ) {
+        if (succeeded) {
+            toast(message)
+            runAgain()
+        } else {
+            pauseError = getString(failure)
+        }
+    }
+
+    private suspend fun saveRamNow(view: GLRetroView): ByteArray? {
+        try {
+            return readFromCore { view.serializeSRAM() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(LOG_TAG, "Cannot read the save memory", e)
+            return null
+        }
+    }
+
+    /** False when the core refuses the state or does not answer in time. */
+    private suspend fun unserialize(
+        view: GLRetroView,
+        bytes: ByteArray,
+    ): Boolean {
+        try {
+            return readFromCore { view.unserializeState(bytes) } == true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(LOG_TAG, "Cannot restore the state", e)
+            return false
         }
     }
 
@@ -499,6 +800,7 @@ class GameActivity : ComponentActivity() {
 
     private fun playWithoutSaving() {
         saves?.playWithoutSaving()
+        states?.playWithoutSaving()
         startGame(null)
     }
 
