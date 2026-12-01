@@ -1,0 +1,322 @@
+package dev.neolao.omniretro.game
+
+import android.graphics.Paint
+import android.view.HapticFeedbackConstants
+import android.view.KeyEvent
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemGestures
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.swordfish.libretrodroid.GLRetroView
+import dev.neolao.omniretro.R
+import dev.neolao.omniretro.touch.Circle
+import dev.neolao.omniretro.touch.Insets
+import dev.neolao.omniretro.touch.PadButton
+import dev.neolao.omniretro.touch.Point
+import dev.neolao.omniretro.touch.Rect
+import dev.neolao.omniretro.touch.TouchPlacement
+import dev.neolao.omniretro.touch.dpadAxes
+import dev.neolao.omniretro.touch.padChange
+import dev.neolao.omniretro.touch.pressedButtons
+
+private val NEUTRAL_FILL = Color(0xFF3A3F5C)
+private val NEUTRAL_PRESSED_FILL = Color(0xFF5A6190)
+private val ACCENT_FILL = Color(0xFF6A3DE8)
+private val ACCENT_PRESSED_FILL = Color(0xFF8A66F0)
+private val RIM = Color(0xFFB9BEDD)
+private const val RIM_WIDTH_DP = 2f
+private const val PRESSED_SCALE = 0.94f
+private const val DPAD_ARM_WIDTH = 48f
+private const val DPAD_ARM_LENGTH = 72f
+private const val LABEL_SIZE_SP = 14f
+
+/** The system gesture insets of the screen, in dp. */
+@Composable
+fun rememberGestureInsets(): Insets {
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    val gestures = WindowInsets.systemGestures
+    return with(density) {
+        Insets(
+            left = gestures.getLeft(density, direction).toDp().value,
+            top = gestures.getTop(density).toDp().value,
+            right = gestures.getRight(density, direction).toDp().value,
+            bottom = gestures.getBottom(density).toDp().value,
+        )
+    }
+}
+
+/**
+ * The gamepad drawn over the whole game content, sending what the fingers press to [retroView]. Every pressed
+ * button is released when the controls leave the screen or [placement] changes.
+ */
+@Composable
+fun TouchControls(
+    placement: TouchPlacement,
+    retroView: GLRetroView,
+    vibrate: Boolean,
+) {
+    val view = LocalView.current
+    val density = LocalDensity.current.density
+    val vibrateNow by rememberUpdatedState(vibrate)
+    val held = remember(placement, retroView) { mutableStateOf(emptySet<PadButton>()) }
+
+    fun setPressed(next: Set<PadButton>) {
+        val previous = held.value
+        val change = padChange(previous, next)
+        for (button in change.up) {
+            sendKey(retroView, KeyEvent.ACTION_UP, button)
+        }
+        for (button in change.down) {
+            sendKey(retroView, KeyEvent.ACTION_DOWN, button)
+        }
+        if (dpadAxes(previous) != dpadAxes(next)) {
+            val axes = dpadAxes(next)
+            retroView.sendMotionEvent(GLRetroView.MOTION_SOURCE_DPAD, axes.x.toFloat(), axes.y.toFloat())
+        }
+        if (change.vibrate && vibrateNow) {
+            view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        }
+        held.value = next
+    }
+
+    DisposableEffect(held) { onDispose { setPressed(emptySet()) } }
+
+    Box(
+        Modifier.fillMaxSize().pointerInput(held) {
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val fingers = event.changes.filter { it.pressed && !it.isConsumed }
+                    val points = fingers.map { Point(it.position.x / density, it.position.y / density) }
+                    setPressed(pressedButtons(placement, points))
+                }
+            }
+        },
+    ) {
+        ControlsCanvas(placement, held)
+        ControlDescriptions(placement)
+    }
+}
+
+/** Direction buttons travel as a D-pad motion, not as keys. */
+private fun sendKey(
+    retroView: GLRetroView,
+    action: Int,
+    button: PadButton,
+) {
+    val keyCode = keyCodeOf(button)
+    if (keyCode != null) {
+        retroView.sendKeyEvent(action, keyCode)
+    }
+}
+
+private fun keyCodeOf(button: PadButton): Int? =
+    when (button) {
+        PadButton.A -> KeyEvent.KEYCODE_BUTTON_A
+        PadButton.B -> KeyEvent.KEYCODE_BUTTON_B
+        PadButton.L -> KeyEvent.KEYCODE_BUTTON_L1
+        PadButton.R -> KeyEvent.KEYCODE_BUTTON_R1
+        PadButton.Start -> KeyEvent.KEYCODE_BUTTON_START
+        PadButton.Select -> KeyEvent.KEYCODE_BUTTON_SELECT
+        PadButton.Up, PadButton.Down, PadButton.Left, PadButton.Right -> null
+    }
+
+@Composable
+private fun ControlDescriptions(placement: TouchPlacement) {
+    Description(placement.dpad.bounds, stringResource(R.string.touch_dpad))
+    Description(placement.a.bounds, stringResource(R.string.touch_a))
+    Description(placement.b.bounds, stringResource(R.string.touch_b))
+    Description(placement.l, stringResource(R.string.touch_l))
+    Description(placement.r, stringResource(R.string.touch_r))
+    Description(placement.start, stringResource(R.string.touch_start))
+    Description(placement.select, stringResource(R.string.touch_select))
+}
+
+@Composable
+private fun Description(
+    bounds: Rect,
+    text: String,
+) {
+    Box(
+        Modifier.offset(bounds.left.dp, bounds.top.dp)
+            .size(bounds.width.dp, bounds.height.dp)
+            .semantics { contentDescription = text },
+    )
+}
+
+@Composable
+private fun ControlsCanvas(
+    placement: TouchPlacement,
+    held: State<Set<PadButton>>,
+) {
+    val start = stringResource(R.string.touch_start).uppercase()
+    val select = stringResource(R.string.touch_select).uppercase()
+    val paint = remember { labelPaint() }
+    Canvas(Modifier.fillMaxSize()) {
+        val pressed = held.value
+        drawDpad(placement.dpad, pressed)
+        drawRound(placement.a, PadButton.A in pressed, "A", paint)
+        drawRound(placement.b, PadButton.B in pressed, "B", paint)
+        drawPill(placement.l, PadButton.L in pressed, "L", paint)
+        drawPill(placement.r, PadButton.R in pressed, "R", paint)
+        drawPill(placement.start, PadButton.Start in pressed, start, paint)
+        drawPill(placement.select, PadButton.Select in pressed, select, paint)
+    }
+}
+
+private fun labelPaint(): Paint =
+    Paint().apply {
+        color = android.graphics.Color.WHITE
+        textAlign = Paint.Align.CENTER
+        isAntiAlias = true
+        isFakeBoldText = true
+    }
+
+private fun DrawScope.px(dp: Float): Float = dp * density
+
+private fun DrawScope.drawLabel(
+    text: String,
+    center: Point,
+    paint: Paint,
+) {
+    paint.textSize = LABEL_SIZE_SP * density
+    drawContext.canvas.nativeCanvas.drawText(text, px(center.x), px(center.y) + paint.textSize / 3, paint)
+}
+
+private fun DrawScope.drawRound(
+    circle: Circle,
+    pressed: Boolean,
+    label: String,
+    paint: Paint,
+) {
+    val factor = pressedFactor(pressed)
+    val center = Offset(px(circle.center.x), px(circle.center.y))
+    val radius = px(circle.radius) * factor
+    val fill = if (pressed) ACCENT_PRESSED_FILL else ACCENT_FILL
+    drawCircle(fill, radius, center)
+    drawCircle(rim(pressed), radius, center, style = Stroke(px(RIM_WIDTH_DP)))
+    drawLabel(label, circle.center, paint)
+}
+
+private fun DrawScope.drawPill(
+    rect: Rect,
+    pressed: Boolean,
+    label: String,
+    paint: Paint,
+) {
+    val factor = pressedFactor(pressed)
+    val width = px(rect.width) * factor
+    val height = px(rect.height) * factor
+    val topLeft = Offset(px(rect.center.x) - width / 2, px(rect.center.y) - height / 2)
+    val fill = if (pressed) NEUTRAL_PRESSED_FILL else NEUTRAL_FILL
+    drawRoundRect(fill, topLeft, Size(width, height), CornerRadius(height / 2))
+    drawRoundRect(rim(pressed), topLeft, Size(width, height), CornerRadius(height / 2), Stroke(px(RIM_WIDTH_DP)))
+    drawLabel(label, rect.center, paint)
+}
+
+/** The four arms of the D-pad, each with an outward triangle; only the pressed arms are highlighted. */
+private fun DrawScope.drawDpad(
+    dpad: Circle,
+    pressed: Set<PadButton>,
+) {
+    val scale = dpad.radius / DPAD_ARM_LENGTH
+    val width = DPAD_ARM_WIDTH * scale
+    val arms =
+        listOf(
+            PadButton.Up to (0f to -1f),
+            PadButton.Down to (0f to 1f),
+            PadButton.Left to (-1f to 0f),
+            PadButton.Right to (1f to 0f),
+        )
+    // Rims first, slightly larger, so the arms read as one cross with a single outline.
+    for ((button, direction) in arms) {
+        drawArm(dpad, direction, width, rim(button in pressed), grow = RIM_WIDTH_DP)
+    }
+    for ((button, direction) in arms) {
+        val fill = if (button in pressed) NEUTRAL_PRESSED_FILL else NEUTRAL_FILL
+        drawArm(dpad, direction, width, fill, grow = 0f)
+        drawTriangle(dpad, direction, scale)
+    }
+}
+
+private fun DrawScope.drawArm(
+    dpad: Circle,
+    direction: Pair<Float, Float>,
+    width: Float,
+    color: Color,
+    grow: Float,
+) {
+    val (dx, dy) = direction
+    val length = dpad.radius
+    val cx = dpad.center.x + dx * length / 2
+    val cy = dpad.center.y + dy * length / 2
+    var spanX = width
+    var spanY = length
+    if (dx != 0f) {
+        spanX = length
+        spanY = width
+    }
+    val halfWidth = spanX / 2 + grow
+    val halfHeight = spanY / 2 + grow
+    val topLeft = Offset(px(cx - halfWidth), px(cy - halfHeight))
+    drawRect(color, topLeft, Size(px(halfWidth * 2), px(halfHeight * 2)))
+}
+
+private fun DrawScope.drawTriangle(
+    dpad: Circle,
+    direction: Pair<Float, Float>,
+    scale: Float,
+) {
+    val (dx, dy) = direction
+    val tip = 62f * scale
+    val base = 44f * scale
+    val half = 10f * scale
+    val path = Path()
+    path.moveTo(px(dpad.center.x + dx * tip), px(dpad.center.y + dy * tip))
+    path.lineTo(px(dpad.center.x + dx * base - dy * half), px(dpad.center.y + dy * base + dx * half))
+    path.lineTo(px(dpad.center.x + dx * base + dy * half), px(dpad.center.y + dy * base - dx * half))
+    path.close()
+    drawPath(path, Color.White)
+}
+
+private fun pressedFactor(pressed: Boolean): Float {
+    if (pressed) {
+        return PRESSED_SCALE
+    }
+    return 1f
+}
+
+private fun rim(pressed: Boolean): Color {
+    if (pressed) {
+        return Color.White
+    }
+    return RIM
+}

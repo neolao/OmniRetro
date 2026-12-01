@@ -1,0 +1,181 @@
+package dev.neolao.omniretro.touch
+
+import kotlin.math.sqrt
+
+private const val MARGIN = 16f
+private const val COLUMN_GAP = 8f
+private const val ROW_GAP = 8f
+private const val DPAD_SIZE = 144f
+private const val AB_DIAMETER = 64f
+private const val AB_EDGE_GAP = 12f
+private const val AB_ZONE_RADIUS = 20f
+private const val SHOULDER_WIDTH = 88f
+private const val SHOULDER_HEIGHT = 44f
+private const val PILL_WIDTH = 72f
+private const val PILL_HEIGHT = 32f
+private const val PILL_GAP = 8f
+private const val STACK_HEIGHT = SHOULDER_HEIGHT + ROW_GAP + DPAD_SIZE + ROW_GAP + PILL_HEIGHT
+private const val MAX_SCALE = 1f
+private const val MIN_SCALE = 0.75f
+
+/** What a system's touch controls need to know about its picture. */
+data class TouchLayout(val pictureAspect: Float) {
+    companion object {
+        val GBA = TouchLayout(pictureAspect = 3f / 2f)
+    }
+}
+
+/** The size of the area that holds the picture and the controls, in dp. */
+data class ContentSize(val width: Float, val height: Float)
+
+/** The system gesture insets to keep controls out of, in dp. */
+data class Insets(val left: Float, val top: Float, val right: Float, val bottom: Float)
+
+/**
+ * Where the picture and each control sit, in dp, in the content area. [scale] is the one factor shared by every
+ * control (1 down to 0.75); [overlapsPicture] tells that the controls did not fit beside or below the picture and
+ * cover part of it.
+ */
+data class TouchPlacement(
+    val picture: Rect,
+    val scale: Float,
+    val overlapsPicture: Boolean,
+    val dpad: Circle,
+    val a: Circle,
+    val b: Circle,
+    val l: Rect,
+    val r: Rect,
+    val start: Rect,
+    val select: Rect,
+) {
+    /** The gap between A and B, where a finger presses both. */
+    val abZone: Circle get() =
+        Circle(
+            Point((a.center.x + b.center.x) / 2, (a.center.y + b.center.y) / 2),
+            AB_ZONE_RADIUS * scale,
+        )
+}
+
+/** The horizontal centre of each control. */
+private class Columns(
+    val l: Float,
+    val dpad: Float,
+    val select: Float,
+    val start: Float,
+    val r: Float,
+    val ab: Float,
+)
+
+/**
+ * Splits the content area between the picture and the controls. The orientation is landscape when the area is wider
+ * than tall.
+ *
+ * Portrait: the picture takes the full width at the top; the controls stack in the region below, with L and R at
+ * its top corners, D-pad and A/B above Select and Start, which sit at the bottom centre. The scale is the room left
+ * below the picture divided by the stack's nominal height, kept between 1 and 0.75.
+ *
+ * Landscape: the picture is as large as the area allows, centred; the controls form a column on each side (L, D-pad,
+ * Select on the left; R, A/B, Start on the right), aligned to the screen edges. The scale is the smaller of the
+ * column width left beside the picture over the nominal column width, and the column height over the stack's
+ * nominal height, kept between 1 and 0.75.
+ *
+ * Whenever the unclamped scale is under 0.75 the controls stop shrinking at 0.75 and [TouchPlacement.overlapsPicture]
+ * is true.
+ */
+fun splitScreen(
+    content: ContentSize,
+    insets: Insets,
+    layout: TouchLayout,
+): TouchPlacement {
+    if (content.width > content.height) {
+        return splitLandscape(content, insets, layout)
+    }
+    return splitPortrait(content, insets, layout)
+}
+
+private fun splitPortrait(
+    content: ContentSize,
+    insets: Insets,
+    layout: TouchLayout,
+): TouchPlacement {
+    val picture = Rect(0f, 0f, content.width, content.width / layout.pictureAspect)
+    val bottom = content.height - MARGIN - insets.bottom
+    val wanted = (bottom - picture.bottom) / STACK_HEIGHT
+    val scale = wanted.coerceIn(MIN_SCALE, MAX_SCALE)
+    val left = MARGIN + insets.left
+    val right = content.width - MARGIN - insets.right
+    val pillOffset = (PILL_GAP / 2 + PILL_WIDTH / 2) * scale
+    val columns =
+        Columns(
+            l = left + SHOULDER_WIDTH / 2 * scale,
+            dpad = left + DPAD_SIZE / 2 * scale,
+            select = content.width / 2 - pillOffset,
+            start = content.width / 2 + pillOffset,
+            r = right - SHOULDER_WIDTH / 2 * scale,
+            ab = right - abSide(scale) / 2,
+        )
+    val top = minOf(picture.bottom, bottom - STACK_HEIGHT * scale)
+    return place(picture, scale, wanted < MIN_SCALE, columns, top, bottom)
+}
+
+private fun splitLandscape(
+    content: ContentSize,
+    insets: Insets,
+    layout: TouchLayout,
+): TouchPlacement {
+    val pictureWidth = minOf(content.width, content.height * layout.pictureAspect)
+    val pictureHeight = pictureWidth / layout.pictureAspect
+    val pictureLeft = (content.width - pictureWidth) / 2
+    val pictureTop = (content.height - pictureHeight) / 2
+    val picture = Rect(pictureLeft, pictureTop, pictureLeft + pictureWidth, pictureTop + pictureHeight)
+    val left = MARGIN + insets.left
+    val right = content.width - MARGIN - insets.right
+    val top = MARGIN + insets.top
+    val bottom = content.height - MARGIN - insets.bottom
+    val columnWidth = minOf(picture.left - left, right - picture.right) - COLUMN_GAP
+    val wanted = minOf(columnWidth / DPAD_SIZE, (bottom - top) / STACK_HEIGHT)
+    val scale = wanted.coerceIn(MIN_SCALE, MAX_SCALE)
+    val leftColumn = left + DPAD_SIZE / 2 * scale
+    val rightColumn = right - DPAD_SIZE / 2 * scale
+    val columns = Columns(leftColumn, leftColumn, leftColumn, rightColumn, rightColumn, rightColumn)
+    return place(picture, scale, wanted < MIN_SCALE, columns, top, bottom)
+}
+
+/** The A and B bounding square: their centres are a diagonal apart, [AB_EDGE_GAP] between their edges. */
+private fun abSide(scale: Float): Float = (abOffset(scale) + AB_DIAMETER * scale)
+
+private fun abOffset(scale: Float): Float = (AB_DIAMETER + AB_EDGE_GAP) * scale / sqrt(2f)
+
+private fun place(
+    picture: Rect,
+    scale: Float,
+    overlapsPicture: Boolean,
+    columns: Columns,
+    top: Float,
+    bottom: Float,
+): TouchPlacement {
+    val pillTop = bottom - PILL_HEIGHT * scale
+    val rowBottom = pillTop - ROW_GAP * scale
+    val abCenter = Point(columns.ab, rowBottom - abSide(scale) / 2)
+    val half = abOffset(scale) / 2
+    val abRadius = AB_DIAMETER / 2 * scale
+    return TouchPlacement(
+        picture = picture,
+        scale = scale,
+        overlapsPicture = overlapsPicture,
+        dpad = Circle(Point(columns.dpad, rowBottom - DPAD_SIZE / 2 * scale), DPAD_SIZE / 2 * scale),
+        a = Circle(Point(abCenter.x + half, abCenter.y - half), abRadius),
+        b = Circle(Point(abCenter.x - half, abCenter.y + half), abRadius),
+        l = box(columns.l, top, SHOULDER_WIDTH * scale, SHOULDER_HEIGHT * scale),
+        r = box(columns.r, top, SHOULDER_WIDTH * scale, SHOULDER_HEIGHT * scale),
+        start = box(columns.start, pillTop, PILL_WIDTH * scale, PILL_HEIGHT * scale),
+        select = box(columns.select, pillTop, PILL_WIDTH * scale, PILL_HEIGHT * scale),
+    )
+}
+
+private fun box(
+    centerX: Float,
+    top: Float,
+    width: Float,
+    height: Float,
+): Rect = Rect(centerX - width / 2, top, centerX + width / 2, top + height)

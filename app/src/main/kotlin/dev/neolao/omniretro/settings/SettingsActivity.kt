@@ -50,6 +50,12 @@ class SettingsActivity : ComponentActivity() {
             )
             RomFoldersSection(onHasFoldersChange = {})
             Text(
+                stringResource(R.string.settings_touch_controls),
+                Modifier.padding(top = 16.dp),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            TouchControlsSection()
+            Text(
                 stringResource(R.string.settings_credits),
                 Modifier.padding(top = 24.dp),
                 style = MaterialTheme.typography.bodySmall,

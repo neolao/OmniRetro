@@ -2,10 +2,10 @@ package dev.neolao.omniretro.game
 
 import android.content.Context
 import android.content.Intent
+import android.hardware.input.InputManager
 import android.net.Uri
 import android.os.Bundle
 import android.util.Log
-import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.activity.ComponentActivity
@@ -14,10 +14,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -48,8 +50,16 @@ import dev.neolao.omniretro.save.SaveRead
 import dev.neolao.omniretro.save.openSaveFolder
 import dev.neolao.omniretro.save.saveFileName
 import dev.neolao.omniretro.save.saveLock
+import dev.neolao.omniretro.settings.Settings
 import dev.neolao.omniretro.settings.chooseSaveFolder
 import dev.neolao.omniretro.settings.saveRoot
+import dev.neolao.omniretro.touch.ContentSize
+import dev.neolao.omniretro.touch.InputDeviceInfo
+import dev.neolao.omniretro.touch.TouchLayout
+import dev.neolao.omniretro.touch.TouchPlacement
+import dev.neolao.omniretro.touch.hasGamepad
+import dev.neolao.omniretro.touch.isGamepad
+import dev.neolao.omniretro.touch.splitScreen
 import dev.neolao.omniretro.ui.OmniRetroTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -102,6 +112,16 @@ class GameActivity : ComponentActivity() {
     private var folderMessage by mutableStateOf<String?>(null)
     private val folderPicker =
         registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { onFolderPicked(it) }
+    private var gamepadPresent by mutableStateOf(false)
+    private var vibrateOnTouch by mutableStateOf(true)
+    private val inputDeviceListener =
+        object : InputManager.InputDeviceListener {
+            override fun onInputDeviceAdded(deviceId: Int) = refreshGamepadPresence()
+
+            override fun onInputDeviceRemoved(deviceId: Int) = refreshGamepadPresence()
+
+            override fun onInputDeviceChanged(deviceId: Int) = refreshGamepadPresence()
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -300,7 +320,21 @@ class GameActivity : ComponentActivity() {
             }
             saveThen { }
         }
+        getSystemService(InputManager::class.java).unregisterInputDeviceListener(inputDeviceListener)
         super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        vibrateOnTouch = Settings(this).vibrateOnTouch
+        getSystemService(InputManager::class.java).registerInputDeviceListener(inputDeviceListener, null)
+        refreshGamepadPresence()
+    }
+
+    private fun refreshGamepadPresence() {
+        val inputManager = getSystemService(InputManager::class.java)
+        val devices = inputManager.inputDeviceIds.toList().mapNotNull { inputManager.getInputDevice(it) }
+        gamepadPresent = hasGamepad(devices.map { InputDeviceInfo(it.sources, it.isVirtual) })
     }
 
     private fun buildRetroView(saveRam: ByteArray?): GLRetroView? {
@@ -334,14 +368,18 @@ class GameActivity : ComponentActivity() {
 
     @Composable
     private fun GameScreen() {
-        Box(Modifier.fillMaxSize()) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
             val view = retroView
+            val gestureInsets = rememberGestureInsets()
+            val content = ContentSize(maxWidth.value, maxHeight.value)
+            val placement = remember(content, gestureInsets) { splitScreen(content, gestureInsets, TouchLayout.GBA) }
+            val touch = !gamepadPresent
             if (view != null && state != GameState.Error) {
-                AndroidView(factory = { view }, modifier = Modifier.fillMaxSize())
+                AndroidView(factory = { view }, modifier = pictureModifier(placement, touch))
             }
             when (state) {
                 GameState.Loading -> Text(stringResource(R.string.game_loading), Modifier.align(Alignment.Center))
-                GameState.Running -> Unit
+                GameState.Running -> if (touch && view != null) TouchControls(placement, view, vibrateOnTouch)
                 GameState.Error -> ErrorScreen()
                 GameState.SaveUnreadable ->
                     SaveProblemScreen(
@@ -370,6 +408,18 @@ class GameActivity : ComponentActivity() {
                     )
             }
         }
+    }
+
+    /** The view fills the screen with a gamepad; with touch controls it is the picture, above and beside them. */
+    private fun pictureModifier(
+        placement: TouchPlacement,
+        touch: Boolean,
+    ): Modifier {
+        if (!touch) {
+            return Modifier.fillMaxSize()
+        }
+        val picture = placement.picture
+        return Modifier.offset(picture.left.dp, picture.top.dp).size(picture.width.dp, picture.height.dp)
     }
 
     @Composable
@@ -457,10 +507,6 @@ class GameActivity : ComponentActivity() {
         }
         return super.onGenericMotionEvent(event)
     }
-
-    private fun isGamepad(source: Int): Boolean =
-        source and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD ||
-            source and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK
 
     companion object {
         private const val EXTRA_ROM_PATH = "rom_path"

@@ -4,6 +4,7 @@ import android.content.Context
 
 private const val SAVE_FOLDER_KEY = "save_folder_uri"
 private const val ROM_FOLDERS_KEY = "rom_folder_uris"
+private const val VIBRATE_ON_TOUCH_KEY = "vibrate_on_touch"
 private const val ROM_FOLDERS_SEPARATOR = '\n'
 
 /** The user's settings, kept in the app's preferences. */
@@ -25,4 +26,9 @@ class Settings(context: Context) {
             val stored = value.joinToString(ROM_FOLDERS_SEPARATOR.toString())
             preferences.edit().putString(ROM_FOLDERS_KEY, stored).apply()
         }
+
+    /** Whether a press on the touch controls vibrates the device. */
+    var vibrateOnTouch: Boolean
+        get() = preferences.getBoolean(VIBRATE_ON_TOUCH_KEY, true)
+        set(value) = preferences.edit().putBoolean(VIBRATE_ON_TOUCH_KEY, value).apply()
 }

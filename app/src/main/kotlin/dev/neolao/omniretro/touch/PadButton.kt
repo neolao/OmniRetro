@@ -1,0 +1,4 @@
+package dev.neolao.omniretro.touch
+
+/** A button of the on-screen gamepad, named by what it is, not by how a backend receives it. */
+enum class PadButton { Up, Down, Left, Right, A, B, L, R, Start, Select }
