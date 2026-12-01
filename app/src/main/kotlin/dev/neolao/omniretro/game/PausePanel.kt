@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +46,8 @@ private val SCRIM = Color(0xE6101223)
 private const val SLOTS_PER_ROW = 2
 private val ENTRY_WIDTH = 280.dp
 private val PICTURE_HEIGHT = 80.dp
+private val SLOT_HEIGHT = 150.dp
+private val SLOT_SHAPE = RoundedCornerShape(12.dp)
 
 /**
  * What the pause panel shows and does. [quick] is the quick save as stored, null while it is being read;
@@ -169,7 +172,12 @@ private fun Slot(
     actionable: Boolean,
     onClick: () -> Unit,
 ) {
-    OutlinedButton(onClick, Modifier.width(ENTRY_WIDTH / 2 + 40.dp), enabled = actionable) {
+    OutlinedButton(
+        onClick,
+        Modifier.width(ENTRY_WIDTH / 2 + 40.dp).height(SLOT_HEIGHT),
+        enabled = actionable,
+        shape = SLOT_SHAPE,
+    ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(stringResource(R.string.pause_slot, number))
             if (read is StateRead.Loaded) {
