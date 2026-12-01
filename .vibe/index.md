@@ -7,15 +7,16 @@
 - [`modules/folder.md`](modules/folder.md) — folder ports (read-write for saves, read-only tree for ROM folders) with app-private and picked-folder (SAF) adapters
 - [`modules/library.md`](modules/library.md) — pure game library: ROM folder scan, rebuildable index, libretro game database, playable games
 - [`modules/save.md`](modules/save.md) — pure save storage: crash-safe write, conflicts, copy, save root
-- [`modules/settings.md`](modules/settings.md) — first-launch setup, settings screen (folders, vibrate on touch), save-folder and ROM-folder wiring
-- [`modules/game.md`](modules/game.md) — game screen on LibretroDroid, save flow, touch controls overlay and pad output, vendored mGBA core
+- [`modules/state.md`](modules/state.md) — pure save states: one container file per state, slots, resume decision by save RAM hash
+- [`modules/settings.md`](modules/settings.md) — first-launch setup, settings screen (folders, resume where I left off, vibrate on touch), save-folder and ROM-folder wiring
+- [`modules/game.md`](modules/game.md) — game screen on LibretroDroid, save flow, touch controls overlay and pad output, pause panel, save states and autosave, vendored mGBA core
 - [`modules/touch.md`](modules/touch.md) — pure touch controls model: layout, screen split, hit test, pad events, gamepad presence
 
 ## Observed patterns
 - Single Gradle module `app`, package `dev.neolao.omniretro`, one sub-package per zone.
-- Logic that can avoid Android types lives in `rom/`, `save/`, `folder/`, `library/`, `touch/` and `game/GameSaves` and is unit-tested on the JVM, with fakes for folders and trees.
+- Logic that can avoid Android types lives in `rom/`, `save/`, `folder/`, `library/`, `touch/`, `state/` and `game/GameSaves`, `game/GameStates`, `game/PauseNavigation` and is unit-tested on the JVM, with fakes for folders and trees.
 - The game library is a cache rebuilt from the ROM folders: an unreadable or unknown-version index only costs a rescan.
-- A save is written through scratch files named `.syncthing.*` (temp, complete, backup) and recovered before every read.
+- A save or a save state is written through scratch files named `.syncthing.*` (temp, complete, backup) and recovered before every read.
 - File I/O runs on `Dispatchers.IO` under one save lock; failures are sealed result types, not exceptions.
 - Unit tests live in `app/src/test/kotlin/`, JUnit 4; screens are checked on an emulator, not by tests.
 

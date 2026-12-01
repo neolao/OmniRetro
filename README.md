@@ -11,6 +11,7 @@ An Android retro-gaming frontend. Games run embedded through LibretroDroid or in
 - Open a Game Boy Advance game (`.gba`, or a `.zip` holding one) from your phone's files and play it, with sound.
 - Play with a connected gamepad (default button mapping).
 - No gamepad? On-screen touch controls (D-pad with diagonals, A, B, L, R, Start, Select) sit beside the game picture, below it in portrait and on its sides in landscape. Several buttons work at once, a spot between A and B presses both, and the controls hide as soon as a gamepad is connected. Each press gives a short vibration, which **Vibrate on touch** in **Settings** turns off.
+- Pause a game with Back to quick save, quick load, or save to and load from 4 slots, each showing a screenshot and its date; saving over a slot or loading one asks first. Leaving a game keeps its exact state, and reopening it picks up where you left off (**Resume where I left off** in **Settings**, on by default). States are kept in the save folder next to the save, so they sync too; if the save changed on another device since, you choose which progress to play.
 - Your in-game saves are kept: they are written each time you leave the game screen, named after the game file (`<game>.srm`, as RetroArch does), and never replaced by a half-written file.
 - Choose where saves are kept in **Settings**, for example a folder Syncthing shares with a RetroArch-based handheld: saves go in one subfolder per system (`gba/<game>.srm`) and are read fresh at each game start.
 - When you choose a folder, the saves already in the app can be copied there; a save already in the folder is not replaced.
@@ -35,7 +36,7 @@ Prerequisites: JDK 17 and the Android SDK (platform 35).
 
 1. Open OmniRetro: the setup asks for the folder holding your games (for example the synced `roms` folder of your handheld) with **Add folder**, then **Next**, and for the folder where saves go with **Choose folder**, then **Done**. Either step can be skipped. Later, ROM folders are added in **Settings** under **ROM folders**.
 2. Back on the home screen, tap a game in the list: it starts. To play a single file instead, tap **Open ROM** and pick a `.gba` file, or a `.zip` holding one.
-3. Without a gamepad, play with the touch controls drawn on the screen; connect a gamepad and they disappear. Press Back to leave the game: its in-game save is written first.
+3. Without a gamepad, play with the touch controls drawn on the screen; connect a gamepad and they disappear. Press Back to pause: the menu saves or loads a state, and **Quit** leaves the game after writing its in-game save and the state to resume from.
 4. To keep saves in a folder of your choice, tap **Settings**, then **Choose folder** under **Save folder**, and pick the folder.
 5. To stop listing a folder's games, tap **Remove** next to it in **Settings**: the files themselves are not deleted.
 

@@ -1,0 +1,5 @@
+# Module: state
+**Role:** Pure (no Android types) save states: one container file per state (`<game>.slot1..4.omstate`, `<game>.quick.omstate`, `<game>.auto.omstate`, ADR 007) holding a versioned header, core id, taken-at time, save RAM hashes, PNG screenshot and state bytes behind a SHA-256 footer; read and written through the save RAM's crash-safe protocol; the four slots listed by exact name; and the resume decision that compares save RAM hashes, never clocks.
+**Files:** `app/src/main/kotlin/dev/neolao/omniretro/state/StateFile.kt`, `app/src/main/kotlin/dev/neolao/omniretro/state/StateStore.kt`
+**Exports:** `StateFile`, `StateDecode` (`Valid|Invalid`), `encodeStateFile`, `decodeStateFile`, `saveRamHash`, `STATE_SLOT_COUNT`, `StateKind` (`Slot(n)|Quick|Auto`), `StateRead` (`Loaded|Missing|Unreadable`), `stateFileName`, `readState(dir, gameName, kind)`, `writeState(dir, gameName, kind, file)`, `listSlots(dir, gameName)`, `ResumeDecision` (`StartFromSave|Resume|AutosaveUnreadable|Choose|SaveUnreadable`), `decideResume(resumeOn, autosave, saveRam)`
+**Depends on:** `modules/save.md` (`readSave`, `writeSave`, `STATE_EXTENSION`), `modules/folder.md`

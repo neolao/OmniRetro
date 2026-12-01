@@ -162,3 +162,48 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/touch/PressDiff.kt`
 | sources | Int | Android input source flags |
 | isVirtual | Boolean | virtual devices never count as a gamepad |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/touch/Gamepads.kt`
+
+## SaveResult
+| Field | Type | Notes |
+|---|---|---|
+| outcome | SaveOutcome | what the screen must show |
+| saveRam | ByteArray? | the save RAM the save took, null when none was taken; the autosave records its hash |
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/game/GameSaves.kt`
+
+## StateFile
+| Field | Type | Notes |
+|---|---|---|
+| coreId | String | core that made the state (`Core.id`); another core reads as unreadable |
+| takenAt | Long | epoch ms, display only |
+| srmAtStart | ByteArray? | SHA-256 of the save RAM at session start |
+| srmAtWrite | ByteArray? | SHA-256 of the save RAM written with this state |
+| png | ByteArray | screenshot, empty when none |
+| state | ByteArray | emulator state |
+Encoded as magic `OMNISTATE`, version, length-prefixed fields, SHA-256 footer. Defined in: `app/src/main/kotlin/dev/neolao/omniretro/state/StateFile.kt`
+
+## StateRead
+| Variant | Notes |
+|---|---|
+| Loaded(file) | decoded state |
+| Missing | no file |
+| Unreadable(cause) | file present but not decodable; never treated as Missing |
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/state/StateStore.kt`
+
+## ResumeDecision
+| Variant | Notes |
+|---|---|
+| StartFromSave | switch off or no autosave |
+| Resume(file) | save RAM missing or matching one of the autosave's hashes |
+| AutosaveUnreadable | message, start from the save |
+| Choose(file) | save RAM changed since the autosave: the player picks |
+| SaveUnreadable | save RAM unreadable: the existing unreadable-save handling applies |
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/state/StateStore.kt`
+
+## StateSaving
+| Variant | Notes |
+|---|---|
+| Saved | state written |
+| Skipped | autosave not asked (switch off or game not started) |
+| Unavailable | no save folder (playing without saving) |
+| Failed(cause) | serialize timeout or write failure |
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/game/GameStates.kt`

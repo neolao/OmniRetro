@@ -11,7 +11,7 @@ _Sources: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`, `app/sr
 
 ## Save (in-game save, save RAM)
 The battery-backed memory a game writes itself, stored as `<system>/<game name>.srm` in the save folder, named after the file the user opened (the zip's name for a zip), as RetroArch does. OmniRetro reads it fresh before the game starts and writes it whenever the game screen is left.
-**Do not confuse with:** a save state (a snapshot of the whole emulator, backlog item 005).
+**Do not confuse with:** a save state (a snapshot of the whole emulator).
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/save/SaveStore.kt`, `app/src/main/kotlin/dev/neolao/omniretro/save/SaveName.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/GameSaves.kt`_
 
 ## Save folder
@@ -50,3 +50,21 @@ _Sources: `app/src/main/kotlin/dev/neolao/omniretro/settings/SetupActivity.kt`, 
 The virtual gamepad drawn on the game screen when no physical gamepad is connected: D-pad, A, B, L, R, Start and Select for a Game Boy Advance game, placed beside the game picture (below it in portrait, on its sides in landscape). They hide as soon as a gamepad connects; each press can vibrate the phone, unless "Vibrate on touch" is off in Settings. Their layout model is meant to be reused for the overlay over external emulators.
 **Do not confuse with:** a gamepad (a physical controller, whose presence hides the touch controls).
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/touch/ScreenSplit.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/TouchControls.kt`, `app/src/main/kotlin/dev/neolao/omniretro/touch/Gamepads.kt`_
+
+## Save state
+A snapshot of the whole emulator at one moment, with a screenshot and the time it was taken, kept as one file next to the game's save in the save folder so it syncs too. A game has four numbered slots, a quick slot and an autosave. A state that cannot be read, or that was made by another core, is reported as unreadable, never shown as empty.
+**Do not confuse with:** the save (save RAM), which the game writes itself.
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/state/StateFile.kt`, `app/src/main/kotlin/dev/neolao/omniretro/state/StateStore.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/GameStates.kt`_
+
+## Slot
+One of the four numbered places of a game where the player saves or loads a state from the pause panel. Saving over a slot that holds a file, even an unreadable one, and loading a slot both ask for confirmation.
+**Do not confuse with:** the quick slot, saved and loaded without confirmation.
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/state/StateStore.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/PauseNavigation.kt`_
+
+## Autosave
+The save state written each time the game screen is left, right after the save, when "Resume where I left off" is on. Reopening the game resumes from it; if the save changed since (for example on another device), the player chooses which progress to play.
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/state/StateStore.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/GameStates.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/GameActivity.kt`_
+
+## Pause panel
+What Back opens during a game: the emulation stops and the panel offers resume, quick save, quick load, save to slot, load slot and quit.
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/game/PausePanel.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/PauseNavigation.kt`_
