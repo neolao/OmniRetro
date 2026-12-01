@@ -45,3 +45,8 @@ _Sources: `app/src/main/kotlin/dev/neolao/omniretro/library/GameDatabase.kt`, `t
 The two-step guide that asks for the ROM folders, then the save folder, each with an explanation and a way to skip. It opens on each fresh app launch while no ROM folder is set, and from Settings with "Set up again".
 **Do not confuse with:** Settings (where the same folders are changed at any time).
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/settings/SetupActivity.kt`, `app/src/main/kotlin/dev/neolao/omniretro/settings/Setup.kt`_
+
+## Touch controls
+The virtual gamepad drawn on the game screen when no physical gamepad is connected: D-pad, A, B, L, R, Start and Select for a Game Boy Advance game, placed beside the game picture (below it in portrait, on its sides in landscape). They hide as soon as a gamepad connects; each press can vibrate the phone, unless "Vibrate on touch" is off in Settings. Their layout model is meant to be reused for the overlay over external emulators.
+**Do not confuse with:** a gamepad (a physical controller, whose presence hides the touch controls).
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/touch/ScreenSplit.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/TouchControls.kt`, `app/src/main/kotlin/dev/neolao/omniretro/touch/Gamepads.kt`_

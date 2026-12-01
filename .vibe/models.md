@@ -135,3 +135,30 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`
 | NoAccess | read permission could not be kept |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/settings/RomFolderChoice.kt`
 
+
+## TouchPlacement
+| Field | Type | Notes |
+|---|---|---|
+| picture | Rect | where the game picture goes, in dp |
+| scale | Float | shared control scale, 0.75..1 |
+| overlapsPicture | Boolean | controls cover part of the picture |
+| dpad | Circle | D-pad area |
+| a, b | Circle | face buttons |
+| abZone | Circle | spot between A and B pressing both |
+| l, r, start, select | Rect | drawn shapes (hit areas grown to 48 dp) |
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/touch/ScreenSplit.kt`
+
+## PadEvent
+| Variant | Fields | Notes |
+|---|---|---|
+| ButtonDown | button: PadButton | never a direction |
+| ButtonUp | button: PadButton | sent before presses |
+| DpadMoved | axes: DpadAxes | x/y in -1, 0, 1, up is -1; only when an axis changes |
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/touch/PressDiff.kt`
+
+## InputDeviceInfo
+| Field | Type | Notes |
+|---|---|---|
+| sources | Int | Android input source flags |
+| isVirtual | Boolean | virtual devices never count as a gamepad |
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/touch/Gamepads.kt`
