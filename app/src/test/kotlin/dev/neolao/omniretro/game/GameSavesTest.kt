@@ -90,7 +90,9 @@ class GameSavesTest {
             val saves = saves()
             saves.start(FileFolder(dir("main")), null)
             saves.markStarted()
-            val outcome = saves.save { delay(Long.MAX_VALUE).let { first } }.outcome
+            val result = saves.save { delay(Long.MAX_VALUE).let { first } }
+            assertNull(result.saveRam)
+            val outcome = result.outcome
             assertTrue(outcome is SaveOutcome.ShowWriteFailed)
             assertTrue(names("main").isEmpty())
         }
@@ -138,7 +140,9 @@ class GameSavesTest {
             val saves = saves()
             saves.start(FileFolder(dir("main")), byteArrayOf(5))
             saves.markStarted()
-            assertEquals(SaveOutcome.ShowConflict, saves.save { first }.outcome)
+            val conflict = saves.save { first }
+            assertEquals(SaveOutcome.ShowConflict, conflict.outcome)
+            assertArrayEquals(first, conflict.saveRam)
             assertEquals(SaveOutcome.Saved, saves.save { byteArrayOf(3) }.outcome)
             assertArrayEquals(byteArrayOf(7), saved("main"))
             assertArrayEquals(byteArrayOf(3), saved("aside"))

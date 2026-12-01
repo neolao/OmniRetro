@@ -383,19 +383,19 @@ class GameActivity : ComponentActivity() {
      */
     private fun saveThen(onSaved: () -> Unit) {
         lifecycleScope.launch {
-            val result = saveRam()
+            val result = writeSaveRam()
             val outcome = result.outcome
             if (outcome is SaveOutcome.ShowWriteFailed) {
                 Log.w(LOG_TAG, "Cannot write save $saveName", outcome.cause)
                 state = GameState.SaveWriteFailed
                 return@launch
             }
-            val autosave = autosave(result.saveRam)
+            val autosaved = autosave(result.saveRam)
             if (state == GameState.SaveWriteFailed) {
                 runAgain()
             }
-            if (autosave is StateSaving.Failed) {
-                Log.w(LOG_TAG, "Cannot write the autosave of $gameName", autosave.cause)
+            if (autosaved is StateSaving.Failed) {
+                Log.w(LOG_TAG, "Cannot write the autosave of $gameName", autosaved.cause)
                 if (closing) {
                     toast(R.string.pause_autosave_failed)
                 }
@@ -408,7 +408,7 @@ class GameActivity : ComponentActivity() {
         }
     }
 
-    private suspend fun saveRam(): SaveResult {
+    private suspend fun writeSaveRam(): SaveResult {
         val view = retroView
         val current = saves
         if (view == null || current == null) {
@@ -417,15 +417,15 @@ class GameActivity : ComponentActivity() {
         return current.save { view.serializeSRAM() }
     }
 
-    /** The auto state, written after the save RAM it goes with: [saveRam] is what the save just took. */
+    /** [saveRam]: what the save just took (null: none), recorded with the auto state. */
     private suspend fun autosave(saveRam: ByteArray?): StateSaving {
         val view = retroView
         val current = states
-        val written = saves
-        if (view == null || current == null || written == null) {
+        val currentSaves = saves
+        if (view == null || current == null || currentSaves == null) {
             return StateSaving.Skipped
         }
-        val enabled = written.started && Settings(this).resumeWhereLeft
+        val enabled = currentSaves.started && Settings(this).resumeWhereLeft
         return current.autosave(enabled, saveRam) { view.serializeState() }
     }
 
@@ -663,22 +663,51 @@ class GameActivity : ComponentActivity() {
         }
     }
 
+    /** The picture taken when the pause opened; no bytes when it could not be taken. */
+    private suspend fun pausePicture(): ByteArray {
+        val pending = screenshot
+        if (pending == null) {
+            return ByteArray(0)
+        }
+        try {
+            return pending.await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(LOG_TAG, "Cannot take the game picture", e)
+            return ByteArray(0)
+        }
+    }
+
     private fun pauseActions() =
         PauseActions(
             quick = quickRead,
             statesAvailable = statesAvailable,
             error = pauseError,
             loadSlots = { states?.slots() },
-            onResume = { runAgain() },
+            onResume = { resumeWhenIdle() },
             onQuickSave = { saveState(StateKind.Quick, getString(R.string.pause_quick_saved)) },
             onQuickLoad = { loadState(StateKind.Quick, getString(R.string.pause_quick_loaded)) },
             onSaveSlot = { saveState(StateKind.Slot(it), getString(R.string.pause_slot_saved, it)) },
             onLoadSlot = { loadState(StateKind.Slot(it), getString(R.string.pause_slot_loaded, it)) },
-            onQuit = {
-                closing = true
-                saveThen { finish() }
-            },
+            onQuit = { quitWhenIdle() },
         )
+
+    // A state action still running owns the pause: leaving now would let it act on another screen.
+    private fun resumeWhenIdle() {
+        if (stateBusy) {
+            return
+        }
+        runAgain()
+    }
+
+    private fun quitWhenIdle() {
+        if (stateBusy) {
+            return
+        }
+        closing = true
+        saveThen { finish() }
+    }
 
     /** Runs one state action at a time; its failure text stays in the panel. */
     private fun stateAction(action: suspend () -> Unit) {
@@ -706,7 +735,7 @@ class GameActivity : ComponentActivity() {
             if (view == null || current == null) {
                 return@stateAction
             }
-            val png = screenshot?.await() ?: ByteArray(0)
+            val png = pausePicture()
             val outcome = current.write(kind, png, saveRamNow(view)) { view.serializeState() }
             if (outcome is StateSaving.Failed) {
                 Log.w(LOG_TAG, "Cannot write the state of $gameName", outcome.cause)

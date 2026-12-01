@@ -104,16 +104,12 @@ private fun pick(
     show: (PauseScreen) -> Unit,
 ) {
     val occupied = isOccupied(slots?.getOrNull(number - 1))
-    when (mode) {
-        SlotMode.Save -> {
-            if (mode.asksConfirmation(occupied)) {
-                show(PauseScreen.Confirm(mode, number))
-            } else {
-                actions.onSaveSlot(number)
-            }
-        }
-        SlotMode.Load -> show(PauseScreen.Confirm(mode, number))
+    if (mode.asksConfirmation(occupied)) {
+        show(PauseScreen.Confirm(mode, number))
+        return
     }
+    // Only a save goes on without confirmation: a load always asks.
+    actions.onSaveSlot(number)
 }
 
 @Composable
