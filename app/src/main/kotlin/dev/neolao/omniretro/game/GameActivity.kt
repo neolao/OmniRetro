@@ -383,7 +383,8 @@ class GameActivity : ComponentActivity() {
                 AndroidView(factory = { view }, modifier = pictureModifier(placement, touch))
             }
             if (touch && (state == GameState.Loading || state == GameState.Running)) {
-                TouchControls(placement, if (view != null) libretroSink(view) else noSink, vibrateOnTouch)
+                val sink = if (view != null) libretroSink(view) else noSink
+                TouchControls(placement, sink, vibrateOnTouch)
             }
             when (state) {
                 GameState.Loading -> Text(stringResource(R.string.game_loading), Modifier.align(Alignment.Center))
