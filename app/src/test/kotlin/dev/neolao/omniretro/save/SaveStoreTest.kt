@@ -296,6 +296,36 @@ class SaveStoreTest {
     }
 
     @Test
+    fun `copy also carries state files, never overwrites one and leaves conflict copies and scratch files`() {
+        val from = folder("from")
+        val to = folder("to")
+        File(dir("from"), "a.slot1.omstate").writeBytes(byteArrayOf(1))
+        File(dir("from"), "a.auto.omstate").writeBytes(byteArrayOf(2))
+        File(dir("from"), "a.slot1.sync-conflict-20261130-120000-ABCDEFG.omstate").writeBytes(byteArrayOf(3))
+        File(dir("from"), ".syncthing.omniretro-12345678.new").writeBytes(byteArrayOf(4))
+        File(dir("to"), "a.auto.omstate").writeBytes(byteArrayOf(9))
+
+        val report = copySaves(from, to)
+
+        assertEquals(listOf("a.slot1.omstate"), report.copied)
+        assertEquals(listOf("a.auto.omstate"), report.skipped)
+        assertArrayEquals(byteArrayOf(1), File(dir("to"), "a.slot1.omstate").readBytes())
+        assertArrayEquals(byteArrayOf(9), File(dir("to"), "a.auto.omstate").readBytes())
+        assertEquals(setOf("a.slot1.omstate", "a.auto.omstate"), files("to"))
+    }
+
+    @Test
+    fun `count includes state files and not conflict copies`() {
+        val root = folder("root")
+        val system = dir("root/gba")
+        File(system, "a.srm").writeBytes(byteArrayOf(1))
+        File(system, "a.quick.omstate").writeBytes(byteArrayOf(2))
+        File(system, "a.slot2.sync-conflict-20261130-120000-ABCDEFG.omstate").writeBytes(byteArrayOf(3))
+        File(system, ".syncthing.omniretro-12345678.tmp").writeBytes(byteArrayOf(4))
+        assertEquals(2, countSaves(root, listOf("gba")))
+    }
+
+    @Test
     fun `copy run again copies nothing`() {
         val from = folder("from")
         val to = folder("to")

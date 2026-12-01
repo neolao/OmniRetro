@@ -40,7 +40,10 @@ class TreeFolder internal constructor(
         if (child == null) {
             return null
         }
-        return Entry(name, child.id)
+        if (child.lastModified == 0L) {
+            return Entry(name, child.id)
+        }
+        return Entry(name, child.id, child.lastModified)
     }
 
     override fun names(): List<String> = children().filter { !it.isFolder }.map { it.name }

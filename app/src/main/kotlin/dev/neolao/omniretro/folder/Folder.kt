@@ -4,8 +4,11 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 
-/** A file of a [Folder]; [id] is opaque to callers (a path, or a document id). */
-class Entry(val name: String, val id: String)
+/**
+ * A file of a [Folder]; [id] is opaque to callers (a path, or a document id). [modified] (epoch
+ * milliseconds) is null when unknown, and only meant for display.
+ */
+class Entry(val name: String, val id: String, val modified: Long? = null)
 
 /**
  * A flat list of files with child folders, free of Android types so the save protocol
@@ -48,7 +51,12 @@ class FileFolder(private val dir: File) : Folder {
         if (name !in listing()) {
             return null
         }
-        return Entry(name, File(dir, name).path)
+        val file = File(dir, name)
+        val modified = file.lastModified()
+        if (modified == 0L) {
+            return Entry(name, file.path)
+        }
+        return Entry(name, file.path, modified)
     }
 
     override fun names(): List<String> = listing().filter { File(dir, it).isFile }

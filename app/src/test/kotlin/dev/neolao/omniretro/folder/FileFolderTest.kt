@@ -24,6 +24,14 @@ class FileFolderTest {
     }
 
     @Test
+    fun `find gives the modification time of the file`() {
+        val file = File(tmp.root, "Game.srm")
+        file.writeBytes(byteArrayOf(1))
+        file.setLastModified(1_700_000_000_000L)
+        assertEquals(1_700_000_000_000L, FileFolder(tmp.root).find("Game.srm")?.modified)
+    }
+
+    @Test
     fun `creates a subfolder only when asked`() {
         val folder = FileFolder(tmp.root)
         assertNull(folder.subfolder("gba", create = false))

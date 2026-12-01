@@ -11,7 +11,13 @@ import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.io.InputStream
 
-private class Node(var parent: String, var name: String, val isFolder: Boolean, var bytes: ByteArray = ByteArray(0))
+private class Node(
+    var parent: String,
+    var name: String,
+    val isFolder: Boolean,
+    var bytes: ByteArray = ByteArray(0),
+    val lastModified: Long = 0,
+)
 
 /** A provider over a small tree of documents, whose answers and failures the tests choose. */
 private class FakeStore : DocumentStore {
@@ -28,8 +34,9 @@ private class FakeStore : DocumentStore {
         parent: String = "root",
         isFolder: Boolean = false,
         bytes: ByteArray = ByteArray(0),
+        lastModified: Long = 0,
     ) {
-        nodes[id] = Node(parent, name, isFolder, bytes)
+        nodes[id] = Node(parent, name, isFolder, bytes, lastModified)
     }
 
     private fun check() {
@@ -44,7 +51,9 @@ private class FakeStore : DocumentStore {
         if (nullAnswers) {
             return null
         }
-        return nodes.filter { it.value.parent == folderId }.map { Document(it.key, it.value.name, it.value.isFolder) }
+        return nodes.filter {
+            it.value.parent == folderId
+        }.map { Document(it.key, it.value.name, it.value.isFolder, lastModified = it.value.lastModified) }
     }
 
     override fun displayName(id: String): String? {
@@ -112,6 +121,14 @@ class TreeFolderTest {
         store.add("a", "game.srm")
         assertEquals("a", folder.find("game.srm")?.id)
         assertNull(folder.find("game.SRM"))
+    }
+
+    @Test
+    fun `find gives the modification time, null when the provider does not say`() {
+        store.add("a", "known.srm", lastModified = 1_700_000_000_000L)
+        store.add("b", "unknown.srm")
+        assertEquals(1_700_000_000_000L, folder.find("known.srm")?.modified)
+        assertNull(folder.find("unknown.srm")?.modified)
     }
 
     @Test

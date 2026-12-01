@@ -313,7 +313,11 @@ data class CopyReport(
 private fun isSaveName(name: String): Boolean =
     name.endsWith(SAVE_EXTENSION) && !name.startsWith(SCRATCH_PREFIX) && !name.contains(CONFLICT_MARK)
 
-private fun saveNames(dir: Folder): List<String> = dir.names().filter { isSaveName(it) }.sorted()
+private fun isStateName(name: String): Boolean =
+    name.endsWith(STATE_EXTENSION) && !name.startsWith(SCRATCH_PREFIX) && !name.contains(CONFLICT_MARK)
+
+/** The save RAM and save state files a move of the save folder carries. */
+private fun saveNames(dir: Folder): List<String> = dir.names().filter { isSaveName(it) || isStateName(it) }.sorted()
 
 /** How many saves [root] holds in the folders of [systems]; throws [IOException] when it cannot be listed. */
 fun countSaves(

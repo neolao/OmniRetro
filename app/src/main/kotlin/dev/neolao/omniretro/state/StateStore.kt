@@ -1,0 +1,121 @@
+package dev.neolao.omniretro.state
+
+import dev.neolao.omniretro.folder.Folder
+import dev.neolao.omniretro.save.STATE_EXTENSION
+import dev.neolao.omniretro.save.SaveRead
+import dev.neolao.omniretro.save.SaveWrite
+import dev.neolao.omniretro.save.readSave
+import dev.neolao.omniretro.save.writeSave
+import java.io.IOException
+
+/** How many numbered slots a game has. */
+const val STATE_SLOT_COUNT = 4
+
+sealed interface StateKind {
+    data class Slot(val number: Int) : StateKind {
+        init {
+            require(number in 1..STATE_SLOT_COUNT) { "No slot $number" }
+        }
+    }
+
+    data object Quick : StateKind
+
+    data object Auto : StateKind
+}
+
+sealed interface StateRead {
+    data class Loaded(val file: StateFile) : StateRead
+
+    data object Missing : StateRead
+
+    /** The file exists but cannot be read or decoded: it must never be treated as [Missing]. */
+    data class Unreadable(val cause: Exception) : StateRead
+}
+
+/** `<gameName>.slot<N>.omstate`, `<gameName>.quick.omstate` or `<gameName>.auto.omstate`. */
+fun stateFileName(
+    gameName: String,
+    kind: StateKind,
+): String {
+    val label =
+        when (kind) {
+            is StateKind.Slot -> "slot${kind.number}"
+            StateKind.Quick -> "quick"
+            StateKind.Auto -> "auto"
+        }
+    return "$gameName.$label$STATE_EXTENSION"
+}
+
+fun readState(
+    dir: Folder,
+    gameName: String,
+    kind: StateKind,
+): StateRead {
+    val read = readSave(dir, stateFileName(gameName, kind))
+    if (read is SaveRead.Missing) {
+        return StateRead.Missing
+    }
+    if (read is SaveRead.Unreadable) {
+        return StateRead.Unreadable(read.cause)
+    }
+    val decoded = decodeStateFile((read as SaveRead.Loaded).bytes)
+    if (decoded is StateDecode.Invalid) {
+        return StateRead.Unreadable(IOException("Not a valid state: ${decoded.reason}"))
+    }
+    return StateRead.Loaded((decoded as StateDecode.Valid).file)
+}
+
+fun writeState(
+    dir: Folder,
+    gameName: String,
+    kind: StateKind,
+    file: StateFile,
+): SaveWrite = writeSave(dir, stateFileName(gameName, kind), encodeStateFile(file))
+
+/** The numbered slots 1..[STATE_SLOT_COUNT], found by exact name: conflict copies and scratch files are never read. */
+fun listSlots(
+    dir: Folder,
+    gameName: String,
+): List<StateRead> = (1..STATE_SLOT_COUNT).map { readState(dir, gameName, StateKind.Slot(it)) }
+
+sealed interface ResumeDecision {
+    /** The switch is off or there is no autosave: load the save RAM as usual. */
+    data object StartFromSave : ResumeDecision
+
+    data class Resume(val file: StateFile) : ResumeDecision
+
+    /** The autosave cannot be read: say so, keep the file and start from the save RAM. */
+    data object AutosaveUnreadable : ResumeDecision
+
+    /** The save RAM changed since the autosave: let the player pick. */
+    data class Choose(val file: StateFile) : ResumeDecision
+
+    /** The save RAM cannot be read: the caller's unreadable-save handling applies, not a silent resume. */
+    data object SaveUnreadable : ResumeDecision
+}
+
+/** Compares save RAM hashes, never clocks: the autosave goes with a save RAM it was started from or written with. */
+fun decideResume(
+    resumeOn: Boolean,
+    autosave: StateRead,
+    saveRam: SaveRead,
+): ResumeDecision {
+    if (!resumeOn || autosave is StateRead.Missing) {
+        return ResumeDecision.StartFromSave
+    }
+    if (autosave is StateRead.Unreadable) {
+        return ResumeDecision.AutosaveUnreadable
+    }
+    val file = (autosave as StateRead.Loaded).file
+    if (saveRam is SaveRead.Unreadable) {
+        return ResumeDecision.SaveUnreadable
+    }
+    if (saveRam is SaveRead.Missing) {
+        return ResumeDecision.Resume(file)
+    }
+    val hash = saveRamHash((saveRam as SaveRead.Loaded).bytes)
+    if (hash.contentEquals(file.srmAtWrite) || hash.contentEquals(file.srmAtStart)) {
+        return ResumeDecision.Resume(file)
+    }
+    return ResumeDecision.Choose(file)
+}
