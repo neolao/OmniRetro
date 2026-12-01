@@ -83,6 +83,8 @@
     <string name="pause_slot_empty">Empty</string>
     <string name="pause_slot_unreadable">Unreadable</string>
     <string name="pause_slots_loading">Reading the slots…</string>
+    <string name="pause_quick_unreadable">Quick save can\'t be read</string>
+    <string name="pause_overwrite_unreadable_message">Its state can\'t be read.</string>
     <string name="pause_overwrite_title">Overwrite slot %1$d?</string>
     <string name="pause_overwrite_message">It holds the state of %1$s.</string>
     <string name="pause_overwrite">Overwrite</string>

@@ -103,11 +103,16 @@ private fun pick(
     actions: PauseActions,
     show: (PauseScreen) -> Unit,
 ) {
-    val occupied = slots?.getOrNull(number - 1) is StateRead.Loaded
-    if (mode.asksConfirmation(occupied)) {
-        show(PauseScreen.Confirm(mode, number))
-    } else {
-        actions.onSaveSlot(number)
+    val occupied = isOccupied(slots?.getOrNull(number - 1))
+    when (mode) {
+        SlotMode.Save -> {
+            if (mode.asksConfirmation(occupied)) {
+                show(PauseScreen.Confirm(mode, number))
+            } else {
+                actions.onSaveSlot(number)
+            }
+        }
+        SlotMode.Load -> show(PauseScreen.Confirm(mode, number))
     }
 }
 
@@ -125,6 +130,9 @@ private fun Menu(
     Entry(stringResource(R.string.pause_quick_load), actions.onQuickLoad, enabled = states && quickLoadable)
     if (states && actions.quick is StateRead.Missing) {
         Text(stringResource(R.string.pause_no_quick_save), style = MaterialTheme.typography.bodySmall)
+    }
+    if (states && actions.quick is StateRead.Unreadable) {
+        Text(stringResource(R.string.pause_quick_unreadable), style = MaterialTheme.typography.bodySmall)
     }
     Entry(stringResource(R.string.pause_save_slot), { onGrid(SlotMode.Save) }, enabled = states)
     Entry(stringResource(R.string.pause_load_slot), { onGrid(SlotMode.Load) }, enabled = states)
@@ -216,7 +224,13 @@ private fun Confirmation(
     val date = if (read is StateRead.Loaded) formatDate(read.file.takenAt) else ""
     if (screen.mode == SlotMode.Save) {
         Text(stringResource(R.string.pause_overwrite_title, screen.slot), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.pause_overwrite_message, date), Modifier.padding(bottom = 8.dp))
+        val message =
+            if (read is StateRead.Unreadable) {
+                stringResource(R.string.pause_overwrite_unreadable_message)
+            } else {
+                stringResource(R.string.pause_overwrite_message, date)
+            }
+        Text(message, Modifier.padding(bottom = 8.dp))
     } else {
         Text(stringResource(R.string.pause_load_title, screen.slot), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.pause_load_message, date), Modifier.padding(bottom = 8.dp))

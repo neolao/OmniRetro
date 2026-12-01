@@ -378,20 +378,22 @@ class GameActivity : ComponentActivity() {
 
     /**
      * Writes the save RAM off the main thread; on failure shows the retry screen, on the first conflict
-     * of the session the conflict screen, else runs [onSaved].
+     * of the session the conflict screen, else runs [onSaved]. The autosave goes right after a written save,
+     * with the save RAM it took; its failure is only logged, and toasted when the screen is closing.
      */
     private fun saveThen(onSaved: () -> Unit) {
         lifecycleScope.launch {
-            val outcome = saveRam()
+            val result = saveRam()
+            val outcome = result.outcome
             if (outcome is SaveOutcome.ShowWriteFailed) {
                 Log.w(LOG_TAG, "Cannot write save $saveName", outcome.cause)
                 state = GameState.SaveWriteFailed
                 return@launch
             }
+            val autosave = autosave(result.saveRam)
             if (state == GameState.SaveWriteFailed) {
                 runAgain()
             }
-            val autosave = autosave()
             if (autosave is StateSaving.Failed) {
                 Log.w(LOG_TAG, "Cannot write the autosave of $gameName", autosave.cause)
                 if (closing) {
@@ -406,17 +408,17 @@ class GameActivity : ComponentActivity() {
         }
     }
 
-    private suspend fun saveRam(): SaveOutcome {
+    private suspend fun saveRam(): SaveResult {
         val view = retroView
         val current = saves
         if (view == null || current == null) {
-            return SaveOutcome.Saved
+            return SaveResult(SaveOutcome.Saved, null)
         }
         return current.save { view.serializeSRAM() }
     }
 
-    /** The auto state, written after the save RAM it goes with. */
-    private suspend fun autosave(): StateSaving {
+    /** The auto state, written after the save RAM it goes with: [saveRam] is what the save just took. */
+    private suspend fun autosave(saveRam: ByteArray?): StateSaving {
         val view = retroView
         val current = states
         val written = saves
@@ -424,11 +426,11 @@ class GameActivity : ComponentActivity() {
             return StateSaving.Skipped
         }
         val enabled = written.started && Settings(this).resumeWhereLeft
-        return current.autosave(enabled, written.lastSaveRam) { view.serializeState() }
+        return current.autosave(enabled, saveRam) { view.serializeState() }
     }
 
     // The save is taken before the view goes away: LibretroDroid only stops its emulation thread on destroy.
-    // A finishing screen was already saved by Back, or the user chose to quit without saving.
+    // A finishing screen was already saved by Quit or Back on a problem screen, or the user chose to quit without saving.
     override fun onPause() {
         if (!isFinishing) {
             // Leaving the screen drops a pending close: a later Retry only saves. Picking a folder is not leaving.
@@ -645,7 +647,9 @@ class GameActivity : ComponentActivity() {
                 suspendCoroutine { next ->
                     PixelCopy.request(view, bitmap, { next.resume(it) }, Handler(Looper.getMainLooper()))
                 }
-            } catch (e: IllegalArgumentException) {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
                 Log.w(LOG_TAG, "Cannot copy the game picture", e)
                 PixelCopy.ERROR_UNKNOWN
             }
@@ -731,7 +735,9 @@ class GameActivity : ComponentActivity() {
     ) {
         if (succeeded) {
             toast(message)
-            runAgain()
+            if (state == GameState.Paused) {
+                runAgain()
+            }
         } else {
             pauseError = getString(failure)
         }

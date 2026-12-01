@@ -29,6 +29,7 @@ class PauseNavigationTest {
         assertEquals(true, SlotMode.Save.asksConfirmation(occupied = true))
         assertEquals(false, SlotMode.Save.asksConfirmation(occupied = false))
         assertEquals(true, SlotMode.Load.asksConfirmation(occupied = true))
+        assertEquals(true, SlotMode.Load.asksConfirmation(occupied = false))
     }
 
     @Test
@@ -41,5 +42,14 @@ class PauseNavigationTest {
         assertEquals(false, SlotMode.Load.actionable(null))
         assertEquals(true, SlotMode.Save.actionable(StateRead.Missing))
         assertEquals(true, SlotMode.Save.actionable(unreadable))
+    }
+
+    @Test
+    fun `a slot holding a state is occupied even when it cannot be read`() {
+        val loaded = StateRead.Loaded(StateFile("mgba", 1, null, null, byteArrayOf(), byteArrayOf()))
+        assertEquals(true, isOccupied(loaded))
+        assertEquals(true, isOccupied(StateRead.Unreadable(IOException("bad"))))
+        assertEquals(false, isOccupied(StateRead.Missing))
+        assertEquals(false, isOccupied(null))
     }
 }

@@ -14,6 +14,9 @@ enum class SlotMode {
     fun actionable(read: StateRead?): Boolean = this == SlotMode.Save || read is StateRead.Loaded
 }
 
+/** A slot holds a state when a file is there, even one that cannot be read: saving over it loses it. */
+fun isOccupied(read: StateRead?): Boolean = read is StateRead.Loaded || read is StateRead.Unreadable
+
 /** Where the pause panel is. */
 sealed interface PauseScreen {
     data object Menu : PauseScreen

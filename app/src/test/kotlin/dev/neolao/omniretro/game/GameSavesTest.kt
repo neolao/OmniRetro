@@ -2,6 +2,11 @@ package dev.neolao.omniretro.game
 
 import dev.neolao.omniretro.folder.FaultyFolder
 import dev.neolao.omniretro.folder.FileFolder
+import dev.neolao.omniretro.save.readSave
+import dev.neolao.omniretro.state.ResumeDecision
+import dev.neolao.omniretro.state.StateKind
+import dev.neolao.omniretro.state.StateRead
+import dev.neolao.omniretro.state.decideResume
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -38,20 +43,36 @@ class GameSavesTest {
             val saves = saves()
             saves.start(FileFolder(dir("main")), null)
             saves.markStarted()
-            assertEquals(SaveOutcome.Saved, saves.save { first })
+            assertEquals(SaveOutcome.Saved, saves.save { first }.outcome)
             assertArrayEquals(first, saved("main"))
         }
 
     @Test
-    fun `the save memory a save took is kept for the state written with it`() =
+    fun `a save returns the save memory it took and none when the core did not answer`() =
         runBlocking {
             val saves = saves()
             saves.start(FileFolder(dir("main")), null)
             saves.markStarted()
-            saves.save { first }
-            assertArrayEquals(first, saves.lastSaveRam)
-            saves.save { delay(Long.MAX_VALUE).let { first } }
-            assertNull(saves.lastSaveRam)
+            assertArrayEquals(first, saves.save { first }.saveRam)
+            assertNull(saves.save { throw IllegalStateException("core gone") }.saveRam)
+        }
+
+    @Test
+    fun `the autosave of a save resumes on the save it was taken with`() =
+        runBlocking {
+            val main = FileFolder(dir("main"))
+            val saves = saves()
+            saves.start(main, null)
+            saves.markStarted()
+            val states = GameStates("game", "mgba") { 1_700_000_000_000L }
+            states.start(main, null)
+            val taken = saves.save { first }
+            states.autosave(true, taken.saveRam) { byteArrayOf(9) }
+            val autosave = states.read(StateKind.Auto)!!
+            assertEquals(
+                ResumeDecision.Resume((autosave as StateRead.Loaded).file),
+                decideResume(true, autosave, readSave(main, "game.srm")),
+            )
         }
 
     @Test
@@ -59,7 +80,7 @@ class GameSavesTest {
         runBlocking {
             val saves = saves()
             saves.start(FileFolder(dir("main")), null)
-            assertEquals(SaveOutcome.Saved, saves.save { first })
+            assertEquals(SaveOutcome.Saved, saves.save { first }.outcome)
             assertTrue(names("main").isEmpty())
         }
 
@@ -69,7 +90,7 @@ class GameSavesTest {
             val saves = saves()
             saves.start(FileFolder(dir("main")), null)
             saves.markStarted()
-            val outcome = saves.save { delay(Long.MAX_VALUE).let { first } }
+            val outcome = saves.save { delay(Long.MAX_VALUE).let { first } }.outcome
             assertTrue(outcome is SaveOutcome.ShowWriteFailed)
             assertTrue(names("main").isEmpty())
         }
@@ -80,7 +101,7 @@ class GameSavesTest {
             val saves = saves()
             saves.start(FileFolder(dir("main")), null)
             saves.markStarted()
-            val outcome = saves.save { throw IllegalStateException("core gone") }
+            val outcome = saves.save { throw IllegalStateException("core gone") }.outcome
             assertEquals("core gone", (outcome as SaveOutcome.ShowWriteFailed).cause.message)
             assertTrue(names("main").isEmpty())
         }
@@ -104,9 +125,9 @@ class GameSavesTest {
             val saves = saves()
             saves.start(FaultyFolder(FileFolder(dir("main")), failAt = 1), null)
             saves.markStarted()
-            assertTrue(saves.save { first } is SaveOutcome.ShowWriteFailed)
+            assertTrue(saves.save { first }.outcome is SaveOutcome.ShowWriteFailed)
             assertTrue(names("main").isEmpty())
-            assertEquals(SaveOutcome.Saved, saves.save { first })
+            assertEquals(SaveOutcome.Saved, saves.save { first }.outcome)
             assertArrayEquals(first, saved("main"))
         }
 
@@ -117,8 +138,8 @@ class GameSavesTest {
             val saves = saves()
             saves.start(FileFolder(dir("main")), byteArrayOf(5))
             saves.markStarted()
-            assertEquals(SaveOutcome.ShowConflict, saves.save { first })
-            assertEquals(SaveOutcome.Saved, saves.save { byteArrayOf(3) })
+            assertEquals(SaveOutcome.ShowConflict, saves.save { first }.outcome)
+            assertEquals(SaveOutcome.Saved, saves.save { byteArrayOf(3) }.outcome)
             assertArrayEquals(byteArrayOf(7), saved("main"))
             assertArrayEquals(byteArrayOf(3), saved("aside"))
         }
@@ -131,7 +152,7 @@ class GameSavesTest {
             saves.start(FileFolder(dir("main")), null)
             saves.markStarted()
             assertTrue(saves.moveTo(FileFolder(dir("other"))))
-            assertEquals(SaveOutcome.ShowConflict, saves.save { first })
+            assertEquals(SaveOutcome.ShowConflict, saves.save { first }.outcome)
             assertArrayEquals(byteArrayOf(7), saved("other"))
             assertArrayEquals(first, saved("aside"))
             assertTrue(names("main").isEmpty())
@@ -143,9 +164,9 @@ class GameSavesTest {
             val saves = saves()
             saves.start(FaultyFolder(FileFolder(dir("main")), failAt = 1), null)
             saves.markStarted()
-            assertTrue(saves.save { first } is SaveOutcome.ShowWriteFailed)
+            assertTrue(saves.save { first }.outcome is SaveOutcome.ShowWriteFailed)
             assertTrue(saves.moveTo(FileFolder(dir("other"))))
-            assertEquals(SaveOutcome.Saved, saves.save { first })
+            assertEquals(SaveOutcome.Saved, saves.save { first }.outcome)
             assertArrayEquals(first, saved("other"))
             assertTrue(names("main").isEmpty())
         }
@@ -161,7 +182,7 @@ class GameSavesTest {
             val saves = saves()
             saves.playWithoutSaving()
             saves.markStarted()
-            assertEquals(SaveOutcome.Saved, saves.save { first })
+            assertEquals(SaveOutcome.Saved, saves.save { first }.outcome)
             assertTrue(names("main").isEmpty())
             assertTrue(names("aside").isEmpty())
         }

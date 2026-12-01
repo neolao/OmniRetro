@@ -40,6 +40,12 @@ sealed interface SaveOutcome {
     data object ShowConflict : SaveOutcome
 }
 
+/** What one [GameSaves.save] did, with the [saveRam] it took from the core (null when it took none). */
+class SaveResult(
+    val outcome: SaveOutcome,
+    val saveRam: ByteArray?,
+)
+
 /**
  * The saves of one game screen: the [SaveSession] and every rule around taking the save RAM from
  * the core and writing it. [name] is the save file name, [setAside] where a conflicting session's bytes go.
@@ -52,9 +58,6 @@ class GameSaves(
     var started = false
         private set
 
-    /** The save RAM the last [save] took from the core, for what must be recorded with it. */
-    var lastSaveRam: ByteArray? = null
-        private set
     private var conflictShown = false
 
     /** Saves go to [folder]; [loaded] is the save read from it, if any. */
@@ -86,33 +89,40 @@ class GameSaves(
     }
 
     /** Takes the save RAM from [readSram] and writes it, whatever the main thread does meanwhile. */
-    suspend fun save(readSram: suspend () -> ByteArray): SaveOutcome {
+    suspend fun save(readSram: suspend () -> ByteArray): SaveResult {
         val current = session
-        lastSaveRam = null
         if (current == null || !started) {
-            return SaveOutcome.Saved
+            return SaveResult(SaveOutcome.Saved, null)
         }
         // Not cancellable: the activity may be destroyed while the save is being taken.
         return withContext(NonCancellable) {
-            saveLock.withLock { outcomeOf(serializeAndWrite(current, readSram)) }
+            saveLock.withLock { serializeAndWrite(current, readSram) }
         }
     }
 
     private suspend fun serializeAndWrite(
         current: SaveSession,
         readSram: suspend () -> ByteArray,
-    ): SaveWrite {
+    ): SaveResult {
+        val sram: ByteArray?
         try {
-            val sram = readFromCore(readSram)
-            if (sram == null) {
-                return SaveWrite.Failed(IOException("Timed out reading the save memory from the core"))
-            }
-            lastSaveRam = sram
-            return withContext(Dispatchers.IO) { current.save(sram) }
+            sram = readFromCore(readSram)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            return SaveWrite.Failed(e)
+            return SaveResult(SaveOutcome.ShowWriteFailed(e), null)
+        }
+        if (sram == null) {
+            val timeout = IOException("Timed out reading the save memory from the core")
+            return SaveResult(SaveOutcome.ShowWriteFailed(timeout), null)
+        }
+        try {
+            val result = withContext(Dispatchers.IO) { current.save(sram) }
+            return SaveResult(outcomeOf(result), sram)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return SaveResult(SaveOutcome.ShowWriteFailed(e), sram)
         }
     }
 
