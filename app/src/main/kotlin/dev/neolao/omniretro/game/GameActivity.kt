@@ -382,16 +382,12 @@ class GameActivity : ComponentActivity() {
             if (view != null && state != GameState.Error) {
                 AndroidView(factory = { view }, modifier = pictureModifier(placement, touch))
             }
+            if (touch && (state == GameState.Loading || state == GameState.Running)) {
+                TouchControls(placement, if (view != null) libretroSink(view) else noSink, vibrateOnTouch)
+            }
             when (state) {
                 GameState.Loading -> Text(stringResource(R.string.game_loading), Modifier.align(Alignment.Center))
-                GameState.Running ->
-                    if (touch && view != null) {
-                        TouchControls(
-                            placement,
-                            libretroSink(view),
-                            vibrateOnTouch,
-                        )
-                    }
+                GameState.Running -> Unit
                 GameState.Error -> ErrorScreen()
                 GameState.SaveUnreadable ->
                     SaveProblemScreen(
@@ -421,6 +417,9 @@ class GameActivity : ComponentActivity() {
             }
         }
     }
+
+    /** Before the emulator view exists the controls are drawn but send nothing. */
+    private val noSink: PadSink = {}
 
     @Composable
     private fun libretroSink(view: GLRetroView): PadSink =
