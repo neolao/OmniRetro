@@ -11,15 +11,19 @@ import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -125,6 +129,7 @@ class GameActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         val name = intent.getStringExtra(EXTRA_GAME_NAME)
         if (name == null) {
             state = GameState.Error
@@ -368,7 +373,7 @@ class GameActivity : ComponentActivity() {
 
     @Composable
     private fun GameScreen() {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
+        BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             val view = retroView
             val gestureInsets = rememberGestureInsets()
             val content = ContentSize(maxWidth.value, maxHeight.value)
@@ -379,7 +384,14 @@ class GameActivity : ComponentActivity() {
             }
             when (state) {
                 GameState.Loading -> Text(stringResource(R.string.game_loading), Modifier.align(Alignment.Center))
-                GameState.Running -> if (touch && view != null) TouchControls(placement, view, vibrateOnTouch)
+                GameState.Running ->
+                    if (touch && view != null) {
+                        TouchControls(
+                            placement,
+                            libretroSink(view),
+                            vibrateOnTouch,
+                        )
+                    }
                 GameState.Error -> ErrorScreen()
                 GameState.SaveUnreadable ->
                     SaveProblemScreen(
@@ -409,6 +421,15 @@ class GameActivity : ComponentActivity() {
             }
         }
     }
+
+    @Composable
+    private fun libretroSink(view: GLRetroView): PadSink =
+        remember(view) {
+            padSink(
+                sendKey = { action, keyCode -> view.sendKeyEvent(action, keyCode) },
+                sendDpad = { x, y -> view.sendMotionEvent(GLRetroView.MOTION_SOURCE_DPAD, x, y) },
+            )
+        }
 
     /** The view fills the screen with a gamepad; with touch controls it is the picture, above and beside them. */
     private fun pictureModifier(

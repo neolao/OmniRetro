@@ -101,6 +101,33 @@ class ScreenSplitTest {
     }
 
     @Test
+    fun `landscape with asymmetric insets scales from the narrower side and keeps each column at its own edge`() {
+        val insets = Insets(left = 50f, top = 10f, right = 0f, bottom = 20f)
+        val placement = splitScreen(ContentSize(1000f, 400f), insets, TouchLayout.GBA)
+
+        assertRect(200f, 0f, 800f, 400f, placement.picture)
+        assertEquals(0.875f, placement.scale, DELTA)
+        assertFalse(placement.overlapsPicture)
+        assertRect(90.5f, 26f, 167.5f, 64.5f, placement.l)
+        assertRect(882.5f, 26f, 959.5f, 64.5f, placement.r)
+        assertRect(97.5f, 336f, 160.5f, 364f, placement.select)
+        assertRect(889.5f, 336f, 952.5f, 364f, placement.start)
+        assertEquals(63f, placement.dpad.radius, DELTA)
+    }
+
+    @Test
+    fun `landscape that is short scales the controls down by height without overlapping`() {
+        val placement = splitScreen(ContentSize(1000f, 240f), NO_INSETS, TouchLayout.GBA)
+
+        assertRect(320f, 0f, 680f, 240f, placement.picture)
+        assertEquals(0.8814f, placement.scale, 0.001f)
+        assertFalse(placement.overlapsPicture)
+        assertRect(40.68f, 16f, 118.24f, 54.78f, placement.l)
+        assertRect(47.73f, 195.8f, 111.19f, 224f, placement.select)
+        assertCircle(79.46f, 125.29f, 63.46f, placement.dpad)
+    }
+
+    @Test
     fun `landscape with narrow side columns floors the scale at 0 75 and overlaps the picture`() {
         val placement = splitScreen(ContentSize(800f, 360f), NO_INSETS, TouchLayout.GBA)
 

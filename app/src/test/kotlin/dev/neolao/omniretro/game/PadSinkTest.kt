@@ -1,0 +1,49 @@
+package dev.neolao.omniretro.game
+
+import android.view.KeyEvent
+import dev.neolao.omniretro.touch.DpadAxes
+import dev.neolao.omniretro.touch.PadButton
+import dev.neolao.omniretro.touch.PadEvent
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class PadSinkTest {
+    private val keys = mutableListOf<Pair<Int, Int>>()
+    private val motions = mutableListOf<Pair<Float, Float>>()
+    private val sink = padSink({ action, code -> keys += action to code }, { x, y -> motions += x to y })
+
+    @Test
+    fun `each button goes down and up as its libretro key`() {
+        val expected =
+            mapOf(
+                PadButton.A to KeyEvent.KEYCODE_BUTTON_A,
+                PadButton.B to KeyEvent.KEYCODE_BUTTON_B,
+                PadButton.L to KeyEvent.KEYCODE_BUTTON_L1,
+                PadButton.R to KeyEvent.KEYCODE_BUTTON_R1,
+                PadButton.Start to KeyEvent.KEYCODE_BUTTON_START,
+                PadButton.Select to KeyEvent.KEYCODE_BUTTON_SELECT,
+            )
+        for ((button, code) in expected) {
+            sink(PadEvent.ButtonDown(button))
+            sink(PadEvent.ButtonUp(button))
+        }
+
+        val wanted = expected.values.flatMap { listOf(KeyEvent.ACTION_DOWN to it, KeyEvent.ACTION_UP to it) }
+        assertEquals(wanted, keys)
+    }
+
+    @Test
+    fun `a D-pad move becomes one motion with the axes as floats`() {
+        sink(PadEvent.DpadMoved(DpadAxes(-1, 1)))
+
+        assertEquals(listOf(-1f to 1f), motions)
+        assertEquals(emptyList<Pair<Int, Int>>(), keys)
+    }
+
+    @Test
+    fun `a direction button sends no key`() {
+        sink(PadEvent.ButtonDown(PadButton.Up))
+
+        assertEquals(emptyList<Pair<Int, Int>>(), keys)
+    }
+}

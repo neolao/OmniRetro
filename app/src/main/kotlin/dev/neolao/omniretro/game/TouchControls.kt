@@ -2,12 +2,12 @@ package dev.neolao.omniretro.game
 
 import android.graphics.Paint
 import android.view.HapticFeedbackConstants
-import android.view.KeyEvent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.runtime.Composable
@@ -34,7 +34,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.swordfish.libretrodroid.GLRetroView
 import dev.neolao.omniretro.R
 import dev.neolao.omniretro.touch.Circle
 import dev.neolao.omniretro.touch.Insets
@@ -42,8 +41,8 @@ import dev.neolao.omniretro.touch.PadButton
 import dev.neolao.omniretro.touch.Point
 import dev.neolao.omniretro.touch.Rect
 import dev.neolao.omniretro.touch.TouchPlacement
-import dev.neolao.omniretro.touch.dpadAxes
 import dev.neolao.omniretro.touch.padChange
+import dev.neolao.omniretro.touch.padEvents
 import dev.neolao.omniretro.touch.pressedButtons
 
 private val NEUTRAL_FILL = Color(0xFF3A3F5C)
@@ -57,51 +56,53 @@ private const val DPAD_ARM_WIDTH = 48f
 private const val DPAD_ARM_LENGTH = 72f
 private const val LABEL_SIZE_SP = 14f
 
-/** The system gesture insets of the screen, in dp. */
+/**
+ * The system gesture insets still to keep controls out of, in dp, measured inside the safe drawing area the game
+ * content is padded with: what that padding already removes is not counted twice.
+ */
 @Composable
 fun rememberGestureInsets(): Insets {
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
     val gestures = WindowInsets.systemGestures
+    val safe = WindowInsets.safeDrawing
     return with(density) {
         Insets(
-            left = gestures.getLeft(density, direction).toDp().value,
-            top = gestures.getTop(density).toDp().value,
-            right = gestures.getRight(density, direction).toDp().value,
-            bottom = gestures.getBottom(density).toDp().value,
+            left =
+                (gestures.getLeft(density, direction) - safe.getLeft(density, direction)).coerceAtLeast(
+                    0,
+                ).toDp().value,
+            top = (gestures.getTop(density) - safe.getTop(density)).coerceAtLeast(0).toDp().value,
+            right =
+                (gestures.getRight(density, direction) - safe.getRight(density, direction)).coerceAtLeast(
+                    0,
+                ).toDp().value,
+            bottom = (gestures.getBottom(density) - safe.getBottom(density)).coerceAtLeast(0).toDp().value,
         )
     }
 }
 
 /**
- * The gamepad drawn over the whole game content, sending what the fingers press to [retroView]. Every pressed
+ * The gamepad drawn over the whole game content, sending what the fingers press to [sink]. Every pressed
  * button is released when the controls leave the screen or [placement] changes.
  */
 @Composable
 fun TouchControls(
     placement: TouchPlacement,
-    retroView: GLRetroView,
+    sink: PadSink,
     vibrate: Boolean,
 ) {
     val view = LocalView.current
     val density = LocalDensity.current.density
     val vibrateNow by rememberUpdatedState(vibrate)
-    val held = remember(placement, retroView) { mutableStateOf(emptySet<PadButton>()) }
+    val held = remember(placement, sink) { mutableStateOf(emptySet<PadButton>()) }
 
     fun setPressed(next: Set<PadButton>) {
         val previous = held.value
-        val change = padChange(previous, next)
-        for (button in change.up) {
-            sendKey(retroView, KeyEvent.ACTION_UP, button)
+        for (event in padEvents(previous, next)) {
+            sink(event)
         }
-        for (button in change.down) {
-            sendKey(retroView, KeyEvent.ACTION_DOWN, button)
-        }
-        if (dpadAxes(previous) != dpadAxes(next)) {
-            val axes = dpadAxes(next)
-            retroView.sendMotionEvent(GLRetroView.MOTION_SOURCE_DPAD, axes.x.toFloat(), axes.y.toFloat())
-        }
-        if (change.vibrate && vibrateNow) {
+        if (padChange(previous, next).vibrate && vibrateNow) {
             view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
         }
         held.value = next
@@ -125,29 +126,6 @@ fun TouchControls(
         ControlDescriptions(placement)
     }
 }
-
-/** Direction buttons travel as a D-pad motion, not as keys. */
-private fun sendKey(
-    retroView: GLRetroView,
-    action: Int,
-    button: PadButton,
-) {
-    val keyCode = keyCodeOf(button)
-    if (keyCode != null) {
-        retroView.sendKeyEvent(action, keyCode)
-    }
-}
-
-private fun keyCodeOf(button: PadButton): Int? =
-    when (button) {
-        PadButton.A -> KeyEvent.KEYCODE_BUTTON_A
-        PadButton.B -> KeyEvent.KEYCODE_BUTTON_B
-        PadButton.L -> KeyEvent.KEYCODE_BUTTON_L1
-        PadButton.R -> KeyEvent.KEYCODE_BUTTON_R1
-        PadButton.Start -> KeyEvent.KEYCODE_BUTTON_START
-        PadButton.Select -> KeyEvent.KEYCODE_BUTTON_SELECT
-        PadButton.Up, PadButton.Down, PadButton.Left, PadButton.Right -> null
-    }
 
 @Composable
 private fun ControlDescriptions(placement: TouchPlacement) {
