@@ -84,7 +84,6 @@ import dev.neolao.omniretro.touch.isGamepad
 import dev.neolao.omniretro.touch.splitScreen
 import dev.neolao.omniretro.ui.OmniRetroTheme
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -93,7 +92,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -728,21 +726,13 @@ class GameActivity : ComponentActivity() {
         }
     }
 
-    /**
-     * True when a frame rendered after the request came before the timeout. The events replay their last
-     * one to a new collector (a pause only happens after the first frame, so there is always one): it is dropped.
-     */
-    private suspend fun drawOneFrame(view: GLRetroView): Boolean {
-        val rendered =
-            lifecycleScope.async(start = CoroutineStart.UNDISPATCHED) {
-                // shortcut: a frame arriving after the timeout steps the game once, upgrade if LibretroDroid offers a draw-only call.
-                withTimeoutOrNull(REDRAW_TIMEOUT_MS) {
-                    view.getGLRetroEvents().drop(1).first { it is GLRetroView.GLRetroEvents.FrameRendered }
-                }
-            }
-        view.requestRender()
-        return rendered.await() != null
-    }
+    private suspend fun drawOneFrame(view: GLRetroView): Boolean =
+        awaitNextFrame(
+            events = view.getGLRetroEvents(),
+            isFrame = { it is GLRetroView.GLRetroEvents.FrameRendered },
+            render = view::requestRender,
+            timeoutMillis = REDRAW_TIMEOUT_MS,
+        )
 
     private fun restart() {
         stateAction {

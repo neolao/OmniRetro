@@ -1,9 +1,12 @@
 package dev.neolao.omniretro.game
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 
@@ -15,10 +18,6 @@ class PausedRedrawTest {
         snapshot: ByteArray? = byteArrayOf(4, 5),
         drawn: Boolean = true,
         restoreWorks: Boolean = true,
-        draw: suspend () -> Boolean = {
-            steps += "draw"
-            drawn
-        },
     ): PausedRedraw =
         runBlocking {
             redrawPaused(
@@ -27,7 +26,10 @@ class PausedRedrawTest {
                     snapshot
                 },
                 applyShader = { steps += "apply" },
-                drawFrame = draw,
+                drawFrame = {
+                    steps += "draw"
+                    drawn
+                },
                 restore = {
                     steps += "restore"
                     restored = it
@@ -69,10 +71,50 @@ class PausedRedrawTest {
     @Test
     fun `lets a cancellation through`() {
         try {
-            redraw(draw = { throw CancellationException("cancelled") })
+            runBlocking {
+                redrawPaused(
+                    snapshot = {
+                        steps += "snapshot"
+                        byteArrayOf(4, 5)
+                    },
+                    applyShader = { steps += "apply" },
+                    drawFrame = { throw CancellationException("cancelled") },
+                    restore = { true },
+                )
+            }
             fail("expected a CancellationException")
         } catch (expected: CancellationException) {
             assertEquals(listOf("snapshot", "apply"), steps)
         }
+    }
+
+    private enum class Event { Frame, Other }
+
+    private fun awaitFrame(
+        events: MutableSharedFlow<Event>,
+        render: () -> Unit,
+    ): Boolean =
+        runBlocking {
+            awaitNextFrame(events, isFrame = { it == Event.Frame }, render = render, timeoutMillis = 100)
+        }
+
+    private fun replayingFrame(): MutableSharedFlow<Event> =
+        MutableSharedFlow<Event>(replay = 1).also { it.tryEmit(Event.Frame) }
+
+    @Test
+    fun `does not count the frame replayed to a new subscriber`() {
+        assertFalse(awaitFrame(replayingFrame(), render = {}))
+    }
+
+    @Test
+    fun `counts a frame that comes after the render`() {
+        val events = replayingFrame()
+        assertTrue(awaitFrame(events, render = { events.tryEmit(Event.Frame) }))
+    }
+
+    @Test
+    fun `does not count an event that is not a frame`() {
+        val events = replayingFrame()
+        assertFalse(awaitFrame(events, render = { events.tryEmit(Event.Other) }))
     }
 }
