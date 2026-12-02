@@ -6,8 +6,11 @@ import org.junit.Test
 
 class DisplaySettingsTest {
     @Test
-    fun `default is the auto filter with HD off at medium quality`() {
-        assertEquals(DisplaySettings(Filter.Auto, false, HdQuality.Medium), DisplaySettings.DEFAULT)
+    fun `default is the auto filter, HD off at medium quality, original aspect, integer scaling off`() {
+        assertEquals(
+            DisplaySettings(Filter.Auto, false, HdQuality.Medium, AspectRatio.Original, false),
+            DisplaySettings.DEFAULT,
+        )
     }
 
     @Test
@@ -36,17 +39,33 @@ class DisplaySettingsTest {
 
     @Test
     fun `stored ids give back the settings`() {
-        val decoded = displaySettingsOf("sharp", true, "high")
+        val decoded = displaySettingsOf("sharp", true, "high", "16:9", true)
 
-        assertEquals(DisplaySettings(Filter.Sharp, true, HdQuality.High), decoded)
+        assertEquals(DisplaySettings(Filter.Sharp, true, HdQuality.High, AspectRatio.SixteenNine, true), decoded)
     }
 
     @Test
     fun `an unknown or missing id falls back to the default of its field`() {
-        assertEquals(DisplaySettings(Filter.Auto, true, HdQuality.Medium), displaySettingsOf("blurry", true, null))
         assertEquals(
-            DisplaySettings(Filter.Smooth, false, HdQuality.Medium),
-            displaySettingsOf("smooth", false, "ultra"),
+            DisplaySettings(Filter.Auto, true, HdQuality.Medium, AspectRatio.Original, false),
+            displaySettingsOf("blurry", true, null, null, false),
         )
+        assertEquals(
+            DisplaySettings(Filter.Smooth, false, HdQuality.Medium, AspectRatio.Original, true),
+            displaySettingsOf("smooth", false, "ultra", "5:4", true),
+        )
+    }
+
+    @Test
+    fun `aspect ids are the stored words`() {
+        assertEquals(listOf("original", "4:3", "16:9", "stretch"), AspectRatio.entries.map { it.id })
+        assertEquals(AspectRatio.FourThree, AspectRatio.fromId("4:3"))
+        assertEquals(AspectRatio.Stretch, AspectRatio.fromId("stretch"))
+    }
+
+    @Test
+    fun `an unknown or missing id is not an aspect`() {
+        assertNull(AspectRatio.fromId("Stretch"))
+        assertNull(AspectRatio.fromId(null))
     }
 }

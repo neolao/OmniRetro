@@ -18,10 +18,11 @@ private const val STACK_HEIGHT = SHOULDER_HEIGHT + ROW_GAP + DPAD_SIZE + ROW_GAP
 private const val MAX_SCALE = 1f
 private const val MIN_SCALE = 0.75f
 
-/** What a system's touch controls need to know about its picture. */
-data class TouchLayout(val pictureAspect: Float) {
+/** What a system's touch controls need to know about its picture: its aspect, or null to fill the room left. */
+data class TouchLayout(val pictureAspect: Float?) {
     companion object {
         val GBA = TouchLayout(pictureAspect = 3f / 2f)
+        val FILL = TouchLayout(pictureAspect = null)
     }
 }
 
@@ -79,6 +80,9 @@ private class Columns(
  * column width left beside the picture over the nominal column width, and the column height over the stack's
  * nominal height, kept between 1 and 0.75.
  *
+ * A picture with no aspect fills the room the controls leave at their smallest scale: in portrait the full width
+ * above the stack, in landscape the full height between the two columns.
+ *
  * Whenever the unclamped scale is under 0.75 the controls stop shrinking at 0.75 and [TouchPlacement.overlapsPicture]
  * is true.
  */
@@ -98,9 +102,23 @@ private fun splitPortrait(
     insets: Insets,
     layout: TouchLayout,
 ): TouchPlacement {
-    val picture = Rect(0f, 0f, content.width, content.width / layout.pictureAspect)
     val bottom = content.height - MARGIN - insets.bottom
-    val wanted = (bottom - picture.bottom) / STACK_HEIGHT
+    val aspect = layout.pictureAspect
+    if (aspect == null) {
+        val picture = Rect(0f, 0f, content.width, bottom - STACK_HEIGHT * MIN_SCALE)
+        return portraitControls(picture, MIN_SCALE, content, insets, bottom)
+    }
+    val picture = Rect(0f, 0f, content.width, content.width / aspect)
+    return portraitControls(picture, (bottom - picture.bottom) / STACK_HEIGHT, content, insets, bottom)
+}
+
+private fun portraitControls(
+    picture: Rect,
+    wanted: Float,
+    content: ContentSize,
+    insets: Insets,
+    bottom: Float,
+): TouchPlacement {
     val scale = wanted.coerceIn(MIN_SCALE, MAX_SCALE)
     val left = MARGIN + insets.left
     val right = content.width - MARGIN - insets.right
@@ -123,17 +141,34 @@ private fun splitLandscape(
     insets: Insets,
     layout: TouchLayout,
 ): TouchPlacement {
-    val pictureWidth = minOf(content.width, content.height * layout.pictureAspect)
-    val pictureHeight = pictureWidth / layout.pictureAspect
-    val pictureLeft = (content.width - pictureWidth) / 2
-    val pictureTop = (content.height - pictureHeight) / 2
-    val picture = Rect(pictureLeft, pictureTop, pictureLeft + pictureWidth, pictureTop + pictureHeight)
     val left = MARGIN + insets.left
     val right = content.width - MARGIN - insets.right
     val top = MARGIN + insets.top
     val bottom = content.height - MARGIN - insets.bottom
+    val heightScale = (bottom - top) / STACK_HEIGHT
+    val aspect = layout.pictureAspect
+    if (aspect == null) {
+        val side = DPAD_SIZE * MIN_SCALE + COLUMN_GAP
+        val picture = Rect(left + side, 0f, right - side, content.height)
+        return landscapeControls(picture, minOf(MIN_SCALE, heightScale), left, right, top, bottom)
+    }
+    val pictureWidth = minOf(content.width, content.height * aspect)
+    val pictureHeight = pictureWidth / aspect
+    val pictureLeft = (content.width - pictureWidth) / 2
+    val pictureTop = (content.height - pictureHeight) / 2
+    val picture = Rect(pictureLeft, pictureTop, pictureLeft + pictureWidth, pictureTop + pictureHeight)
     val columnWidth = minOf(picture.left - left, right - picture.right) - COLUMN_GAP
-    val wanted = minOf(columnWidth / DPAD_SIZE, (bottom - top) / STACK_HEIGHT)
+    return landscapeControls(picture, minOf(columnWidth / DPAD_SIZE, heightScale), left, right, top, bottom)
+}
+
+private fun landscapeControls(
+    picture: Rect,
+    wanted: Float,
+    left: Float,
+    right: Float,
+    top: Float,
+    bottom: Float,
+): TouchPlacement {
     val scale = wanted.coerceIn(MIN_SCALE, MAX_SCALE)
     val leftColumn = left + DPAD_SIZE / 2 * scale
     val rightColumn = right - DPAD_SIZE / 2 * scale

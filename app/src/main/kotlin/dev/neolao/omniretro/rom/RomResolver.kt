@@ -16,17 +16,28 @@ enum class Core(val id: String, val libraryFileName: String) {
 /** The kind of screen a system was played on; it decides the picture filter chosen by Auto. */
 enum class ScreenKind { Handheld, Television }
 
-/** What a file extension plays: the [core] running it, the [system] folder name its saves go to and its [screen]. */
-class Platform(val system: String, val core: Core, val screen: ScreenKind)
+/** The native size of a game's picture, in pixels. */
+data class GameSize(val width: Int, val height: Int) {
+    val aspect: Float get() = width.toFloat() / height
+}
+
+/**
+ * What a file extension plays: the [core] running it, the [system] folder name its saves go to, its [screen] and
+ * the native [size] of its picture.
+ */
+class Platform(val system: String, val core: Core, val screen: ScreenKind, val size: GameSize)
 
 /** Single table of what can be played: file extension (lowercase) to its platform. */
-private val PLATFORM_BY_EXTENSION = mapOf("gba" to Platform("gba", Core.MGBA, ScreenKind.Handheld))
+private val PLATFORM_BY_EXTENSION = mapOf("gba" to Platform("gba", Core.MGBA, ScreenKind.Handheld, GameSize(240, 160)))
 
 /** The system folder names of everything that can be played, each once. */
 val KNOWN_SYSTEMS: List<String> = PLATFORM_BY_EXTENSION.values.map { it.system }.distinct()
 
 /** The screen kind of a system folder name; null when the system is not playable. */
 fun screenOf(system: String): ScreenKind? = PLATFORM_BY_EXTENSION.values.firstOrNull { it.system == system }?.screen
+
+/** The native picture size of a system folder name; null when the system is not playable. */
+fun gameSizeOf(system: String): GameSize? = PLATFORM_BY_EXTENSION.values.firstOrNull { it.system == system }?.size
 
 private const val ZIP_EXTENSION = "zip"
 

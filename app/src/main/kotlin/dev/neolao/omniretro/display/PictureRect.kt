@@ -1,0 +1,122 @@
+package dev.neolao.omniretro.display
+
+import dev.neolao.omniretro.rom.GameSize
+import kotlin.math.roundToInt
+
+/** A size in pixels. */
+data class PixelSize(val width: Int, val height: Int)
+
+/** The picture's place in its slot, in pixels, from the slot's top left corner. */
+data class PictureRect(val left: Int, val top: Int, val width: Int, val height: Int)
+
+/** The width over height of the picture of [aspect] for a [game]; null for Stretch, which has none. */
+fun pictureAspect(
+    aspect: AspectRatio,
+    game: GameSize,
+): Float? =
+    when (aspect) {
+        AspectRatio.Original -> game.aspect
+        AspectRatio.FourThree -> 4f / 3f
+        AspectRatio.SixteenNine -> 16f / 9f
+        AspectRatio.Stretch -> null
+    }
+
+/**
+ * Where the picture of [game] goes in a slot of [slotWidth] by [slotHeight] pixels, centred (the odd pixel goes to
+ * the right and bottom). A side derived from the aspect is rounded to the nearest pixel.
+ *
+ * Without integer scaling it is the largest picture of the chosen aspect that fits, or the whole slot for Stretch.
+ * With integer scaling the picture is a whole multiple of the game's size, on the width in portrait and on the
+ * height in landscape, the largest that fits; the other side follows the aspect (the slot's side for Stretch). When
+ * not even one multiple fits, it is the plain fit.
+ */
+fun pictureRect(
+    slotWidth: Int,
+    slotHeight: Int,
+    landscape: Boolean,
+    game: GameSize,
+    settings: DisplaySettings,
+): PictureRect {
+    val aspect = pictureAspect(settings.aspect, game)
+    if (settings.integerScaling) {
+        val size = integerSize(slotWidth, slotHeight, landscape, game, aspect)
+        if (size != null) {
+            return centred(slotWidth, slotHeight, size)
+        }
+    }
+    return centred(slotWidth, slotHeight, fitSize(slotWidth, slotHeight, aspect))
+}
+
+private fun fitSize(
+    slotWidth: Int,
+    slotHeight: Int,
+    aspect: Float?,
+): PixelSize {
+    if (aspect == null) {
+        return PixelSize(slotWidth, slotHeight)
+    }
+    val height = (slotWidth / aspect).roundToInt()
+    if (height <= slotHeight) {
+        return PixelSize(slotWidth, height)
+    }
+    return PixelSize(minOf(slotWidth, (slotHeight * aspect).roundToInt()), slotHeight)
+}
+
+private fun integerSize(
+    slotWidth: Int,
+    slotHeight: Int,
+    landscape: Boolean,
+    game: GameSize,
+    aspect: Float?,
+): PixelSize? {
+    var multiple = if (landscape) slotHeight / game.height else slotWidth / game.width
+    while (multiple >= 1) {
+        val size = multipleSize(multiple, slotWidth, slotHeight, landscape, game, aspect)
+        if (size.width <= slotWidth && size.height <= slotHeight) {
+            return size
+        }
+        multiple--
+    }
+    return null
+}
+
+private fun multipleSize(
+    multiple: Int,
+    slotWidth: Int,
+    slotHeight: Int,
+    landscape: Boolean,
+    game: GameSize,
+    aspect: Float?,
+): PixelSize {
+    if (landscape) {
+        val height = multiple * game.height
+        val width = if (aspect == null) slotWidth else (height * aspect).roundToInt()
+        return PixelSize(width, height)
+    }
+    val width = multiple * game.width
+    val height = if (aspect == null) slotHeight else (width / aspect).roundToInt()
+    return PixelSize(width, height)
+}
+
+private fun centred(
+    slotWidth: Int,
+    slotHeight: Int,
+    size: PixelSize,
+): PictureRect = PictureRect((slotWidth - size.width) / 2, (slotHeight - size.height) / 2, size.width, size.height)
+
+/**
+ * The size of the surface buffer behind a view of [viewWidth] by [viewHeight] pixels, so that the core keeps its own
+ * aspect and the compositor stretches the buffer to the view. The view's width gives the scale in portrait and its
+ * height in landscape; the other side follows the core's aspect, rounded to the nearest pixel.
+ */
+fun surfaceBufferSize(
+    viewWidth: Int,
+    viewHeight: Int,
+    landscape: Boolean,
+    game: GameSize,
+): PixelSize {
+    if (landscape) {
+        return PixelSize((viewHeight * game.aspect).roundToInt(), viewHeight)
+    }
+    return PixelSize(viewWidth, (viewWidth / game.aspect).roundToInt())
+}

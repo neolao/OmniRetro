@@ -45,6 +45,13 @@ class RomResolverTest {
     }
 
     @Test
+    fun `a gba game is 240 by 160 and an unknown system has no size`() {
+        assertEquals(GameSize(240, 160), gameSizeOf("gba"))
+        assertEquals(1.5f, GameSize(240, 160).aspect, 0.0001f)
+        assertNull(gameSizeOf("nes"))
+    }
+
+    @Test
     fun `prepares a gba file with its bytes and the mgba core`() {
         val dir = tmp.newFolder("rom")
 

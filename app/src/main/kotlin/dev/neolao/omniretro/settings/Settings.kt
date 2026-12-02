@@ -11,6 +11,8 @@ private const val RESUME_WHERE_LEFT_KEY = "resume_where_left"
 private const val DISPLAY_FILTER_KEY = "display_filter_"
 private const val DISPLAY_HD_KEY = "display_hd_"
 private const val DISPLAY_HD_QUALITY_KEY = "display_hd_quality_"
+private const val DISPLAY_ASPECT_KEY = "display_aspect_"
+private const val DISPLAY_INTEGER_KEY = "display_integer_"
 private const val ROM_FOLDERS_SEPARATOR = '\n'
 
 /** The user's settings, kept in the app's preferences. */
@@ -49,6 +51,9 @@ class Settings(context: Context) {
             filterId = preferences.getString(DISPLAY_FILTER_KEY + system, null),
             hdMode = preferences.getBoolean(DISPLAY_HD_KEY + system, DisplaySettings.DEFAULT.hdMode),
             qualityId = preferences.getString(DISPLAY_HD_QUALITY_KEY + system, null),
+            aspectId = preferences.getString(DISPLAY_ASPECT_KEY + system, null),
+            integerScaling =
+                preferences.getBoolean(DISPLAY_INTEGER_KEY + system, DisplaySettings.DEFAULT.integerScaling),
         )
 
     fun setDisplay(
@@ -59,6 +64,8 @@ class Settings(context: Context) {
             .putString(DISPLAY_FILTER_KEY + system, value.filter.id)
             .putBoolean(DISPLAY_HD_KEY + system, value.hdMode)
             .putString(DISPLAY_HD_QUALITY_KEY + system, value.hdQuality.id)
+            .putString(DISPLAY_ASPECT_KEY + system, value.aspect.id)
+            .putBoolean(DISPLAY_INTEGER_KEY + system, value.integerScaling)
             .apply()
     }
 }
