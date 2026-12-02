@@ -66,5 +66,18 @@ The save state written each time the game screen is left, right after the save, 
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/state/StateStore.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/GameStates.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/GameActivity.kt`_
 
 ## Pause panel
-What Back opens during a game: the emulation stops and the panel offers resume, quick save, quick load, save to slot, load slot and quit.
+What Back opens during a game: the emulation stops and the panel offers resume, quick save, quick load, save to slot, load slot, display, restart and quit. Restart asks for confirmation and starts the game over from the beginning, keeping the in-game save.
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/game/PausePanel.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/PauseNavigation.kt`_
+
+## Display settings
+How a system's games are drawn: a picture filter and an HD mode with its quality. They belong to a system (not to one game) and are the same value in Settings and in the pause panel; changing them while paused redraws the frozen picture without advancing the game.
+**Do not confuse with:** Core options (item 023, not built yet).
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/display/DisplaySettings.kt`, `app/src/main/kotlin/dev/neolao/omniretro/settings/Settings.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/GameActivity.kt`_
+
+## Picture filter
+The look applied to the game picture: Auto (LCD on a handheld, CRT on a television), Sharp, Smooth, LCD or CRT. Auto is the default; while HD mode is on, the filter is replaced.
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/display/DisplaySettings.kt`, `app/src/main/kotlin/dev/neolao/omniretro/display/Shader.kt`_
+
+## HD mode
+An upscaling of the picture that replaces the filter, with a Low, Medium (default) or High quality; a device without GLES 3 plays Low and says so, while the stored quality is kept.
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/display/Shader.kt`, `app/src/main/kotlin/dev/neolao/omniretro/settings/DisplayControls.kt`_

@@ -207,3 +207,30 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/state/StateStore.kt`
 | Unavailable | no save folder (playing without saving) |
 | Failed(cause) | serialize timeout or write failure |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/game/GameStates.kt`
+
+## DisplaySettings
+| Field | Type | Notes |
+|---|---|---|
+| filter | Filter | Auto, Sharp, Smooth, Lcd, Crt; stored by its `id` |
+| hdMode | Boolean | on replaces the filter |
+| hdQuality | HdQuality | Low, Medium, High; stored by its `id` |
+`DEFAULT` = Auto, HD off, Medium; an unknown stored id falls back to the default field.
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/display/DisplaySettings.kt`
+
+## PausedRedraw
+| Variant | Notes |
+|---|---|
+| Redrawn | the frame was drawn with the new shader and the state restored |
+| NotRedrawn | no snapshot or no frame in time; the new picture shows on resume |
+| RestoreFailed | the frame was drawn but the state could not be put back (one frame ahead) |
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/game/PausedRedraw.kt`
+
+## PauseScreen
+| Variant | Notes |
+|---|---|
+| Menu | the panel's entries; Back resumes |
+| Grid(mode) | slots to save to or load from; Back → Menu |
+| Confirm(mode, slot) | overwrite or load confirmation; Back → Grid |
+| Display | filter and HD controls; Back → Menu |
+| ConfirmRestart | restart confirmation; Back → Menu |
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/game/PauseNavigation.kt`
