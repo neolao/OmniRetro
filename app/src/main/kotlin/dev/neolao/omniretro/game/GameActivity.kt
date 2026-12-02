@@ -705,31 +705,35 @@ class GameActivity : ComponentActivity() {
             }
             display = value
             Settings(this).setDisplay(system, value)
-            view.shader = shaderConfigOf(shaderFor(value, screenKind(), hdCapable))
             redrawWithoutAdvancing(view)
         }
     }
 
-    /**
-     * Every drawn frame also steps the core, so the state taken before is put back after the frame.
-     * Without a snapshot the new shader shows when the game resumes.
-     */
     private suspend fun redrawWithoutAdvancing(view: GLRetroView) {
-        val snapshot = readFromCore { view.serializeState() }
-        if (snapshot == null) {
-            return
+        val result =
+            redrawPaused(
+                snapshot = { readFromCore { view.serializeState() } },
+                apply = { view.shader = shaderConfigOf(shaderFor(display, screenKind(), hdCapable)) },
+                drawFrame = { drawOneFrame(view) },
+                restore = { unserialize(view, it) },
+            )
+        when (result) {
+            PausedRedraw.Redrawn -> Unit
+            PausedRedraw.NotRedrawn -> pauseError = getString(R.string.pause_display_failed)
+            PausedRedraw.RestoreFailed -> Log.w(LOG_TAG, "Cannot put the game back after the redraw")
         }
-        val drawn =
+    }
+
+    /** True when the frame came before the timeout. */
+    private suspend fun drawOneFrame(view: GLRetroView): Boolean {
+        val rendered =
             lifecycleScope.async(start = CoroutineStart.UNDISPATCHED) {
                 withTimeoutOrNull(REDRAW_TIMEOUT_MS) {
                     view.getGLRetroEvents().first { it is GLRetroView.GLRetroEvents.FrameRendered }
                 }
             }
         view.requestRender()
-        drawn.await()
-        if (!unserialize(view, snapshot)) {
-            pauseError = getString(R.string.pause_display_failed)
-        }
+        return rendered.await() != null
     }
 
     private fun restart() {

@@ -1,0 +1,73 @@
+package dev.neolao.omniretro.game
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.fail
+import org.junit.Test
+
+class PausedRedrawTest {
+    private val steps = mutableListOf<String>()
+    private var restored: ByteArray? = null
+
+    private fun redraw(
+        snapshot: ByteArray? = byteArrayOf(4, 5),
+        drawn: Boolean = true,
+        restoreWorks: Boolean = true,
+        draw: suspend () -> Boolean = {
+            steps += "draw"
+            drawn
+        },
+    ): PausedRedraw =
+        runBlocking {
+            redrawPaused(
+                snapshot = {
+                    steps += "snapshot"
+                    snapshot
+                },
+                apply = { steps += "apply" },
+                drawFrame = draw,
+                restore = {
+                    steps += "restore"
+                    restored = it
+                    restoreWorks
+                },
+            )
+        }
+
+    @Test
+    fun `takes the snapshot, applies, draws, then puts the snapshot back`() {
+        assertEquals(PausedRedraw.Redrawn, redraw())
+        assertEquals(listOf("snapshot", "apply", "draw", "restore"), steps)
+        assertArrayEquals(byteArrayOf(4, 5), restored)
+    }
+
+    @Test
+    fun `applies the shader but draws nothing when there is no snapshot`() {
+        assertEquals(PausedRedraw.NotRedrawn, redraw(snapshot = null))
+        assertEquals(listOf("snapshot", "apply"), steps)
+    }
+
+    @Test
+    fun `puts the snapshot back when the frame does not come in time`() {
+        assertEquals(PausedRedraw.NotRedrawn, redraw(drawn = false))
+        assertEquals(listOf("snapshot", "apply", "draw", "restore"), steps)
+        assertArrayEquals(byteArrayOf(4, 5), restored)
+    }
+
+    @Test
+    fun `reports a restore that failed after the frame was drawn`() {
+        assertEquals(PausedRedraw.RestoreFailed, redraw(restoreWorks = false))
+    }
+
+    @Test
+    fun `lets a cancellation through`() {
+        try {
+            redraw(draw = { throw CancellationException("cancelled") })
+            fail("expected a CancellationException")
+        } catch (expected: CancellationException) {
+            assertEquals(listOf("snapshot", "apply"), steps)
+        }
+    }
+}

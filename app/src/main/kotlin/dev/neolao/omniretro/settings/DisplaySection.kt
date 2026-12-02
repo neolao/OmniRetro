@@ -19,6 +19,10 @@ import dev.neolao.omniretro.rom.screenOf
 /** The picture filter and HD mode of [system]; a change is saved at once. */
 @Composable
 fun DisplaySection(system: String) {
+    val screen = screenOf(system)
+    if (screen == null) {
+        return
+    }
     val context = LocalContext.current
     val settings = remember { Settings(context) }
     val hdCapable = remember { isHdCapable(context) }
@@ -29,7 +33,7 @@ fun DisplaySection(system: String) {
             style = MaterialTheme.typography.titleMedium,
         )
         DisplayControls(
-            screen = checkNotNull(screenOf(system)),
+            screen = screen,
             value = display,
             hdCapable = hdCapable,
             onChange = {
