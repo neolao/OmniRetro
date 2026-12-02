@@ -18,21 +18,22 @@ sealed interface PausedRedraw {
  */
 suspend fun redrawPaused(
     snapshot: suspend () -> ByteArray?,
-    apply: () -> Unit,
+    applyShader: () -> Unit,
     drawFrame: suspend () -> Boolean,
     restore: suspend (ByteArray) -> Boolean,
 ): PausedRedraw {
     val before = snapshot()
-    apply()
+    applyShader()
     if (before == null) {
         return PausedRedraw.NotRedrawn
     }
     val drawn = drawFrame()
-    if (!restore(before)) {
-        return PausedRedraw.RestoreFailed
-    }
+    val restored = restore(before)
     if (!drawn) {
         return PausedRedraw.NotRedrawn
+    }
+    if (!restored) {
+        return PausedRedraw.RestoreFailed
     }
     return PausedRedraw.Redrawn
 }

@@ -26,7 +26,7 @@ class PausedRedrawTest {
                     steps += "snapshot"
                     snapshot
                 },
-                apply = { steps += "apply" },
+                applyShader = { steps += "apply" },
                 drawFrame = draw,
                 restore = {
                     steps += "restore"
@@ -59,6 +59,11 @@ class PausedRedrawTest {
     @Test
     fun `reports a restore that failed after the frame was drawn`() {
         assertEquals(PausedRedraw.RestoreFailed, redraw(restoreWorks = false))
+    }
+
+    @Test
+    fun `reports not redrawn when the frame is missing and the restore failed`() {
+        assertEquals(PausedRedraw.NotRedrawn, redraw(drawn = false, restoreWorks = false))
     }
 
     @Test

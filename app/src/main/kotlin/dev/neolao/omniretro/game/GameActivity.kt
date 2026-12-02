@@ -50,6 +50,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.lifecycleScope
 import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.GLRetroViewData
+import com.swordfish.libretrodroid.ShaderConfig
 import dev.neolao.omniretro.R
 import dev.neolao.omniretro.display.DisplaySettings
 import dev.neolao.omniretro.display.shaderFor
@@ -87,6 +88,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
@@ -486,7 +488,7 @@ class GameActivity : ComponentActivity() {
         data.gameFilePath = romPath
         data.systemDirectory = File(filesDir, "system").apply { mkdirs() }.absolutePath
         data.saveRAMState = saveRam
-        data.shader = shaderConfigOf(shaderFor(display, screenKind(), hdCapable))
+        data.shader = currentShaderConfig()
         data.savesDirectory = File(filesDir, "core-saves").apply { mkdirs() }.absolutePath
         val view = GLRetroView(this, data)
         lifecycle.addObserver(view)
@@ -696,6 +698,8 @@ class GameActivity : ComponentActivity() {
     // Only a launch without a known system has no screen kind; it is shown as a handheld.
     private fun screenKind(): ScreenKind = screenOf(system) ?: ScreenKind.Handheld
 
+    private fun currentShaderConfig(): ShaderConfig = shaderConfigOf(shaderFor(display, screenKind(), hdCapable))
+
     /** Saves the new display of the system and draws the paused picture with it, without advancing the game. */
     private fun changeDisplay(value: DisplaySettings) {
         stateAction {
@@ -713,7 +717,7 @@ class GameActivity : ComponentActivity() {
         val result =
             redrawPaused(
                 snapshot = { readFromCore { view.serializeState() } },
-                apply = { view.shader = shaderConfigOf(shaderFor(display, screenKind(), hdCapable)) },
+                applyShader = { view.shader = currentShaderConfig() },
                 drawFrame = { drawOneFrame(view) },
                 restore = { unserialize(view, it) },
             )
@@ -724,12 +728,16 @@ class GameActivity : ComponentActivity() {
         }
     }
 
-    /** True when the frame came before the timeout. */
+    /**
+     * True when a frame rendered after the request came before the timeout. The events replay their last
+     * one to a new collector (a pause only happens after the first frame, so there is always one): it is dropped.
+     */
     private suspend fun drawOneFrame(view: GLRetroView): Boolean {
         val rendered =
             lifecycleScope.async(start = CoroutineStart.UNDISPATCHED) {
+                // shortcut: a frame arriving after the timeout steps the game once, upgrade if LibretroDroid offers a draw-only call.
                 withTimeoutOrNull(REDRAW_TIMEOUT_MS) {
-                    view.getGLRetroEvents().first { it is GLRetroView.GLRetroEvents.FrameRendered }
+                    view.getGLRetroEvents().drop(1).first { it is GLRetroView.GLRetroEvents.FrameRendered }
                 }
             }
         view.requestRender()
