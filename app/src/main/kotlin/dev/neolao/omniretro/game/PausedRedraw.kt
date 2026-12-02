@@ -3,6 +3,7 @@ package dev.neolao.omniretro.game
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
@@ -68,3 +69,19 @@ suspend fun <T> awaitNextFrame(
         render()
         arrived.await() != null
     }
+
+/** True when [isTaken], probed every [pollMillis], holds before [timeoutMillis]. */
+suspend fun awaitLayout(
+    isTaken: () -> Boolean,
+    pollMillis: Long,
+    timeoutMillis: Long,
+): Boolean {
+    val taken =
+        withTimeoutOrNull(timeoutMillis) {
+            while (!isTaken()) {
+                delay(pollMillis)
+            }
+            true
+        }
+    return taken == true
+}

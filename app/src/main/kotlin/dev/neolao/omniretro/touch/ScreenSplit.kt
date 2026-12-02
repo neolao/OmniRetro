@@ -34,12 +34,13 @@ data class Insets(val left: Float, val top: Float, val right: Float, val bottom:
 
 /**
  * Where the picture and each control sit, in dp, in the content area. [scale] is the one factor shared by every
- * control (1 down to 0.75); [overlapsPicture] tells that the controls did not fit beside or below the picture and
+ * control (1 down to 0.75); [landscape] is the orientation of the content area; [overlapsPicture] tells that the controls did not fit beside or below the picture and
  * cover part of it.
  */
 data class TouchPlacement(
     val picture: Rect,
     val scale: Float,
+    val landscape: Boolean,
     val overlapsPicture: Boolean,
     val dpad: Circle,
     val a: Circle,
@@ -133,7 +134,7 @@ private fun portraitControls(
             ab = right - abSide(scale) / 2,
         )
     val top = minOf(picture.bottom, bottom - STACK_HEIGHT * scale)
-    return place(picture, scale, wanted < MIN_SCALE, columns, top, bottom)
+    return place(picture, scale, false, wanted < MIN_SCALE, columns, top, bottom)
 }
 
 private fun splitLandscape(
@@ -173,7 +174,7 @@ private fun landscapeControls(
     val leftColumn = left + DPAD_SIZE / 2 * scale
     val rightColumn = right - DPAD_SIZE / 2 * scale
     val columns = Columns(leftColumn, leftColumn, leftColumn, rightColumn, rightColumn, rightColumn)
-    return place(picture, scale, wanted < MIN_SCALE, columns, top, bottom)
+    return place(picture, scale, true, wanted < MIN_SCALE, columns, top, bottom)
 }
 
 /** The A and B bounding square: their centres are a diagonal apart, [AB_EDGE_GAP] between their edges. */
@@ -184,6 +185,7 @@ private fun abOffset(scale: Float): Float = (AB_DIAMETER + AB_EDGE_GAP) * scale 
 private fun place(
     picture: Rect,
     scale: Float,
+    landscape: Boolean,
     overlapsPicture: Boolean,
     columns: Columns,
     top: Float,
@@ -197,6 +199,7 @@ private fun place(
     return TouchPlacement(
         picture = picture,
         scale = scale,
+        landscape = landscape,
         overlapsPicture = overlapsPicture,
         dpad = Circle(Point(columns.dpad, rowBottom - DPAD_SIZE / 2 * scale), DPAD_SIZE / 2 * scale),
         a = Circle(Point(abCenter.x + half, abCenter.y - half), abRadius),

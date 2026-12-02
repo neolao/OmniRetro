@@ -39,7 +39,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -57,11 +56,12 @@ import com.swordfish.libretrodroid.GLRetroViewData
 import com.swordfish.libretrodroid.ShaderConfig
 import dev.neolao.omniretro.R
 import dev.neolao.omniretro.display.DisplaySettings
+import dev.neolao.omniretro.display.PictureRect
 import dev.neolao.omniretro.display.PixelSize
+import dev.neolao.omniretro.display.SlotDp
 import dev.neolao.omniretro.display.pictureAspect
-import dev.neolao.omniretro.display.pictureRect
+import dev.neolao.omniretro.display.pictureLayout
 import dev.neolao.omniretro.display.shaderFor
-import dev.neolao.omniretro.display.surfaceBufferSize
 import dev.neolao.omniretro.folder.FileFolder
 import dev.neolao.omniretro.folder.Folder
 import dev.neolao.omniretro.rom.Core
@@ -87,6 +87,7 @@ import dev.neolao.omniretro.state.StateRead
 import dev.neolao.omniretro.state.decideResume
 import dev.neolao.omniretro.touch.ContentSize
 import dev.neolao.omniretro.touch.InputDeviceInfo
+import dev.neolao.omniretro.touch.Rect
 import dev.neolao.omniretro.touch.TouchLayout
 import dev.neolao.omniretro.touch.hasGamepad
 import dev.neolao.omniretro.touch.isGamepad
@@ -96,13 +97,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -110,7 +108,6 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.roundToInt
 
 private const val LOG_TAG = "OmniRetro"
 
@@ -121,9 +118,6 @@ private const val SCREENSHOT_MAX_WIDTH = 480
 private const val REDRAW_TIMEOUT_MS = 2_000L
 
 private const val SURFACE_POLL_MS = 10L
-
-/** The place of the game view on the screen and the size of its surface buffer, in pixels. */
-private data class PicturePlace(val left: Int, val top: Int, val width: Int, val height: Int, val buffer: PixelSize)
 
 /** The display whose layout the view has been given, with the surface buffer it was given. */
 private data class AppliedPicture(val display: DisplaySettings, val buffer: PixelSize)
@@ -535,22 +529,17 @@ class GameActivity : ComponentActivity() {
             val gestureInsets = rememberGestureInsets()
             val content = ContentSize(maxWidth.value, maxHeight.value)
             val size = gameSize()
-            val layout = TouchLayout(pictureAspect(display.aspect, size))
-            val placement = remember(content, gestureInsets, layout) { splitScreen(content, gestureInsets, layout) }
+            val touchLayout = TouchLayout(pictureAspect(display.aspect, size))
+            val placement =
+                remember(content, gestureInsets, touchLayout) { splitScreen(content, gestureInsets, touchLayout) }
             val touch = !gamepadPresent
-            val density = LocalDensity.current.density
-            val place =
-                if (touch) {
-                    val slot = placement.picture
-                    picturePlace(slot.left, slot.top, slot.width, slot.height, density, content, size)
-                } else {
-                    picturePlace(0f, 0f, content.width, content.height, density, content, size)
-                }
+            val slot = if (touch) placement.picture.asSlot() else SlotDp(0f, 0f, content.width, content.height)
+            val layout = pictureLayout(slot, LocalDensity.current.density, placement.landscape, size, display)
             if (view != null && state != GameState.Error) {
-                AndroidView(factory = { view }, modifier = pictureModifier(place))
-                LaunchedEffect(view, display, place.buffer) {
-                    view.holder.setFixedSize(place.buffer.width, place.buffer.height)
-                    appliedPicture = AppliedPicture(display, place.buffer)
+                AndroidView(factory = { view }, modifier = pictureModifier(layout.rect))
+                LaunchedEffect(view, display, layout.buffer) {
+                    view.holder.setFixedSize(layout.buffer.width, layout.buffer.height)
+                    appliedPicture = AppliedPicture(display, layout.buffer)
                 }
             }
             if (touch && (state == GameState.Loading || state == GameState.Running)) {
@@ -605,39 +594,13 @@ class GameActivity : ComponentActivity() {
             )
         }
 
-    /**
-     * Where the picture goes in its slot ([slotLeft], [slotTop], [slotWidth], [slotHeight] in dp, the whole content with
-     * a gamepad, the room the touch controls leave otherwise). The orientation is the content's, as for the controls.
-     */
-    private fun picturePlace(
-        slotLeft: Float,
-        slotTop: Float,
-        slotWidth: Float,
-        slotHeight: Float,
-        density: Float,
-        content: ContentSize,
-        size: GameSize,
-    ): PicturePlace {
-        val landscape = content.width > content.height
-        val rect =
-            pictureRect(
-                (slotWidth * density).roundToInt(),
-                (slotHeight * density).roundToInt(),
-                landscape,
-                size,
-                display,
-            )
-        val buffer = surfaceBufferSize(rect.width, rect.height, landscape, size)
-        val left = (slotLeft * density).roundToInt() + rect.left
-        val top = (slotTop * density).roundToInt() + rect.top
-        return PicturePlace(left, top, rect.width, rect.height, buffer)
-    }
+    private fun Rect.asSlot(): SlotDp = SlotDp(left, top, width, height)
 
     /** The view is exactly the picture, in whole pixels. */
-    private fun pictureModifier(place: PicturePlace): Modifier =
-        Modifier.offset { IntOffset(place.left, place.top) }.layout { measurable, _ ->
-            val placeable = measurable.measure(Constraints.fixed(place.width, place.height))
-            layout(place.width, place.height) { placeable.place(0, 0) }
+    private fun pictureModifier(rect: PictureRect): Modifier =
+        Modifier.offset { IntOffset(rect.left, rect.top) }.layout { measurable, _ ->
+            val placeable = measurable.measure(Constraints.fixed(rect.width, rect.height))
+            layout(rect.width, rect.height) { placeable.place(0, 0) }
         }
 
     @Composable
@@ -796,33 +759,23 @@ class GameActivity : ComponentActivity() {
     ) {
         display = value
         view.shader = currentShaderConfig()
-        val applied = withTimeoutOrNull(REDRAW_TIMEOUT_MS) { awaitSurface(view, value) }
-        if (applied == null) {
+        val taken = awaitLayout({ layoutTaken(view, value) }, SURFACE_POLL_MS, REDRAW_TIMEOUT_MS)
+        if (!taken) {
             Log.w(LOG_TAG, "The game view did not take its new size in time")
         }
     }
 
-    /** The surface changes size after the layout; the frame it draws steps the core, so it is waited for too. */
-    private suspend fun awaitSurface(
+    /** True once the view was given the layout of [value] and its surface has the buffer size of that layout. */
+    private fun layoutTaken(
         view: GLRetroView,
         value: DisplaySettings,
-    ) {
-        val picture = snapshotFlow { appliedPicture }.first { it?.display == value }
-        val buffer = picture?.buffer
-        if (buffer == null) {
-            return
-        }
-        while (!surfaceHas(view, buffer)) {
-            delay(SURFACE_POLL_MS)
-        }
-    }
-
-    private fun surfaceHas(
-        view: GLRetroView,
-        buffer: PixelSize,
     ): Boolean {
+        val picture = appliedPicture
+        if (picture == null || picture.display != value) {
+            return false
+        }
         val frame = view.holder.surfaceFrame
-        return frame.width() == buffer.width && frame.height() == buffer.height
+        return frame.width() == picture.buffer.width && frame.height() == picture.buffer.height
     }
 
     private suspend fun drawOneFrame(view: GLRetroView): Boolean =

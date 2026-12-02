@@ -138,4 +138,40 @@ class PausedRedrawTest {
         val events = replayingFrame()
         assertFalse(awaitFrame(events, render = { events.tryEmit(Event.Other) }))
     }
+
+    @Test
+    fun `layout wait returns true at once when the layout is already taken`() {
+        var probes = 0
+
+        val taken =
+            runBlocking {
+                awaitLayout(isTaken = { ++probes > 0 }, pollMillis = 5, timeoutMillis = 1_000)
+            }
+
+        assertTrue(taken)
+        assertEquals(1, probes)
+    }
+
+    @Test
+    fun `layout wait polls until the layout is taken`() {
+        var probes = 0
+
+        val taken =
+            runBlocking {
+                awaitLayout(isTaken = { ++probes == 4 }, pollMillis = 1, timeoutMillis = 1_000)
+            }
+
+        assertTrue(taken)
+        assertEquals(4, probes)
+    }
+
+    @Test
+    fun `layout wait returns false when the layout is never taken in time`() {
+        val taken =
+            runBlocking {
+                awaitLayout(isTaken = { false }, pollMillis = 5, timeoutMillis = 50)
+            }
+
+        assertFalse(taken)
+    }
 }

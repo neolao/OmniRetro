@@ -97,4 +97,29 @@ class PictureRectTest {
     fun `portrait 4 to 3 view gets the core aspect from its width`() {
         assertEquals(PixelSize(960, 640), surfaceBufferSize(960, 720, false, GBA))
     }
+
+    @Test
+    fun `layout converts the slot from dp to pixels, rounding each side`() {
+        val layout =
+            pictureLayout(SlotDp(0f, 0f, 361f, 240f), 2.625f, false, GBA, settings(AspectRatio.Original, false))
+
+        assertEquals(PictureRect(1, 0, 945, 630), layout.rect)
+        assertEquals(PixelSize(945, 630), layout.buffer)
+    }
+
+    @Test
+    fun `layout adds the slot offset to the picture place on screen`() {
+        val layout =
+            pictureLayout(SlotDp(8f, 100f, 360f, 240f), 2.625f, false, GBA, settings(AspectRatio.Original, false))
+
+        assertEquals(PictureRect(21, 263, 945, 630), layout.rect)
+    }
+
+    @Test
+    fun `layout in landscape scales by height and sizes the buffer from it`() {
+        val layout = pictureLayout(SlotDp(0f, 0f, 640f, 360f), 1f, true, GBA, settings(AspectRatio.Original, true))
+
+        assertEquals(PictureRect(80, 20, 480, 320), layout.rect)
+        assertEquals(PixelSize(480, 320), layout.buffer)
+    }
 }

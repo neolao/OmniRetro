@@ -9,6 +9,12 @@ data class PixelSize(val width: Int, val height: Int)
 /** The picture's place in its slot, in pixels, from the slot's top left corner. */
 data class PictureRect(val left: Int, val top: Int, val width: Int, val height: Int)
 
+/** A slot in dp on the screen: where its top left corner is and how big it is. */
+data class SlotDp(val left: Float, val top: Float, val width: Float, val height: Float)
+
+/** Where the game view goes on the screen, in pixels, and the size of the surface buffer behind it. */
+data class PictureLayout(val rect: PictureRect, val buffer: PixelSize)
+
 /** The width over height of the picture of [aspect] for a [game]; null for Stretch, which has none. */
 fun pictureAspect(
     aspect: AspectRatio,
@@ -119,4 +125,34 @@ fun surfaceBufferSize(
         return PixelSize((viewHeight * game.aspect).roundToInt(), viewHeight)
     }
     return PixelSize(viewWidth, (viewWidth / game.aspect).roundToInt())
+}
+
+/**
+ * The game view for the picture of [game] in [slot], on a screen of [density] pixels per dp: its place on the screen
+ * (the picture's place in the slot plus the slot's offset) and its surface buffer. Each dp value is rounded to the
+ * nearest pixel.
+ */
+fun pictureLayout(
+    slot: SlotDp,
+    density: Float,
+    landscape: Boolean,
+    game: GameSize,
+    settings: DisplaySettings,
+): PictureLayout {
+    val inSlot =
+        pictureRect(
+            (slot.width * density).roundToInt(),
+            (slot.height * density).roundToInt(),
+            landscape,
+            game,
+            settings,
+        )
+    val rect =
+        PictureRect(
+            (slot.left * density).roundToInt() + inSlot.left,
+            (slot.top * density).roundToInt() + inSlot.top,
+            inSlot.width,
+            inSlot.height,
+        )
+    return PictureLayout(rect, surfaceBufferSize(rect.width, rect.height, landscape, game))
 }

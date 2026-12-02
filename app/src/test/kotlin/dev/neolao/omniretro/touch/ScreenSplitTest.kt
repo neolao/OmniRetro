@@ -192,4 +192,11 @@ class ScreenSplitTest {
         assertEquals(0.75f, placement.scale, DELTA)
         assertTrue(placement.overlapsPicture)
     }
+
+    @Test
+    fun `placement is landscape only when the content is wider than tall`() {
+        assertTrue(splitScreen(ContentSize(800f, 360f), NO_INSETS, TouchLayout.GBA).landscape)
+        assertFalse(splitScreen(ContentSize(360f, 800f), NO_INSETS, TouchLayout.GBA).landscape)
+        assertFalse(splitScreen(ContentSize(500f, 500f), NO_INSETS, TouchLayout.GBA).landscape)
+    }
 }
