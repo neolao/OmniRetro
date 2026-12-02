@@ -9,8 +9,8 @@
 - [`modules/save.md`](modules/save.md) — pure save storage: crash-safe write, conflicts, copy, save root
 - [`modules/state.md`](modules/state.md) — pure save states: one container file per state, slots, resume decision by save RAM hash
 - [`modules/settings.md`](modules/settings.md) — first-launch setup, settings screen (folders, resume where I left off, display per system, vibrate on touch), save-folder and ROM-folder wiring
-- [`modules/game.md`](modules/game.md) — game screen on LibretroDroid, save flow, touch controls overlay and pad output, pause panel (states, display, restart), paused redraw, save states and autosave, vendored mGBA core
-- [`modules/display.md`](modules/display.md) — pure picture settings per system: filter, HD mode and quality, defaults, shader choice
+- [`modules/game.md`](modules/game.md) — game screen on LibretroDroid, save flow, touch controls overlay and pad output, pause panel (states, display, restart), paused redraw with layout wait, save states and autosave, vendored mGBA core
+- [`modules/display.md`](modules/display.md) — pure picture settings per system: filter, HD mode and quality, aspect ratio and integer scaling, defaults, shader choice, picture rectangle
 - [`modules/touch.md`](modules/touch.md) — pure touch controls model: layout, screen split, hit test, pad events, gamepad presence
 
 ## Observed patterns

@@ -214,13 +214,30 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/game/GameStates.kt`
 | filter | Filter | Auto, Sharp, Smooth, Lcd, Crt; stored by its `id` |
 | hdMode | Boolean | on replaces the filter |
 | hdQuality | HdQuality | Low, Medium, High; stored by its `id` |
-`DEFAULT` = Auto, HD off, Medium; an unknown stored id falls back to the default field.
+| aspect | AspectRatio | Original, FourThree, SixteenNine, Stretch; stored by its `id` |
+| integerScaling | Boolean | whole multiple of the game size on the width in portrait, the height in landscape |
+`DEFAULT` = Auto, HD off, Medium, Original, integer scaling off; an unknown stored id falls back to the default field.
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/display/DisplaySettings.kt`
+
+## PictureLayout
+| Field | Type | Notes |
+|---|---|---|
+| rect | PictureRect | the game view on the screen, in pixels (left, top, width, height) |
+| buffer | PixelSize | the surface buffer behind the view: the core's aspect, one to one with the view on the integer axis |
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/display/PictureRect.kt`
+
+## GameSize
+| Field | Type | Notes |
+|---|---|---|
+| width | Int | native picture width (GBA 240) |
+| height | Int | native picture height (GBA 160) |
+`aspect` = width / height. Written in the platform table, since LibretroDroid does not expose the core geometry.
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`
 
 ## PausedRedraw
 | Variant | Notes |
 |---|---|
-| Redrawn | the frame was drawn with the new shader and the state restored |
+| Redrawn | the frame was drawn with the new display and the state restored |
 | NotRedrawn | no snapshot or no frame in time; the new picture shows on resume |
 | RestoreFailed | the frame was drawn but the state could not be put back (one frame ahead) |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/game/PausedRedraw.kt`
@@ -231,6 +248,6 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/game/PausedRedraw.kt`
 | Menu | the panel's entries; Back resumes |
 | Grid(mode) | slots to save to or load from; Back → Menu |
 | Confirm(mode, slot) | overwrite or load confirmation; Back → Grid |
-| Display | filter and HD controls; Back → Menu |
+| Display | filter, HD, aspect ratio and integer scaling controls; Back → Menu |
 | ConfirmRestart | restart confirmation; Back → Menu |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/game/PauseNavigation.kt`

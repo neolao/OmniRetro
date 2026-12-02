@@ -70,7 +70,7 @@ What Back opens during a game: the emulation stops and the panel offers resume, 
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/game/PausePanel.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/PauseNavigation.kt`_
 
 ## Display settings
-How a system's games are drawn: a picture filter and an HD mode with its quality. They belong to a system (not to one game) and are the same value in Settings and in the pause panel; changing them while paused redraws the frozen picture without advancing the game.
+How a system's games are drawn: a picture filter, an HD mode with its quality, an aspect ratio and integer scaling. They belong to a system (not to one game) and are the same value in Settings and in the pause panel; changing them while paused redraws the frozen picture without advancing the game.
 **Do not confuse with:** Core options (item 023, not built yet).
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/display/DisplaySettings.kt`, `app/src/main/kotlin/dev/neolao/omniretro/settings/Settings.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/GameActivity.kt`_
 
@@ -81,3 +81,11 @@ _Sources: `app/src/main/kotlin/dev/neolao/omniretro/display/DisplaySettings.kt`,
 ## HD mode
 An upscaling of the picture that replaces the filter, with a Low, Medium (default) or High quality; a device without GLES 3 plays Low and says so, while the stored quality is kept.
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/display/Shader.kt`, `app/src/main/kotlin/dev/neolao/omniretro/settings/DisplayControls.kt`_
+
+## Aspect ratio
+The shape the game picture takes on screen: Original (the game's own shape, 3:2 for the Game Boy Advance, the default), 4:3, 16:9, or Stretch, which fills the room the touch controls leave (the whole screen with a gamepad).
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/display/DisplaySettings.kt`, `app/src/main/kotlin/dev/neolao/omniretro/display/PictureRect.kt`_
+
+## Integer scaling
+Drawing each game pixel as a whole number of screen pixels: the picture's width in portrait, or its height in landscape, is the largest whole multiple of the game's size that fits, the other side follows the aspect ratio, and the picture is centred; off by default.
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/display/PictureRect.kt`_
