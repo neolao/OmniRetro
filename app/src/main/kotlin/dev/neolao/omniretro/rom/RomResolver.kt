@@ -13,14 +13,20 @@ enum class Core(val id: String, val libraryFileName: String) {
     MGBA("mgba", "libmgba_libretro_android.so"),
 }
 
-/** What a file extension plays: the [core] running it and the [system] folder name its saves go to. */
-class Platform(val system: String, val core: Core)
+/** The kind of screen a system was played on; it decides the picture filter chosen by Auto. */
+enum class ScreenKind { Handheld, Television }
+
+/** What a file extension plays: the [core] running it, the [system] folder name its saves go to and its [screen]. */
+class Platform(val system: String, val core: Core, val screen: ScreenKind)
 
 /** Single table of what can be played: file extension (lowercase) to its platform. */
-private val PLATFORM_BY_EXTENSION = mapOf("gba" to Platform("gba", Core.MGBA))
+private val PLATFORM_BY_EXTENSION = mapOf("gba" to Platform("gba", Core.MGBA, ScreenKind.Handheld))
 
 /** The system folder names of everything that can be played, each once. */
 val KNOWN_SYSTEMS: List<String> = PLATFORM_BY_EXTENSION.values.map { it.system }.distinct()
+
+/** The screen kind of a system folder name; null when the system is not playable. */
+fun screenOf(system: String): ScreenKind? = PLATFORM_BY_EXTENSION.values.firstOrNull { it.system == system }?.screen
 
 private const val ZIP_EXTENSION = "zip"
 

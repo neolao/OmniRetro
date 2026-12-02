@@ -51,10 +51,14 @@ import androidx.lifecycle.lifecycleScope
 import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.GLRetroViewData
 import dev.neolao.omniretro.R
+import dev.neolao.omniretro.display.DisplaySettings
+import dev.neolao.omniretro.display.shaderFor
 import dev.neolao.omniretro.folder.FileFolder
 import dev.neolao.omniretro.folder.Folder
 import dev.neolao.omniretro.rom.Core
 import dev.neolao.omniretro.rom.RomResolution
+import dev.neolao.omniretro.rom.ScreenKind
+import dev.neolao.omniretro.rom.screenOf
 import dev.neolao.omniretro.save.FolderChoice
 import dev.neolao.omniretro.save.SaveOpening
 import dev.neolao.omniretro.save.SaveRead
@@ -63,6 +67,7 @@ import dev.neolao.omniretro.save.saveFileName
 import dev.neolao.omniretro.save.saveLock
 import dev.neolao.omniretro.settings.Settings
 import dev.neolao.omniretro.settings.chooseSaveFolder
+import dev.neolao.omniretro.settings.isHdCapable
 import dev.neolao.omniretro.settings.saveRoot
 import dev.neolao.omniretro.state.ResumeDecision
 import dev.neolao.omniretro.state.StateFile
@@ -78,6 +83,7 @@ import dev.neolao.omniretro.touch.isGamepad
 import dev.neolao.omniretro.touch.splitScreen
 import dev.neolao.omniretro.ui.OmniRetroTheme
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -85,6 +91,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -97,6 +104,9 @@ private const val LOG_TAG = "OmniRetro"
 
 /** Pause screenshots are taken at most this wide: they are kept in every state file. */
 private const val SCREENSHOT_MAX_WIDTH = 480
+
+/** How long the paused picture waits for the frame drawn with a new shader. */
+private const val REDRAW_TIMEOUT_MS = 2_000L
 
 private sealed interface GameState {
     data object Loading : GameState
@@ -147,6 +157,8 @@ class GameActivity : ComponentActivity() {
     private var pauseError by mutableStateOf<String?>(null)
     private var screenshot: Deferred<ByteArray>? = null
     private var stateBusy = false
+    private var display by mutableStateOf(DisplaySettings.DEFAULT)
+    private val hdCapable by lazy { isHdCapable(this) }
     private var closing = false
     private lateinit var gameName: String
     private lateinit var saveName: String
@@ -192,6 +204,7 @@ class GameActivity : ComponentActivity() {
             },
         )
         system = intent.getStringExtra(EXTRA_SYSTEM).orEmpty()
+        display = Settings(this).display(system)
         val aside = openSetAside()
         val core = coreOfIntent()
         if (name != null && aside != null && core != null) {
@@ -473,6 +486,7 @@ class GameActivity : ComponentActivity() {
         data.gameFilePath = romPath
         data.systemDirectory = File(filesDir, "system").apply { mkdirs() }.absolutePath
         data.saveRAMState = saveRam
+        data.shader = shaderConfigOf(shaderFor(display, screenKind(), hdCapable))
         data.savesDirectory = File(filesDir, "core-saves").apply { mkdirs() }.absolutePath
         val view = GLRetroView(this, data)
         lifecycle.addObserver(view)
@@ -679,6 +693,60 @@ class GameActivity : ComponentActivity() {
         }
     }
 
+    // Only a launch without a known system has no screen kind; it is shown as a handheld.
+    private fun screenKind(): ScreenKind = screenOf(system) ?: ScreenKind.Handheld
+
+    /** Saves the new display of the system and draws the paused picture with it, without advancing the game. */
+    private fun changeDisplay(value: DisplaySettings) {
+        stateAction {
+            val view = retroView
+            if (view == null) {
+                return@stateAction
+            }
+            display = value
+            Settings(this).setDisplay(system, value)
+            view.shader = shaderConfigOf(shaderFor(value, screenKind(), hdCapable))
+            redrawWithoutAdvancing(view)
+        }
+    }
+
+    /**
+     * Every drawn frame also steps the core, so the state taken before is put back after the frame.
+     * Without a snapshot the new shader shows when the game resumes.
+     */
+    private suspend fun redrawWithoutAdvancing(view: GLRetroView) {
+        val snapshot = readFromCore { view.serializeState() }
+        if (snapshot == null) {
+            return
+        }
+        val drawn =
+            lifecycleScope.async(start = CoroutineStart.UNDISPATCHED) {
+                withTimeoutOrNull(REDRAW_TIMEOUT_MS) {
+                    view.getGLRetroEvents().first { it is GLRetroView.GLRetroEvents.FrameRendered }
+                }
+            }
+        view.requestRender()
+        drawn.await()
+        if (!unserialize(view, snapshot)) {
+            pauseError = getString(R.string.pause_display_failed)
+        }
+    }
+
+    private fun restart() {
+        stateAction {
+            val view = retroView
+            if (view == null) {
+                return@stateAction
+            }
+            val done = readFromCore { view.reset() }
+            if (done == null) {
+                pauseError = getString(R.string.pause_restart_failed)
+                return@stateAction
+            }
+            runAgain()
+        }
+    }
+
     private fun pauseActions() =
         PauseActions(
             quick = quickRead,
@@ -690,6 +758,11 @@ class GameActivity : ComponentActivity() {
             onQuickLoad = { loadState(StateKind.Quick, getString(R.string.pause_quick_loaded)) },
             onSaveSlot = { saveState(StateKind.Slot(it), getString(R.string.pause_slot_saved, it)) },
             onLoadSlot = { loadState(StateKind.Slot(it), getString(R.string.pause_slot_loaded, it)) },
+            display = display,
+            hdCapable = hdCapable,
+            screen = screenKind(),
+            onDisplayChange = { changeDisplay(it) },
+            onRestart = { restart() },
             onQuit = { quitWhenIdle() },
         )
 

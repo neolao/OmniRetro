@@ -25,9 +25,14 @@ sealed interface PauseScreen {
 
     data class Confirm(val mode: SlotMode, val slot: Int) : PauseScreen
 
+    data object Display : PauseScreen
+
+    data object ConfirmRestart : PauseScreen
+
     fun back(): PauseBack =
         when (this) {
             Menu -> PauseBack.Resume
+            Display, ConfirmRestart -> PauseBack.Show(Menu)
             is Grid -> PauseBack.Show(Menu)
             is Confirm -> PauseBack.Show(Grid(mode))
         }

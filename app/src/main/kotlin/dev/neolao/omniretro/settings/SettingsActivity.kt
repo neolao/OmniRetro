@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
+import dev.neolao.omniretro.rom.KNOWN_SYSTEMS
 import dev.neolao.omniretro.ui.OmniRetroTheme
 
 class SettingsActivity : ComponentActivity() {
@@ -44,6 +45,9 @@ class SettingsActivity : ComponentActivity() {
             )
             SaveFolderSection(onChosenChange = {})
             ResumeSection()
+            for (system in KNOWN_SYSTEMS) {
+                DisplaySection(system)
+            }
             Text(
                 stringResource(R.string.settings_rom_folders),
                 Modifier.padding(top = 16.dp),

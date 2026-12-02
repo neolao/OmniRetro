@@ -2,6 +2,7 @@ package dev.neolao.omniretro.rom
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -36,6 +37,12 @@ class RomResolverTest {
         bytes: ByteArray,
         dir: File = tmp.newFolder("rom"),
     ): RomResolution = resolveRom(name, ByteArrayInputStream(bytes), dir)
+
+    @Test
+    fun `a gba game is on a handheld screen and an unknown system has none`() {
+        assertEquals(ScreenKind.Handheld, screenOf("gba"))
+        assertNull(screenOf("nes"))
+    }
 
     @Test
     fun `prepares a gba file with its bytes and the mgba core`() {

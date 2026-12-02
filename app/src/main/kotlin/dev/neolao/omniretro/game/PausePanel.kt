@@ -35,6 +35,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
+import dev.neolao.omniretro.display.DisplaySettings
+import dev.neolao.omniretro.rom.ScreenKind
+import dev.neolao.omniretro.settings.DisplayControls
 import dev.neolao.omniretro.state.STATE_SLOT_COUNT
 import dev.neolao.omniretro.state.StateRead
 import kotlinx.coroutines.Dispatchers
@@ -43,6 +46,10 @@ import java.text.DateFormat
 import java.util.Date
 
 private val SCRIM = Color(0xE6101223)
+
+// Lighter than the menu scrim: the picture shows through so a filter can be judged.
+private val DISPLAY_SCRIM = Color(0x66101223)
+private val DISPLAY_CARD = Color(0xE6101223)
 private const val SLOTS_PER_ROW = 2
 private val ENTRY_WIDTH = 280.dp
 private val PICTURE_HEIGHT = 80.dp
@@ -51,7 +58,8 @@ private val SLOT_SHAPE = RoundedCornerShape(12.dp)
 
 /**
  * What the pause panel shows and does. [quick] is the quick save as stored, null while it is being read;
- * [statesAvailable] is false without a save folder; [error] is what the last action did wrong.
+ * [statesAvailable] is false without a save folder; [error] is what the last action did wrong;
+ * [display] is the picture setting of the game's system, drawn for its [screen].
  */
 class PauseActions(
     val quick: StateRead?,
@@ -63,6 +71,11 @@ class PauseActions(
     val onQuickLoad: () -> Unit,
     val onSaveSlot: (Int) -> Unit,
     val onLoadSlot: (Int) -> Unit,
+    val display: DisplaySettings,
+    val hdCapable: Boolean,
+    val screen: ScreenKind,
+    val onDisplayChange: (DisplaySettings) -> Unit,
+    val onRestart: () -> Unit,
     val onQuit: () -> Unit,
 )
 
@@ -78,15 +91,24 @@ fun PausePanel(actions: PauseActions) {
             actions.onResume()
         }
     }
+    val scrim = if (screen == PauseScreen.Display) DISPLAY_SCRIM else SCRIM
     Column(
-        Modifier.fillMaxSize().background(SCRIM).verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxSize().background(scrim).verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         actions.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(8.dp)) }
         val current = screen
         when (current) {
-            PauseScreen.Menu -> Menu(actions, onGrid = { mode -> screen = PauseScreen.Grid(mode) })
+            PauseScreen.Menu ->
+                Menu(
+                    actions,
+                    onGrid = { mode -> screen = PauseScreen.Grid(mode) },
+                    onDisplay = { screen = PauseScreen.Display },
+                    onRestart = { screen = PauseScreen.ConfirmRestart },
+                )
+            PauseScreen.Display -> DisplayScreen(actions)
+            PauseScreen.ConfirmRestart -> RestartConfirmation(actions) { screen = PauseScreen.Menu }
             is PauseScreen.Grid -> {
                 LaunchedEffect(Unit) { slots = actions.loadSlots().orEmpty() }
                 Grid(current.mode, slots) { number -> pick(current.mode, number, slots, actions) { screen = it } }
@@ -116,6 +138,8 @@ private fun pick(
 private fun Menu(
     actions: PauseActions,
     onGrid: (SlotMode) -> Unit,
+    onDisplay: () -> Unit,
+    onRestart: () -> Unit,
 ) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { first.requestFocus() }
@@ -135,6 +159,8 @@ private fun Menu(
     if (!states) {
         Text(stringResource(R.string.pause_states_unavailable), style = MaterialTheme.typography.bodySmall)
     }
+    Entry(stringResource(R.string.pause_display), onDisplay)
+    Entry(stringResource(R.string.pause_restart), onRestart)
     Entry(stringResource(R.string.pause_quit), actions.onQuit)
 }
 
@@ -247,6 +273,35 @@ private fun Confirmation(
         }
         val label = if (screen.mode == SlotMode.Save) R.string.pause_overwrite else R.string.pause_load
         Button(confirm, Modifier.padding(start = 8.dp)) { Text(stringResource(label)) }
+    }
+}
+
+@Composable
+private fun DisplayScreen(actions: PauseActions) {
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { first.requestFocus() }
+    Column(
+        Modifier.width(ENTRY_WIDTH).background(DISPLAY_CARD, SLOT_SHAPE).padding(12.dp),
+    ) {
+        DisplayControls(actions.screen, actions.display, actions.hdCapable, actions.onDisplayChange, first)
+    }
+}
+
+@Composable
+private fun RestartConfirmation(
+    actions: PauseActions,
+    onCancel: () -> Unit,
+) {
+    val cancelFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { cancelFocus.requestFocus() }
+    Text(stringResource(R.string.pause_restart_title), style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.pause_restart_message), Modifier.padding(bottom = 8.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+        OutlinedButton(
+            onCancel,
+            Modifier.focusRequester(cancelFocus),
+        ) { Text(stringResource(R.string.settings_cancel)) }
+        Button(actions.onRestart, Modifier.padding(start = 8.dp)) { Text(stringResource(R.string.pause_restart)) }
     }
 }
 

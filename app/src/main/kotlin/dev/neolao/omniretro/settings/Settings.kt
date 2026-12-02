@@ -1,11 +1,16 @@
 package dev.neolao.omniretro.settings
 
 import android.content.Context
+import dev.neolao.omniretro.display.DisplaySettings
+import dev.neolao.omniretro.display.displaySettingsOf
 
 private const val SAVE_FOLDER_KEY = "save_folder_uri"
 private const val ROM_FOLDERS_KEY = "rom_folder_uris"
 private const val VIBRATE_ON_TOUCH_KEY = "vibrate_on_touch"
 private const val RESUME_WHERE_LEFT_KEY = "resume_where_left"
+private const val DISPLAY_FILTER_KEY = "display_filter_"
+private const val DISPLAY_HD_KEY = "display_hd_"
+private const val DISPLAY_HD_QUALITY_KEY = "display_hd_quality_"
 private const val ROM_FOLDERS_SEPARATOR = '\n'
 
 /** The user's settings, kept in the app's preferences. */
@@ -37,4 +42,23 @@ class Settings(context: Context) {
     var resumeWhereLeft: Boolean
         get() = preferences.getBoolean(RESUME_WHERE_LEFT_KEY, true)
         set(value) = preferences.edit().putBoolean(RESUME_WHERE_LEFT_KEY, value).apply()
+
+    /** How the picture of [system] is drawn; the default for whatever was never chosen or cannot be read. */
+    fun display(system: String): DisplaySettings =
+        displaySettingsOf(
+            filterId = preferences.getString(DISPLAY_FILTER_KEY + system, null),
+            hdMode = preferences.getBoolean(DISPLAY_HD_KEY + system, DisplaySettings.DEFAULT.hdMode),
+            qualityId = preferences.getString(DISPLAY_HD_QUALITY_KEY + system, null),
+        )
+
+    fun setDisplay(
+        system: String,
+        value: DisplaySettings,
+    ) {
+        preferences.edit()
+            .putString(DISPLAY_FILTER_KEY + system, value.filter.id)
+            .putBoolean(DISPLAY_HD_KEY + system, value.hdMode)
+            .putString(DISPLAY_HD_QUALITY_KEY + system, value.hdQuality.id)
+            .apply()
+    }
 }
