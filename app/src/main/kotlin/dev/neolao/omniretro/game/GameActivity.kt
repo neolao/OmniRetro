@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -40,11 +39,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.lifecycleScope
@@ -53,12 +57,18 @@ import com.swordfish.libretrodroid.GLRetroViewData
 import com.swordfish.libretrodroid.ShaderConfig
 import dev.neolao.omniretro.R
 import dev.neolao.omniretro.display.DisplaySettings
+import dev.neolao.omniretro.display.PixelSize
+import dev.neolao.omniretro.display.pictureAspect
+import dev.neolao.omniretro.display.pictureRect
 import dev.neolao.omniretro.display.shaderFor
+import dev.neolao.omniretro.display.surfaceBufferSize
 import dev.neolao.omniretro.folder.FileFolder
 import dev.neolao.omniretro.folder.Folder
 import dev.neolao.omniretro.rom.Core
+import dev.neolao.omniretro.rom.GameSize
 import dev.neolao.omniretro.rom.RomResolution
 import dev.neolao.omniretro.rom.ScreenKind
+import dev.neolao.omniretro.rom.gameSizeOf
 import dev.neolao.omniretro.rom.screenOf
 import dev.neolao.omniretro.save.FolderChoice
 import dev.neolao.omniretro.save.SaveOpening
@@ -78,7 +88,6 @@ import dev.neolao.omniretro.state.decideResume
 import dev.neolao.omniretro.touch.ContentSize
 import dev.neolao.omniretro.touch.InputDeviceInfo
 import dev.neolao.omniretro.touch.TouchLayout
-import dev.neolao.omniretro.touch.TouchPlacement
 import dev.neolao.omniretro.touch.hasGamepad
 import dev.neolao.omniretro.touch.isGamepad
 import dev.neolao.omniretro.touch.splitScreen
@@ -87,11 +96,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -99,14 +110,23 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 private const val LOG_TAG = "OmniRetro"
 
 /** Pause screenshots are taken at most this wide: they are kept in every state file. */
 private const val SCREENSHOT_MAX_WIDTH = 480
 
-/** How long the paused picture waits for the frame drawn with a new shader. */
+/** How long the paused picture waits for its new layout, then for the frame drawn with it. */
 private const val REDRAW_TIMEOUT_MS = 2_000L
+
+private const val SURFACE_POLL_MS = 10L
+
+/** The place of the game view on the screen and the size of its surface buffer, in pixels. */
+private data class PicturePlace(val left: Int, val top: Int, val width: Int, val height: Int, val buffer: PixelSize)
+
+/** The display whose layout the view has been given, with the surface buffer it was given. */
+private data class AppliedPicture(val display: DisplaySettings, val buffer: PixelSize)
 
 private sealed interface GameState {
     data object Loading : GameState
@@ -158,6 +178,7 @@ class GameActivity : ComponentActivity() {
     private var screenshot: Deferred<ByteArray>? = null
     private var stateBusy = false
     private var display by mutableStateOf(DisplaySettings.DEFAULT)
+    private var appliedPicture by mutableStateOf<AppliedPicture?>(null)
     private val hdCapable by lazy { isHdCapable(this) }
     private var closing = false
     private lateinit var gameName: String
@@ -513,10 +534,24 @@ class GameActivity : ComponentActivity() {
             val view = retroView
             val gestureInsets = rememberGestureInsets()
             val content = ContentSize(maxWidth.value, maxHeight.value)
-            val placement = remember(content, gestureInsets) { splitScreen(content, gestureInsets, TouchLayout.GBA) }
+            val size = gameSize()
+            val layout = TouchLayout(pictureAspect(display.aspect, size))
+            val placement = remember(content, gestureInsets, layout) { splitScreen(content, gestureInsets, layout) }
             val touch = !gamepadPresent
+            val density = LocalDensity.current.density
+            val place =
+                if (touch) {
+                    val slot = placement.picture
+                    picturePlace(slot.left, slot.top, slot.width, slot.height, density, content, size)
+                } else {
+                    picturePlace(0f, 0f, content.width, content.height, density, content, size)
+                }
             if (view != null && state != GameState.Error) {
-                AndroidView(factory = { view }, modifier = pictureModifier(placement, touch))
+                AndroidView(factory = { view }, modifier = pictureModifier(place))
+                LaunchedEffect(view, display, place.buffer) {
+                    view.holder.setFixedSize(place.buffer.width, place.buffer.height)
+                    appliedPicture = AppliedPicture(display, place.buffer)
+                }
             }
             if (touch && (state == GameState.Loading || state == GameState.Running)) {
                 val sink = if (view != null) libretroSink(view) else noSink
@@ -570,17 +605,40 @@ class GameActivity : ComponentActivity() {
             )
         }
 
-    /** The view fills the screen with a gamepad; with touch controls it is the picture, above and beside them. */
-    private fun pictureModifier(
-        placement: TouchPlacement,
-        touch: Boolean,
-    ): Modifier {
-        if (!touch) {
-            return Modifier.fillMaxSize()
-        }
-        val picture = placement.picture
-        return Modifier.offset(picture.left.dp, picture.top.dp).size(picture.width.dp, picture.height.dp)
+    /**
+     * Where the picture goes in its slot ([slotLeft], [slotTop], [slotWidth], [slotHeight] in dp, the whole content with
+     * a gamepad, the room the touch controls leave otherwise). The orientation is the content's, as for the controls.
+     */
+    private fun picturePlace(
+        slotLeft: Float,
+        slotTop: Float,
+        slotWidth: Float,
+        slotHeight: Float,
+        density: Float,
+        content: ContentSize,
+        size: GameSize,
+    ): PicturePlace {
+        val landscape = content.width > content.height
+        val rect =
+            pictureRect(
+                (slotWidth * density).roundToInt(),
+                (slotHeight * density).roundToInt(),
+                landscape,
+                size,
+                display,
+            )
+        val buffer = surfaceBufferSize(rect.width, rect.height, landscape, size)
+        val left = (slotLeft * density).roundToInt() + rect.left
+        val top = (slotTop * density).roundToInt() + rect.top
+        return PicturePlace(left, top, rect.width, rect.height, buffer)
     }
+
+    /** The view is exactly the picture, in whole pixels. */
+    private fun pictureModifier(place: PicturePlace): Modifier =
+        Modifier.offset { IntOffset(place.left, place.top) }.layout { measurable, _ ->
+            val placeable = measurable.measure(Constraints.fixed(place.width, place.height))
+            layout(place.width, place.height) { placeable.place(0, 0) }
+        }
 
     @Composable
     private fun SaveWriteFailedScreen() {
@@ -696,6 +754,9 @@ class GameActivity : ComponentActivity() {
     // Only a launch without a known system has no screen kind; it is shown as a handheld.
     private fun screenKind(): ScreenKind = screenOf(system) ?: ScreenKind.Handheld
 
+    // Likewise a handheld is a Game Boy Advance screen.
+    private fun gameSize(): GameSize = gameSizeOf(system) ?: GameSize(240, 160)
+
     private fun currentShaderConfig(): ShaderConfig = shaderConfigOf(shaderFor(display, screenKind(), hdCapable))
 
     /** Saves the new display of the system and draws the paused picture with it, without advancing the game. */
@@ -705,17 +766,19 @@ class GameActivity : ComponentActivity() {
             if (view == null) {
                 return@stateAction
             }
-            display = value
             Settings(this).setDisplay(system, value)
-            redrawWithoutAdvancing(view)
+            redrawWithoutAdvancing(view, value)
         }
     }
 
-    private suspend fun redrawWithoutAdvancing(view: GLRetroView) {
+    private suspend fun redrawWithoutAdvancing(
+        view: GLRetroView,
+        value: DisplaySettings,
+    ) {
         val result =
             redrawPaused(
                 snapshot = { readFromCore { view.serializeState() } },
-                applyShader = { view.shader = currentShaderConfig() },
+                applyDisplay = { applyDisplay(view, value) },
                 drawFrame = { drawOneFrame(view) },
                 restore = { unserialize(view, it) },
             )
@@ -724,6 +787,42 @@ class GameActivity : ComponentActivity() {
             PausedRedraw.NotRedrawn -> pauseError = getString(R.string.pause_display_failed)
             PausedRedraw.RestoreFailed -> Log.w(LOG_TAG, "Cannot put the game back after the redraw")
         }
+    }
+
+    /** Sets the shader and the layout, and returns when the view has its new surface size (or after the timeout). */
+    private suspend fun applyDisplay(
+        view: GLRetroView,
+        value: DisplaySettings,
+    ) {
+        display = value
+        view.shader = currentShaderConfig()
+        val applied = withTimeoutOrNull(REDRAW_TIMEOUT_MS) { awaitSurface(view, value) }
+        if (applied == null) {
+            Log.w(LOG_TAG, "The game view did not take its new size in time")
+        }
+    }
+
+    /** The surface changes size after the layout; the frame it draws steps the core, so it is waited for too. */
+    private suspend fun awaitSurface(
+        view: GLRetroView,
+        value: DisplaySettings,
+    ) {
+        val picture = snapshotFlow { appliedPicture }.first { it?.display == value }
+        val buffer = picture?.buffer
+        if (buffer == null) {
+            return
+        }
+        while (!surfaceHas(view, buffer)) {
+            delay(SURFACE_POLL_MS)
+        }
+    }
+
+    private fun surfaceHas(
+        view: GLRetroView,
+        buffer: PixelSize,
+    ): Boolean {
+        val frame = view.holder.surfaceFrame
+        return frame.width() == buffer.width && frame.height() == buffer.height
     }
 
     private suspend fun drawOneFrame(view: GLRetroView): Boolean =
@@ -763,6 +862,7 @@ class GameActivity : ComponentActivity() {
             display = display,
             hdCapable = hdCapable,
             screen = screenKind(),
+            gameSize = gameSize(),
             onDisplayChange = { changeDisplay(it) },
             onRestart = { restart() },
             onQuit = { quitWhenIdle() },

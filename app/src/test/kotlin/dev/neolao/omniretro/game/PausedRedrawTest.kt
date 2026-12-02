@@ -3,6 +3,7 @@ package dev.neolao.omniretro.game
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -25,7 +26,7 @@ class PausedRedrawTest {
                     steps += "snapshot"
                     snapshot
                 },
-                applyShader = { steps += "apply" },
+                applyDisplay = { steps += "apply" },
                 drawFrame = {
                     steps += "draw"
                     drawn
@@ -46,7 +47,27 @@ class PausedRedrawTest {
     }
 
     @Test
-    fun `applies the shader but draws nothing when there is no snapshot`() {
+    fun `waits for the display to be applied before drawing`() {
+        val order = mutableListOf<String>()
+        runBlocking {
+            redrawPaused(
+                snapshot = { byteArrayOf(1) },
+                applyDisplay = {
+                    yield()
+                    order += "applied"
+                },
+                drawFrame = {
+                    order += "draw"
+                    true
+                },
+                restore = { true },
+            )
+        }
+        assertEquals(listOf("applied", "draw"), order)
+    }
+
+    @Test
+    fun `applies the display but draws nothing when there is no snapshot`() {
         assertEquals(PausedRedraw.NotRedrawn, redraw(snapshot = null))
         assertEquals(listOf("snapshot", "apply"), steps)
     }
@@ -77,7 +98,7 @@ class PausedRedrawTest {
                         steps += "snapshot"
                         byteArrayOf(4, 5)
                     },
-                    applyShader = { steps += "apply" },
+                    applyDisplay = { steps += "apply" },
                     drawFrame = { throw CancellationException("cancelled") },
                     restore = { true },
                 )

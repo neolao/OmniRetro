@@ -36,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
 import dev.neolao.omniretro.display.DisplaySettings
+import dev.neolao.omniretro.rom.GameSize
 import dev.neolao.omniretro.rom.ScreenKind
 import dev.neolao.omniretro.settings.DisplayControls
 import dev.neolao.omniretro.state.STATE_SLOT_COUNT
@@ -59,7 +60,7 @@ private val SLOT_SHAPE = RoundedCornerShape(12.dp)
 /**
  * What the pause panel shows and does. [quick] is the quick save as stored, null while it is being read;
  * [statesAvailable] is false without a save folder; [error] is what the last action did wrong;
- * [display] is the picture setting of the game's system, drawn for its [screen].
+ * [display] is the picture setting of the game's system, drawn for its [screen] and [gameSize].
  */
 class PauseActions(
     val quick: StateRead?,
@@ -74,6 +75,7 @@ class PauseActions(
     val display: DisplaySettings,
     val hdCapable: Boolean,
     val screen: ScreenKind,
+    val gameSize: GameSize,
     val onDisplayChange: (DisplaySettings) -> Unit,
     val onRestart: () -> Unit,
     val onQuit: () -> Unit,
@@ -283,7 +285,14 @@ private fun DisplayScreen(actions: PauseActions) {
     Column(
         Modifier.width(ENTRY_WIDTH).background(DISPLAY_CARD, SLOT_SHAPE).padding(12.dp),
     ) {
-        DisplayControls(actions.screen, actions.display, actions.hdCapable, actions.onDisplayChange, first)
+        DisplayControls(
+            actions.screen,
+            actions.gameSize,
+            actions.display,
+            actions.hdCapable,
+            actions.onDisplayChange,
+            first,
+        )
     }
 }
 

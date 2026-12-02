@@ -88,6 +88,13 @@
     <string name="display_hd_quality_high">High</string>
     <string name="display_hd_quality_needs_hd">Turn on HD mode</string>
     <string name="display_hd_quality_low_only">Low only on this device</string>
+    <string name="display_aspect">Aspect ratio</string>
+    <string name="display_aspect_original">Original (%1$s)</string>
+    <string name="display_aspect_4_3">4:3</string>
+    <string name="display_aspect_16_9">16:9</string>
+    <string name="display_aspect_stretch">Stretch</string>
+    <string name="display_integer_scaling">Integer scaling</string>
+    <string name="display_integer_scaling_hint">Sharp pixels; the picture may be smaller</string>
     <string name="pause_display">Display</string>
     <string name="pause_restart">Restart</string>
     <string name="pause_display_failed">The picture could not be redrawn. Resume to see the change.</string>

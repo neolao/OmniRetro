@@ -21,11 +21,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
+import dev.neolao.omniretro.display.AspectRatio
 import dev.neolao.omniretro.display.DisplaySettings
 import dev.neolao.omniretro.display.Filter
 import dev.neolao.omniretro.display.HdQuality
 import dev.neolao.omniretro.display.autoFilter
 import dev.neolao.omniretro.display.effectiveQuality
+import dev.neolao.omniretro.rom.GameSize
 import dev.neolao.omniretro.rom.ScreenKind
 
 private const val GLES_3_0 = 0x30000
@@ -37,12 +39,13 @@ fun isHdCapable(context: Context): Boolean {
 }
 
 /**
- * The picture filter and the HD mode of one system, shared by the settings and the pause panel.
+ * The picture filter, HD mode, aspect ratio and integer scaling of one system, shared by the settings and the pause panel.
  * A control that does not apply stays visible with its reason. [firstFocus] goes to the first choice.
  */
 @Composable
 fun DisplayControls(
     screen: ScreenKind,
+    gameSize: GameSize,
     value: DisplaySettings,
     hdCapable: Boolean,
     onChange: (DisplaySettings) -> Unit,
@@ -90,6 +93,27 @@ fun DisplayControls(
         if (!hdCapable) {
             Reason(stringResource(R.string.display_hd_quality_low_only))
         }
+        Text(stringResource(R.string.display_aspect), style = MaterialTheme.typography.titleSmall)
+        for (aspect in AspectRatio.entries) {
+            Choice(
+                label = aspectLabel(aspect, gameSize),
+                selected = value.aspect == aspect,
+                enabled = true,
+                onClick = { onChange(value.copy(aspect = aspect)) },
+            )
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(top = 8.dp).toggleable(
+                value = value.integerScaling,
+                role = Role.Switch,
+                onValueChange = { onChange(value.copy(integerScaling = it)) },
+            ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.display_integer_scaling), Modifier.weight(1f))
+            Switch(checked = value.integerScaling, onCheckedChange = null)
+        }
+        Reason(stringResource(R.string.display_integer_scaling_hint))
     }
 }
 
@@ -147,3 +171,26 @@ private fun qualityLabel(quality: HdQuality): String =
         HdQuality.Medium -> stringResource(R.string.display_hd_quality_medium)
         HdQuality.High -> stringResource(R.string.display_hd_quality_high)
     }
+
+@Composable
+private fun aspectLabel(
+    aspect: AspectRatio,
+    gameSize: GameSize,
+): String =
+    when (aspect) {
+        AspectRatio.Original -> stringResource(R.string.display_aspect_original, ratioText(gameSize))
+        AspectRatio.FourThree -> stringResource(R.string.display_aspect_4_3)
+        AspectRatio.SixteenNine -> stringResource(R.string.display_aspect_16_9)
+        AspectRatio.Stretch -> stringResource(R.string.display_aspect_stretch)
+    }
+
+/** The reduced width:height of a game's picture, "3:2" for 240 by 160. */
+private fun ratioText(gameSize: GameSize): String {
+    val divisor = gcd(gameSize.width, gameSize.height)
+    return "${gameSize.width / divisor}:${gameSize.height / divisor}"
+}
+
+private tailrec fun gcd(
+    a: Int,
+    b: Int,
+): Int = if (b == 0) a else gcd(b, a % b)

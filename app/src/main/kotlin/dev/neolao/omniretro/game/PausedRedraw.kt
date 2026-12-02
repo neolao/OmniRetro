@@ -20,18 +20,18 @@ sealed interface PausedRedraw {
 }
 
 /**
- * Draws one frame with the new picture settings while the game is paused. Every drawn frame also steps the
- * core, so the [snapshot] taken before is [restore]d after the frame. [drawFrame] is true when the frame
- * was drawn in time.
+ * Draws one frame with the new picture settings while the game is paused. [applyDisplay] returns once the new
+ * shader and layout are in place. Every drawn frame also steps the core, so the [snapshot] taken before is
+ * [restore]d after the frame. [drawFrame] is true when the frame was drawn in time.
  */
 suspend fun redrawPaused(
     snapshot: suspend () -> ByteArray?,
-    applyShader: () -> Unit,
+    applyDisplay: suspend () -> Unit,
     drawFrame: suspend () -> Boolean,
     restore: suspend (ByteArray) -> Boolean,
 ): PausedRedraw {
     val before = snapshot()
-    applyShader()
+    applyDisplay()
     if (before == null) {
         return PausedRedraw.NotRedrawn
     }

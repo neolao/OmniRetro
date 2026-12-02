@@ -14,13 +14,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
+import dev.neolao.omniretro.rom.gameSizeOf
 import dev.neolao.omniretro.rom.screenOf
 
-/** The picture filter and HD mode of [system]; a change is saved at once. */
+/** The picture filter, HD mode and shape of [system]; a change is saved at once. */
 @Composable
 fun DisplaySection(system: String) {
     val screen = screenOf(system)
-    if (screen == null) {
+    val gameSize = gameSizeOf(system)
+    if (screen == null || gameSize == null) {
         return
     }
     val context = LocalContext.current
@@ -34,6 +36,7 @@ fun DisplaySection(system: String) {
         )
         DisplayControls(
             screen = screen,
+            gameSize = gameSize,
             value = display,
             hdCapable = hdCapable,
             onChange = {
