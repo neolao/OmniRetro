@@ -6,7 +6,10 @@ import kotlin.math.roundToInt
 /** A size in pixels. */
 data class PixelSize(val width: Int, val height: Int)
 
-/** The picture's place in its slot, in pixels, from the slot's top left corner. */
+/**
+ * A picture's place in pixels: from the slot's top left corner when [pictureRect] returns it, from the screen's top
+ * left corner in [PictureLayout.rect].
+ */
 data class PictureRect(val left: Int, val top: Int, val width: Int, val height: Int)
 
 /** A slot in dp on the screen: where its top left corner is and how big it is. */

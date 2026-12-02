@@ -34,7 +34,7 @@ data class Insets(val left: Float, val top: Float, val right: Float, val bottom:
 
 /**
  * Where the picture and each control sit, in dp, in the content area. [scale] is the one factor shared by every
- * control (1 down to 0.75); [landscape] is the orientation of the content area; [overlapsPicture] tells that the controls did not fit beside or below the picture and
+ * control (1 down to 0.75); [overlapsPicture] tells that the controls did not fit beside or below the picture and
  * cover part of it.
  */
 data class TouchPlacement(
