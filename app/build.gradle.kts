@@ -44,6 +44,7 @@ dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.compose.material3:material3")
+    implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("com.github.Swordfish90:LibretroDroid:0.14.0")
 
     testImplementation("junit:junit:4.13.2")

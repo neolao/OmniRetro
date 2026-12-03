@@ -2,6 +2,10 @@ package dev.neolao.omniretro
 
 import android.app.Application
 import android.util.Log
+import coil.ImageLoader
+import coil.ImageLoaderFactory
+import coil.disk.DiskCache
+import dev.neolao.omniretro.cover.MissingCovers
 import dev.neolao.omniretro.library.GameDatabase
 import dev.neolao.omniretro.library.GameRecordStore
 import dev.neolao.omniretro.library.Library
@@ -26,8 +30,25 @@ private const val LOG_TAG = "OmniRetro"
 private const val RECORDS_FILE = "game_records"
 private const val FAVORITES_KEY = "favorites"
 private const val HISTORY_KEY = "history"
+private const val COVERS_CACHE_DIR = "covers"
+private const val COVERS_CACHE_BYTES = 100L * 1024 * 1024
 
-class OmniRetroApplication : Application() {
+class OmniRetroApplication : Application(), ImageLoaderFactory {
+    /** The cover urls answered "not found" since the process started. */
+    val missingCovers = MissingCovers()
+
+    /** The one image loader of the app: covers are kept on disk whatever the server's cache headers say. */
+    override fun newImageLoader(): ImageLoader =
+        ImageLoader.Builder(this)
+            .respectCacheHeaders(false)
+            .diskCache {
+                DiskCache.Builder()
+                    .directory(File(cacheDir, COVERS_CACHE_DIR))
+                    .maxSizeBytes(COVERS_CACHE_BYTES)
+                    .build()
+            }
+            .build()
+
     private val databases by lazy {
         KNOWN_SYSTEMS.associateWith { system -> assets.open("gamedb/$system.tsv").use { GameDatabase.parse(it) } }
     }

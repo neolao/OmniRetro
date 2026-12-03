@@ -1,7 +1,7 @@
 package dev.neolao.omniretro.library
 
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -18,15 +18,22 @@ class GameRecordStore(
     private val save: (GameRecords) -> Unit,
     private val onError: (Throwable) -> Unit,
 ) {
-    private val lock = Any()
     private val mutableRecords = MutableStateFlow(GameRecords())
     val records: StateFlow<GameRecords> = mutableRecords
 
-    private val loading: Job =
+    // One consumer applies the edits in call order; edits queued during the load wait in the channel.
+    private val edits = Channel<(GameRecords) -> GameRecords>(Channel.UNLIMITED)
+
+    init {
         scope.launch {
-            val stored = loadOrEmpty()
-            synchronized(lock) { mutableRecords.value = stored }
+            mutableRecords.value = loadOrEmpty()
+            for (edit in edits) {
+                val changed = edit(mutableRecords.value)
+                mutableRecords.value = changed
+                saveOrReport(changed)
+            }
         }
+    }
 
     private fun loadOrEmpty(): GameRecords {
         try {
@@ -42,14 +49,7 @@ class GameRecordStore(
     fun recordLaunch(key: GameKey) = change { it.recordLaunch(key) }
 
     private fun change(edit: (GameRecords) -> GameRecords) {
-        scope.launch {
-            loading.join()
-            synchronized(lock) {
-                val changed = edit(mutableRecords.value)
-                mutableRecords.value = changed
-                saveOrReport(changed)
-            }
-        }
+        edits.trySend(edit)
     }
 
     private fun saveOrReport(records: GameRecords) {

@@ -23,12 +23,22 @@ data class GameSize(val width: Int, val height: Int) {
 
 /**
  * What a file extension plays: the [core] running it, the [system] folder name its saves go to, its [screen] and
- * the native [size] of its picture.
+ * the native [size] of its picture and the [thumbnails] repository of libretro holding its box art.
  */
-class Platform(val system: String, val core: Core, val screen: ScreenKind, val size: GameSize)
+class Platform(
+    val system: String,
+    val core: Core,
+    val screen: ScreenKind,
+    val size: GameSize,
+    val thumbnails: String,
+)
 
 /** Single table of what can be played: file extension (lowercase) to its platform. */
-private val PLATFORM_BY_EXTENSION = mapOf("gba" to Platform("gba", Core.MGBA, ScreenKind.Handheld, GameSize(240, 160)))
+private val PLATFORM_BY_EXTENSION =
+    mapOf(
+        "gba" to
+            Platform("gba", Core.MGBA, ScreenKind.Handheld, GameSize(240, 160), "Nintendo_-_Game_Boy_Advance"),
+    )
 
 /** The system folder names of everything that can be played, each once. */
 val KNOWN_SYSTEMS: List<String> = PLATFORM_BY_EXTENSION.values.map { it.system }.distinct()
@@ -38,6 +48,9 @@ fun screenOf(system: String): ScreenKind? = PLATFORM_BY_EXTENSION.values.firstOr
 
 /** The native picture size of a system folder name; null when the system is not playable. */
 fun gameSizeOf(system: String): GameSize? = PLATFORM_BY_EXTENSION.values.firstOrNull { it.system == system }?.size
+
+/** The libretro thumbnails repository of a system folder name; null when the system is not playable. */
+fun thumbnailsOf(system: String): String? = PLATFORM_BY_EXTENSION.values.firstOrNull { it.system == system }?.thumbnails
 
 private const val ZIP_EXTENSION = "zip"
 

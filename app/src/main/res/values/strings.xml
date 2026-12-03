@@ -50,6 +50,7 @@
     <string name="settings_rom_folder_remove_message">Its games leave the list. The files in the folder are not deleted.</string>
     <string name="settings_cancel">Cancel</string>
     <string name="settings_touch_controls">Touch controls</string>
+    <string name="settings_download_covers">Download covers</string>
     <string name="settings_vibrate_on_touch">Vibrate on touch</string>
     <string name="touch_dpad">D-pad</string>
     <string name="touch_a">A button</string>

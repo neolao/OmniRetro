@@ -7,6 +7,7 @@ import dev.neolao.omniretro.display.displaySettingsOf
 private const val SAVE_FOLDER_KEY = "save_folder_uri"
 private const val ROM_FOLDERS_KEY = "rom_folder_uris"
 private const val VIBRATE_ON_TOUCH_KEY = "vibrate_on_touch"
+private const val DOWNLOAD_COVERS_KEY = "download_covers"
 private const val RESUME_WHERE_LEFT_KEY = "resume_where_left"
 private const val DISPLAY_FILTER_KEY = "display_filter_"
 private const val DISPLAY_HD_KEY = "display_hd_"
@@ -39,6 +40,11 @@ class Settings(context: Context) {
     var vibrateOnTouch: Boolean
         get() = preferences.getBoolean(VIBRATE_ON_TOUCH_KEY, true)
         set(value) = preferences.edit().putBoolean(VIBRATE_ON_TOUCH_KEY, value).apply()
+
+    /** Whether the box art of the games is downloaded; off shows the placeholders only. */
+    var downloadCovers: Boolean
+        get() = preferences.getBoolean(DOWNLOAD_COVERS_KEY, true)
+        set(value) = preferences.edit().putBoolean(DOWNLOAD_COVERS_KEY, value).apply()
 
     /** Whether a game is written on leaving and picked up again where it was left. */
     var resumeWhereLeft: Boolean

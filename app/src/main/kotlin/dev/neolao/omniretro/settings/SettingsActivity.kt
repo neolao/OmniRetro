@@ -45,6 +45,7 @@ class SettingsActivity : ComponentActivity() {
             )
             SaveFolderSection(onChosenChange = {})
             ResumeSection()
+            CoversSection()
             for (system in KNOWN_SYSTEMS) {
                 DisplaySection(system)
             }

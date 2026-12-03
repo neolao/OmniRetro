@@ -84,6 +84,16 @@ class GameRecordStoreTest {
     }
 
     @Test
+    fun `applies and saves many launches in call order`() {
+        val store = store()
+        val keys = (1..40).map { GameKey("gba", it.toLong()) }
+        keys.forEach { store.recordLaunch(it) }
+        awaitSaves(40)
+        assertEquals(keys.reversed(), store.records.value.history)
+        assertEquals(keys.reversed(), saved.last().history)
+    }
+
+    @Test
     fun `keeps the change in memory and reports when the save fails`() {
         saveFailure = IOException("disk full")
         val store = store()
