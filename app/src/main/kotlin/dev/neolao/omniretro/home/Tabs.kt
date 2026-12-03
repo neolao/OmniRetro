@@ -49,7 +49,8 @@ fun HomeTab(
 ) {
     val recent = remember(records.history, state.games) { recentGames(records.history, state.games) }
     val favorites = remember(records.favorites, state.games) { favoriteGames(records.favorites, state.games) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+    val nothingPlayedOrStarred = recent.isEmpty() && favorites.isEmpty()
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         IconButton(onClick = onOpenRom) {
             Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.open_rom))
         }
@@ -62,11 +63,17 @@ fun HomeTab(
             Text(stringResource(text), Modifier.padding(vertical = 16.dp))
             Button(onClick = onOpenSettings) { Text(stringResource(R.string.library_open_settings)) }
         }
-        if (recent.isNotEmpty()) {
-            GameCardRow(stringResource(R.string.library_recent), recent, ui)
+        if (nothingPlayedOrStarred) {
+            GameList(state.games, ui, Modifier.weight(1f))
+            return@Column
         }
-        if (favorites.isNotEmpty()) {
-            GameCardRow(stringResource(R.string.library_favorites), favorites, ui)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            if (recent.isNotEmpty()) {
+                GameCardRow(stringResource(R.string.library_recent), recent, ui)
+            }
+            if (favorites.isNotEmpty()) {
+                GameCardRow(stringResource(R.string.library_favorites), favorites, ui)
+            }
         }
     }
 }

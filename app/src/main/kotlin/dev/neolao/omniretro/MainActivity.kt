@@ -86,12 +86,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openGame(game: Game) {
-        app.records.recordLaunch(game.key)
-        open { prepareGame(game) }
+        open(onPrepared = { app.records.recordLaunch(game.key) }) { prepareGame(game) }
     }
 
     /** Prepares the game off the main thread; null from [prepareOpened] means the game is gone. */
-    private fun open(prepareOpened: () -> Opened?) {
+    private fun open(
+        onPrepared: () -> Unit = {},
+        prepareOpened: () -> Opened?,
+    ) {
         message = null
         val previous = romOpening
         romOpening =
@@ -105,8 +107,10 @@ class MainActivity : ComponentActivity() {
                     return@launch
                 }
                 when (val resolution = opened.resolution) {
-                    is RomResolution.Prepared ->
+                    is RomResolution.Prepared -> {
+                        onPrepared()
                         startActivity(GameActivity.intent(this@MainActivity, resolution, gameName(opened.displayName)))
+                    }
                     is RomResolution.Failure -> message = failureMessage(resolution)
                 }
             }

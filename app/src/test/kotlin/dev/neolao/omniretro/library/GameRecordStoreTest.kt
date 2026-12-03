@@ -13,10 +13,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 
 class GameRecordStoreTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var stored = GameRecords()
+    private var loadGate: CountDownLatch? = null
     private var loadFailure: RuntimeException? = null
     private var saveFailure: IOException? = null
     private val saved = CopyOnWriteArrayList<GameRecords>()
@@ -31,6 +33,7 @@ class GameRecordStoreTest {
         GameRecordStore(
             scope = scope,
             load = {
+                loadGate?.await()
                 loadFailure?.let { failure -> throw failure }
                 stored
             },
@@ -66,9 +69,12 @@ class GameRecordStoreTest {
     @Test
     fun `a change made before the load ends is applied to the stored records`() {
         stored = GameRecords(setOf(b), emptyList())
+        val gate = CountDownLatch(1)
+        loadGate = gate
         val store = store()
         store.recordLaunch(a)
-        val records = store.await { it.history.isNotEmpty() }
+        gate.countDown()
+        val records = store.await { it.favorites.isNotEmpty() && it.history.isNotEmpty() }
         assertEquals(GameRecords(setOf(b), listOf(a)), records)
     }
 

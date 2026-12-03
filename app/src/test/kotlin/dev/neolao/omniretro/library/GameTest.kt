@@ -40,4 +40,25 @@ class GameTest {
         assertEquals(0, countPlayable(LibraryIndex(), listOf("gba")))
         assertEquals(0, countPlayable(index("a" to "gba"), emptyList()))
     }
+
+    @Test
+    fun `keys each game by its system and its own crc`() {
+        val index =
+            LibraryIndex(
+                mapOf(
+                    "A" to
+                        FolderIndex(
+                            true,
+                            mapOf(
+                                "one.gba" to LibraryEntry(1, 1, 111, "gba", "one.gba"),
+                                "two.gba" to LibraryEntry(1, 1, 222, "gba", "two.gba"),
+                            ),
+                        ),
+                ),
+            )
+
+        val keys = visibleGames(index, emptyMap(), listOf("gba")).map { it.key }
+
+        assertEquals(listOf(GameKey("gba", 111), GameKey("gba", 222)), keys)
+    }
 }
