@@ -2,6 +2,7 @@ package dev.neolao.omniretro.home
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
@@ -23,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
 import dev.neolao.omniretro.cover.MissingCovers
 import dev.neolao.omniretro.library.Game
@@ -77,12 +79,17 @@ fun LibraryScreen(
             }
         },
     ) { padding ->
-        Box(Modifier.padding(padding)) {
-            when (tab) {
-                Tab.Home -> HomeTab(state, records, message, ui, onOpenRom) { tab = Tab.Settings }
-                Tab.Systems -> SystemsTab(state.games, system, ui) { system = it }
-                Tab.Search -> SearchTab(state.games, query, ui) { query = it }
-                Tab.Settings -> SettingsScreen()
+        Column(Modifier.padding(padding)) {
+            if (message != null) {
+                Text(message, Modifier.padding(horizontal = 16.dp))
+            }
+            Box(Modifier.weight(1f)) {
+                when (tab) {
+                    Tab.Home -> HomeTab(state, records, ui, onOpenRom) { tab = Tab.Settings }
+                    Tab.Systems -> SystemsTab(state.games, system, ui) { system = it }
+                    Tab.Search -> SearchTab(state.games, query, ui) { query = it }
+                    Tab.Settings -> SettingsScreen()
+                }
             }
         }
     }

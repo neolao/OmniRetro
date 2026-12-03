@@ -42,7 +42,6 @@ import dev.neolao.omniretro.ui.systemName
 fun HomeTab(
     state: LibraryState,
     records: GameRecords,
-    message: String?,
     ui: GameUi,
     onOpenRom: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -55,9 +54,6 @@ fun HomeTab(
             Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.open_rom))
         }
         ScanProgress(state)
-        if (message != null) {
-            Text(message)
-        }
         if (state.games.isEmpty() && state.showEmptyState) {
             val text = if (state.hasFolders) R.string.library_no_game else R.string.library_no_folder
             Text(stringResource(text), Modifier.padding(vertical = 16.dp))
