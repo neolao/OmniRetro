@@ -310,7 +310,7 @@ class LibraryTest {
     @Test
     fun `shows no empty state when there are games or before the index is loaded`() {
         assertFalse(LibraryState(loaded = false).showEmptyState)
-        val game = Game("t", "A", "t.gba", "t.gba", "gba")
+        val game = Game("t", "A", "t.gba", "t.gba", "gba", 1)
         assertFalse(LibraryState(games = listOf(game), loaded = true).showEmptyState)
     }
 

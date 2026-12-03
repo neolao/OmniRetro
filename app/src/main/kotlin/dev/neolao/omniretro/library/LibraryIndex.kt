@@ -26,13 +26,28 @@ private const val FOLDER_LINE = "F"
 private const val ENTRY_LINE = "E"
 private const val CRC_DIGITS = 8
 
+/** The CRC32 as the 8 lowercase hex digits shared by the index and the game keys. */
+internal fun crcText(crc: Long): String = crc.toString(16).padStart(CRC_DIGITS, '0')
+
+/** The CRC32 of [text] in the [crcText] form, null when it is not one. */
+internal fun parseCrc(text: String): Long? {
+    if (text.length != CRC_DIGITS) {
+        return null
+    }
+    val crc = text.toLongOrNull(16)
+    if (crc == null || crc < 0) {
+        return null
+    }
+    return crc
+}
+
 fun encodeLibraryIndex(index: LibraryIndex): String {
     val text = StringBuilder(HEADER).append('\n')
     for ((folderId, folder) in index.folders) {
         val reachable = if (folder.reachable) "1" else "0"
         text.append(FOLDER_LINE).append('\t').append(escape(folderId)).append('\t').append(reachable).append('\n')
         for ((path, entry) in folder.entries) {
-            val crc = entry.crc.toString(16).padStart(CRC_DIGITS, '0')
+            val crc = crcText(entry.crc)
             val fields = listOf(ENTRY_LINE, escape(path), "${entry.size}", "${entry.lastModified}", crc)
             text.append(fields.joinToString("\t"))
             text.append('\t').append(escape(entry.system.orEmpty()))
@@ -74,12 +89,12 @@ fun decodeLibraryIndex(text: String): LibraryIndex {
 }
 
 private fun decodeEntry(fields: List<String>): LibraryEntry? {
-    if (fields.size != 7 || fields[4].length != CRC_DIGITS) {
+    if (fields.size != 7) {
         return null
     }
     val size = fields[2].toLongOrNull()
     val lastModified = fields[3].toLongOrNull()
-    val crc = fields[4].toLongOrNull(16)
+    val crc = parseCrc(fields[4])
     if (size == null || lastModified == null || crc == null) {
         return null
     }

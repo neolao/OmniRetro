@@ -7,6 +7,7 @@ data class Game(
     val path: String,
     val fileName: String,
     val system: String,
+    val crc: Long,
 )
 
 private fun playableEntries(
@@ -47,7 +48,7 @@ fun visibleGames(
     for ((folderId, path, entry) in playableEntries(index, playableSystems)) {
         val system = checkNotNull(entry.system)
         val title = databases[system]?.title(entry.crc) ?: entry.fileName.substringBeforeLast('.')
-        keyed += title.lowercase() to Game(title, folderId, path, entry.fileName, system)
+        keyed += title.lowercase() to Game(title, folderId, path, entry.fileName, system, entry.crc)
     }
     return keyed.sortedWith(compareBy({ it.first }, { it.second.folderId }, { it.second.path })).map { it.second }
 }
