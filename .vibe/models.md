@@ -96,7 +96,31 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryIndex.kt`
 | path | String | relative to the ROM folder |
 | fileName | String | names the save |
 | system | String | e.g. `gba` |
+| crc | Long | content CRC32 from the index; with system, makes the game's `GameKey` |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/Game.kt`
+
+## GameKey
+| Field | Type | Notes |
+|---|---|---|
+| system | String | e.g. `gba` |
+| crc | Long | CRC32 of the content (the inner game's for a zip) |
+`text` = `system:crc8hex`, the stored form; a moved or renamed file keeps its key, two copies share it.
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/GameRecords.kt`
+
+## GameRecords
+| Field | Type | Notes |
+|---|---|---|
+| favorites | Set<GameKey> | starred games |
+| history | List<GameKey> | launches, newest first, each key once, at most 50 |
+Never pruned for an absent file; kept apart from the library index.
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/GameRecords.kt`
+
+## StoredRecords
+| Field | Type | Notes |
+|---|---|---|
+| favorites | String | one key text per line |
+| history | String | one key text per line, newest first; a garbled line is skipped on decode |
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/GameRecords.kt`
 
 ## LibraryState
 | Field | Type | Notes |
@@ -118,6 +142,17 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/Library.kt`
 | entry | LibraryEntry | size, date, CRC, system |
 | read | Boolean | true when the scan read the file, false when it reused the previous entry |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryScan.kt`
+
+## Platform
+| Field | Type | Notes |
+|---|---|---|
+| system | String | system folder name, names the save subfolder |
+| core | Core | the core running it |
+| screen | ScreenKind | Handheld or Television |
+| size | GameSize | native picture size |
+| thumbnails | String | libretro-thumbnails repository of its box art (`Nintendo_-_Game_Boy_Advance`) |
+One row per file extension in the single platform table.
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`
 
 ## ZipGame
 | Variant | Notes |

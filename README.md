@@ -6,7 +6,10 @@ An Android retro-gaming frontend. Games run embedded through LibretroDroid or in
 ## Features
 
 - A short setup on first launch asks for your ROM folders and your save folder, explains what each is for, and lets you skip either. It comes back at each launch until a ROM folder is added, and **Set up again** in **Settings** reopens it.
-- Add your ROM folders in **Settings**: the Game Boy Advance games they hold, in subfolders and zips too, are listed on the home screen by their name from the libretro database (or by file name when unknown). A tap starts the game.
+- Add your ROM folders in **Settings**: the Game Boy Advance games they hold, in subfolders and zips too, are listed by their name from the libretro database (or by file name when unknown). A tap starts the game.
+- The home screen has four tabs: **Home** shows the 10 games you launched last and all your favorites (or every game until you have launched or starred one), **Systems** lists each system with its number of games and opens its games, **Search** finds games as you type (every word, in any order, ignoring case and accents), and **Settings** holds the settings.
+- A star on each game adds it to your favorites or removes it. Favorites and recent games stay on this phone, survive a restart and follow a game that is moved or renamed; a game that could not start is not added to the recent games.
+- Each game shows its box art, downloaded once over HTTPS from the libretro thumbnails and kept on the phone, or a coloured tile with a few letters of its title. **Download covers** in **Settings** turns the downloads off.
 - The list follows your folders: games added or removed, for example by Syncthing, show up or disappear each time you come back to the home screen. While it looks, the home screen shows "Looking for games… N found", and games appear in the list as they are found. A folder that cannot be reached is flagged in Settings and can be chosen again; its games come back once it is reachable.
 - Open a Game Boy Advance game (`.gba`, or a `.zip` holding one) from your phone's files and play it, with sound.
 - Play with a connected gamepad (default button mapping).
@@ -37,10 +40,10 @@ Prerequisites: JDK 17 and the Android SDK (platform 35).
 ## Usage
 
 1. Open OmniRetro: the setup asks for the folder holding your games (for example the synced `roms` folder of your handheld) with **Add folder**, then **Next**, and for the folder where saves go with **Choose folder**, then **Done**. Either step can be skipped. Later, ROM folders are added in **Settings** under **ROM folders**.
-2. Back on the home screen, tap a game in the list: it starts. To play a single file instead, tap **Open ROM** and pick a `.gba` file, or a `.zip` holding one.
+2. On the **Home** tab, tap a game: it starts. Find others in the **Systems** tab, or type part of a title in the **Search** tab; tap the star of a game to keep it in your favorites on **Home**. To play a single file instead, tap the **Open ROM** icon (+) at the top of **Home** and pick a `.gba` file, or a `.zip` holding one.
 3. Without a gamepad, play with the touch controls drawn on the screen; connect a gamepad and they disappear. Press Back to pause: the menu saves or loads a state, restarts the game or changes the picture filter and its shape, and **Quit** leaves the game after writing its in-game save and the state to resume from.
-4. To keep saves in a folder of your choice, tap **Settings**, then **Choose folder** under **Save folder**, and pick the folder.
-5. To stop listing a folder's games, tap **Remove** next to it in **Settings**: the files themselves are not deleted.
+4. To keep saves in a folder of your choice, open the **Settings** tab, then **Choose folder** under **Save folder**, and pick the folder.
+5. To stop listing a folder's games, tap **Remove** next to it in the **Settings** tab: the files themselves are not deleted.
 
 For development:
 

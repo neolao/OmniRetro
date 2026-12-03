@@ -33,8 +33,21 @@ A folder the user added in Settings so its games, subfolders included, appear in
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/settings/RomFolderChoice.kt`, `app/src/main/kotlin/dev/neolao/omniretro/library/RomFolders.kt`_
 
 ## Library
-The games found in the ROM folders, one per file, listed on the home screen with their title and system. It is rebuilt by a scan each time the home screen comes back; a file unchanged in size and date is not read again. During a scan, games appear as they are confirmed and the home shows how many were found; a vanished file leaves the list only when the scan ends.
-_Sources: `app/src/main/kotlin/dev/neolao/omniretro/library/Library.kt`, `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryScan.kt`_
+The games found in the ROM folders, one per file, browsed from the home screen: recent games and favorites on Home, games grouped by system, and a search by title words; each game shows its cover, its title and its favorite star. It is rebuilt by a scan each time the home screen comes back; a file unchanged in size and date is not read again. During a scan, games appear as they are confirmed and the home shows how many were found; a vanished file leaves the list only when the scan ends.
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/library/Library.kt`, `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryScan.kt`, `app/src/main/kotlin/dev/neolao/omniretro/library/Browse.kt`, `app/src/main/kotlin/dev/neolao/omniretro/home/Tabs.kt`_
+
+## Favorite
+A game the player starred from any card or row of the library; Home lists the favorites by title. A favorite belongs to the game's system and content, not to its file, so a moved or renamed file stays starred and two copies share the star; it is kept on the phone, apart from the rebuildable library, and stays even while the file is absent.
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/library/GameRecords.kt`, `app/src/main/kotlin/dev/neolao/omniretro/library/Browse.kt`, `app/src/main/kotlin/dev/neolao/omniretro/home/GameRows.kt`_
+
+## Recent games (launch history)
+The games last launched from the library, newest first, each once; a launch counts once the game is prepared. Home shows the ten latest that are still in the library; the history keeps fifty, by system and content like favorites.
+**Do not confuse with:** the autosave (where a game was left, not when it was launched).
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/library/GameRecords.kt`, `app/src/main/kotlin/dev/neolao/omniretro/library/Browse.kt`, `app/src/main/kotlin/dev/neolao/omniretro/MainActivity.kt`_
+
+## Cover (box art)
+The picture of a game's box, found by its libretro title in the libretro-thumbnails collection of its system and downloaded unless "Download covers" is off in Settings. Until it arrives, or when there is none, a placeholder shows the title's initials on a colour of its own.
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/cover/Cover.kt`, `app/src/main/kotlin/dev/neolao/omniretro/ui/GameCover.kt`, `app/src/main/kotlin/dev/neolao/omniretro/settings/CoversSection.kt`_
 
 ## Game database
 The list of known games of a system with their CRC and their libretro name, bundled with the app and generated from libretro-database (CC BY-SA 4.0). A game whose CRC is not in it is shown by its file name.
