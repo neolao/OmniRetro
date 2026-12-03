@@ -134,4 +134,15 @@
     <string name="resume_choose_left_off">Where I left off (%1$s)</string>
     <string name="resume_choose_save">Save from %1$s</string>
     <string name="resume_choose_latest_save">Latest save</string>
+    <string name="library_tab_home">Home</string>
+    <string name="library_tab_systems">Systems</string>
+    <string name="library_tab_search">Search</string>
+    <string name="library_recent">Recent</string>
+    <string name="library_favorites">Favorites</string>
+    <string name="library_no_system">No system yet.</string>
+    <string name="library_search_hint">Search games</string>
+    <string name="library_search_prompt">Type a title to find a game.</string>
+    <string name="library_search_no_match">No game matches</string>
+    <string name="library_add_favorite">Add to favorites</string>
+    <string name="library_remove_favorite">Remove from favorites</string>
 </resources>

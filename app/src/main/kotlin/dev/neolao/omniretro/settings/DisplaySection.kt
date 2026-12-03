@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
 import dev.neolao.omniretro.rom.gameSizeOf
 import dev.neolao.omniretro.rom.screenOf
+import dev.neolao.omniretro.ui.systemName
 
 /** The picture filter, HD mode and shape of [system]; a change is saved at once. */
 @Composable
@@ -45,13 +46,4 @@ fun DisplaySection(system: String) {
             },
         )
     }
-}
-
-/** The name of a system folder as the user knows it; an unnamed system shows its folder name. */
-@Composable
-private fun systemName(system: String): String {
-    if (system == "gba") {
-        return stringResource(R.string.system_gba)
-    }
-    return system
 }
