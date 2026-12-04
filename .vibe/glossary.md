@@ -70,9 +70,14 @@ The player's own placement of the touch controls for one system and one orientat
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/touch/CustomLayout.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/TouchEditor.kt`_
 
 ## Save state
-A snapshot of the whole emulator at one moment, with a screenshot and the time it was taken, kept as one file next to the game's save in the save folder so it syncs too. A game has four numbered slots, a quick slot and an autosave. A state that cannot be read, or that was made by another core, is reported as unreadable, never shown as empty.
+A snapshot of the whole emulator at one moment, with a screenshot and the time it was taken, kept as one file next to the game's save in the save folder so it syncs too. A game has four numbered slots, a quick slot and an autosave. A state that cannot be read, or that was made by another core, is reported as unreadable, never shown as empty. The player can delete one from the game menu's Save states screen; the save is never deleted.
 **Do not confuse with:** the save (save RAM), which the game writes itself.
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/state/StateFile.kt`, `app/src/main/kotlin/dev/neolao/omniretro/state/StateStore.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/GameStates.kt`_
+
+## Game menu
+The menu a long press on a game opens in the library: play it, add it to or remove it from the favorites, or open its Save states screen to see and delete its states. Later items add a home shortcut and a reset of the game's own settings to it.
+**Do not confuse with:** the pause panel, the in-game menu opened by Back while playing.
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/home/GameMenu.kt`, `app/src/main/kotlin/dev/neolao/omniretro/home/SaveStatesScreen.kt`_
 
 ## Slot
 One of the four numbered places of a game where the player saves or loads a state from the pause panel. Saving over a slot that holds a file, even an unreadable one, and loading a slot both ask for confirmation.

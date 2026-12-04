@@ -7,11 +7,11 @@
 - [`modules/folder.md`](modules/folder.md) — folder ports (read-write for saves, read-only tree for ROM folders) with app-private and picked-folder (SAF) adapters
 - [`modules/library.md`](modules/library.md) — pure game library: ROM folder scan, rebuildable index, libretro game database, playable games, browse views, favorites and launch history keyed by content
 - [`modules/save.md`](modules/save.md) — pure save storage: crash-safe write, conflicts, copy, save root
-- [`modules/state.md`](modules/state.md) — pure save states: one container file per state, slots, resume decision by save RAM hash
+- [`modules/state.md`](modules/state.md) — pure save states: one container file per state, slots, listing and deletion, resume decision by save RAM hash
 - [`modules/settings.md`](modules/settings.md) — first-launch setup, settings screen as a library tab (folders, resume where I left off, download covers, display per system, vibrate on touch), stored touch layouts and opacity, save-folder and ROM-folder wiring
 - [`modules/game.md`](modules/game.md) — game screen on LibretroDroid, save flow, touch controls overlay and pad output, pause panel (states, display, touch controls editor, restart), paused redraw with layout wait, save states and autosave, vendored mGBA core
 - [`modules/display.md`](modules/display.md) — pure picture settings per system: filter, HD mode and quality, aspect ratio and integer scaling, defaults, shader choice, picture rectangle
-- [`modules/home.md`](modules/home.md) — library screen: Home, Systems, Search and Settings tabs, game cards and rows with cover and favorite star
+- [`modules/home.md`](modules/home.md) — library screen: Home, Systems, Search and Settings tabs, game cards and rows with cover and favorite star, game menu on long press, Save states screen (view and delete)
 - [`modules/cover.md`](modules/cover.md) — pure box-art rules: libretro-thumbnails URL, placeholder initials and hue, covers known missing
 - [`modules/touch.md`](modules/touch.md) — pure touch controls model: control table, screen split, custom layouts and their codec, hit test, pad events, gamepad presence
 
