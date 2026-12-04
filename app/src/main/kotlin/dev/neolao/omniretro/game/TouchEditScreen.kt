@@ -199,7 +199,7 @@ private fun Toolbar(
         name = stringResource(descriptionOf(selected))
     }
     Column(
-        modifier.widthIn(max = TOOLBAR_MAX_WIDTH).fillMaxWidth().padding(8.dp)
+        modifier.widthIn(max = TOOLBAR_MAX_WIDTH).fillMaxWidth().blocksTouchesBelow().padding(8.dp)
             .background(TOOLBAR, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         Text(name, style = MaterialTheme.typography.titleSmall)
@@ -222,6 +222,16 @@ private fun Toolbar(
         }
     }
 }
+
+/** Makes the surface a pointer target, without consuming anything, so touches over it do not reach what is below. */
+private fun Modifier.blocksTouchesBelow(): Modifier =
+    pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                awaitPointerEvent()
+            }
+        }
+    }
 
 @Composable
 private fun SliderRow(
