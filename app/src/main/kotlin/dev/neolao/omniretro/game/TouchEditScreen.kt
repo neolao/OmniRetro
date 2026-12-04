@@ -45,7 +45,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
@@ -209,7 +209,7 @@ private fun Toolbar(
     }
     Column(
         modifier.widthIn(max = TOOLBAR_MAX_WIDTH).fillMaxWidth().blocksTouchesBelow()
-            .onGloballyPositioned { onPlaced(it.boundsInRoot()) }.padding(8.dp)
+            .onGloballyPositioned { onPlaced(it.boundsInParent()) }.padding(8.dp)
             .background(TOOLBAR, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         Text(name, style = MaterialTheme.typography.titleSmall)
