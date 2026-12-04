@@ -60,9 +60,14 @@ The two-step guide that asks for the ROM folders, then the save folder, each wit
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/settings/SetupActivity.kt`, `app/src/main/kotlin/dev/neolao/omniretro/settings/Setup.kt`_
 
 ## Touch controls
-The virtual gamepad drawn on the game screen when no physical gamepad is connected: D-pad, A, B, L, R, Start and Select for a Game Boy Advance game, placed beside the game picture (below it in portrait, on its sides in landscape). They hide as soon as a gamepad connects; each press can vibrate the phone, unless "Vibrate on touch" is off in Settings. Their layout model is meant to be reused for the overlay over external emulators.
+The virtual gamepad drawn on the game screen when no physical gamepad is connected: D-pad, A, B, L, R, Start and Select for a Game Boy Advance game, placed beside the game picture (below it in portrait, on its sides in landscape). They hide as soon as a gamepad connects; each press can vibrate the phone, unless "Vibrate on touch" is off in Settings. Their layout model is meant to be reused for the overlay over external emulators. The player can move and resize each one and set their opacity from the pause menu (a custom layout, kept per system and orientation).
 **Do not confuse with:** a gamepad (a physical controller, whose presence hides the touch controls).
-_Sources: `app/src/main/kotlin/dev/neolao/omniretro/touch/ScreenSplit.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/TouchControls.kt`, `app/src/main/kotlin/dev/neolao/omniretro/touch/Gamepads.kt`_
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/touch/ScreenSplit.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/TouchControls.kt`, `app/src/main/kotlin/dev/neolao/omniretro/touch/Gamepads.kt`, `app/src/main/kotlin/dev/neolao/omniretro/touch/CustomLayout.kt`_
+
+## Custom touch layout
+The player's own placement of the touch controls for one system and one orientation, made in the pause menu's Touch controls editor: where each control sits and how big it is (half to double its default size), saved on the phone. Reset brings back the default layout; the opacity is a separate, global setting.
+**Do not confuse with:** the default layout, computed from the screen size, which is used until the player saves a custom one.
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/touch/CustomLayout.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/TouchEditor.kt`_
 
 ## Save state
 A snapshot of the whole emulator at one moment, with a screenshot and the time it was taken, kept as one file next to the game's save in the save folder so it syncs too. A game has four numbered slots, a quick slot and an autosave. A state that cannot be read, or that was made by another core, is reported as unreadable, never shown as empty.

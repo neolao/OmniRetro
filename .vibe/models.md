@@ -175,13 +175,28 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/settings/RomFolderChoice.k
 | Field | Type | Notes |
 |---|---|---|
 | picture | Rect | where the game picture goes, in dp |
-| scale | Float | shared control scale, 0.75..1 |
-| overlapsPicture | Boolean | controls cover part of the picture |
-| dpad | Circle | D-pad area |
-| a, b | Circle | face buttons |
-| abZone | Circle | spot between A and B pressing both |
-| l, r, start, select | Rect | drawn shapes (hit areas grown to 48 dp) |
+| scale | Float | shared default control scale, 0.75..1 |
+| landscape | Boolean | content wider than tall |
+| overlapsPicture | Boolean | default controls cover part of the picture |
+| controls | Map<TouchControl, Shape> | one shape per control (Circle or Rect), draw and hit order |
+| abSpot | Circle? | spot between A and B pressing both, only while they are close |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/touch/ScreenSplit.kt`
+
+## CustomLayout
+| Field | Type | Notes |
+|---|---|---|
+| spots | Map<TouchControl, ControlSpot> | every control; ControlSpot = x, y (fractions of the touch area) and size (factor of the nominal size, 0.375..2) |
+Stored as text `v1;Dpad:x:y:size;…` per system and orientation. Defined in: `app/src/main/kotlin/dev/neolao/omniretro/touch/CustomLayout.kt`, `CustomLayoutCodec.kt`
+
+## TouchEditor
+| Field | Type | Notes |
+|---|---|---|
+| defaultPlacement, area | TouchPlacement, Rect | frozen when editing opens; give the default layout and the orientation Done saves into |
+| entry, entryOpacity | CustomLayout, Float | what editing started from |
+| layout, opacity | CustomLayout, Float | working values |
+| selected | TouchControl? | selected control |
+| panel | Rect? | measured edit panel, forbidden to controls |
+Done gives a `LayoutChange`: Keep, Clear or Store(layout). Defined in: `app/src/main/kotlin/dev/neolao/omniretro/game/TouchEditor.kt`
 
 ## PadEvent
 | Variant | Fields | Notes |
