@@ -5,23 +5,30 @@ import dev.neolao.omniretro.touch.MAX_TOUCH_OPACITY
 import dev.neolao.omniretro.touch.MIN_TOUCH_OPACITY
 import dev.neolao.omniretro.touch.Rect
 import dev.neolao.omniretro.touch.TouchControl
+import dev.neolao.omniretro.touch.TouchPlacement
+import dev.neolao.omniretro.touch.customLayoutOf
 import dev.neolao.omniretro.touch.layoutToStore
 import dev.neolao.omniretro.touch.moved
 import dev.neolao.omniretro.touch.resized
 
 /**
  * The touch controls being edited inside [area]: the working [layout] and [opacity] against the [entry] ones they
- * started from, and the [selected] control. [default] is what Reset goes back to.
+ * started from, and the [selected] control. The session is frozen on the [defaultPlacement] it was opened with:
+ * [default], what Reset goes back to, and [landscape], the orientation Done saves into, come from it.
  */
 data class TouchEditor(
+    val defaultPlacement: TouchPlacement,
     val area: Rect,
-    val default: CustomLayout,
     val entry: CustomLayout,
     val entryOpacity: Float,
     val layout: CustomLayout = entry,
     val opacity: Float = entryOpacity,
     val selected: TouchControl? = null,
 ) {
+    val default: CustomLayout = customLayoutOf(defaultPlacement, area)
+
+    val landscape: Boolean get() = defaultPlacement.landscape
+
     /** Whether anything differs from what the editor was opened on. */
     val dirty: Boolean get() = layout != entry || opacity != entryOpacity
 

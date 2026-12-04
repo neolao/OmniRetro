@@ -19,8 +19,8 @@ import org.junit.Test
 
 private const val DELTA = 0.001f
 private val AREA = touchArea(ContentSize(360f, 800f), Insets(0f, 0f, 0f, 0f))
-private val DEFAULT =
-    customLayoutOf(splitScreen(ContentSize(360f, 800f), Insets(0f, 0f, 0f, 0f), TouchLayout.GBA), AREA)
+private val PLACEMENT = splitScreen(ContentSize(360f, 800f), Insets(0f, 0f, 0f, 0f), TouchLayout.GBA)
+private val DEFAULT = customLayoutOf(PLACEMENT, AREA)
 
 private fun CustomLayout.at(
     control: TouchControl,
@@ -32,7 +32,7 @@ private fun CustomLayout.at(
 // The saved layout has the D-pad in the middle of the area, away from every edge.
 private val SAVED = DEFAULT.at(TouchControl.Dpad, 0.5f, 0.5f)
 
-private fun editor(opacity: Float = 0.8f) = TouchEditor(AREA, DEFAULT, SAVED, opacity)
+private fun editor(opacity: Float = 0.8f) = TouchEditor(PLACEMENT, AREA, SAVED, opacity)
 
 class TouchEditorTest {
     @Test
@@ -116,7 +116,7 @@ class TouchEditorTest {
 
     @Test
     fun `reset on the default layout is not a change`() {
-        val reset = TouchEditor(AREA, DEFAULT, DEFAULT, 1f).reset()
+        val reset = TouchEditor(PLACEMENT, AREA, DEFAULT, 1f).reset()
 
         assertFalse(reset.dirty)
     }
@@ -139,7 +139,7 @@ class TouchEditorTest {
     fun `a layout with a control at the smallest and the largest size survives opening and Done`() {
         val extremes = DEFAULT.at(TouchControl.A, 1f, 0.5f, 2f).at(TouchControl.Start, 0.5f, 0.5f, 0.375f)
 
-        val opened = TouchEditor(AREA, DEFAULT, extremes, 1f).withOpacity(0.5f)
+        val opened = TouchEditor(PLACEMENT, AREA, extremes, 1f).withOpacity(0.5f)
 
         assertEquals(extremes, decodeCustomLayout(opened.layoutToStore!!.encode()))
     }
@@ -147,5 +147,26 @@ class TouchEditorTest {
     @Test
     fun `Done stores nothing after a reset to the default`() {
         assertNull(editor().reset().layoutToStore)
+    }
+
+    @Test
+    fun `the editor keeps the orientation and default it was opened with`() {
+        val sideways = splitScreen(ContentSize(800f, 360f), Insets(0f, 0f, 0f, 0f), TouchLayout.GBA)
+
+        val portraitEditor = editor()
+        val landscapeEditor = TouchEditor(sideways, AREA, SAVED, 1f)
+
+        assertFalse(portraitEditor.landscape)
+        assertTrue(landscapeEditor.landscape)
+        assertEquals(DEFAULT, portraitEditor.default)
+        assertEquals(customLayoutOf(sideways, AREA), landscapeEditor.default)
+    }
+
+    @Test
+    fun `the orientation to save survives editing`() {
+        val edited = editor().drag(TouchControl.A, 5f, 5f).withOpacity(0.4f).reset()
+
+        assertFalse(edited.landscape)
+        assertEquals(PLACEMENT, edited.defaultPlacement)
     }
 }

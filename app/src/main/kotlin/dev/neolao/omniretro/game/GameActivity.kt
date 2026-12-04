@@ -827,9 +827,7 @@ class GameActivity : ComponentActivity() {
         default: TouchPlacement,
         entry: CustomLayout,
         area: Rect,
-    ) = TouchEditSetup(default, entry, area, touchOpacity) { layout, opacity ->
-        saveTouchLayout(default.landscape, layout, opacity)
-    }
+    ) = TouchEditSetup(default, entry, area, touchOpacity, ::saveTouchLayout)
 
     private fun saveTouchLayout(
         landscape: Boolean,

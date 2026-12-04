@@ -63,7 +63,6 @@ import dev.neolao.omniretro.touch.Shape
 import dev.neolao.omniretro.touch.TouchPlacement
 import dev.neolao.omniretro.touch.applyTo
 import dev.neolao.omniretro.touch.controlAt
-import dev.neolao.omniretro.touch.customLayoutOf
 import dev.neolao.omniretro.touch.relativeSize
 import dev.neolao.omniretro.touch.sizeFactor
 
@@ -78,20 +77,20 @@ private val TOOLBAR_MAX_WIDTH = 380.dp
 
 /**
  * What the touch editor starts from: the [defaultPlacement] of the screen, the [entry] layout being played with,
- * the [area] controls stay in and the current [opacity]. [onSave] gets the layout to store (null to clear it,
- * when it is the default) and the opacity the player kept.
+ * the [area] controls stay in and the current [opacity]. [onSave] gets the orientation the editor was opened in,
+ * the layout to store (null to clear it, when it is the default) and the opacity the player kept.
  */
 class TouchEditSetup(
     val defaultPlacement: TouchPlacement,
     val entry: CustomLayout,
     val area: Rect,
     val opacity: Float,
-    val onSave: (CustomLayout?, Float) -> Unit,
+    val onSave: (Boolean, CustomLayout?, Float) -> Unit,
 ) {
     fun newEditor(): TouchEditor =
         TouchEditor(
+            defaultPlacement = defaultPlacement,
             area = area,
-            default = customLayoutOf(defaultPlacement, area),
             entry = entry,
             entryOpacity = opacity,
         )
@@ -101,12 +100,11 @@ class TouchEditSetup(
 @Composable
 fun TouchEditScreen(
     editor: TouchEditor,
-    defaultPlacement: TouchPlacement,
     onChange: (TouchEditor) -> Unit,
     onCancel: () -> Unit,
     onDone: () -> Unit,
 ) {
-    val placement = editor.layout.applyTo(defaultPlacement, editor.area)
+    val placement = editor.layout.applyTo(editor.defaultPlacement, editor.area)
     val latestPlacement by rememberUpdatedState(placement)
     val latestEditor by rememberUpdatedState(editor)
     val density = LocalDensity.current.density
@@ -140,7 +138,6 @@ fun TouchEditScreen(
         Canvas(Modifier.fillMaxSize()) { drawOutlines(placement, editor) }
         Toolbar(
             editor,
-            defaultPlacement.scale,
             onChange,
             onCancel,
             onDone,
@@ -192,7 +189,6 @@ private fun DrawScope.drawOutline(
 @Composable
 private fun Toolbar(
     editor: TouchEditor,
-    scale: Float,
     onChange: (TouchEditor) -> Unit,
     onCancel: () -> Unit,
     onDone: () -> Unit,
@@ -202,6 +198,7 @@ private fun Toolbar(
     LaunchedEffect(Unit) { done.requestFocus() }
     val selected = editor.selected
     var name = stringResource(R.string.touch_edit_select)
+    val scale = editor.defaultPlacement.scale
     var size = 1f
     if (selected != null) {
         name = stringResource(descriptionOf(selected))

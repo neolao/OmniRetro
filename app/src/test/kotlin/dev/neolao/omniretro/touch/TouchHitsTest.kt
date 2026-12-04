@@ -2,6 +2,7 @@ package dev.neolao.omniretro.touch
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 private val PLACEMENT = splitScreen(ContentSize(360f, 800f), Insets(0f, 0f, 0f, 0f), TouchLayout.GBA)
@@ -114,9 +115,29 @@ class TouchHitsTest {
 
     @Test
     fun `a small control is found within its 48 dp hit area`() {
-        // Start is 72 by 32 dp centred on (184 + 36, 744): 10 dp above its top edge is inside the hit area.
+        // Start is 32 dp tall and its 48 dp hit area reaches 8 dp above its top edge: 7 dp above still hits.
         val start = PLACEMENT.controls.getValue(TouchControl.Start).bounds
 
         assertEquals(TouchControl.Start, controlAt(PLACEMENT, Point(start.center.x, start.top - 7f)))
+    }
+
+    @Test
+    fun `a finger on A inside the A and B spot presses only A`() {
+        val point = Point(298.6f, 671.7f)
+        val controls = PLACEMENT.controls
+
+        assertTrue(controls.getValue(TouchControl.A).contains(point))
+        assertTrue(PLACEMENT.abSpot!!.contains(point))
+        assertEquals(setOf(PadButton.A), pressed(point))
+    }
+
+    @Test
+    fun `a finger on B inside the A and B spot presses only B`() {
+        val point = Point(271.66f, 698.56f)
+        val controls = PLACEMENT.controls
+
+        assertTrue(controls.getValue(TouchControl.B).contains(point))
+        assertTrue(PLACEMENT.abSpot!!.contains(point))
+        assertEquals(setOf(PadButton.B), pressed(point))
     }
 }
