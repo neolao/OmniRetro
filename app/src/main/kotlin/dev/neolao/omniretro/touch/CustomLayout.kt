@@ -1,7 +1,12 @@
 package dev.neolao.omniretro.touch
 
-const val MIN_SIZE_FACTOR = 0.5f
-const val MAX_SIZE_FACTOR = 2f
+/** The slider range, as a share of a control's default size. */
+const val MIN_RELATIVE_SIZE = 0.5f
+const val MAX_RELATIVE_SIZE = 2f
+
+/** The factors the slider can produce, over every default scale; the codec accepts exactly these. */
+const val MIN_SIZE_FACTOR = MIN_RELATIVE_SIZE * MIN_SCALE
+const val MAX_SIZE_FACTOR = MAX_RELATIVE_SIZE * MAX_SCALE
 const val MIN_TOUCH_OPACITY = 0.1f
 const val MAX_TOUCH_OPACITY = 1f
 
@@ -17,17 +22,48 @@ fun touchArea(
     insets: Insets,
 ): Rect = Rect(insets.left, insets.top, content.width - insets.right, content.height - insets.bottom)
 
-/** The layout that puts every control where [placement] has it. */
+/** The layout that puts every control where the default [placement] has it, each at the placement's scale. */
 fun customLayoutOf(
     placement: TouchPlacement,
     area: Rect,
-): CustomLayout =
-    CustomLayout(
-        placement.controls.mapValues { (control, shape) ->
-            val factor = shape.bounds.width / control.width
-            spotOf(shape, factor, area)
-        },
-    )
+): CustomLayout = CustomLayout(placement.controls.mapValues { (_, shape) -> spotOf(shape, placement.scale, area) })
+
+/** The size factor, against the nominal size, of a control shown at [relative] (0.5 to 2) of its default [scale]. */
+fun sizeFactor(
+    relative: Float,
+    scale: Float,
+): Float = relative.coerceIn(MIN_RELATIVE_SIZE, MAX_RELATIVE_SIZE) * scale
+
+/** What [sizeFactor] was given for [factor] against the default [scale], limited to the slider range. */
+fun relativeSize(
+    factor: Float,
+    scale: Float,
+): Float = (factor / scale).coerceIn(MIN_RELATIVE_SIZE, MAX_RELATIVE_SIZE)
+
+/** The layout editing starts from: the [saved] one as it is, else the default [placement]'s. */
+fun playedLayout(
+    placement: TouchPlacement,
+    saved: CustomLayout?,
+    area: Rect,
+): CustomLayout = saved ?: customLayoutOf(placement, area)
+
+/** The default [placement] with the [saved] layout, if any, applied. */
+fun playedPlacement(
+    placement: TouchPlacement,
+    saved: CustomLayout?,
+    area: Rect,
+): TouchPlacement = playedLayout(placement, saved, area).applyTo(placement, area)
+
+/** What to keep of [layout]: nothing when it equals the [default] one, so the default keeps following the app. */
+fun layoutToStore(
+    layout: CustomLayout,
+    default: CustomLayout,
+): CustomLayout? {
+    if (layout == default) {
+        return null
+    }
+    return layout
+}
 
 /** [placement] with its controls moved and sized by this layout, each kept inside [area]. */
 fun CustomLayout.applyTo(
@@ -86,14 +122,10 @@ private fun shapeOf(
     size: Float,
     area: Rect,
 ): Shape {
-    val width = control.width * size
-    val height = control.height * size
-    val x = clampedCenter(center.x, width, area.left, area.right)
-    val y = clampedCenter(center.y, height, area.top, area.bottom)
-    if (control.round) {
-        return Circle(Point(x, y), width / 2)
-    }
-    return Rect(x - width / 2, y - height / 2, x + width / 2, y + height / 2)
+    val bounds = control.shapeAround(center, size).bounds
+    val x = clampedCenter(center.x, bounds.width, area.left, area.right)
+    val y = clampedCenter(center.y, bounds.height, area.top, area.bottom)
+    return control.shapeAround(Point(x, y), size)
 }
 
 /** The centre kept [extent] wide inside [low]..[high]; centred when it cannot fit. */

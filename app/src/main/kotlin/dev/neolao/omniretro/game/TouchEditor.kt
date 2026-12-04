@@ -5,6 +5,7 @@ import dev.neolao.omniretro.touch.MAX_TOUCH_OPACITY
 import dev.neolao.omniretro.touch.MIN_TOUCH_OPACITY
 import dev.neolao.omniretro.touch.Rect
 import dev.neolao.omniretro.touch.TouchControl
+import dev.neolao.omniretro.touch.layoutToStore
 import dev.neolao.omniretro.touch.moved
 import dev.neolao.omniretro.touch.resized
 
@@ -23,6 +24,9 @@ data class TouchEditor(
 ) {
     /** Whether anything differs from what the editor was opened on. */
     val dirty: Boolean get() = layout != entry || opacity != entryOpacity
+
+    /** What Done keeps of the layout: null when it is the default, which is then not stored. */
+    val layoutToStore: CustomLayout? get() = layoutToStore(layout, default)
 
     fun select(control: TouchControl?): TouchEditor = copy(selected = control)
 

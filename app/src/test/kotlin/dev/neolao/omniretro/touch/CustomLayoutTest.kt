@@ -111,12 +111,12 @@ class CustomLayoutTest {
     }
 
     @Test
-    fun `a size factor is limited to 0 5 and 2`() {
+    fun `a size factor is limited to 0 375 and 2`() {
         val big = BASE.resized(TouchControl.Start, 5f, AREA)
         val small = BASE.resized(TouchControl.Start, 0.1f, AREA)
 
         assertEquals(2f, big.spots.getValue(TouchControl.Start).size, DELTA)
-        assertEquals(0.5f, small.spots.getValue(TouchControl.Start).size, DELTA)
+        assertEquals(0.375f, small.spots.getValue(TouchControl.Start).size, DELTA)
     }
 
     @Test
@@ -195,5 +195,88 @@ class CustomLayoutTest {
 
         assertEquals(setOf(PadButton.A), pressedButtons(moved, listOf(Point(180f, 200f))))
         assertEquals(emptySet<PadButton>(), pressedButtons(moved, listOf(Point(312f, 658.26f))))
+    }
+
+    @Test
+    fun `the default layout of a scaled placement gives each control the scale and its shape kind`() {
+        val content = ContentSize(360f, 400f)
+        val scaled = splitScreen(content, NO_INSETS, TouchLayout.GBA)
+        val area = touchArea(content, NO_INSETS)
+
+        val layout = customLayoutOf(scaled, area)
+        val applied = layout.applyTo(scaled, area)
+
+        assertEquals(0.75f, scaled.scale, DELTA)
+        for (control in TouchControl.entries) {
+            assertEquals(0.75f, layout.spots.getValue(control).size, DELTA)
+            assertEquals(control.round, scaled.controls.getValue(control) is Circle)
+            val expected = scaled.controls.getValue(control).bounds
+            val actual = applied.controls.getValue(control).bounds
+            assertEquals(expected.left, actual.left, DELTA)
+            assertEquals(expected.top, actual.top, DELTA)
+            assertEquals(expected.right, actual.right, DELTA)
+            assertEquals(expected.bottom, actual.bottom, DELTA)
+        }
+    }
+
+    @Test
+    fun `a default control at the scale shows 100 percent and the slider spans half to double of it`() {
+        assertEquals(1f, relativeSize(0.75f, 0.75f), DELTA)
+        assertEquals(0.375f, sizeFactor(0.5f, 0.75f), DELTA)
+        assertEquals(1.5f, sizeFactor(2f, 0.75f), DELTA)
+        assertEquals(2f, sizeFactor(2f, 1f), DELTA)
+    }
+
+    @Test
+    fun `a relative size beyond the slider is limited to half and double`() {
+        assertEquals(1.5f, sizeFactor(5f, 0.75f), DELTA)
+        assertEquals(0.375f, sizeFactor(0.1f, 0.75f), DELTA)
+        assertEquals(2f, relativeSize(2f, 0.75f), DELTA)
+    }
+
+    @Test
+    fun `every size the slider can produce is accepted by the codec`() {
+        for (scale in listOf(0.75f, 0.9f, 1f)) {
+            for (relative in listOf(0.5f, 1f, 2f)) {
+                val layout = BASE.with(TouchControl.A, 0.5f, 0.5f, sizeFactor(relative, scale))
+
+                assertEquals(layout, decodeCustomLayout(layout.encode()))
+            }
+        }
+    }
+
+    @Test
+    fun `a layout equal to the default is not stored`() {
+        assertNull(layoutToStore(BASE, BASE))
+    }
+
+    @Test
+    fun `a modified layout is stored`() {
+        val modified = BASE.with(TouchControl.A, 0.5f, 0.25f)
+
+        assertEquals(modified, layoutToStore(modified, BASE))
+    }
+
+    @Test
+    fun `the default placement is played when nothing usable was saved`() {
+        assertEquals(DEFAULT, playedPlacement(DEFAULT, null, AREA))
+        assertEquals(DEFAULT, playedPlacement(DEFAULT, decodeCustomLayout("v1;garbage"), AREA))
+    }
+
+    @Test
+    fun `the saved layout is played over the default placement`() {
+        val saved = BASE.with(TouchControl.A, 0.5f, 0.25f)
+
+        val played = playedPlacement(DEFAULT, saved, AREA)
+
+        assertEquals(200f, played.circle(TouchControl.A).center.y, DELTA)
+    }
+
+    @Test
+    fun `the saved layout is what editing starts from, not the clamped drawing of it`() {
+        val saved = BASE.with(TouchControl.A, 1f, 0.5f, 2f)
+
+        assertEquals(saved, playedLayout(DEFAULT, saved, AREA))
+        assertEquals(BASE, playedLayout(DEFAULT, null, AREA))
     }
 }

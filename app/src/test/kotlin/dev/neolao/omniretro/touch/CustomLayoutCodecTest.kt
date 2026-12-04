@@ -60,7 +60,7 @@ class CustomLayoutCodecTest {
     @Test
     fun `a size factor out of range decodes to no layout`() {
         assertNull(decodeCustomLayout(VALID.replaceFirst("1.5", "2.5")))
-        assertNull(decodeCustomLayout(VALID.replaceFirst("1.5", "0.4")))
+        assertNull(decodeCustomLayout(VALID.replaceFirst("1.5", "0.3")))
     }
 
     @Test

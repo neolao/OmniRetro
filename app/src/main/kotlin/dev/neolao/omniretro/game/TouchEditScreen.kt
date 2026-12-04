@@ -37,6 +37,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
@@ -46,9 +52,9 @@ import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
 import dev.neolao.omniretro.touch.Circle
 import dev.neolao.omniretro.touch.CustomLayout
-import dev.neolao.omniretro.touch.MAX_SIZE_FACTOR
+import dev.neolao.omniretro.touch.MAX_RELATIVE_SIZE
 import dev.neolao.omniretro.touch.MAX_TOUCH_OPACITY
-import dev.neolao.omniretro.touch.MIN_SIZE_FACTOR
+import dev.neolao.omniretro.touch.MIN_RELATIVE_SIZE
 import dev.neolao.omniretro.touch.MIN_TOUCH_OPACITY
 import dev.neolao.omniretro.touch.PadButton
 import dev.neolao.omniretro.touch.Point
@@ -58,11 +64,12 @@ import dev.neolao.omniretro.touch.TouchPlacement
 import dev.neolao.omniretro.touch.applyTo
 import dev.neolao.omniretro.touch.controlAt
 import dev.neolao.omniretro.touch.customLayoutOf
+import dev.neolao.omniretro.touch.relativeSize
+import dev.neolao.omniretro.touch.sizeFactor
 
 private val EDIT_OUTLINE = Color(0xFFE0E3F5)
 private val EDIT_SELECTED = Color(0xFFFFC857)
 private val TOOLBAR = Color(0xE6101223)
-private const val EDIT_MIN_OPACITY = 0.35f
 private const val OUTLINE_WIDTH_DP = 1.5f
 private const val SELECTED_WIDTH_DP = 3f
 private const val DASH_DP = 6f
@@ -70,21 +77,22 @@ private const val PERCENT = 100
 private val TOOLBAR_MAX_WIDTH = 380.dp
 
 /**
- * What the touch editor starts from: the [defaultPlacement] of the screen, the [currentPlacement] being played with,
- * the [area] controls stay in and the current [opacity]. [onSave] gets the layout and opacity the player kept.
+ * What the touch editor starts from: the [defaultPlacement] of the screen, the [entry] layout being played with,
+ * the [area] controls stay in and the current [opacity]. [onSave] gets the layout to store (null to clear it,
+ * when it is the default) and the opacity the player kept.
  */
 class TouchEditSetup(
     val defaultPlacement: TouchPlacement,
-    val currentPlacement: TouchPlacement,
+    val entry: CustomLayout,
     val area: Rect,
     val opacity: Float,
-    val onSave: (CustomLayout, Float) -> Unit,
+    val onSave: (CustomLayout?, Float) -> Unit,
 ) {
     fun newEditor(): TouchEditor =
         TouchEditor(
             area = area,
             default = customLayoutOf(defaultPlacement, area),
-            entry = customLayoutOf(currentPlacement, area),
+            entry = entry,
             entryOpacity = opacity,
         )
 }
@@ -128,10 +136,11 @@ fun TouchEditScreen(
             }
         },
     ) {
-        ControlsCanvas(placement, idle, maxOf(editor.opacity, EDIT_MIN_OPACITY))
+        ControlsCanvas(placement, idle, editor.opacity)
         Canvas(Modifier.fillMaxSize()) { drawOutlines(placement, editor) }
         Toolbar(
             editor,
+            defaultPlacement.scale,
             onChange,
             onCancel,
             onDone,
@@ -183,6 +192,7 @@ private fun DrawScope.drawOutline(
 @Composable
 private fun Toolbar(
     editor: TouchEditor,
+    scale: Float,
     onChange: (TouchEditor) -> Unit,
     onCancel: () -> Unit,
     onDone: () -> Unit,
@@ -195,7 +205,7 @@ private fun Toolbar(
     var size = 1f
     if (selected != null) {
         name = stringResource(descriptionOf(selected))
-        size = editor.layout.spots.getValue(selected).size
+        size = relativeSize(editor.layout.spots.getValue(selected).size, scale)
     }
     Column(
         modifier.widthIn(max = TOOLBAR_MAX_WIDTH).fillMaxWidth().padding(8.dp)
@@ -205,9 +215,9 @@ private fun Toolbar(
         SliderRow(
             stringResource(R.string.touch_edit_size),
             size,
-            MIN_SIZE_FACTOR..MAX_SIZE_FACTOR,
+            MIN_RELATIVE_SIZE..MAX_RELATIVE_SIZE,
             enabled = selected != null,
-        ) { onChange(editor.resize(it)) }
+        ) { onChange(editor.resize(sizeFactor(it, scale))) }
         SliderRow(
             stringResource(R.string.touch_edit_opacity),
             editor.opacity,
@@ -237,16 +247,32 @@ private fun SliderRow(
     }
 }
 
+/** Gamepad B acts as Back: the key up goes to [onBack], and both key events are consumed. */
+private fun cancelOnGamepadB(
+    event: KeyEvent,
+    onBack: () -> Unit,
+): Boolean {
+    if (event.key != Key.ButtonB) {
+        return false
+    }
+    if (event.type == KeyEventType.KeyUp) {
+        onBack()
+    }
+    return true
+}
+
 /** Asks to throw the changes away; "Keep editing" has the focus. */
 @Composable
 fun DiscardDialog(
     onDiscard: () -> Unit,
     onKeepEditing: () -> Unit,
+    onBack: () -> Unit,
 ) {
     val keep = remember { FocusRequester() }
     LaunchedEffect(Unit) { keep.requestFocus() }
     AlertDialog(
         onDismissRequest = onKeepEditing,
+        modifier = Modifier.onPreviewKeyEvent { cancelOnGamepadB(it, onBack) },
         title = { Text(stringResource(R.string.touch_edit_discard_title)) },
         text = { Text(stringResource(R.string.touch_edit_discard_message)) },
         confirmButton = {

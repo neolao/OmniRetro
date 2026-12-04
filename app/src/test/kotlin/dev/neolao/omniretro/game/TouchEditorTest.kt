@@ -7,6 +7,8 @@ import dev.neolao.omniretro.touch.Insets
 import dev.neolao.omniretro.touch.TouchControl
 import dev.neolao.omniretro.touch.TouchLayout
 import dev.neolao.omniretro.touch.customLayoutOf
+import dev.neolao.omniretro.touch.decodeCustomLayout
+import dev.neolao.omniretro.touch.encode
 import dev.neolao.omniretro.touch.splitScreen
 import dev.neolao.omniretro.touch.touchArea
 import org.junit.Assert.assertEquals
@@ -88,11 +90,11 @@ class TouchEditorTest {
     }
 
     @Test
-    fun `resizing is limited to half and twice the nominal size`() {
+    fun `resizing is limited to 0 375 and twice the nominal size`() {
         val selected = editor().select(TouchControl.A)
 
         assertEquals(2f, selected.resize(3f).layout.spots.getValue(TouchControl.A).size, DELTA)
-        assertEquals(0.5f, selected.resize(0.1f).layout.spots.getValue(TouchControl.A).size, DELTA)
+        assertEquals(0.375f, selected.resize(0.1f).layout.spots.getValue(TouchControl.A).size, DELTA)
     }
 
     @Test
@@ -131,5 +133,19 @@ class TouchEditorTest {
     fun `opacity is limited between a tenth and opaque`() {
         assertEquals(0.1f, editor().withOpacity(0f).opacity, DELTA)
         assertEquals(1f, editor().withOpacity(5f).opacity, DELTA)
+    }
+
+    @Test
+    fun `a layout with a control at the smallest and the largest size survives opening and Done`() {
+        val extremes = DEFAULT.at(TouchControl.A, 1f, 0.5f, 2f).at(TouchControl.Start, 0.5f, 0.5f, 0.375f)
+
+        val opened = TouchEditor(AREA, DEFAULT, extremes, 1f).withOpacity(0.5f)
+
+        assertEquals(extremes, decodeCustomLayout(opened.layoutToStore!!.encode()))
+    }
+
+    @Test
+    fun `Done stores nothing after a reset to the default`() {
+        assertNull(editor().reset().layoutToStore)
     }
 }

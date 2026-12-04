@@ -110,7 +110,7 @@ fun PausePanel(actions: PauseActions) {
             onChange = { editor = it },
             onCancel = { goBack() },
             onDone = {
-                actions.touchEdit.onSave(editor.layout, editor.opacity)
+                actions.touchEdit.onSave(editor.layoutToStore, editor.opacity)
                 screen = PauseScreen.Menu
             },
         )
@@ -118,6 +118,7 @@ fun PausePanel(actions: PauseActions) {
             DiscardDialog(
                 onDiscard = { screen = PauseScreen.Menu },
                 onKeepEditing = { screen = PauseScreen.TouchEdit },
+                onBack = { goBack() },
             )
         }
         return

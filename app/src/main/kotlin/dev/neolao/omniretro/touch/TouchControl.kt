@@ -18,3 +18,21 @@ enum class TouchControl(
     Start(PadButton.Start, false, PILL_WIDTH, PILL_HEIGHT),
     Select(PadButton.Select, false, PILL_WIDTH, PILL_HEIGHT),
 }
+
+/** This control drawn at [size] times its nominal size around [center]. */
+fun TouchControl.shapeAround(
+    center: Point,
+    size: Float,
+): Shape {
+    val scaledWidth = width * size
+    val scaledHeight = height * size
+    if (round) {
+        return Circle(center, scaledWidth / 2)
+    }
+    return Rect(
+        center.x - scaledWidth / 2,
+        center.y - scaledHeight / 2,
+        center.x + scaledWidth / 2,
+        center.y + scaledHeight / 2,
+    )
+}

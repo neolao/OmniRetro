@@ -16,8 +16,8 @@ internal const val PILL_WIDTH = 72f
 internal const val PILL_HEIGHT = 32f
 private const val PILL_GAP = 8f
 private const val STACK_HEIGHT = SHOULDER_HEIGHT + ROW_GAP + DPAD_SIZE + ROW_GAP + PILL_HEIGHT
-private const val MAX_SCALE = 1f
-private const val MIN_SCALE = 0.75f
+const val MAX_SCALE = 1f
+const val MIN_SCALE = 0.75f
 
 /** What a system's touch controls need to know about its picture: its aspect, or null to fill the room left. */
 data class TouchLayout(val pictureAspect: Float?) {
@@ -201,29 +201,23 @@ private fun place(
     val rowBottom = pillTop - ROW_GAP * scale
     val abCenter = Point(columns.ab, rowBottom - abSide(scale) / 2)
     val half = abOffset(scale) / 2
-    val abRadius = AB_DIAMETER / 2 * scale
-    val dpadRadius = DPAD_SIZE / 2 * scale
+    val shoulderMiddle = top + SHOULDER_HEIGHT * scale / 2
+    val pillMiddle = pillTop + PILL_HEIGHT * scale / 2
+    val centers =
+        mapOf(
+            TouchControl.Dpad to Point(columns.dpad, rowBottom - DPAD_SIZE / 2 * scale),
+            TouchControl.A to Point(abCenter.x + half, abCenter.y - half),
+            TouchControl.B to Point(abCenter.x - half, abCenter.y + half),
+            TouchControl.L to Point(columns.l, shoulderMiddle),
+            TouchControl.R to Point(columns.r, shoulderMiddle),
+            TouchControl.Start to Point(columns.start, pillMiddle),
+            TouchControl.Select to Point(columns.select, pillMiddle),
+        )
     return TouchPlacement(
         picture = picture,
         scale = scale,
         landscape = landscape,
         overlapsPicture = overlapsPicture,
-        controls =
-            mapOf(
-                TouchControl.Dpad to Circle(Point(columns.dpad, rowBottom - dpadRadius), dpadRadius),
-                TouchControl.A to Circle(Point(abCenter.x + half, abCenter.y - half), abRadius),
-                TouchControl.B to Circle(Point(abCenter.x - half, abCenter.y + half), abRadius),
-                TouchControl.L to box(columns.l, top, SHOULDER_WIDTH * scale, SHOULDER_HEIGHT * scale),
-                TouchControl.R to box(columns.r, top, SHOULDER_WIDTH * scale, SHOULDER_HEIGHT * scale),
-                TouchControl.Start to box(columns.start, pillTop, PILL_WIDTH * scale, PILL_HEIGHT * scale),
-                TouchControl.Select to box(columns.select, pillTop, PILL_WIDTH * scale, PILL_HEIGHT * scale),
-            ),
+        controls = centers.mapValues { (control, center) -> control.shapeAround(center, scale) },
     )
 }
-
-private fun box(
-    centerX: Float,
-    top: Float,
-    width: Float,
-    height: Float,
-): Rect = Rect(centerX - width / 2, top, centerX + width / 2, top + height)
