@@ -5,12 +5,14 @@ import dev.neolao.omniretro.folder.FaultyFolder
 import dev.neolao.omniretro.folder.FileFolder
 import dev.neolao.omniretro.save.SaveRead
 import dev.neolao.omniretro.save.SaveWrite
+import dev.neolao.omniretro.save.StateDeletion
 import dev.neolao.omniretro.save.backupName
 import dev.neolao.omniretro.save.completeName
 import dev.neolao.omniretro.save.tempName
 import dev.neolao.omniretro.save.writeSave
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -147,6 +149,138 @@ class StateStoreTest {
         File(tmp.root, tempName(name)).writeBytes(byteArrayOf(1))
         File(tmp.root, backupName(name)).writeBytes(byteArrayOf(1))
         assertEquals(1L, marker(listSlots(dir, "Game")[0]))
+    }
+
+    // Listing and deleting for the library
+
+    private val allKinds =
+        listOf(
+            StateKind.Slot(1),
+            StateKind.Slot(2),
+            StateKind.Slot(3),
+            StateKind.Slot(4),
+            StateKind.Quick,
+            StateKind.Auto,
+        )
+
+    @Test
+    fun `lists the six states in a fixed order`() {
+        val dir = FileFolder(tmp.root)
+        writeState(dir, "Game", StateKind.Auto, stateOf(6))
+        writeState(dir, "Game", StateKind.Slot(2), stateOf(2))
+
+        val listed = listStates(dir, "Game", "mgba")
+
+        assertEquals(allKinds, listed.map { it.kind })
+        assertEquals(StateRead.Missing, listed[0].read)
+        assertEquals(2L, marker(listed[1].read))
+        assertEquals(StateRead.Missing, listed[4].read)
+        assertEquals(6L, marker(listed[5].read))
+    }
+
+    @Test
+    fun `lists nothing but empty states in an empty folder`() {
+        val listed = listStates(FileFolder(tmp.root), "Game", "mgba")
+        assertEquals(6, listed.size)
+        assertTrue(listed.all { it.read == StateRead.Missing })
+    }
+
+    @Test
+    fun `lists unreadable bytes as unreadable`() {
+        File(tmp.root, "Game.quick.omstate").writeBytes(byteArrayOf(1, 2, 3))
+        val listed = listStates(FileFolder(tmp.root), "Game", "mgba")
+        assertTrue(listed[4].read is StateRead.Unreadable)
+        assertEquals(StateRead.Missing, listed[5].read)
+    }
+
+    @Test
+    fun `lists a state of another core as unreadable`() {
+        writeState(FileFolder(tmp.root), "Game", StateKind.Slot(1), stateOf(1))
+        val listed = listStates(FileFolder(tmp.root), "Game", "snes9x")
+        val read = listed[0].read
+        assertTrue(read is StateRead.Unreadable)
+        assertEquals("State of core mgba, not snes9x", (read as StateRead.Unreadable).cause.message)
+    }
+
+    @Test
+    fun `deleting each kind removes that state and leaves the save and the others`() {
+        for (kind in allKinds) {
+            val root = tmp.newFolder()
+            val dir = FileFolder(root)
+            writeSave(dir, "Game.srm", byteArrayOf(4, 5, 6))
+            for (each in allKinds) {
+                writeState(dir, "Game", each, stateOf(1))
+            }
+
+            assertEquals(StateDeletion.Deleted, deleteState(dir, "Game", kind))
+
+            assertEquals(StateRead.Missing, readState(dir, "Game", kind))
+            assertArrayEquals(byteArrayOf(4, 5, 6), File(root, "Game.srm").readBytes())
+            assertEquals(5, allKinds.count { readState(dir, "Game", it) is StateRead.Loaded })
+            assertEquals(6, root.list()!!.size)
+        }
+    }
+
+    @Test
+    fun `deleting an empty state reports it missing`() {
+        assertEquals(StateDeletion.Missing, deleteState(FileFolder(tmp.root), "Game", StateKind.Quick))
+    }
+
+    @Test
+    fun `a leftover backup or complete copy does not bring a deleted state back`() {
+        val name = "Game.slot1.omstate"
+        for (leftover in listOf(backupName(name), completeName(name), tempName(name))) {
+            val root = tmp.newFolder()
+            val dir = FileFolder(root)
+            writeState(dir, "Game", StateKind.Slot(1), stateOf(1))
+            File(root, leftover).writeBytes(encodeStateFile(stateOf(9)))
+
+            assertEquals(StateDeletion.Deleted, deleteState(dir, "Game", StateKind.Slot(1)))
+
+            assertEquals(StateRead.Missing, readState(dir, "Game", StateKind.Slot(1)))
+            assertEquals(emptyList<String>(), root.list()!!.toList())
+        }
+    }
+
+    @Test
+    fun `a leftover backup alone is deleted with its state`() {
+        val name = "Game.auto.omstate"
+        File(tmp.root, backupName(name)).writeBytes(encodeStateFile(stateOf(9)))
+        val dir = FileFolder(tmp.root)
+
+        assertEquals(StateDeletion.Deleted, deleteState(dir, "Game", StateKind.Auto))
+
+        assertEquals(StateRead.Missing, readState(dir, "Game", StateKind.Auto))
+        assertEquals(emptyList<String>(), tmp.root.list()!!.toList())
+    }
+
+    @Test
+    fun `a failing delete reports failure and keeps the state`() {
+        val dir = FileFolder(tmp.root)
+        writeState(dir, "Game", StateKind.Quick, stateOf(3))
+
+        val result = deleteState(FaultyFolder(dir, failAt = 1), "Game", StateKind.Quick)
+
+        assertTrue(result is StateDeletion.Failed)
+        assertEquals(3L, marker(readState(dir, "Game", StateKind.Quick)))
+    }
+
+    @Test
+    fun `an unlistable folder fails the delete`() {
+        val dir = FaultyFolder(FileFolder(tmp.root), listingFails = true)
+        assertTrue(deleteState(dir, "Game", StateKind.Quick) is StateDeletion.Failed)
+    }
+
+    @Test
+    fun `deleting a slot of a game named like a save keeps the save`() {
+        val dir = FileFolder(tmp.root)
+        writeState(dir, "Game.srm", StateKind.Quick, stateOf(1))
+        writeSave(dir, "Game.srm", byteArrayOf(7))
+
+        assertEquals(StateDeletion.Deleted, deleteState(dir, "Game.srm", StateKind.Quick))
+
+        assertArrayEquals(byteArrayOf(7), File(tmp.root, "Game.srm").readBytes())
+        assertFalse(File(tmp.root, "Game.srm.quick.omstate").exists())
     }
 
     // Resume decision

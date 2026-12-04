@@ -55,3 +55,41 @@ private fun unusable(
     }
     return SaveOpening.Failed(cause)
 }
+
+/** The outcome of opening the folder of a system to list its save states. */
+sealed interface StatesOpening {
+    class Ready(val folder: Folder) : StatesOpening
+
+    /** The system has no folder yet: no state was ever written. */
+    data object NoStates : StatesOpening
+
+    /** The folder cannot be reached; [cause] is null when the root is not even available. */
+    class Unreachable(val cause: IOException?) : StatesOpening
+}
+
+/** Opens the `<system>` folder of [root] for its states without creating it. Blocking, under the save lock. */
+fun openStatesFolder(
+    root: SaveRoot,
+    system: String,
+): StatesOpening {
+    when (root) {
+        is SaveRoot.Unavailable -> return StatesOpening.Unreachable(null)
+        is SaveRoot.AppStorage -> return existingSystemFolder(root.folder, system)
+        is SaveRoot.Chosen -> return existingSystemFolder(root.folder, system)
+    }
+}
+
+private fun existingSystemFolder(
+    root: Folder,
+    system: String,
+): StatesOpening {
+    try {
+        val folder = root.subfolder(system, create = false)
+        if (folder == null) {
+            return StatesOpening.NoStates
+        }
+        return StatesOpening.Ready(folder)
+    } catch (e: IOException) {
+        return StatesOpening.Unreachable(e)
+    }
+}

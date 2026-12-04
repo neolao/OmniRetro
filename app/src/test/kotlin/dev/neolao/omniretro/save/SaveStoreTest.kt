@@ -636,4 +636,38 @@ class SaveStoreTest {
         assertArrayEquals(byteArrayOf(5), File(dir("aside"), ASIDE).readBytes())
         assertArrayEquals(byteArrayOf(2), File(dir("aside"), "game.19700102-010101-1.srm").readBytes())
     }
+
+    @Test
+    fun `deleteStateFile refuses every name that is not a state name and deletes nothing`() {
+        val folder = folder()
+        val refused =
+            listOf(
+                "game.srm",
+                tempName("game.slot1.omstate"),
+                completeName("game.slot1.omstate"),
+                backupName("game.slot1.omstate"),
+                ".syncthing.game.slot1.omstate",
+                "game.slot1.sync-conflict-20261130-120000-ABCDEFG.omstate",
+                "game.sync-conflict-20261130-120000-ABCDEFG.srm",
+                "game.slot1.omstate.txt",
+            )
+        for (name in refused) {
+            File(dir(), name).writeBytes(old)
+        }
+        val before = files()
+
+        for (name in refused) {
+            assertEquals(name, StateDeletion.Refused, deleteStateFile(folder, name))
+        }
+
+        assertEquals(before, files())
+        assertArrayEquals(old, File(dir(), "game.srm").readBytes())
+    }
+
+    @Test
+    fun `deleteStateFile deletes a state file`() {
+        File(dir(), "game.auto.omstate").writeBytes(old)
+        assertEquals(StateDeletion.Deleted, deleteStateFile(folder(), "game.auto.omstate"))
+        assertEquals(emptySet<String>(), files())
+    }
 }

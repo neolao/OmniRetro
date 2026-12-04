@@ -135,6 +135,43 @@ private fun recover(
     deleteIfPresent(dir, backup)
 }
 
+sealed interface StateDeletion {
+    data object Deleted : StateDeletion
+
+    /** There was no such state: it is gone already. */
+    data object Missing : StateDeletion
+
+    /** [name] is not a state name: nothing was touched. */
+    data object Refused : StateDeletion
+
+    data class Failed(val cause: Exception) : StateDeletion
+}
+
+/**
+ * Deletes the state file [name] and its scratch files, after [recover] so that a leftover complete copy
+ * or backup is not renamed back by the next read. Any name that is not a state name is [StateDeletion.Refused],
+ * so a save (`.srm`), a scratch file or a conflict copy can never be deleted through here.
+ */
+fun deleteStateFile(
+    dir: Folder,
+    name: String,
+): StateDeletion {
+    if (!isStateName(name)) {
+        return StateDeletion.Refused
+    }
+    try {
+        recover(dir, name)
+        val entry = dir.find(name)
+        if (entry == null) {
+            return StateDeletion.Missing
+        }
+        dir.delete(entry)
+        return StateDeletion.Deleted
+    } catch (e: IOException) {
+        return StateDeletion.Failed(e)
+    }
+}
+
 /**
  * Writes [bytes] as [name] so that a failure or a crash at any step leaves the old or the new
  * content, never a partial one: temp written and synced, renamed to the complete name, old moved to

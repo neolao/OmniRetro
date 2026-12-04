@@ -4,6 +4,8 @@ import dev.neolao.omniretro.folder.Folder
 import dev.neolao.omniretro.save.STATE_EXTENSION
 import dev.neolao.omniretro.save.SaveRead
 import dev.neolao.omniretro.save.SaveWrite
+import dev.neolao.omniretro.save.StateDeletion
+import dev.neolao.omniretro.save.deleteStateFile
 import dev.neolao.omniretro.save.readSave
 import dev.neolao.omniretro.save.writeSave
 import java.io.IOException
@@ -77,6 +79,36 @@ fun listSlots(
     dir: Folder,
     gameName: String,
 ): List<StateRead> = (1..STATE_SLOT_COUNT).map { readState(dir, gameName, StateKind.Slot(it)) }
+
+/** One of a game's six states with what its file holds. */
+data class ListedState(val kind: StateKind, val read: StateRead)
+
+/** Slots 1..[STATE_SLOT_COUNT], then quick, then auto; a state of a core other than [coreId] is unreadable. */
+fun listStates(
+    dir: Folder,
+    gameName: String,
+    coreId: String,
+): List<ListedState> {
+    val kinds = (1..STATE_SLOT_COUNT).map { StateKind.Slot(it) } + StateKind.Quick + StateKind.Auto
+    return kinds.map { ListedState(it, checkedCore(readState(dir, gameName, it), coreId)) }
+}
+
+/** [read] unless it is a state written by a core other than [coreId], which cannot be loaded. */
+fun checkedCore(
+    read: StateRead,
+    coreId: String,
+): StateRead {
+    if (read is StateRead.Loaded && read.file.coreId != coreId) {
+        return StateRead.Unreadable(IOException("State of core ${read.file.coreId}, not $coreId"))
+    }
+    return read
+}
+
+fun deleteState(
+    dir: Folder,
+    gameName: String,
+    kind: StateKind,
+): StateDeletion = deleteStateFile(dir, stateFileName(gameName, kind))
 
 sealed interface ResumeDecision {
     /** The switch is off or there is no autosave: load the save RAM as usual. */

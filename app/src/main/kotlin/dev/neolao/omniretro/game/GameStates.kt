@@ -6,6 +6,7 @@ import dev.neolao.omniretro.save.saveLock
 import dev.neolao.omniretro.state.StateFile
 import dev.neolao.omniretro.state.StateKind
 import dev.neolao.omniretro.state.StateRead
+import dev.neolao.omniretro.state.checkedCore
 import dev.neolao.omniretro.state.listSlots
 import dev.neolao.omniretro.state.readState
 import dev.neolao.omniretro.state.saveRamHash
@@ -139,7 +140,7 @@ class GameStates(
             return null
         }
         val read = withContext(Dispatchers.IO) { saveLock.withLock { readState(source, gameName, kind) } }
-        return checkedCore(read)
+        return checkedCore(read, coreId)
     }
 
     /** The numbered slots in order; null without a folder. */
@@ -149,7 +150,7 @@ class GameStates(
             return null
         }
         val reads = withContext(Dispatchers.IO) { saveLock.withLock { listSlots(source, gameName) } }
-        return reads.map { checkedCore(it) }
+        return reads.map { checkedCore(it, coreId) }
     }
 
     suspend fun load(kind: StateKind): StateLoading {
@@ -160,13 +161,6 @@ class GameStates(
             is StateRead.Unreadable -> StateLoading.Unreadable(read.cause)
             is StateRead.Loaded -> StateLoading.Loaded(read.file.state)
         }
-    }
-
-    private fun checkedCore(read: StateRead): StateRead {
-        if (read is StateRead.Loaded && read.file.coreId != coreId) {
-            return StateRead.Unreadable(IOException("State of core ${read.file.coreId}, not $coreId"))
-        }
-        return read
     }
 }
 

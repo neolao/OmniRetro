@@ -86,4 +86,43 @@ class SaveOpeningTest {
     fun `an unavailable root is unreachable`() {
         assertTrue(openSaveFolder(SaveRoot.Unavailable, "gba", "game.srm") is SaveOpening.Unreachable)
     }
+
+    @Test
+    fun `opens the existing states folder of a chosen root`() {
+        File(dir("chosen/gba"), "game.quick.omstate").writeBytes(byteArrayOf(1))
+        val root = SaveRoot.Chosen(FileFolder(dir("chosen")), "Syncthing")
+
+        val opening = openStatesFolder(root, "gba")
+
+        assertEquals("game.quick.omstate", ((opening as StatesOpening.Ready).folder).find("game.quick.omstate")?.name)
+    }
+
+    @Test
+    fun `a missing system folder has no states and is not created`() {
+        for (root in listOf(
+            SaveRoot.Chosen(FileFolder(dir("chosen")), "Syncthing"),
+            SaveRoot.AppStorage(FileFolder(dir("app"))),
+        )) {
+            assertEquals(StatesOpening.NoStates, openStatesFolder(root, "gba"))
+        }
+        assertEquals(emptyList<String>(), File(tmp.root, "chosen").list()!!.toList())
+        assertEquals(emptyList<String>(), File(tmp.root, "app").list()!!.toList())
+    }
+
+    @Test
+    fun `an unavailable root has no states folder`() {
+        val opening = openStatesFolder(SaveRoot.Unavailable, "gba")
+        assertTrue(opening is StatesOpening.Unreachable)
+        assertEquals(null, (opening as StatesOpening.Unreachable).cause)
+    }
+
+    @Test
+    fun `a root that cannot be listed is unreachable, even in app storage`() {
+        File(tmp.root, "gba").writeBytes(byteArrayOf(1))
+        for (root in listOf(SaveRoot.Chosen(FileFolder(tmp.root), "x"), SaveRoot.AppStorage(FileFolder(tmp.root)))) {
+            val opening = openStatesFolder(root, "gba")
+            assertTrue(opening is StatesOpening.Unreachable)
+            assertTrue((opening as StatesOpening.Unreachable).cause is IOException)
+        }
+    }
 }
