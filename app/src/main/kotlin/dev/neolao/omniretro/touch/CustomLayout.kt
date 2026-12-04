@@ -28,18 +28,6 @@ fun customLayoutOf(
     area: Rect,
 ): CustomLayout = CustomLayout(placement.controls.mapValues { (_, shape) -> spotOf(shape, placement.scale, area) })
 
-/** The size factor, against the nominal size, of a control shown at [relative] (0.5 to 2) of its default [scale]. */
-fun sizeFactor(
-    relative: Float,
-    scale: Float,
-): Float = relative.coerceIn(MIN_RELATIVE_SIZE, MAX_RELATIVE_SIZE) * scale
-
-/** What [sizeFactor] was given for [factor] against the default [scale], limited to the slider range. */
-fun relativeSize(
-    factor: Float,
-    scale: Float,
-): Float = (factor / scale).coerceIn(MIN_RELATIVE_SIZE, MAX_RELATIVE_SIZE)
-
 /** The layout editing starts from: the [saved] one as it is, else the default [placement]'s. */
 fun playedLayout(
     placement: TouchPlacement,

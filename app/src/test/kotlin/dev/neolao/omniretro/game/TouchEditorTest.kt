@@ -169,4 +169,82 @@ class TouchEditorTest {
         assertFalse(edited.landscape)
         assertEquals(PLACEMENT, edited.defaultPlacement)
     }
+
+    private fun sizedEditor(
+        factor: Float,
+        scale: Float,
+    ): TouchEditor {
+        val placement = PLACEMENT.copy(scale = scale)
+        val saved = DEFAULT.at(TouchControl.A, 0.5f, 0.5f, factor)
+        return TouchEditor(placement, AREA, saved, 1f).select(TouchControl.A)
+    }
+
+    private fun TouchEditor.sizeOfA(): Float = layout.spots.getValue(TouchControl.A).size
+
+    @Test
+    fun `a size saved above the slider keeps its value and widens the range to it`() {
+        val opened = sizedEditor(2f, 0.75f)
+
+        assertEquals(2.667f, opened.selectedRelativeSize, DELTA)
+        assertEquals(0.5f, opened.sliderRange.start, DELTA)
+        assertEquals(2.667f, opened.sliderRange.endInclusive, DELTA)
+    }
+
+    @Test
+    fun `resizing to the shown value keeps the saved factor`() {
+        val opened = sizedEditor(2f, 0.75f)
+
+        val touched = opened.resizeRelative(opened.selectedRelativeSize)
+
+        assertEquals(2f, touched.sizeOfA(), DELTA)
+    }
+
+    @Test
+    fun `a nudge moves the size from its true current value`() {
+        val nudged = sizedEditor(2f, 0.75f).resizeRelative(2.6f)
+
+        assertEquals(1.95f, nudged.sizeOfA(), DELTA)
+    }
+
+    @Test
+    fun `a size saved below the slider keeps its value and widens the range down to it`() {
+        val opened = sizedEditor(0.375f, 1f)
+
+        assertEquals(0.375f, opened.selectedRelativeSize, DELTA)
+        assertEquals(0.375f, opened.sliderRange.start, DELTA)
+        assertEquals(2f, opened.sliderRange.endInclusive, DELTA)
+    }
+
+    @Test
+    fun `a default size ranges from half to double of it`() {
+        val opened = sizedEditor(0.75f, 0.75f)
+
+        assertEquals(1f, opened.selectedRelativeSize, DELTA)
+        assertEquals(0.5f, opened.sliderRange.start, DELTA)
+        assertEquals(2f, opened.sliderRange.endInclusive, DELTA)
+        assertEquals(0.375f, opened.resizeRelative(0.5f).sizeOfA(), DELTA)
+        assertEquals(1.5f, opened.resizeRelative(2f).sizeOfA(), DELTA)
+    }
+
+    @Test
+    fun `without a selection the slider shows 100 percent over the plain range and resizing changes nothing`() {
+        val none = editor()
+
+        assertEquals(1f, none.selectedRelativeSize, DELTA)
+        assertEquals(0.5f, none.sliderRange.start, DELTA)
+        assertEquals(2f, none.sliderRange.endInclusive, DELTA)
+        assertEquals(none, none.resizeRelative(1.5f))
+    }
+
+    @Test
+    fun `every size the slider can produce is accepted by the codec`() {
+        for (scale in listOf(0.75f, 0.9f, 1f)) {
+            val opened = sizedEditor(scale, scale)
+            for (relative in listOf(opened.sliderRange.start, 1f, opened.sliderRange.endInclusive)) {
+                val layout = opened.resizeRelative(relative).layout
+
+                assertEquals(layout, decodeCustomLayout(layout.encode()))
+            }
+        }
+    }
 }

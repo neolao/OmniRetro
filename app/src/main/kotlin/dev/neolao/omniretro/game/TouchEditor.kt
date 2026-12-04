@@ -1,7 +1,9 @@
 package dev.neolao.omniretro.game
 
 import dev.neolao.omniretro.touch.CustomLayout
+import dev.neolao.omniretro.touch.MAX_RELATIVE_SIZE
 import dev.neolao.omniretro.touch.MAX_TOUCH_OPACITY
+import dev.neolao.omniretro.touch.MIN_RELATIVE_SIZE
 import dev.neolao.omniretro.touch.MIN_TOUCH_OPACITY
 import dev.neolao.omniretro.touch.Rect
 import dev.neolao.omniretro.touch.TouchControl
@@ -49,6 +51,23 @@ data class TouchEditor(
         val control = selected ?: return this
         return copy(layout = layout.resized(control, factor, area))
     }
+
+    /** The selected control's size as a share of today's default size, unclamped; 100% without a selection. */
+    val selectedRelativeSize: Float
+        get() {
+            val control = selected ?: return 1f
+            return layout.spots.getValue(control).size / defaultPlacement.scale
+        }
+
+    /** The slider range: half to double of the default size, widened to hold the selected control's current size. */
+    val sliderRange: ClosedFloatingPointRange<Float>
+        get() {
+            val shown = selectedRelativeSize
+            return minOf(MIN_RELATIVE_SIZE, shown)..maxOf(MAX_RELATIVE_SIZE, shown)
+        }
+
+    /** Sizes the selected control to [relative] of today's default size. */
+    fun resizeRelative(relative: Float): TouchEditor = resize(relative * defaultPlacement.scale)
 
     /** Puts every control back to its default place and size; the opacity stays. */
     fun reset(): TouchEditor = copy(layout = default)

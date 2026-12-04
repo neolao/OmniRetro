@@ -220,32 +220,6 @@ class CustomLayoutTest {
     }
 
     @Test
-    fun `a default control at the scale shows 100 percent and the slider spans half to double of it`() {
-        assertEquals(1f, relativeSize(0.75f, 0.75f), DELTA)
-        assertEquals(0.375f, sizeFactor(0.5f, 0.75f), DELTA)
-        assertEquals(1.5f, sizeFactor(2f, 0.75f), DELTA)
-        assertEquals(2f, sizeFactor(2f, 1f), DELTA)
-    }
-
-    @Test
-    fun `a relative size beyond the slider is limited to half and double`() {
-        assertEquals(1.5f, sizeFactor(5f, 0.75f), DELTA)
-        assertEquals(0.375f, sizeFactor(0.1f, 0.75f), DELTA)
-        assertEquals(2f, relativeSize(2f, 0.75f), DELTA)
-    }
-
-    @Test
-    fun `every size the slider can produce is accepted by the codec`() {
-        for (scale in listOf(0.75f, 0.9f, 1f)) {
-            for (relative in listOf(0.5f, 1f, 2f)) {
-                val layout = BASE.with(TouchControl.A, 0.5f, 0.5f, sizeFactor(relative, scale))
-
-                assertEquals(layout, decodeCustomLayout(layout.encode()))
-            }
-        }
-    }
-
-    @Test
     fun `a layout equal to the default is not stored`() {
         assertNull(layoutToStore(BASE, BASE))
     }

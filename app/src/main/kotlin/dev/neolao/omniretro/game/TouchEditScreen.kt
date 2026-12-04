@@ -52,9 +52,7 @@ import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
 import dev.neolao.omniretro.touch.Circle
 import dev.neolao.omniretro.touch.CustomLayout
-import dev.neolao.omniretro.touch.MAX_RELATIVE_SIZE
 import dev.neolao.omniretro.touch.MAX_TOUCH_OPACITY
-import dev.neolao.omniretro.touch.MIN_RELATIVE_SIZE
 import dev.neolao.omniretro.touch.MIN_TOUCH_OPACITY
 import dev.neolao.omniretro.touch.PadButton
 import dev.neolao.omniretro.touch.Point
@@ -63,8 +61,6 @@ import dev.neolao.omniretro.touch.Shape
 import dev.neolao.omniretro.touch.TouchPlacement
 import dev.neolao.omniretro.touch.applyTo
 import dev.neolao.omniretro.touch.controlAt
-import dev.neolao.omniretro.touch.relativeSize
-import dev.neolao.omniretro.touch.sizeFactor
 
 private val EDIT_OUTLINE = Color(0xFFE0E3F5)
 private val EDIT_SELECTED = Color(0xFFFFC857)
@@ -110,32 +106,33 @@ fun TouchEditScreen(
     val density = LocalDensity.current.density
     val slop = LocalViewConfiguration.current.touchSlop
     val idle = remember { mutableStateOf(emptySet<PadButton>()) }
-    Box(
-        Modifier.fillMaxSize().pointerInput(Unit) {
-            awaitEachGesture {
-                val down = awaitFirstDown()
-                val target = controlAt(latestPlacement, Point(down.position.x / density, down.position.y / density))
-                var travelled = Offset.Zero
-                var dragging = false
-                drag(down.id) { change ->
-                    val step = change.positionChange()
-                    travelled += step
-                    if (travelled.getDistance() > slop) {
-                        dragging = true
-                    }
-                    if (dragging && target != null) {
-                        onChange(latestEditor.drag(target, step.x / density, step.y / density))
-                    }
-                    change.consume()
-                }
-                if (!dragging) {
-                    onChange(latestEditor.select(target))
-                }
-            }
-        },
-    ) {
+    Box(Modifier.fillMaxSize()) {
         ControlsCanvas(placement, idle, editor.opacity)
         Canvas(Modifier.fillMaxSize()) { drawOutlines(placement, editor) }
+        Box(
+            Modifier.fillMaxSize().pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    val target = controlAt(latestPlacement, Point(down.position.x / density, down.position.y / density))
+                    var travelled = Offset.Zero
+                    var dragging = false
+                    drag(down.id) { change ->
+                        val step = change.positionChange()
+                        travelled += step
+                        if (travelled.getDistance() > slop) {
+                            dragging = true
+                        }
+                        if (dragging && target != null) {
+                            onChange(latestEditor.drag(target, step.x / density, step.y / density))
+                        }
+                        change.consume()
+                    }
+                    if (!dragging) {
+                        onChange(latestEditor.select(target))
+                    }
+                }
+            },
+        )
         Toolbar(
             editor,
             onChange,
@@ -198,11 +195,8 @@ private fun Toolbar(
     LaunchedEffect(Unit) { done.requestFocus() }
     val selected = editor.selected
     var name = stringResource(R.string.touch_edit_select)
-    val scale = editor.defaultPlacement.scale
-    var size = 1f
     if (selected != null) {
         name = stringResource(descriptionOf(selected))
-        size = relativeSize(editor.layout.spots.getValue(selected).size, scale)
     }
     Column(
         modifier.widthIn(max = TOOLBAR_MAX_WIDTH).fillMaxWidth().padding(8.dp)
@@ -211,10 +205,10 @@ private fun Toolbar(
         Text(name, style = MaterialTheme.typography.titleSmall)
         SliderRow(
             stringResource(R.string.touch_edit_size),
-            size,
-            MIN_RELATIVE_SIZE..MAX_RELATIVE_SIZE,
+            editor.selectedRelativeSize,
+            editor.sliderRange,
             enabled = selected != null,
-        ) { onChange(editor.resize(sizeFactor(it, scale))) }
+        ) { onChange(editor.resizeRelative(it)) }
         SliderRow(
             stringResource(R.string.touch_edit_opacity),
             editor.opacity,
