@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
 import dev.neolao.omniretro.library.Game
 
-/** What the game menu can do; each choice acts, then the menu closes. */
+/** What the game menu can do; each choice closes the menu, then acts. */
 class GameMenuActions(
     val onPlay: () -> Unit,
     val onToggleFavorite: () -> Unit,

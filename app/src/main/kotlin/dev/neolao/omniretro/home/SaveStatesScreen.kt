@@ -29,7 +29,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -81,8 +80,7 @@ fun SaveStatesScreen(
     var load by remember { mutableStateOf<StatesLoad?>(null) }
     var asking by remember { mutableStateOf<StateEntry?>(null) }
     var failed by remember { mutableStateOf<StateEntry?>(null) }
-    var reading by remember { mutableIntStateOf(0) }
-    LaunchedEffect(game, saveFolderVersion, reading) {
+    LaunchedEffect(game, saveFolderVersion) {
         load = null
         load = source.load(game)
     }
