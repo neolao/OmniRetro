@@ -11,6 +11,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
@@ -21,15 +22,19 @@ import dev.neolao.omniretro.library.findGame
 import dev.neolao.omniretro.library.key
 import dev.neolao.omniretro.rom.RomResolution
 import dev.neolao.omniretro.rom.prepareRom
+import dev.neolao.omniretro.save.FolderChoice
 import dev.neolao.omniretro.save.gameName
+import dev.neolao.omniretro.save.saveLock
 import dev.neolao.omniretro.settings.Settings
 import dev.neolao.omniretro.settings.SetupActivity
+import dev.neolao.omniretro.settings.chooseSaveFolder
 import dev.neolao.omniretro.settings.shouldShowSetup
 import dev.neolao.omniretro.ui.OmniRetroTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
@@ -40,7 +45,9 @@ private class Opened(val displayName: String, val resolution: RomResolution)
 
 class MainActivity : ComponentActivity() {
     private var message by mutableStateOf<String?>(null)
+    private var saveFolderVersion by mutableIntStateOf(0)
     private var romOpening: Job? = null
+    private val states by lazy { LibraryStates(this) }
     private val app get() = application as OmniRetroApplication
     private val library get() = app.library
 
@@ -56,6 +63,12 @@ class MainActivity : ComponentActivity() {
                         openRom(uri)
                     }
                 }
+            val folderPicker =
+                rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+                    if (uri != null) {
+                        saveFolderPicked(uri)
+                    }
+                }
             val state by library.state.collectAsState()
             val records by app.records.records.collectAsState()
             OmniRetroTheme {
@@ -67,6 +80,9 @@ class MainActivity : ComponentActivity() {
                     onOpenRom = { picker.launch(arrayOf("*/*")) },
                     onLaunch = ::openGame,
                     onToggleFavorite = { app.records.toggleFavorite(it.key) },
+                    states = states,
+                    saveFolderVersion = saveFolderVersion,
+                    onChooseSaveFolder = { folderPicker.launch(null) },
                 )
             }
         }
@@ -76,6 +92,17 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         library.requestScan()
+    }
+
+    private fun saveFolderPicked(tree: Uri) {
+        lifecycleScope.launch {
+            val choice = withContext(Dispatchers.IO) { saveLock.withLock { chooseSaveFolder(this@MainActivity, tree) } }
+            if (choice == FolderChoice.Refused) {
+                message = getString(R.string.folder_refused)
+                return@launch
+            }
+            saveFolderVersion++
+        }
     }
 
     private fun openRom(uri: Uri) {

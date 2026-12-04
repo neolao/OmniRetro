@@ -219,3 +219,6 @@ private fun writeRom(
 }
 
 internal fun baseName(path: String): String = path.substringAfterLast('/').substringAfterLast('\\')
+
+/** The core playing a system folder name; null when the system is not playable. */
+fun coreOf(system: String): Core? = PLATFORM_BY_EXTENSION.values.firstOrNull { it.system == system }?.core

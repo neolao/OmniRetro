@@ -50,6 +50,9 @@ fun LibraryScreen(
     onOpenRom: () -> Unit,
     onLaunch: (Game) -> Unit,
     onToggleFavorite: (Game) -> Unit,
+    states: GameStatesSource,
+    saveFolderVersion: Int,
+    onChooseSaveFolder: () -> Unit,
 ) {
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
     var system by rememberSaveable { mutableStateOf<String?>(null) }
@@ -57,13 +60,31 @@ fun LibraryScreen(
     val settings = Settings(LocalContext.current)
     // Read again after each tab change: the Settings tab may have switched the covers.
     val download = remember(tab) { settings.downloadCovers }
-    val ui = GameUi(records.favorites, download, missing, onLaunch, onToggleFavorite)
+    var menuGame by remember { mutableStateOf<Game?>(null) }
+    var statesGame by remember { mutableStateOf<Game?>(null) }
+    val ui = GameUi(records.favorites, download, missing, onLaunch, onToggleFavorite) { menuGame = it }
+    val openedStates = statesGame
+    if (openedStates != null) {
+        SaveStatesScreen(openedStates, states, saveFolderVersion, onChooseSaveFolder) { statesGame = null }
+        return
+    }
     BackHandler(enabled = tab != Tab.Home) {
         if (tab == Tab.Systems && system != null) {
             system = null
         } else {
             tab = Tab.Home
         }
+    }
+    menuGame?.let { game ->
+        val close = { menuGame = null }
+        val actions =
+            GameMenuActions(
+                onPlay = { onLaunch(game) },
+                onToggleFavorite = { onToggleFavorite(game) },
+                onSaveStates = { statesGame = game },
+                onDismiss = close,
+            )
+        GameMenu(game, ui.isFavorite(game), actions)
     }
     Scaffold(
         bottomBar = {

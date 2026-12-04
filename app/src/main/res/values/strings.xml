@@ -155,4 +155,22 @@
     <string name="library_search_no_match">No game matches</string>
     <string name="library_add_favorite">Add to favorites</string>
     <string name="library_remove_favorite">Remove from favorites</string>
+    <string name="game_menu_play">Play</string>
+    <string name="game_menu_save_states">Save states</string>
+    <string name="game_menu_action">Game menu</string>
+    <string name="states_title">Save states: %1$s</string>
+    <string name="states_back">Back</string>
+    <string name="states_quick">Quick save</string>
+    <string name="states_auto">Autosave</string>
+    <string name="states_empty">Empty</string>
+    <string name="states_unreadable">Unreadable</string>
+    <string name="states_loading">Reading the save states…</string>
+    <string name="states_unreachable">The save folder cannot be reached, so the save states cannot be listed.</string>
+    <string name="states_delete">Delete</string>
+    <string name="states_delete_title">Delete %1$s?</string>
+    <string name="states_delete_message">This save state will be deleted.</string>
+    <string name="states_delete_auto_message">The game will start from its in-game save next time. The in-game save is not deleted.</string>
+    <string name="states_delete_failed">%1$s could not be deleted.</string>
+    <string name="states_retry">Retry</string>
+    <string name="settings_rom_rescan">Rescan</string>
 </resources>

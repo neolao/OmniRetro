@@ -54,7 +54,7 @@ fun RomFoldersSection(
 ) {
     val context = LocalContext.current
     val library = (context.applicationContext as OmniRetroApplication).library
-    val unreachable by library.state.collectAsState()
+    val libraryState by library.state.collectAsState()
     val scope = rememberCoroutineScope()
     var rows by remember { mutableStateOf<List<RomFolderRow>>(emptyList()) }
     var removing by remember { mutableStateOf<RomFolderRow?>(null) }
@@ -112,7 +112,7 @@ fun RomFoldersSection(
             Text(stringResource(R.string.settings_rom_folders_empty))
         }
         for (row in rows) {
-            val isUnreachable = row.id in unreachable.unreachable
+            val isUnreachable = row.id in libraryState.unreachable
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(
                     Modifier.weight(1f).clickable(enabled = isUnreachable) { pick(row.uri) }.padding(vertical = 8.dp),
@@ -127,6 +127,11 @@ fun RomFoldersSection(
         }
         OutlinedButton(onClick = { pick(null) }, modifier = addModifier) {
             Text(stringResource(R.string.settings_rom_folder_add))
+        }
+        if (rows.isNotEmpty()) {
+            OutlinedButton(onClick = { library.requestScan() }, enabled = canRescan(libraryState.scanning)) {
+                Text(stringResource(R.string.settings_rom_rescan))
+            }
         }
         refusal?.let { Text(it, Modifier.padding(top = 8.dp)) }
     }
@@ -178,3 +183,6 @@ internal fun RefreshOnResume(
         onDispose { lifecycle.removeObserver(observer) }
     }
 }
+
+/** A rescan is refused while a scan is running: the library would only queue another one. */
+fun canRescan(scanning: Boolean): Boolean = !scanning

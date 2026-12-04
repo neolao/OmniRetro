@@ -1,6 +1,5 @@
 package dev.neolao.omniretro.home
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
@@ -31,20 +30,20 @@ fun GameCardRow(
     Text(title, Modifier.padding(top = 16.dp, bottom = 8.dp), style = MaterialTheme.typography.titleMedium)
     LazyRow {
         items(games, key = { "${it.folderId}/${it.path}" }) { game ->
-            Column(Modifier.width(CARD_WIDTH).padding(end = 12.dp)) {
+            Column(Modifier.width(CARD_WIDTH).padding(end = 12.dp).gameMenuAction(game, ui)) {
                 Box {
                     GameCover(
                         game.system,
                         game.title,
                         ui.download,
                         ui.missing,
-                        Modifier.fillMaxWidth().aspectRatio(1f).clickable { ui.onLaunch(game) },
+                        Modifier.fillMaxWidth().aspectRatio(1f).gameClick(game, ui),
                     )
                     FavoriteStar(ui.isFavorite(game), { ui.onToggleFavorite(game) }, Modifier.align(Alignment.TopEnd))
                 }
                 Text(
                     game.title,
-                    Modifier.clickable { ui.onLaunch(game) },
+                    Modifier.gameClick(game, ui),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodySmall,

@@ -1,6 +1,7 @@
 package dev.neolao.omniretro.home
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -14,6 +15,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
@@ -36,6 +40,32 @@ fun FavoriteStar(
     }
 }
 
+/** Tap launches the game, long press opens its menu. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun Modifier.gameClick(
+    game: Game,
+    ui: GameUi,
+): Modifier = combinedClickable(onClick = { ui.onLaunch(game) }, onLongClick = { ui.onMenu(game) })
+
+/** The game menu as a TalkBack custom action, for users who cannot long press. */
+@Composable
+fun Modifier.gameMenuAction(
+    game: Game,
+    ui: GameUi,
+): Modifier {
+    val label = stringResource(R.string.game_menu_action)
+    return semantics {
+        customActions =
+            listOf(
+                CustomAccessibilityAction(label) {
+                    ui.onMenu(game)
+                    true
+                },
+            )
+    }
+}
+
 /** A game as a row: cover, title, star; tapping the row launches it. */
 @Composable
 fun GameRow(
@@ -43,7 +73,7 @@ fun GameRow(
     ui: GameUi,
 ) {
     Row(
-        Modifier.fillMaxWidth().clickable { ui.onLaunch(game) }.padding(vertical = 4.dp),
+        Modifier.fillMaxWidth().gameClick(game, ui).gameMenuAction(game, ui).padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         GameCover(game.system, game.title, ui.download, ui.missing, Modifier.size(ROW_COVER))
