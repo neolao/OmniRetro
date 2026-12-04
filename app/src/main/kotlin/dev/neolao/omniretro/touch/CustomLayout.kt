@@ -42,17 +42,6 @@ fun playedPlacement(
     area: Rect,
 ): TouchPlacement = playedLayout(placement, saved, area).applyTo(placement, area)
 
-/** What to keep of [layout]: nothing when it equals the [default] one, so the default keeps following the app. */
-fun layoutToStore(
-    layout: CustomLayout,
-    default: CustomLayout,
-): CustomLayout? {
-    if (layout == default) {
-        return null
-    }
-    return layout
-}
-
 /** [placement] with its controls moved and sized by this layout, each kept inside [area]. */
 fun CustomLayout.applyTo(
     placement: TouchPlacement,

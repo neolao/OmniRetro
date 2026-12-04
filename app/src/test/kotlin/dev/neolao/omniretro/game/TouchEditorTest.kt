@@ -10,6 +10,7 @@ import dev.neolao.omniretro.touch.TouchLayout
 import dev.neolao.omniretro.touch.customLayoutOf
 import dev.neolao.omniretro.touch.decodeCustomLayout
 import dev.neolao.omniretro.touch.encode
+import dev.neolao.omniretro.touch.moved
 import dev.neolao.omniretro.touch.splitScreen
 import dev.neolao.omniretro.touch.touchArea
 import org.junit.Assert.assertEquals
@@ -142,14 +143,15 @@ class TouchEditorTest {
     fun `a layout with a control at the smallest and the largest size survives opening and Done`() {
         val extremes = DEFAULT.at(TouchControl.A, 1f, 0.5f, 2f).at(TouchControl.Start, 0.5f, 0.5f, 0.375f)
 
-        val opened = TouchEditor(PLACEMENT, AREA, extremes, 1f).withOpacity(0.5f)
+        val opened = TouchEditor(PLACEMENT, AREA, extremes, 1f).drag(TouchControl.Dpad, 36f, 0f)
 
-        assertEquals(extremes, decodeCustomLayout(opened.layoutToStore!!.encode()))
+        val change = opened.layoutChange as LayoutChange.Store
+        assertEquals(extremes.moved(TouchControl.Dpad, 36f, 0f, AREA), decodeCustomLayout(change.layout.encode()))
     }
 
     @Test
     fun `Done stores nothing after a reset to the default`() {
-        assertNull(editor().reset().layoutToStore)
+        assertEquals(LayoutChange.Clear, editor().reset().layoutChange)
     }
 
     @Test
@@ -277,14 +279,40 @@ class TouchEditorTest {
         val measured = over.withPanel(PANEL)
 
         assertEquals(232f / 800f, measured.layout.spots.getValue(TouchControl.A).y, DELTA)
-        assertTrue(measured.dirty)
+        assertFalse(measured.dirty)
+        assertEquals(LayoutChange.Keep, measured.layoutChange)
+    }
+
+    @Test
+    fun `dragging another control after the opening push stores the pushed layout`() {
+        val over = TouchEditor(PLACEMENT, AREA, SAVED.at(TouchControl.A, 0.5f, 0.1f), 1f).withPanel(PANEL)
+
+        val change = over.drag(TouchControl.Dpad, 0f, 100f).layoutChange as LayoutChange.Store
+
+        assertEquals(232f / 800f, change.layout.spots.getValue(TouchControl.A).y, DELTA)
+        assertEquals(0.625f, change.layout.spots.getValue(TouchControl.Dpad).y, DELTA)
+    }
+
+    @Test
+    fun `reset then Done clears the stored layout with a panel`() {
+        val over = TouchEditor(PLACEMENT, AREA, SAVED, 1f).withPanel(PANEL)
+
+        assertEquals(LayoutChange.Clear, over.reset().layoutChange)
+    }
+
+    @Test
+    fun `reset keeps a default control that overlaps the panel just below it`() {
+        val reset = editor().withPanel(Rect(0f, 0f, 360f, 300f)).drag(TouchControl.L, 0f, 400f).reset()
+
+        assertEquals(322f / 800f, reset.layout.spots.getValue(TouchControl.L).y, DELTA)
+        assertEquals(672f / 800f, reset.layout.spots.getValue(TouchControl.Dpad).y, DELTA)
     }
 
     @Test
     fun `an editor whose panel is not measured yet leaves controls where they are`() {
         val dragged = editor().drag(TouchControl.A, 0f, -600f)
 
-        assertEquals(SAVED.spots.getValue(TouchControl.Dpad), dragged.layout.spots.getValue(TouchControl.Dpad))
+        assertEquals(SAVED.moved(TouchControl.A, 0f, -600f, AREA), dragged.layout)
         assertNull(dragged.panel)
     }
 }

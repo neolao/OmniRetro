@@ -58,7 +58,10 @@ private fun buttonsOf(
     if (!hitArea(shape).contains(point)) {
         return emptySet()
     }
-    val button = control.button ?: return dpadDirections(shape, point)
+    val button = control.button
+    if (button == null) {
+        return dpadDirections(shape, point)
+    }
     return setOf(button)
 }
 

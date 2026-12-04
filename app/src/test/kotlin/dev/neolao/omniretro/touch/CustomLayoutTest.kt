@@ -221,18 +221,6 @@ class CustomLayoutTest {
     }
 
     @Test
-    fun `a layout equal to the default is not stored`() {
-        assertNull(layoutToStore(BASE, BASE))
-    }
-
-    @Test
-    fun `a modified layout is stored`() {
-        val modified = BASE.with(TouchControl.A, 0.5f, 0.25f)
-
-        assertEquals(modified, layoutToStore(modified, BASE))
-    }
-
-    @Test
     fun `the default placement is played when nothing usable was saved`() {
         assertEquals(DEFAULT, playedPlacement(DEFAULT, null, AREA))
         assertEquals(DEFAULT, playedPlacement(DEFAULT, decodeCustomLayout("v1;garbage"), AREA))

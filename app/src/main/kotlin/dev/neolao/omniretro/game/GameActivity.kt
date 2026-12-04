@@ -831,14 +831,14 @@ class GameActivity : ComponentActivity() {
 
     private fun saveTouchLayout(
         landscape: Boolean,
-        layout: CustomLayout?,
+        change: LayoutChange,
         opacity: Float,
     ) {
         val settings = Settings(this)
-        if (layout == null) {
-            settings.clearTouchLayout(system, landscape)
-        } else {
-            settings.setTouchLayout(system, landscape, layout)
+        when (change) {
+            LayoutChange.Keep -> Unit
+            LayoutChange.Clear -> settings.clearTouchLayout(system, landscape)
+            is LayoutChange.Store -> settings.setTouchLayout(system, landscape, change.layout)
         }
         settings.touchOpacity = opacity
         touchOpacity = settings.touchOpacity

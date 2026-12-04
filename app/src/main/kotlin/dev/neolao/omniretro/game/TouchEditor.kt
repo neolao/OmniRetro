@@ -10,9 +10,20 @@ import dev.neolao.omniretro.touch.TouchControl
 import dev.neolao.omniretro.touch.TouchPlacement
 import dev.neolao.omniretro.touch.clearOf
 import dev.neolao.omniretro.touch.customLayoutOf
-import dev.neolao.omniretro.touch.layoutToStore
 import dev.neolao.omniretro.touch.moved
 import dev.neolao.omniretro.touch.resized
+
+/** What Done does to the stored layout of the edited system and orientation. */
+sealed interface LayoutChange {
+    /** The player changed no control: what is stored stays as it is. */
+    data object Keep : LayoutChange
+
+    /** The layout is the default one: the stored layout is removed. */
+    data object Clear : LayoutChange
+
+    /** The stored layout becomes [layout]. */
+    data class Store(val layout: CustomLayout) : LayoutChange
+}
 
 /**
  * The touch controls being edited inside [area]: the working [layout] and [opacity] against the [entry] ones they
@@ -34,11 +45,26 @@ data class TouchEditor(
 
     val landscape: Boolean get() = defaultPlacement.landscape
 
-    /** Whether anything differs from what the editor was opened on. */
-    val dirty: Boolean get() = layout != entry || opacity != entryOpacity
+    /** The entry layout as shown: pushed out of the panel, which is not a player change. */
+    private val shownEntry: CustomLayout get() = entry.awayFromPanel()
 
-    /** What Done keeps of the layout: null when it is the default, which is then not stored. */
-    val layoutToStore: CustomLayout? get() = layoutToStore(layout, default)
+    /** The default layout as shown: pushed out of the panel. */
+    private val shownDefault: CustomLayout get() = default.awayFromPanel()
+
+    /** Whether anything differs from what the editor was opened on. */
+    val dirty: Boolean get() = layout != shownEntry || opacity != entryOpacity
+
+    /** What Done does to the stored layout: nothing when the player left the controls alone. */
+    val layoutChange: LayoutChange
+        get() {
+            if (layout == shownEntry) {
+                return LayoutChange.Keep
+            }
+            if (layout == shownDefault) {
+                return LayoutChange.Clear
+            }
+            return LayoutChange.Store(layout)
+        }
 
     fun select(control: TouchControl?): TouchEditor = copy(selected = control)
 
@@ -53,20 +79,29 @@ data class TouchEditor(
     fun withPanel(rect: Rect): TouchEditor = copy(layout = layout.clearOf(rect, area), panel = rect)
 
     private fun CustomLayout.awayFromPanel(): CustomLayout {
-        val forbidden = panel ?: return this
+        val forbidden = panel
+        if (forbidden == null) {
+            return this
+        }
         return clearOf(forbidden, area)
     }
 
     /** Sizes the selected control to [factor] of its nominal size; nothing without a selection. */
     fun resize(factor: Float): TouchEditor {
-        val control = selected ?: return this
+        val control = selected
+        if (control == null) {
+            return this
+        }
         return copy(layout = layout.resized(control, factor, area).awayFromPanel())
     }
 
     /** The selected control's size as a share of today's default size, unclamped; 100% without a selection. */
     val selectedRelativeSize: Float
         get() {
-            val control = selected ?: return 1f
+            val control = selected
+            if (control == null) {
+                return 1f
+            }
             return layout.spots.getValue(control).size / defaultPlacement.scale
         }
 
@@ -80,8 +115,8 @@ data class TouchEditor(
     /** Sizes the selected control to [relative] of today's default size. */
     fun resizeRelative(relative: Float): TouchEditor = resize(relative * defaultPlacement.scale)
 
-    /** Puts every control back to its default place and size; the opacity stays. */
-    fun reset(): TouchEditor = copy(layout = default)
+    /** Puts every control back to its default place and size, out of the panel; the opacity stays. */
+    fun reset(): TouchEditor = copy(layout = shownDefault)
 
     fun withOpacity(value: Float): TouchEditor = copy(opacity = value.coerceIn(MIN_TOUCH_OPACITY, MAX_TOUCH_OPACITY))
 }
