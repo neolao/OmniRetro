@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="app_name">OmniRetro</string>
     <string name="open_rom">Open ROM</string>
     <string name="error_unsupported">%1$s is not supported: no bundled core can play it.</string>
     <string name="error_corrupt_zip">%1$s is not a valid zip file.</string>

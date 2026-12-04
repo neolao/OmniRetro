@@ -1,5 +1,5 @@
 ---
-status: todo
+status: in_progress
 ---
 # Sign Release APK With Private Key
 

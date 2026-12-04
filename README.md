@@ -35,7 +35,27 @@ Prerequisites: JDK 17 and the Android SDK (platform 35).
 
 1. Point Gradle to the SDK: `echo "sdk.dir=$ANDROID_HOME" > local.properties`
 2. Build the debug APK: `./gradlew assembleDebug`
-3. Find it in `app/build/outputs/apk/debug/`, then install it on a device with `adb install`.
+3. Find it in `app/build/outputs/apk/debug/`, then install it on a device with `adb install`. The debug app is named "OmniRetro debug" and installs next to the release app.
+
+### Release APK
+
+The release APK is signed with your own key, which never goes in the repository.
+
+1. Create the keystore once, outside the repository: `keytool -genkeypair -v -keystore ~/omniretro.jks -alias omniretro -keyalg RSA -keysize 4096 -validity 36500`
+2. **Back up the keystore and its passwords.** Without them, no update of the installed app is possible.
+3. Give the four values as Gradle properties (for example in `~/.gradle/gradle.properties`) or as environment variables; a property wins over the variable:
+
+   | Value | Gradle property | Environment variable |
+   |---|---|---|
+   | Keystore file path | `omniretro.storeFile` | `OMNIRETRO_STORE_FILE` |
+   | Keystore password | `omniretro.storePassword` | `OMNIRETRO_STORE_PASSWORD` |
+   | Key alias | `omniretro.keyAlias` | `OMNIRETRO_KEY_ALIAS` |
+   | Key password | `omniretro.keyPassword` | `OMNIRETRO_KEY_PASSWORD` |
+
+   With the default PKCS12 keystore, the key password is the keystore password: give the same value twice.
+
+4. Build: `./gradlew assembleRelease`. It fails at once, naming each missing value, if one is absent.
+5. Find `app-release.apk` in `app/build/outputs/apk/release/`.
 <!-- vibe:end:install -->
 
 <!-- vibe:begin:usage -->

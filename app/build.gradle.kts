@@ -5,6 +5,21 @@ plugins {
     id("org.jlleitschuh.gradle.ktlint")
 }
 
+// Signing values: Gradle property first, then environment variable.
+val signingNames =
+    mapOf(
+        "storeFile" to ("omniretro.storeFile" to "OMNIRETRO_STORE_FILE"),
+        "storePassword" to ("omniretro.storePassword" to "OMNIRETRO_STORE_PASSWORD"),
+        "keyAlias" to ("omniretro.keyAlias" to "OMNIRETRO_KEY_ALIAS"),
+        "keyPassword" to ("omniretro.keyPassword" to "OMNIRETRO_KEY_PASSWORD"),
+    )
+val signingValues =
+    signingNames.mapValues { (_, names) ->
+        val fromProperty = providers.gradleProperty(names.first)
+        val fromEnvironment = providers.environmentVariable(names.second)
+        fromProperty.orElse(fromEnvironment).orNull
+    }
+
 android {
     namespace = "dev.neolao.omniretro"
     compileSdk = 35
@@ -16,6 +31,24 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+    }
+
+    signingConfigs {
+        create("release") {
+            signingValues["storeFile"]?.let { storeFile = file(it) }
+            storePassword = signingValues["storePassword"]
+            keyAlias = signingValues["keyAlias"]
+            keyPassword = signingValues["keyPassword"]
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+        }
+        release {
+            signingConfig = signingConfigs.getByName("release")
+        }
     }
 
     buildFeatures {
@@ -38,6 +71,20 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+}
+
+val checkReleaseSigning by tasks.registering {
+    val missing = signingNames.filterKeys { signingValues[it] == null }.values
+    doLast {
+        if (missing.isNotEmpty()) {
+            val lines = missing.joinToString("\n") { (property, env) -> "  - $property (or env $env)" }
+            throw GradleException("Release signing values missing:\n$lines")
+        }
+    }
+}
+
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    dependsOn(checkReleaseSigning)
 }
 
 dependencies {

@@ -7,7 +7,7 @@
         android:name=".OmniRetroApplication"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
-        android:label="OmniRetro"
+        android:label="@string/app_name"
         android:usesCleartextTraffic="false"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@android:style/Theme.Material.NoActionBar">
