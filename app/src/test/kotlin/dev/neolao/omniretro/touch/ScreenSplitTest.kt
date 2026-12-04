@@ -32,6 +32,18 @@ private fun assertCircle(
     assertEquals(radius, actual.radius, DELTA)
 }
 
+private fun TouchPlacement.circle(control: TouchControl): Circle = controls.getValue(control) as Circle
+
+private fun TouchPlacement.rect(control: TouchControl): Rect = controls.getValue(control) as Rect
+
+private val TouchPlacement.dpad get() = circle(TouchControl.Dpad)
+private val TouchPlacement.a get() = circle(TouchControl.A)
+private val TouchPlacement.b get() = circle(TouchControl.B)
+private val TouchPlacement.l get() = rect(TouchControl.L)
+private val TouchPlacement.r get() = rect(TouchControl.R)
+private val TouchPlacement.start get() = rect(TouchControl.Start)
+private val TouchPlacement.select get() = rect(TouchControl.Select)
+
 class ScreenSplitTest {
     @Test
     fun `roomy portrait puts a full width 3 to 2 picture on top and full size controls below`() {

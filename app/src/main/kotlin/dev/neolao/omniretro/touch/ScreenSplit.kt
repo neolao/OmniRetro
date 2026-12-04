@@ -1,18 +1,19 @@
 package dev.neolao.omniretro.touch
 
+import kotlin.math.hypot
 import kotlin.math.sqrt
 
 private const val MARGIN = 16f
 private const val COLUMN_GAP = 8f
 private const val ROW_GAP = 8f
-private const val DPAD_SIZE = 144f
-private const val AB_DIAMETER = 64f
+internal const val DPAD_SIZE = 144f
+internal const val AB_DIAMETER = 64f
 private const val AB_EDGE_GAP = 12f
 private const val AB_ZONE_RADIUS = 20f
-private const val SHOULDER_WIDTH = 88f
-private const val SHOULDER_HEIGHT = 44f
-private const val PILL_WIDTH = 72f
-private const val PILL_HEIGHT = 32f
+internal const val SHOULDER_WIDTH = 88f
+internal const val SHOULDER_HEIGHT = 44f
+internal const val PILL_WIDTH = 72f
+internal const val PILL_HEIGHT = 32f
 private const val PILL_GAP = 8f
 private const val STACK_HEIGHT = SHOULDER_HEIGHT + ROW_GAP + DPAD_SIZE + ROW_GAP + PILL_HEIGHT
 private const val MAX_SCALE = 1f
@@ -34,28 +35,33 @@ data class Insets(val left: Float, val top: Float, val right: Float, val bottom:
 
 /**
  * Where the picture and each control sit, in dp, in the content area. [scale] is the one factor shared by every
- * control (1 down to 0.75); [overlapsPicture] tells that the controls did not fit beside or below the picture and
- * cover part of it.
+ * default control (1 down to 0.75); [overlapsPicture] tells that the controls did not fit beside or below the
+ * picture and cover part of it. [abSpot] is where a finger presses both A and B: null while they are too far apart.
  */
 data class TouchPlacement(
     val picture: Rect,
     val scale: Float,
     val landscape: Boolean,
     val overlapsPicture: Boolean,
-    val dpad: Circle,
-    val a: Circle,
-    val b: Circle,
-    val l: Rect,
-    val r: Rect,
-    val start: Rect,
-    val select: Rect,
+    val controls: Map<TouchControl, Shape>,
 ) {
-    /** The gap between A and B, where a finger presses both. */
-    val abZone: Circle get() =
-        Circle(
-            Point((a.center.x + b.center.x) / 2, (a.center.y + b.center.y) / 2),
-            AB_ZONE_RADIUS * scale,
-        )
+    val abSpot: Circle? = abSpotOf(controls.getValue(TouchControl.A), controls.getValue(TouchControl.B))
+}
+
+/** The edge gap under which A and B still share a spot, as a fraction of their mean radius. */
+private const val AB_MAX_GAP_RATIO = 0.75f
+
+private fun abSpotOf(
+    a: Shape,
+    b: Shape,
+): Circle? {
+    val radius = (a.bounds.width + b.bounds.width) / 4
+    val gap = hypot(a.center.x - b.center.x, a.center.y - b.center.y) - 2 * radius
+    if (gap > radius * AB_MAX_GAP_RATIO) {
+        return null
+    }
+    val middle = Point((a.center.x + b.center.x) / 2, (a.center.y + b.center.y) / 2)
+    return Circle(middle, radius * AB_ZONE_RADIUS / (AB_DIAMETER / 2))
 }
 
 /** The horizontal centre of each control. */
@@ -196,18 +202,22 @@ private fun place(
     val abCenter = Point(columns.ab, rowBottom - abSide(scale) / 2)
     val half = abOffset(scale) / 2
     val abRadius = AB_DIAMETER / 2 * scale
+    val dpadRadius = DPAD_SIZE / 2 * scale
     return TouchPlacement(
         picture = picture,
         scale = scale,
         landscape = landscape,
         overlapsPicture = overlapsPicture,
-        dpad = Circle(Point(columns.dpad, rowBottom - DPAD_SIZE / 2 * scale), DPAD_SIZE / 2 * scale),
-        a = Circle(Point(abCenter.x + half, abCenter.y - half), abRadius),
-        b = Circle(Point(abCenter.x - half, abCenter.y + half), abRadius),
-        l = box(columns.l, top, SHOULDER_WIDTH * scale, SHOULDER_HEIGHT * scale),
-        r = box(columns.r, top, SHOULDER_WIDTH * scale, SHOULDER_HEIGHT * scale),
-        start = box(columns.start, pillTop, PILL_WIDTH * scale, PILL_HEIGHT * scale),
-        select = box(columns.select, pillTop, PILL_WIDTH * scale, PILL_HEIGHT * scale),
+        controls =
+            mapOf(
+                TouchControl.Dpad to Circle(Point(columns.dpad, rowBottom - dpadRadius), dpadRadius),
+                TouchControl.A to Circle(Point(abCenter.x + half, abCenter.y - half), abRadius),
+                TouchControl.B to Circle(Point(abCenter.x - half, abCenter.y + half), abRadius),
+                TouchControl.L to box(columns.l, top, SHOULDER_WIDTH * scale, SHOULDER_HEIGHT * scale),
+                TouchControl.R to box(columns.r, top, SHOULDER_WIDTH * scale, SHOULDER_HEIGHT * scale),
+                TouchControl.Start to box(columns.start, pillTop, PILL_WIDTH * scale, PILL_HEIGHT * scale),
+                TouchControl.Select to box(columns.select, pillTop, PILL_WIDTH * scale, PILL_HEIGHT * scale),
+            ),
     )
 }
 

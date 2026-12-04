@@ -2,6 +2,7 @@ package dev.neolao.omniretro.game
 
 import android.graphics.Paint
 import android.view.HapticFeedbackConstants
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -40,6 +41,8 @@ import dev.neolao.omniretro.touch.Insets
 import dev.neolao.omniretro.touch.PadButton
 import dev.neolao.omniretro.touch.Point
 import dev.neolao.omniretro.touch.Rect
+import dev.neolao.omniretro.touch.Shape
+import dev.neolao.omniretro.touch.TouchControl
 import dev.neolao.omniretro.touch.TouchPlacement
 import dev.neolao.omniretro.touch.padChange
 import dev.neolao.omniretro.touch.padEvents
@@ -129,14 +132,22 @@ fun TouchControls(
 
 @Composable
 private fun ControlDescriptions(placement: TouchPlacement) {
-    Description(placement.dpad.bounds, stringResource(R.string.touch_dpad))
-    Description(placement.a.bounds, stringResource(R.string.touch_a))
-    Description(placement.b.bounds, stringResource(R.string.touch_b))
-    Description(placement.l, stringResource(R.string.touch_l))
-    Description(placement.r, stringResource(R.string.touch_r))
-    Description(placement.start, stringResource(R.string.touch_start))
-    Description(placement.select, stringResource(R.string.touch_select))
+    for ((control, shape) in placement.controls) {
+        Description(shape.bounds, stringResource(descriptionOf(control)))
+    }
 }
+
+@StringRes
+private fun descriptionOf(control: TouchControl): Int =
+    when (control) {
+        TouchControl.Dpad -> R.string.touch_dpad
+        TouchControl.A -> R.string.touch_a
+        TouchControl.B -> R.string.touch_b
+        TouchControl.L -> R.string.touch_l
+        TouchControl.R -> R.string.touch_r
+        TouchControl.Start -> R.string.touch_start
+        TouchControl.Select -> R.string.touch_select
+    }
 
 @Composable
 private fun Description(
@@ -160,14 +171,44 @@ private fun ControlsCanvas(
     val paint = remember { labelPaint() }
     Canvas(Modifier.fillMaxSize()) {
         val pressed = held.value
-        drawDpad(placement.dpad, pressed)
-        drawRound(placement.a, PadButton.A in pressed, "A", paint)
-        drawRound(placement.b, PadButton.B in pressed, "B", paint)
-        drawPill(placement.l, PadButton.L in pressed, "L", paint)
-        drawPill(placement.r, PadButton.R in pressed, "R", paint)
-        drawPill(placement.start, PadButton.Start in pressed, start, paint)
-        drawPill(placement.select, PadButton.Select in pressed, select, paint)
+        for ((control, shape) in placement.controls) {
+            var label = control.name
+            if (control == TouchControl.Start) {
+                label = start
+            }
+            if (control == TouchControl.Select) {
+                label = select
+            }
+            drawControl(control, shape, pressed, label, paint)
+        }
     }
+}
+
+private fun DrawScope.drawControl(
+    control: TouchControl,
+    shape: Shape,
+    pressed: Set<PadButton>,
+    label: String,
+    paint: Paint,
+) {
+    when (shape) {
+        is Rect -> drawPill(shape, control.button in pressed, label, paint)
+        is Circle -> drawCircleControl(control, shape, pressed, label, paint)
+    }
+}
+
+private fun DrawScope.drawCircleControl(
+    control: TouchControl,
+    circle: Circle,
+    pressed: Set<PadButton>,
+    label: String,
+    paint: Paint,
+) {
+    if (control == TouchControl.Dpad) {
+        drawDpad(circle, pressed)
+        return
+    }
+    drawRound(circle, control.button in pressed, label, paint)
 }
 
 private fun labelPaint(): Paint =

@@ -27,40 +27,50 @@ fun pressedButtons(
     pointers: List<Point>,
 ): Set<PadButton> = pointers.flatMapTo(mutableSetOf()) { buttonsAt(placement, it) }
 
+/** Every control under the finger is pressed; the A and B spot counts only where the finger is on neither. */
 private fun buttonsAt(
     placement: TouchPlacement,
     point: Point,
 ): Set<PadButton> {
-    if (placement.dpad.contains(point)) {
-        return dpadDirections(placement.dpad, point)
+    val buttons = mutableSetOf<PadButton>()
+    for ((control, shape) in placement.controls) {
+        buttons += buttonsOf(control, shape, point)
     }
-    if (placement.a.contains(point)) {
-        return setOf(PadButton.A)
+    val onA = placement.controls.getValue(TouchControl.A).contains(point)
+    val onB = placement.controls.getValue(TouchControl.B).contains(point)
+    if (!onA && !onB && placement.abSpot?.contains(point) == true) {
+        buttons += setOf(PadButton.A, PadButton.B)
     }
-    if (placement.b.contains(point)) {
-        return setOf(PadButton.B)
+    return buttons
+}
+
+private fun buttonsOf(
+    control: TouchControl,
+    shape: Shape,
+    point: Point,
+): Set<PadButton> {
+    if (!hitArea(shape).contains(point)) {
+        return emptySet()
     }
-    if (placement.abZone.contains(point)) {
-        return setOf(PadButton.A, PadButton.B)
+    val button = control.button ?: return dpadDirections(shape, point)
+    return setOf(button)
+}
+
+private fun hitArea(shape: Shape): Shape {
+    if (shape is Rect) {
+        return shape.atLeast(MIN_HIT_SIZE)
     }
-    val rects =
-        listOf(
-            PadButton.L to placement.l,
-            PadButton.R to placement.r,
-            PadButton.Start to placement.start,
-            PadButton.Select to placement.select,
-        )
-    return rects.filter { (_, rect) -> rect.atLeast(MIN_HIT_SIZE).contains(point) }.map { it.first }.toSet()
+    return shape
 }
 
 /** Nothing in the centre dead zone; else the sector of the finger's angle, with up being negative y on screen. */
 private fun dpadDirections(
-    dpad: Circle,
+    dpad: Shape,
     point: Point,
 ): Set<PadButton> {
     val dx = point.x - dpad.center.x
     val dy = point.y - dpad.center.y
-    if (hypot(dx, dy) < dpad.radius * DEAD_ZONE_FRACTION) {
+    if (hypot(dx, dy) < dpad.bounds.width / 2 * DEAD_ZONE_FRACTION) {
         return emptySet()
     }
     val degrees = Math.toDegrees(atan2(-dy, dx).toDouble())

@@ -5,13 +5,22 @@ import kotlin.math.hypot
 /** A position in dp, x to the right and y downwards. */
 data class Point(val x: Float, val y: Float)
 
+/** A control's outline in dp. */
+sealed interface Shape {
+    val center: Point
+    val bounds: Rect
+
+    fun contains(point: Point): Boolean
+}
+
 /** A rectangle in dp. */
-data class Rect(val left: Float, val top: Float, val right: Float, val bottom: Float) {
+data class Rect(val left: Float, val top: Float, val right: Float, val bottom: Float) : Shape {
+    override val bounds: Rect get() = this
     val width: Float get() = right - left
     val height: Float get() = bottom - top
-    val center: Point get() = Point((left + right) / 2, (top + bottom) / 2)
+    override val center: Point get() = Point((left + right) / 2, (top + bottom) / 2)
 
-    fun contains(point: Point): Boolean = point.x in left..right && point.y in top..bottom
+    override fun contains(point: Point): Boolean = point.x in left..right && point.y in top..bottom
 
     /** This rectangle grown around its centre to be at least [minimum] wide and tall. */
     fun atLeast(minimum: Float): Rect {
@@ -22,8 +31,8 @@ data class Rect(val left: Float, val top: Float, val right: Float, val bottom: F
 }
 
 /** A circle in dp. */
-data class Circle(val center: Point, val radius: Float) {
-    val bounds: Rect get() = Rect(center.x - radius, center.y - radius, center.x + radius, center.y + radius)
+data class Circle(override val center: Point, val radius: Float) : Shape {
+    override val bounds: Rect get() = Rect(center.x - radius, center.y - radius, center.x + radius, center.y + radius)
 
-    fun contains(point: Point): Boolean = hypot(point.x - center.x, point.y - center.y) <= radius
+    override fun contains(point: Point): Boolean = hypot(point.x - center.x, point.y - center.y) <= radius
 }
