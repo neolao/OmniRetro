@@ -97,6 +97,16 @@
     <string name="display_integer_scaling">Integer scaling</string>
     <string name="display_integer_scaling_hint">Sharp pixels; the picture may be smaller</string>
     <string name="pause_display">Display</string>
+    <string name="pause_touch_controls">Touch controls</string>
+    <string name="touch_edit_select">Select a button</string>
+    <string name="touch_edit_size">Size</string>
+    <string name="touch_edit_opacity">Opacity</string>
+    <string name="touch_edit_reset">Reset</string>
+    <string name="touch_edit_done">Done</string>
+    <string name="touch_edit_discard_title">Discard your changes?</string>
+    <string name="touch_edit_discard_message">The controls go back to how they were before you started.</string>
+    <string name="touch_edit_discard">Discard</string>
+    <string name="touch_edit_keep">Keep editing</string>
     <string name="pause_restart">Restart</string>
     <string name="pause_display_failed">The picture could not be redrawn. Resume to see the change.</string>
     <string name="pause_restart_failed">The game could not be restarted.</string>

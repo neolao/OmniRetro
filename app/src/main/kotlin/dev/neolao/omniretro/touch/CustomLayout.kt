@@ -2,6 +2,8 @@ package dev.neolao.omniretro.touch
 
 const val MIN_SIZE_FACTOR = 0.5f
 const val MAX_SIZE_FACTOR = 2f
+const val MIN_TOUCH_OPACITY = 0.1f
+const val MAX_TOUCH_OPACITY = 1f
 
 /** Where one control sits: its centre as a fraction (0 to 1) of the area, and its size as a factor of the nominal. */
 data class ControlSpot(val x: Float, val y: Float, val size: Float)

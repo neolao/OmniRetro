@@ -2,6 +2,7 @@ package dev.neolao.omniretro.game
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
 import android.hardware.input.InputManager
 import android.net.Uri
@@ -86,12 +87,17 @@ import dev.neolao.omniretro.state.StateKind
 import dev.neolao.omniretro.state.StateRead
 import dev.neolao.omniretro.state.decideResume
 import dev.neolao.omniretro.touch.ContentSize
+import dev.neolao.omniretro.touch.CustomLayout
 import dev.neolao.omniretro.touch.InputDeviceInfo
 import dev.neolao.omniretro.touch.Rect
 import dev.neolao.omniretro.touch.TouchLayout
+import dev.neolao.omniretro.touch.TouchPlacement
+import dev.neolao.omniretro.touch.applyTo
+import dev.neolao.omniretro.touch.customLayoutOf
 import dev.neolao.omniretro.touch.hasGamepad
 import dev.neolao.omniretro.touch.isGamepad
 import dev.neolao.omniretro.touch.splitScreen
+import dev.neolao.omniretro.touch.touchArea
 import dev.neolao.omniretro.ui.OmniRetroTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
@@ -184,6 +190,9 @@ class GameActivity : ComponentActivity() {
         registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { onFolderPicked(it) }
     private var gamepadPresent by mutableStateOf(false)
     private var vibrateOnTouch by mutableStateOf(true)
+    private var touchOpacity by mutableStateOf(1f)
+    private var touchLayoutVersion by mutableStateOf(0)
+    private var orientationBeforeEdit = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     private val inputDeviceListener =
         object : InputManager.InputDeviceListener {
             override fun onInputDeviceAdded(deviceId: Int) = refreshGamepadPresence()
@@ -220,6 +229,7 @@ class GameActivity : ComponentActivity() {
         )
         system = intent.getStringExtra(EXTRA_SYSTEM).orEmpty()
         display = Settings(this).display(system)
+        touchOpacity = Settings(this).touchOpacity
         val aside = openSetAside()
         val core = coreOfIntent()
         if (name != null && aside != null && core != null) {
@@ -530,8 +540,11 @@ class GameActivity : ComponentActivity() {
             val content = ContentSize(maxWidth.value, maxHeight.value)
             val size = gameSize()
             val touchLayout = TouchLayout(pictureAspect(display.aspect, size))
-            val placement =
+            val defaultPlacement =
                 remember(content, gestureInsets, touchLayout) { splitScreen(content, gestureInsets, touchLayout) }
+            val area = touchArea(content, gestureInsets)
+            val placement =
+                remember(defaultPlacement, touchLayoutVersion) { playedPlacement(defaultPlacement, area) }
             val touch = !gamepadPresent
             val slot = if (touch) placement.picture.asSlot() else SlotDp(0f, 0f, content.width, content.height)
             val layout = pictureLayout(slot, LocalDensity.current.density, placement.landscape, size, display)
@@ -544,13 +557,13 @@ class GameActivity : ComponentActivity() {
             }
             if (touch && (state == GameState.Loading || state == GameState.Running)) {
                 val sink = if (view != null) libretroSink(view) else noSink
-                TouchControls(placement, sink, vibrateOnTouch)
+                TouchControls(placement, sink, vibrateOnTouch, touchOpacity)
             }
             val s = state
             when (s) {
                 GameState.Loading -> Text(stringResource(R.string.game_loading), Modifier.align(Alignment.Center))
                 GameState.Running -> Unit
-                GameState.Paused -> PausePanel(pauseActions())
+                GameState.Paused -> PausePanel(pauseActions(touchEditSetup(defaultPlacement, placement, area)))
                 is GameState.ChooseProgress -> ChooseProgressScreen(s)
                 GameState.Error -> ErrorScreen()
                 GameState.SaveUnreadable ->
@@ -801,7 +814,52 @@ class GameActivity : ComponentActivity() {
         }
     }
 
-    private fun pauseActions() =
+    /** The default placement with the layout the player saved for this system and orientation, if any. */
+    private fun playedPlacement(
+        default: TouchPlacement,
+        area: Rect,
+    ): TouchPlacement {
+        val saved = Settings(this).touchLayout(system, default.landscape) ?: return default
+        return saved.applyTo(default, area)
+    }
+
+    private fun touchEditSetup(
+        default: TouchPlacement,
+        current: TouchPlacement,
+        area: Rect,
+    ) = TouchEditSetup(default, current, area, touchOpacity) { layout, opacity ->
+        saveTouchLayout(default, area, layout, opacity)
+    }
+
+    /** A layout equal to the default is not stored, so the default keeps following the app. */
+    private fun saveTouchLayout(
+        default: TouchPlacement,
+        area: Rect,
+        layout: CustomLayout,
+        opacity: Float,
+    ) {
+        val settings = Settings(this)
+        if (layout == customLayoutOf(default, area)) {
+            settings.clearTouchLayout(system, default.landscape)
+        } else {
+            settings.setTouchLayout(system, default.landscape, layout)
+        }
+        settings.touchOpacity = opacity
+        touchOpacity = settings.touchOpacity
+        touchLayoutVersion++
+    }
+
+    /** Editing the controls keeps the screen the way it is: a turn would move them under the finger. */
+    private fun lockOrientation(locked: Boolean) {
+        if (locked) {
+            orientationBeforeEdit = requestedOrientation
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
+        } else {
+            requestedOrientation = orientationBeforeEdit
+        }
+    }
+
+    private fun pauseActions(touchEdit: TouchEditSetup) =
         PauseActions(
             quick = quickRead,
             statesAvailable = statesAvailable,
@@ -817,6 +875,8 @@ class GameActivity : ComponentActivity() {
             screen = screenKind(),
             gameSize = gameSize(),
             onDisplayChange = { changeDisplay(it) },
+            touchEdit = touchEdit,
+            onTouchEditing = { lockOrientation(it) },
             onRestart = { restart() },
             onQuit = { quitWhenIdle() },
         )

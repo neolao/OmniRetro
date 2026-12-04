@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -87,13 +88,15 @@ fun rememberGestureInsets(): Insets {
 
 /**
  * The gamepad drawn over the whole game content, sending what the fingers press to [sink]. Every pressed
- * button is released when the controls leave the screen or [placement] changes.
+ * button is released when the controls leave the screen or [placement] changes. [opacity] fades the drawing only:
+ * the controls answer touches as much as ever.
  */
 @Composable
 fun TouchControls(
     placement: TouchPlacement,
     sink: PadSink,
     vibrate: Boolean,
+    opacity: Float,
 ) {
     val view = LocalView.current
     val density = LocalDensity.current.density
@@ -125,7 +128,7 @@ fun TouchControls(
             }
         },
     ) {
-        ControlsCanvas(placement, held)
+        ControlsCanvas(placement, held, opacity)
         ControlDescriptions(placement)
     }
 }
@@ -138,7 +141,7 @@ private fun ControlDescriptions(placement: TouchPlacement) {
 }
 
 @StringRes
-private fun descriptionOf(control: TouchControl): Int =
+internal fun descriptionOf(control: TouchControl): Int =
     when (control) {
         TouchControl.Dpad -> R.string.touch_dpad
         TouchControl.A -> R.string.touch_a
@@ -162,14 +165,15 @@ private fun Description(
 }
 
 @Composable
-private fun ControlsCanvas(
+internal fun ControlsCanvas(
     placement: TouchPlacement,
     held: State<Set<PadButton>>,
+    opacity: Float,
 ) {
     val start = stringResource(R.string.touch_start).uppercase()
     val select = stringResource(R.string.touch_select).uppercase()
     val paint = remember { labelPaint() }
-    Canvas(Modifier.fillMaxSize()) {
+    Canvas(Modifier.fillMaxSize().alpha(opacity)) {
         val pressed = held.value
         for ((control, shape) in placement.controls) {
             var label = control.name

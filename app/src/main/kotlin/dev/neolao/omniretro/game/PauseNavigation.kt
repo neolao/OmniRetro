@@ -29,12 +29,19 @@ sealed interface PauseScreen {
 
     data object ConfirmRestart : PauseScreen
 
-    fun back(): PauseBack =
+    data object TouchEdit : PauseScreen
+
+    data object ConfirmDiscard : PauseScreen
+
+    /** [touchEditDirty] tells whether the touch editor holds changes, which Back must not lose silently. */
+    fun back(touchEditDirty: Boolean = false): PauseBack =
         when (this) {
             Menu -> PauseBack.Resume
             Display, ConfirmRestart -> PauseBack.Show(Menu)
             is Grid -> PauseBack.Show(Menu)
             is Confirm -> PauseBack.Show(Grid(mode))
+            TouchEdit -> if (touchEditDirty) PauseBack.Show(ConfirmDiscard) else PauseBack.Show(Menu)
+            ConfirmDiscard -> PauseBack.Show(TouchEdit)
         }
 }
 

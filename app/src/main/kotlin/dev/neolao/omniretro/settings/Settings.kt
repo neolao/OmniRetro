@@ -3,6 +3,11 @@ package dev.neolao.omniretro.settings
 import android.content.Context
 import dev.neolao.omniretro.display.DisplaySettings
 import dev.neolao.omniretro.display.displaySettingsOf
+import dev.neolao.omniretro.touch.CustomLayout
+import dev.neolao.omniretro.touch.MAX_TOUCH_OPACITY
+import dev.neolao.omniretro.touch.MIN_TOUCH_OPACITY
+import dev.neolao.omniretro.touch.decodeCustomLayout
+import dev.neolao.omniretro.touch.encode
 
 private const val SAVE_FOLDER_KEY = "save_folder_uri"
 private const val ROM_FOLDERS_KEY = "rom_folder_uris"
@@ -14,6 +19,8 @@ private const val DISPLAY_HD_KEY = "display_hd_"
 private const val DISPLAY_HD_QUALITY_KEY = "display_hd_quality_"
 private const val DISPLAY_ASPECT_KEY = "display_aspect_"
 private const val DISPLAY_INTEGER_KEY = "display_integer_"
+private const val TOUCH_LAYOUT_KEY = "touch_layout_v1_"
+private const val TOUCH_OPACITY_KEY = "touch_opacity"
 private const val ROM_FOLDERS_SEPARATOR = '\n'
 
 /** The user's settings, kept in the app's preferences. */
@@ -50,6 +57,48 @@ class Settings(context: Context) {
     var resumeWhereLeft: Boolean
         get() = preferences.getBoolean(RESUME_WHERE_LEFT_KEY, true)
         set(value) = preferences.edit().putBoolean(RESUME_WHERE_LEFT_KEY, value).apply()
+
+    /** How opaque the touch controls are while playing, from [MIN_TOUCH_OPACITY] to [MAX_TOUCH_OPACITY]. */
+    var touchOpacity: Float
+        get() =
+            preferences.getFloat(
+                TOUCH_OPACITY_KEY,
+                MAX_TOUCH_OPACITY,
+            ).coerceIn(MIN_TOUCH_OPACITY, MAX_TOUCH_OPACITY)
+        set(value) =
+            preferences.edit().putFloat(TOUCH_OPACITY_KEY, value.coerceIn(MIN_TOUCH_OPACITY, MAX_TOUCH_OPACITY)).apply()
+
+    /** The touch layout the player made for [system] in an orientation, or null for the default or an unreadable one. */
+    fun touchLayout(
+        system: String,
+        landscape: Boolean,
+    ): CustomLayout? = decodeCustomLayout(preferences.getString(touchLayoutKey(system, landscape), null))
+
+    fun setTouchLayout(
+        system: String,
+        landscape: Boolean,
+        value: CustomLayout,
+    ) {
+        preferences.edit().putString(touchLayoutKey(system, landscape), value.encode()).apply()
+    }
+
+    fun clearTouchLayout(
+        system: String,
+        landscape: Boolean,
+    ) {
+        preferences.edit().remove(touchLayoutKey(system, landscape)).apply()
+    }
+
+    private fun touchLayoutKey(
+        system: String,
+        landscape: Boolean,
+    ): String {
+        var orientation = "portrait"
+        if (landscape) {
+            orientation = "landscape"
+        }
+        return "$TOUCH_LAYOUT_KEY${system}_$orientation"
+    }
 
     /** How the picture of [system] is drawn; the default for whatever was never chosen or cannot be read. */
     fun display(system: String): DisplaySettings =

@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -77,6 +78,8 @@ class PauseActions(
     val screen: ScreenKind,
     val gameSize: GameSize,
     val onDisplayChange: (DisplaySettings) -> Unit,
+    val touchEdit: TouchEditSetup,
+    val onTouchEditing: (Boolean) -> Unit,
     val onRestart: () -> Unit,
     val onQuit: () -> Unit,
 )
@@ -85,13 +88,39 @@ class PauseActions(
 fun PausePanel(actions: PauseActions) {
     var screen by remember { mutableStateOf<PauseScreen>(PauseScreen.Menu) }
     var slots by remember { mutableStateOf<List<StateRead>?>(null) }
-    BackHandler {
-        val back = screen.back()
+    var editor by remember { mutableStateOf(actions.touchEdit.newEditor()) }
+
+    fun goBack() {
+        val back = screen.back(touchEditDirty = editor.dirty)
         if (back is PauseBack.Show) {
             screen = back.screen
         } else {
             actions.onResume()
         }
+    }
+    BackHandler { goBack() }
+    if (screen == PauseScreen.TouchEdit || screen == PauseScreen.ConfirmDiscard) {
+        DisposableEffect(Unit) {
+            actions.onTouchEditing(true)
+            onDispose { actions.onTouchEditing(false) }
+        }
+        TouchEditScreen(
+            editor,
+            actions.touchEdit.defaultPlacement,
+            onChange = { editor = it },
+            onCancel = { goBack() },
+            onDone = {
+                actions.touchEdit.onSave(editor.layout, editor.opacity)
+                screen = PauseScreen.Menu
+            },
+        )
+        if (screen == PauseScreen.ConfirmDiscard) {
+            DiscardDialog(
+                onDiscard = { screen = PauseScreen.Menu },
+                onKeepEditing = { screen = PauseScreen.TouchEdit },
+            )
+        }
+        return
     }
     val scrim = if (screen == PauseScreen.Display) DISPLAY_SCRIM else SCRIM
     Column(
@@ -107,6 +136,10 @@ fun PausePanel(actions: PauseActions) {
                     actions,
                     onGrid = { mode -> screen = PauseScreen.Grid(mode) },
                     onDisplay = { screen = PauseScreen.Display },
+                    onTouchControls = {
+                        editor = actions.touchEdit.newEditor()
+                        screen = PauseScreen.TouchEdit
+                    },
                     onRestart = { screen = PauseScreen.ConfirmRestart },
                 )
             PauseScreen.Display -> DisplayScreen(actions)
@@ -116,6 +149,7 @@ fun PausePanel(actions: PauseActions) {
                 Grid(current.mode, slots) { number -> pick(current.mode, number, slots, actions) { screen = it } }
             }
             is PauseScreen.Confirm -> Confirmation(current, slots, actions) { screen = PauseScreen.Grid(current.mode) }
+            PauseScreen.TouchEdit, PauseScreen.ConfirmDiscard -> Unit
         }
     }
 }
@@ -141,6 +175,7 @@ private fun Menu(
     actions: PauseActions,
     onGrid: (SlotMode) -> Unit,
     onDisplay: () -> Unit,
+    onTouchControls: () -> Unit,
     onRestart: () -> Unit,
 ) {
     val first = remember { FocusRequester() }
@@ -162,6 +197,7 @@ private fun Menu(
         Text(stringResource(R.string.pause_states_unavailable), style = MaterialTheme.typography.bodySmall)
     }
     Entry(stringResource(R.string.pause_display), onDisplay)
+    Entry(stringResource(R.string.pause_touch_controls), onTouchControls)
     Entry(stringResource(R.string.pause_restart), onRestart)
     Entry(stringResource(R.string.pause_quit), actions.onQuit)
 }

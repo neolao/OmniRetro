@@ -58,4 +58,19 @@ class PauseNavigationTest {
         assertEquals(false, isOccupied(StateRead.Missing))
         assertEquals(false, isOccupied(null))
     }
+
+    @Test
+    fun `back in the touch editor returns to the menu when nothing changed`() {
+        assertEquals(PauseBack.Show(PauseScreen.Menu), PauseScreen.TouchEdit.back(touchEditDirty = false))
+    }
+
+    @Test
+    fun `back in the touch editor asks to discard when something changed`() {
+        assertEquals(PauseBack.Show(PauseScreen.ConfirmDiscard), PauseScreen.TouchEdit.back(touchEditDirty = true))
+    }
+
+    @Test
+    fun `back in the discard confirmation keeps editing`() {
+        assertEquals(PauseBack.Show(PauseScreen.TouchEdit), PauseScreen.ConfirmDiscard.back())
+    }
 }

@@ -27,6 +27,12 @@ fun pressedButtons(
     pointers: List<Point>,
 ): Set<PadButton> = pointers.flatMapTo(mutableSetOf()) { buttonsAt(placement, it) }
 
+/** The control under a finger when editing: the last one drawn, as it covers the others; null on empty space. */
+fun controlAt(
+    placement: TouchPlacement,
+    point: Point,
+): TouchControl? = placement.controls.entries.lastOrNull { hitArea(it.value).contains(point) }?.key
+
 /** Every control under the finger is pressed; the A and B spot counts only where the finger is on neither. */
 private fun buttonsAt(
     placement: TouchPlacement,
