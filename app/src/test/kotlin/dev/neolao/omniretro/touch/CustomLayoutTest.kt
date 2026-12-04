@@ -10,6 +10,7 @@ private val NO_INSETS = Insets(0f, 0f, 0f, 0f)
 private val CONTENT = ContentSize(360f, 800f)
 private val AREA = touchArea(CONTENT, NO_INSETS)
 private val DEFAULT = splitScreen(CONTENT, NO_INSETS, TouchLayout.GBA)
+private val PANEL_LANDSCAPE = Rect(210f, 0f, 590f, 200f)
 private val BASE = customLayoutOf(DEFAULT, AREA)
 
 private fun TouchPlacement.circle(control: TouchControl): Circle = controls.getValue(control) as Circle
@@ -252,5 +253,50 @@ class CustomLayoutTest {
 
         assertEquals(saved, playedLayout(DEFAULT, saved, AREA))
         assertEquals(BASE, playedLayout(DEFAULT, null, AREA))
+    }
+
+    @Test
+    fun `a control over the panel is put just below it, keeping its x`() {
+        val land = touchArea(ContentSize(800f, 360f), NO_INSETS)
+        val layout =
+            customLayoutOf(splitScreen(ContentSize(800f, 360f), NO_INSETS, TouchLayout.GBA), land)
+                .with(TouchControl.A, 0.5f, 0.1f)
+
+        val cleared = layout.clearOf(PANEL_LANDSCAPE, land)
+
+        val spot = cleared.spots.getValue(TouchControl.A)
+        assertEquals(0.5f, spot.x, DELTA)
+        assertEquals(232f / 360f, spot.y, DELTA)
+    }
+
+    @Test
+    fun `a control beside the panel or away from it is not moved`() {
+        val land = touchArea(ContentSize(800f, 360f), NO_INSETS)
+        val layout =
+            customLayoutOf(splitScreen(ContentSize(800f, 360f), NO_INSETS, TouchLayout.GBA), land)
+                .with(TouchControl.A, 0.1f, 0.1f)
+                .with(TouchControl.B, 0.5f, 0.9f)
+
+        assertEquals(layout, layout.clearOf(PANEL_LANDSCAPE, land))
+    }
+
+    @Test
+    fun `a control pushed below the panel stays inside the area`() {
+        val layout = BASE.with(TouchControl.A, 0.5f, 0.05f)
+
+        val spot = layout.clearOf(Rect(0f, 0f, 360f, 790f), AREA).spots.getValue(TouchControl.A)
+
+        assertEquals(768f / 800f, spot.y, DELTA)
+    }
+
+    @Test
+    fun `the default layouts do not overlap a 380 by 200 panel at the top centre`() {
+        val portrait = BASE
+        val landscapeContent = ContentSize(800f, 360f)
+        val landscapeArea = touchArea(landscapeContent, NO_INSETS)
+        val landscape = customLayoutOf(splitScreen(landscapeContent, NO_INSETS, TouchLayout.GBA), landscapeArea)
+
+        assertEquals(portrait, portrait.clearOf(Rect(0f, 0f, 360f, 200f), AREA))
+        assertEquals(landscape, landscape.clearOf(PANEL_LANDSCAPE, landscapeArea))
     }
 }

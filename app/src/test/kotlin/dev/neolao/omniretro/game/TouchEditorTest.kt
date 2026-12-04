@@ -4,6 +4,7 @@ import dev.neolao.omniretro.touch.ContentSize
 import dev.neolao.omniretro.touch.ControlSpot
 import dev.neolao.omniretro.touch.CustomLayout
 import dev.neolao.omniretro.touch.Insets
+import dev.neolao.omniretro.touch.Rect
 import dev.neolao.omniretro.touch.TouchControl
 import dev.neolao.omniretro.touch.TouchLayout
 import dev.neolao.omniretro.touch.customLayoutOf
@@ -31,6 +32,8 @@ private fun CustomLayout.at(
 
 // The saved layout has the D-pad in the middle of the area, away from every edge.
 private val SAVED = DEFAULT.at(TouchControl.Dpad, 0.5f, 0.5f)
+
+private val PANEL = Rect(0f, 0f, 360f, 200f)
 
 private fun editor(opacity: Float = 0.8f) = TouchEditor(PLACEMENT, AREA, SAVED, opacity)
 
@@ -246,5 +249,42 @@ class TouchEditorTest {
                 assertEquals(layout, decodeCustomLayout(layout.encode()))
             }
         }
+    }
+
+    @Test
+    fun `dragging a control into the panel puts its top at the panel bottom`() {
+        val measured = TouchEditor(PLACEMENT, AREA, SAVED.at(TouchControl.A, 0.5f, 0.5f), 1f).withPanel(PANEL)
+
+        val dragged = measured.drag(TouchControl.A, 0f, -300f)
+
+        assertEquals(232f / 800f, dragged.layout.spots.getValue(TouchControl.A).y, DELTA)
+    }
+
+    @Test
+    fun `resizing a control near the panel pushes it below`() {
+        val near = SAVED.at(TouchControl.A, 0.5f, 0.3f)
+        val measured = TouchEditor(PLACEMENT, AREA, near, 1f).withPanel(PANEL).select(TouchControl.A)
+
+        val resized = measured.resize(2f)
+
+        assertEquals(264f / 800f, resized.layout.spots.getValue(TouchControl.A).y, DELTA)
+    }
+
+    @Test
+    fun `a control over the panel when it is measured is moved below it`() {
+        val over = TouchEditor(PLACEMENT, AREA, SAVED.at(TouchControl.A, 0.5f, 0.1f), 1f)
+
+        val measured = over.withPanel(PANEL)
+
+        assertEquals(232f / 800f, measured.layout.spots.getValue(TouchControl.A).y, DELTA)
+        assertTrue(measured.dirty)
+    }
+
+    @Test
+    fun `an editor whose panel is not measured yet leaves controls where they are`() {
+        val dragged = editor().drag(TouchControl.A, 0f, -600f)
+
+        assertEquals(SAVED.spots.getValue(TouchControl.Dpad), dragged.layout.spots.getValue(TouchControl.Dpad))
+        assertNull(dragged.panel)
     }
 }

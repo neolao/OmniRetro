@@ -45,6 +45,8 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
@@ -139,7 +141,13 @@ fun TouchEditScreen(
             onCancel,
             onDone,
             Modifier.align(Alignment.TopCenter),
-        )
+        ) { bounds ->
+            val rect =
+                Rect(bounds.left / density, bounds.top / density, bounds.right / density, bounds.bottom / density)
+            if (rect != latestEditor.panel) {
+                onChange(latestEditor.withPanel(rect))
+            }
+        }
     }
 }
 
@@ -190,6 +198,7 @@ private fun Toolbar(
     onCancel: () -> Unit,
     onDone: () -> Unit,
     modifier: Modifier,
+    onPlaced: (androidx.compose.ui.geometry.Rect) -> Unit,
 ) {
     val done = remember { FocusRequester() }
     LaunchedEffect(Unit) { done.requestFocus() }
@@ -199,7 +208,8 @@ private fun Toolbar(
         name = stringResource(descriptionOf(selected))
     }
     Column(
-        modifier.widthIn(max = TOOLBAR_MAX_WIDTH).fillMaxWidth().blocksTouchesBelow().padding(8.dp)
+        modifier.widthIn(max = TOOLBAR_MAX_WIDTH).fillMaxWidth().blocksTouchesBelow()
+            .onGloballyPositioned { onPlaced(it.boundsInRoot()) }.padding(8.dp)
             .background(TOOLBAR, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         Text(name, style = MaterialTheme.typography.titleSmall)

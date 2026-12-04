@@ -8,6 +8,7 @@ import dev.neolao.omniretro.touch.MIN_TOUCH_OPACITY
 import dev.neolao.omniretro.touch.Rect
 import dev.neolao.omniretro.touch.TouchControl
 import dev.neolao.omniretro.touch.TouchPlacement
+import dev.neolao.omniretro.touch.clearOf
 import dev.neolao.omniretro.touch.customLayoutOf
 import dev.neolao.omniretro.touch.layoutToStore
 import dev.neolao.omniretro.touch.moved
@@ -16,7 +17,8 @@ import dev.neolao.omniretro.touch.resized
 /**
  * The touch controls being edited inside [area]: the working [layout] and [opacity] against the [entry] ones they
  * started from, and the [selected] control. The session is frozen on the [defaultPlacement] it was opened with:
- * [default], what Reset goes back to, and [landscape], the orientation Done saves into, come from it.
+ * [default], what Reset goes back to, and [landscape], the orientation Done saves into, come from it. Once known,
+ * the toolbar [panel] is forbidden to controls: they are kept just below it.
  */
 data class TouchEditor(
     val defaultPlacement: TouchPlacement,
@@ -26,6 +28,7 @@ data class TouchEditor(
     val layout: CustomLayout = entry,
     val opacity: Float = entryOpacity,
     val selected: TouchControl? = null,
+    val panel: Rect? = null,
 ) {
     val default: CustomLayout = customLayoutOf(defaultPlacement, area)
 
@@ -44,12 +47,20 @@ data class TouchEditor(
         control: TouchControl,
         dx: Float,
         dy: Float,
-    ): TouchEditor = copy(layout = layout.moved(control, dx, dy, area), selected = control)
+    ): TouchEditor = copy(layout = layout.moved(control, dx, dy, area).awayFromPanel(), selected = control)
+
+    /** This editor with the toolbar at [rect], dp in the area's coordinates; controls under it move below it. */
+    fun withPanel(rect: Rect): TouchEditor = copy(layout = layout.clearOf(rect, area), panel = rect)
+
+    private fun CustomLayout.awayFromPanel(): CustomLayout {
+        val forbidden = panel ?: return this
+        return clearOf(forbidden, area)
+    }
 
     /** Sizes the selected control to [factor] of its nominal size; nothing without a selection. */
     fun resize(factor: Float): TouchEditor {
         val control = selected ?: return this
-        return copy(layout = layout.resized(control, factor, area))
+        return copy(layout = layout.resized(control, factor, area).awayFromPanel())
     }
 
     /** The selected control's size as a share of today's default size, unclamped; 100% without a selection. */

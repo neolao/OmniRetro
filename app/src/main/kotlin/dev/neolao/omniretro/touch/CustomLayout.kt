@@ -83,6 +83,32 @@ fun CustomLayout.resized(
     return withSpot(control, spotOf(shape, size, area))
 }
 
+/**
+ * This layout with every control whose drawn bounds overlap the [panel] put just below it, keeping its x and kept
+ * inside [area]; a panel reaching the bottom of the area cannot be cleared.
+ */
+fun CustomLayout.clearOf(
+    panel: Rect,
+    area: Rect,
+): CustomLayout = CustomLayout(spots.mapValues { (control, spot) -> spotBelow(control, spot, panel, area) })
+
+private fun CustomLayout.spotBelow(
+    control: TouchControl,
+    spot: ControlSpot,
+    panel: Rect,
+    area: Rect,
+): ControlSpot {
+    val shape = shapeAt(control, area)
+    val bounds = shape.bounds
+    val overlaps =
+        bounds.left < panel.right && bounds.right > panel.left && bounds.top < panel.bottom && bounds.bottom > panel.top
+    if (!overlaps) {
+        return spot
+    }
+    val below = Point(shape.center.x, panel.bottom + bounds.height / 2)
+    return spotOf(shapeOf(control, below, spot.size, area), spot.size, area)
+}
+
 private fun CustomLayout.withSpot(
     control: TouchControl,
     spot: ControlSpot,

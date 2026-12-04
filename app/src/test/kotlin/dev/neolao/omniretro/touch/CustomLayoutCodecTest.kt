@@ -45,11 +45,12 @@ class CustomLayoutCodecTest {
     @Test
     fun `a missing control decodes to no layout`() {
         assertNull(decodeCustomLayout(VALID.substringBeforeLast(";Select")))
+        assertNull(decodeCustomLayout(VALID.replace("Select:", "Start:")))
     }
 
     @Test
     fun `a repeated control decodes to no layout`() {
-        assertNull(decodeCustomLayout(VALID.replace("Select:", "Start:")))
+        assertNull(decodeCustomLayout("$VALID;A:0.5:0.25:1.5"))
     }
 
     @Test
