@@ -537,6 +537,7 @@ class GameActivity : ComponentActivity() {
                 return@launch
             }
             if (periodic) {
+                reportPeriodic(outcome)
                 onSaved()
                 return@launch
             }
@@ -839,6 +840,28 @@ class GameActivity : ComponentActivity() {
             }
         }
         current.closeWipeWindow()
+    }
+
+    /** A conflict or a backup failure met by a periodic write is shown once, like any other write; the game waits. */
+    private fun reportPeriodic(outcome: SaveOutcome) {
+        val shown: GameState
+        if (outcome == SaveOutcome.ShowConflict) {
+            shown = GameState.SaveConflict
+        } else if (outcome == SaveOutcome.ShowBackupFailed) {
+            shown = GameState.SaveBackupFailed
+        } else {
+            return
+        }
+        // Paused meanwhile: the report replaces the pause panel; any other screen is a problem shown first.
+        if (state != GameState.Running && state != GameState.Paused) {
+            return
+        }
+        val view = retroView
+        if (view != null) {
+            view.renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
+            view.audioEnabled = false
+        }
+        state = shown
     }
 
     private fun rejectSave(
