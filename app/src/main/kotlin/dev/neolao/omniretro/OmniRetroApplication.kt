@@ -18,6 +18,7 @@ import dev.neolao.omniretro.library.scanLibrary
 import dev.neolao.omniretro.library.visibleGames
 import dev.neolao.omniretro.library.writeIndexFile
 import dev.neolao.omniretro.rom.KNOWN_SYSTEMS
+import dev.neolao.omniretro.save.saveLock
 import dev.neolao.omniretro.settings.Settings
 import dev.neolao.omniretro.settings.romFolderSource
 import kotlinx.coroutines.CoroutineScope
@@ -51,6 +52,11 @@ class OmniRetroApplication :
                     .maxSizeBytes(COVERS_CACHE_BYTES)
                     .build()
             }.build()
+
+    override fun onCreate() {
+        super.onCreate()
+        saveLock.useLockFile(File(filesDir, "save.lock"))
+    }
 
     private val databases by lazy {
         KNOWN_SYSTEMS.associateWith { system -> assets.open("gamedb/$system.tsv").use { GameDatabase.parse(it) } }

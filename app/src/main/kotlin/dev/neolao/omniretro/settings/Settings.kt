@@ -8,6 +8,7 @@ import dev.neolao.omniretro.touch.MAX_TOUCH_OPACITY
 import dev.neolao.omniretro.touch.MIN_TOUCH_OPACITY
 import dev.neolao.omniretro.touch.decodeCustomLayout
 import dev.neolao.omniretro.touch.encode
+import java.io.File
 
 private const val SAVE_FOLDER_KEY = "save_folder_uri"
 private const val ROM_FOLDERS_KEY = "rom_folder_uris"
@@ -23,73 +24,81 @@ private const val TOUCH_LAYOUT_KEY = "touch_layout_v1_"
 private const val TOUCH_OPACITY_KEY = "touch_opacity"
 private const val ROM_FOLDERS_SEPARATOR = '\n'
 
-/** The user's settings, kept in the app's preferences. */
+/** The user's settings, kept in a file every process of the app reads fresh. */
 class Settings(
     context: Context,
 ) {
-    private val preferences = context.applicationContext.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    private val store = settingsFile(context.applicationContext)
+
+    private fun string(key: String): String? = store.get(key)
+
+    private fun boolean(
+        key: String,
+        default: Boolean,
+    ): Boolean = store.get(key)?.toBooleanStrictOrNull() ?: default
+
+    private fun float(
+        key: String,
+        default: Float,
+    ): Float = store.get(key)?.toFloatOrNull() ?: default
 
     /** The picked save folder as a tree URI, or null for app storage. */
     var saveFolderUri: String?
-        get() = preferences.getString(SAVE_FOLDER_KEY, null)
-        set(value) = preferences.edit().putString(SAVE_FOLDER_KEY, value).apply()
+        get() = string(SAVE_FOLDER_KEY)
+        set(value) = store.set(SAVE_FOLDER_KEY, value)
 
     /** The picked ROM folders as tree URIs, in the order they were added. */
     var romFolderUris: List<String>
         get() {
-            val stored = preferences.getString(ROM_FOLDERS_KEY, "").orEmpty()
+            val stored = string(ROM_FOLDERS_KEY).orEmpty()
             return stored.split(ROM_FOLDERS_SEPARATOR).filter { it.isNotEmpty() }
         }
         set(value) {
             val stored = value.joinToString(ROM_FOLDERS_SEPARATOR.toString())
-            preferences.edit().putString(ROM_FOLDERS_KEY, stored).apply()
+            store.set(ROM_FOLDERS_KEY, stored)
         }
 
     /** Whether a press on the touch controls vibrates the device. */
     var vibrateOnTouch: Boolean
-        get() = preferences.getBoolean(VIBRATE_ON_TOUCH_KEY, true)
-        set(value) = preferences.edit().putBoolean(VIBRATE_ON_TOUCH_KEY, value).apply()
+        get() = boolean(VIBRATE_ON_TOUCH_KEY, true)
+        set(value) = store.set(VIBRATE_ON_TOUCH_KEY, value.toString())
 
     /** Whether the box art of the games is downloaded; off shows the placeholders only. */
     var downloadCovers: Boolean
-        get() = preferences.getBoolean(DOWNLOAD_COVERS_KEY, true)
-        set(value) = preferences.edit().putBoolean(DOWNLOAD_COVERS_KEY, value).apply()
+        get() = boolean(DOWNLOAD_COVERS_KEY, true)
+        set(value) = store.set(DOWNLOAD_COVERS_KEY, value.toString())
 
     /** Whether a game is written on leaving and picked up again where it was left. */
     var resumeWhereLeft: Boolean
-        get() = preferences.getBoolean(RESUME_WHERE_LEFT_KEY, true)
-        set(value) = preferences.edit().putBoolean(RESUME_WHERE_LEFT_KEY, value).apply()
+        get() = boolean(RESUME_WHERE_LEFT_KEY, true)
+        set(value) = store.set(RESUME_WHERE_LEFT_KEY, value.toString())
 
     /** How opaque the touch controls are while playing, from [MIN_TOUCH_OPACITY] to [MAX_TOUCH_OPACITY]. */
     var touchOpacity: Float
         get() =
-            preferences
-                .getFloat(
-                    TOUCH_OPACITY_KEY,
-                    MAX_TOUCH_OPACITY,
-                ).coerceIn(MIN_TOUCH_OPACITY, MAX_TOUCH_OPACITY)
+            float(TOUCH_OPACITY_KEY, MAX_TOUCH_OPACITY).coerceIn(MIN_TOUCH_OPACITY, MAX_TOUCH_OPACITY)
         set(value) =
-            preferences.edit().putFloat(TOUCH_OPACITY_KEY, value.coerceIn(MIN_TOUCH_OPACITY, MAX_TOUCH_OPACITY)).apply()
+            store.set(TOUCH_OPACITY_KEY, value.coerceIn(MIN_TOUCH_OPACITY, MAX_TOUCH_OPACITY).toString())
 
     /** The touch layout the player made for [system] in an orientation, or null for the default or an unreadable one. */
     fun touchLayout(
         system: String,
         landscape: Boolean,
-    ): CustomLayout? = decodeCustomLayout(preferences.getString(touchLayoutKey(system, landscape), null))
+    ): CustomLayout? = decodeCustomLayout(string(touchLayoutKey(system, landscape)))
 
     fun setTouchLayout(
         system: String,
         landscape: Boolean,
         value: CustomLayout,
     ) {
-        preferences.edit().putString(touchLayoutKey(system, landscape), value.encode()).apply()
+        store.set(touchLayoutKey(system, landscape), value.encode())
     }
 
     fun clearTouchLayout(
         system: String,
         landscape: Boolean,
     ) {
-        preferences.edit().remove(touchLayoutKey(system, landscape)).apply()
+        store.set(touchLayoutKey(system, landscape), null)
     }
 
     private fun touchLayoutKey(
@@ -106,25 +115,43 @@ class Settings(
     /** How the picture of [system] is drawn; the default for whatever was never chosen or cannot be read. */
     fun display(system: String): DisplaySettings =
         displaySettingsOf(
-            filterId = preferences.getString(DISPLAY_FILTER_KEY + system, null),
-            hdMode = preferences.getBoolean(DISPLAY_HD_KEY + system, DisplaySettings.DEFAULT.hdMode),
-            qualityId = preferences.getString(DISPLAY_HD_QUALITY_KEY + system, null),
-            aspectId = preferences.getString(DISPLAY_ASPECT_KEY + system, null),
+            filterId = string(DISPLAY_FILTER_KEY + system),
+            hdMode = boolean(DISPLAY_HD_KEY + system, DisplaySettings.DEFAULT.hdMode),
+            qualityId = string(DISPLAY_HD_QUALITY_KEY + system),
+            aspectId = string(DISPLAY_ASPECT_KEY + system),
             integerScaling =
-                preferences.getBoolean(DISPLAY_INTEGER_KEY + system, DisplaySettings.DEFAULT.integerScaling),
+                boolean(DISPLAY_INTEGER_KEY + system, DisplaySettings.DEFAULT.integerScaling),
         )
 
     fun setDisplay(
         system: String,
         value: DisplaySettings,
     ) {
-        preferences
-            .edit()
-            .putString(DISPLAY_FILTER_KEY + system, value.filter.id)
-            .putBoolean(DISPLAY_HD_KEY + system, value.hdMode)
-            .putString(DISPLAY_HD_QUALITY_KEY + system, value.hdQuality.id)
-            .putString(DISPLAY_ASPECT_KEY + system, value.aspect.id)
-            .putBoolean(DISPLAY_INTEGER_KEY + system, value.integerScaling)
-            .apply()
+        store.setAll(
+            mapOf(
+                DISPLAY_FILTER_KEY + system to value.filter.id,
+                DISPLAY_HD_KEY + system to value.hdMode.toString(),
+                DISPLAY_HD_QUALITY_KEY + system to value.hdQuality.id,
+                DISPLAY_ASPECT_KEY + system to value.aspect.id,
+                DISPLAY_INTEGER_KEY + system to value.integerScaling.toString(),
+            ),
+        )
     }
+}
+
+private const val SETTINGS_FILE = "settings.properties"
+
+private fun settingsFile(context: Context): SettingsFile =
+    SettingsFile(File(context.filesDir, SETTINGS_FILE)) { legacyPreferences(context) }
+
+/** Every value of the former "settings" preferences as text; they are left in place. */
+private fun legacyPreferences(context: Context): Map<String, String> {
+    val preferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    val values = mutableMapOf<String, String>()
+    for ((key, value) in preferences.all) {
+        if (value != null) {
+            values[key] = value.toString()
+        }
+    }
+    return values
 }

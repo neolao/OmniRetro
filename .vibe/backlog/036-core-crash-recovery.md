@@ -1,5 +1,5 @@
 ---
-status: todo
+status: in_progress
 depends_on: [005]
 ---
 # Recover From A Core Crash
