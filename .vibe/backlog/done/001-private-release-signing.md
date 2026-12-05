@@ -1,5 +1,5 @@
 ---
-status: in_progress
+status: done
 ---
 # Sign Release APK With Private Key
 
