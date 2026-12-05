@@ -118,7 +118,7 @@ fun DisplayControls(
 }
 
 @Composable
-private fun Choice(
+internal fun Choice(
     label: String,
     selected: Boolean,
     enabled: Boolean,

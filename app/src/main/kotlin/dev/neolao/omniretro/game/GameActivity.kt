@@ -260,6 +260,7 @@ class GameActivity : ComponentActivity() {
         system = intent.getStringExtra(EXTRA_SYSTEM).orEmpty()
         display = Settings(this).display(system)
         touchOpacity = Settings(this).touchOpacity
+        requestedOrientation = Settings(this).gameOrientation.requested
         val aside = openAppFolder("set-aside") { setAsideFolder(filesDir, system) }
         val backups = openAppFolder("backups") { backupsFolder(filesDir, system, create = true) }
         val core = coreOfIntent()

@@ -81,6 +81,11 @@
     <string name="setup_done">Done</string>
     <string name="settings_resume_where_left">Resume where I left off</string>
     <string name="settings_resume_explanation">The game is kept as it was when you leave it, and picked up from there next time.</string>
+    <string name="settings_orientation">Game screen orientation</string>
+    <string name="settings_orientation_explanation">Auto follows your phone\'s rotation.</string>
+    <string name="settings_orientation_auto">Auto</string>
+    <string name="settings_orientation_landscape">Landscape</string>
+    <string name="settings_orientation_portrait">Portrait</string>
     <string name="system_gba">Game Boy Advance</string>
     <string name="settings_display">Display — %1$s</string>
     <string name="display_filter">Picture filter</string>

@@ -15,6 +15,7 @@ private const val ROM_FOLDERS_KEY = "rom_folder_uris"
 private const val VIBRATE_ON_TOUCH_KEY = "vibrate_on_touch"
 private const val DOWNLOAD_COVERS_KEY = "download_covers"
 private const val RESUME_WHERE_LEFT_KEY = "resume_where_left"
+private const val GAME_ORIENTATION_KEY = "game_orientation"
 private const val DISPLAY_FILTER_KEY = "display_filter_"
 private const val DISPLAY_HD_KEY = "display_hd_"
 private const val DISPLAY_HD_QUALITY_KEY = "display_hd_quality_"
@@ -72,6 +73,11 @@ class Settings(
     var resumeWhereLeft: Boolean
         get() = boolean(RESUME_WHERE_LEFT_KEY, true)
         set(value) = store.set(RESUME_WHERE_LEFT_KEY, value.toString())
+
+    /** How the game screen turns; auto when never chosen or unreadable. */
+    var gameOrientation: GameOrientation
+        get() = gameOrientationOf(string(GAME_ORIENTATION_KEY))
+        set(value) = store.set(GAME_ORIENTATION_KEY, value.id)
 
     /** How opaque the touch controls are while playing, from [MIN_TOUCH_OPACITY] to [MAX_TOUCH_OPACITY]. */
     var touchOpacity: Float

@@ -33,6 +33,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         )
         SaveFolderSection(onChosenChange = {})
         ResumeSection()
+        OrientationSection()
         CoversSection()
         for (system in KNOWN_SYSTEMS) {
             DisplaySection(system)
