@@ -12,7 +12,7 @@ internal fun coreKeptSave(
 }
 
 /**
- * Whether the game erased the save [loaded] from its save RAM [core]: [core] is entirely 0x00 or entirely 0xFF
+ * A [loaded] save that is itself blank (entirely 0x00 or 0xFF) is never erased. Whether the game erased the save [loaded] from its save RAM [core]: [core] is entirely 0x00 or entirely 0xFF
  * while [loaded] was not, or more than half of the [loaded] bytes were rewritten (a missing byte counts as rewritten).
  */
 internal fun gameErased(
@@ -20,6 +20,9 @@ internal fun gameErased(
     core: ByteArray,
 ): Boolean {
     if (core.isEmpty()) {
+        return false
+    }
+    if (BLANK_VALUES.any { blank -> loaded.all { it == blank } }) {
         return false
     }
     if (BLANK_VALUES.any { blank -> core.all { it == blank } && !loaded.all { it == blank } }) {

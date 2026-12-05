@@ -449,16 +449,6 @@ class GameActivity : ComponentActivity() {
                 state = GameState.SaveWriteFailed
                 return@launch
             }
-            val autosaved = autosave(result.saveRam)
-            if (state == GameState.SaveWriteFailed) {
-                runAgain()
-            }
-            if (autosaved is StateSaving.Failed) {
-                Log.w(LOG_TAG, "Cannot write the autosave of $gameName", autosaved.cause)
-                if (closing) {
-                    toast(R.string.pause_autosave_failed)
-                }
-            }
             if (outcome is SaveOutcome.ShowWiped) {
                 val view = retroView
                 if (view != null) {
@@ -468,6 +458,16 @@ class GameActivity : ComponentActivity() {
                     )
                 }
                 return@launch
+            }
+            val autosaved = autosave(result.saveRam)
+            if (state == GameState.SaveWriteFailed) {
+                runAgain()
+            }
+            if (autosaved is StateSaving.Failed) {
+                Log.w(LOG_TAG, "Cannot write the autosave of $gameName", autosaved.cause)
+                if (closing) {
+                    toast(R.string.pause_autosave_failed)
+                }
             }
             if (outcome == SaveOutcome.ShowConflict) {
                 state = GameState.SaveConflict

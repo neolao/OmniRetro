@@ -46,8 +46,19 @@ class LoadedSaveCheckTest {
     }
 
     @Test
-    fun `a core memory of zeros is erased when the save was all 0xFF`() {
-        assertTrue(gameErased(bytes(4, 0xFF), bytes(4, 0x00)))
+    fun `a core memory of zeros is not erased when the save was all 0xFF`() {
+        assertFalse(gameErased(bytes(4, 0xFF), bytes(4, 0x00)))
+    }
+
+    @Test
+    fun `a blank 0xFF save formatted by the game is not erased`() {
+        val core = pattern(8192)
+        assertFalse(gameErased(bytes(8192, 0xFF), core))
+    }
+
+    @Test
+    fun `a blank zero save formatted by the game is not erased`() {
+        assertFalse(gameErased(bytes(8192, 0x00), pattern(8192)))
     }
 
     @Test
