@@ -88,6 +88,15 @@
     <string name="settings_fast_forward_button_none">None</string>
     <string name="settings_fast_forward_button_r2">R2 (right trigger)</string>
     <string name="settings_fast_forward_button_l2">L2 (left trigger)</string>
+    <string name="settings_rewind">Rewind</string>
+    <string name="settings_rewind_explanation">Hold a gamepad button to play the last seconds backwards. The game keeps its recent past in memory while this is on.</string>
+    <string name="settings_rewind_window">How far back</string>
+    <string name="settings_rewind_window_value">%1$d seconds</string>
+    <string name="settings_rewind_memory_last">Uses up to about %1$d MB with the last game.</string>
+    <string name="settings_rewind_memory_gba">Uses up to about %1$d MB for Game Boy Advance.</string>
+    <string name="settings_rewind_button">Rewind button</string>
+    <string name="settings_rewind_button_explanation">Hold it to rewind. If it is also the fast forward button, it rewinds.</string>
+    <string name="rewind_indicator">◀◀</string>
     <string name="settings_orientation">Game screen orientation</string>
     <string name="settings_orientation_explanation">Auto follows your phone\'s rotation.</string>
     <string name="settings_orientation_auto">Auto</string>

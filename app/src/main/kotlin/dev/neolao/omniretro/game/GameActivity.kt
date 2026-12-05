@@ -1,5 +1,6 @@
 package dev.neolao.omniretro.game
 
+import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -87,6 +88,7 @@ import dev.neolao.omniretro.settings.FastForwardButton
 import dev.neolao.omniretro.settings.FastForwardSpeed
 import dev.neolao.omniretro.settings.Settings
 import dev.neolao.omniretro.settings.chooseSaveFolder
+import dev.neolao.omniretro.settings.fastForwardButtonFor
 import dev.neolao.omniretro.settings.isHdCapable
 import dev.neolao.omniretro.settings.saveRoot
 import dev.neolao.omniretro.state.ResumeDecision
@@ -225,9 +227,13 @@ class GameActivity : ComponentActivity() {
     private var touchEditing = false
     private var fastForward by mutableStateOf(FastForward(FastForwardSpeed.X2))
     private val fastForwardTrigger = FastForwardTrigger()
+    private val rewindTrigger = FastForwardTrigger()
+    private var rewind by mutableStateOf<RewindDriver?>(null)
 
     // Read when the screen resumes: the input handlers run for every gamepad event.
     private var fastForwardButton = FastForwardButton.R2
+    private var rewindButton = FastForwardButton.NONE
+    private var shortcutAxes = emptyList<Int>()
     private val inputDeviceListener =
         object : InputManager.InputDeviceListener {
             override fun onInputDeviceAdded(deviceId: Int) = refreshGamepadPresence()
@@ -462,6 +468,7 @@ class GameActivity : ComponentActivity() {
     ) {
         state = GameState.Loading
         retroView = buildRetroView(saveRam, resume)
+        updateRewind(Settings(this))
     }
 
     /**
@@ -534,6 +541,7 @@ class GameActivity : ComponentActivity() {
     // The save is taken before the view goes away: LibretroDroid only stops its emulation thread on destroy.
     // A finishing screen was already saved by Quit or Back on a problem screen, or the user chose to quit without saving.
     override fun onPause() {
+        rewind?.stop()
         if (!isFinishing) {
             // Leaving the screen drops a pending close: a later Retry only saves. Picking a folder is not leaving.
             if (pendingPick == null) {
@@ -555,6 +563,7 @@ class GameActivity : ComponentActivity() {
     // Android killing a game that is out of sight must not look like a crash: the marker goes once the save was tried.
     override fun onStop() {
         super.onStop()
+        rewind?.stop()
         if (!isFinishing) {
             saveThen { }
             clearOwnCrashMarker(filesDir, launchId)
@@ -564,6 +573,7 @@ class GameActivity : ComponentActivity() {
     // Each game gets a fresh process: no core state or cache from the previous one.
     override fun onDestroy() {
         super.onDestroy()
+        rewind?.close()
         val remaining = liveScreens.decrementAndGet()
         if (isFinishing) {
             clearOwnCrashMarker(filesDir, launchId)
@@ -596,9 +606,55 @@ class GameActivity : ComponentActivity() {
         super.onResume()
         val settings = Settings(this)
         vibrateOnTouch = settings.vibrateOnTouch
-        fastForwardButton = settings.fastForwardButton
+        applyShortcutButtons(settings)
+        updateRewind(settings)
         getSystemService(InputManager::class.java).registerInputDeviceListener(inputDeviceListener, null)
         refreshGamepadPresence()
+    }
+
+    /** Rewind takes the button it shares with fast forward. */
+    private fun applyShortcutButtons(settings: Settings) {
+        var rewindChoice = FastForwardButton.NONE
+        if (settings.rewindEnabled) {
+            rewindChoice = settings.rewindButton
+        }
+        rewindButton = rewindChoice
+        fastForwardButton = fastForwardButtonFor(settings.fastForwardButton, settings.rewindEnabled, rewindChoice)
+        shortcutAxes = fastForwardButton.axes + rewindButton.axes
+    }
+
+    /** Rewind exists only while it is on, for the current view and window; off, nothing of it is left. */
+    private fun updateRewind(settings: Settings) {
+        val view = retroView
+        val current = rewind
+        val wanted = settings.rewindEnabled && view != null
+        if (current != null &&
+            (!wanted || current.view !== view || current.windowSeconds != settings.rewindWindow.seconds)
+        ) {
+            current.close()
+            rewind = null
+        }
+        if (view == null || !wanted || rewind != null) {
+            return
+        }
+        rewind =
+            RewindDriver(
+                scope = lifecycleScope,
+                view = view,
+                windowSeconds = settings.rewindWindow.seconds,
+                isRunning = { state == GameState.Running },
+                frameSpeed = { fastForward.frameSpeed },
+                drawOneFrame = { drawOneFrame(view) },
+                onSnapshotSize = { settings.rewindSnapshotBytes = it },
+            )
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            rewind?.clear()
+        }
     }
 
     private fun refreshGamepadPresence() {
@@ -735,8 +791,13 @@ class GameActivity : ComponentActivity() {
                 val sink = if (view != null) libretroSink(view) else noSink
                 TouchControls(placement, sink, vibrateOnTouch, touchOpacity)
             }
-            if (fastForward.on && state == GameState.Running) {
-                FastForwardIndicator(fastForward.speed.factor, Modifier.align(Alignment.TopEnd))
+            if (rewind?.rewinding == true) {
+                Chip(stringResource(R.string.rewind_indicator), Modifier.align(Alignment.TopEnd))
+            } else if (fastForward.on && state == GameState.Running) {
+                Chip(
+                    stringResource(R.string.fast_forward_indicator, fastForward.speed.factor),
+                    Modifier.align(Alignment.TopEnd),
+                )
             }
             val s = state
             when (s) {
@@ -787,8 +848,8 @@ class GameActivity : ComponentActivity() {
 
     /** A chip over the picture; it takes no touch, so the controls under it keep working. */
     @Composable
-    private fun FastForwardIndicator(
-        factor: Int,
+    private fun Chip(
+        text: String,
         modifier: Modifier,
     ) {
         Box(
@@ -797,7 +858,7 @@ class GameActivity : ComponentActivity() {
                 .background(Color(0x99000000), RoundedCornerShape(12.dp))
                 .padding(horizontal = 8.dp, vertical = 2.dp),
         ) {
-            Text(stringResource(R.string.fast_forward_indicator, factor), color = Color.White)
+            Text(text, color = Color.White)
         }
     }
 
@@ -879,6 +940,7 @@ class GameActivity : ComponentActivity() {
         if (view == null) {
             return
         }
+        rewind?.stop()
         pauseError = null
         quickRead = null
         statesAvailable = states?.available == true
@@ -1049,6 +1111,7 @@ class GameActivity : ComponentActivity() {
                 pauseError = getString(R.string.pause_restart_failed)
                 return@stateAction
             }
+            rewind?.clear()
             runAgain()
         }
     }
@@ -1169,6 +1232,9 @@ class GameActivity : ComponentActivity() {
             val view = retroView
             val loading = states?.load(kind)
             val loaded = view != null && loading is StateLoading.Loaded && unserialize(view, loading.state)
+            if (loaded) {
+                rewind?.clear()
+            }
             afterStateAction(loaded, message, R.string.pause_load_failed)
         }
     }
@@ -1268,11 +1334,23 @@ class GameActivity : ComponentActivity() {
         event: KeyEvent,
     ): Boolean = isGamepad(event.source) && fastForwardButton.matches(keyCode)
 
+    /** The rewind button belongs to the app too: held, it rewinds, and the core never sees it. */
+    private fun isRewindKey(
+        keyCode: Int,
+        event: KeyEvent,
+    ): Boolean = isGamepad(event.source) && rewindButton.matches(keyCode)
+
     override fun onKeyDown(
         keyCode: Int,
         event: KeyEvent,
     ): Boolean {
         if (touchEditing && isGamepadCancel(keyCode, event)) {
+            return true
+        }
+        if (isRewindKey(keyCode, event)) {
+            if (rewindTrigger.onKeyDown(event.repeatCount)) {
+                rewind?.start()
+            }
             return true
         }
         if (isFastForwardKey(keyCode, event)) {
@@ -1296,6 +1374,10 @@ class GameActivity : ComponentActivity() {
             onBackPressedDispatcher.onBackPressed()
             return true
         }
+        if (isRewindKey(keyCode, event)) {
+            rewind?.stop()
+            return true
+        }
         if (isFastForwardKey(keyCode, event)) {
             return true
         }
@@ -1307,22 +1389,44 @@ class GameActivity : ComponentActivity() {
 
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
         if (isGamepad(event.source)) {
-            val forwarded = withoutFastForwardAxes(event)
+            val forwarded = withoutShortcutAxes(event)
             return retroView?.onGenericMotionEvent(forwarded) ?: false
         }
         return super.onGenericMotionEvent(event)
     }
 
-    /** Reads the shortcut trigger from [event] and returns what the core may see: the trigger axes are zeroed. */
-    private fun withoutFastForwardAxes(event: MotionEvent): MotionEvent {
+    private fun readFastForwardAxes(event: MotionEvent) {
         val axes = fastForwardButton.axes
         if (axes.isEmpty()) {
-            return event
+            return
         }
         val value = axes.maxOf { event.getAxisValue(it) }
         if (fastForwardTrigger.onAxis(value) && state == GameState.Running) {
             toggleFastForward()
         }
+    }
+
+    private fun readRewindAxes(event: MotionEvent) {
+        val axes = rewindButton.axes
+        if (axes.isEmpty()) {
+            return
+        }
+        val value = axes.maxOf { event.getAxisValue(it) }
+        if (rewindTrigger.onAxis(value)) {
+            rewind?.start()
+        } else if (rewindTrigger.released) {
+            rewind?.stop()
+        }
+    }
+
+    /** Reads the shortcut triggers from [event] and returns what the core may see: their axes are zeroed. */
+    private fun withoutShortcutAxes(event: MotionEvent): MotionEvent {
+        val axes = shortcutAxes
+        if (axes.isEmpty()) {
+            return event
+        }
+        readFastForwardAxes(event)
+        readRewindAxes(event)
         val coords = MotionEvent.PointerCoords()
         event.getPointerCoords(0, coords)
         for (axis in axes) {

@@ -35,6 +35,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         ResumeSection()
         OrientationSection()
         FastForwardSection()
+        RewindSection()
         CoversSection()
         for (system in KNOWN_SYSTEMS) {
             DisplaySection(system)

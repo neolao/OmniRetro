@@ -57,7 +57,7 @@ fun FastForwardSection() {
     }
 }
 
-private fun buttonLabel(button: FastForwardButton): Int =
+internal fun buttonLabel(button: FastForwardButton): Int =
     when (button) {
         FastForwardButton.NONE -> R.string.settings_fast_forward_button_none
         FastForwardButton.R2 -> R.string.settings_fast_forward_button_r2

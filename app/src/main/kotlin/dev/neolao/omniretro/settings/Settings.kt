@@ -18,6 +18,10 @@ private const val RESUME_WHERE_LEFT_KEY = "resume_where_left"
 private const val GAME_ORIENTATION_KEY = "game_orientation"
 private const val FAST_FORWARD_SPEED_KEY = "fast_forward_speed"
 private const val FAST_FORWARD_BUTTON_KEY = "fast_forward_button"
+private const val REWIND_ENABLED_KEY = "rewind_enabled"
+private const val REWIND_WINDOW_KEY = "rewind_window"
+private const val REWIND_BUTTON_KEY = "rewind_button"
+private const val REWIND_SNAPSHOT_BYTES_KEY = "rewind_snapshot_bytes"
 private const val DISPLAY_FILTER_KEY = "display_filter_"
 private const val DISPLAY_HD_KEY = "display_hd_"
 private const val DISPLAY_HD_QUALITY_KEY = "display_hd_quality_"
@@ -90,6 +94,26 @@ class Settings(
     var fastForwardButton: FastForwardButton
         get() = fastForwardButtonOf(string(FAST_FORWARD_BUTTON_KEY))
         set(value) = store.set(FAST_FORWARD_BUTTON_KEY, value.id)
+
+    /** Whether a game keeps its last seconds so they can be rewound; off when never chosen. */
+    var rewindEnabled: Boolean
+        get() = boolean(REWIND_ENABLED_KEY, false)
+        set(value) = store.set(REWIND_ENABLED_KEY, value.toString())
+
+    /** How far back a rewind can go; ten seconds when never chosen or unreadable. */
+    var rewindWindow: RewindWindow
+        get() = rewindWindowOf(string(REWIND_WINDOW_KEY))
+        set(value) = store.set(REWIND_WINDOW_KEY, value.id)
+
+    /** The gamepad button held to rewind; the left trigger when never chosen or unreadable. */
+    var rewindButton: FastForwardButton
+        get() = rewindButtonOf(string(REWIND_BUTTON_KEY))
+        set(value) = store.set(REWIND_BUTTON_KEY, value.id)
+
+    /** The size in bytes of the last snapshot a game took for rewind, or 0 when none was measured. */
+    var rewindSnapshotBytes: Int
+        get() = string(REWIND_SNAPSHOT_BYTES_KEY)?.toIntOrNull()?.coerceAtLeast(0) ?: 0
+        set(value) = store.set(REWIND_SNAPSHOT_BYTES_KEY, value.toString())
 
     /** How opaque the touch controls are while playing, from [MIN_TOUCH_OPACITY] to [MAX_TOUCH_OPACITY]. */
     var touchOpacity: Float

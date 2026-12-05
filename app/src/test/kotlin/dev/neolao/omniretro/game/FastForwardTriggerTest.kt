@@ -49,4 +49,25 @@ class FastForwardTriggerTest {
     fun ignores_a_repeated_key_press() {
         assertFalse(FastForwardTrigger().onKeyDown(1))
     }
+
+    @Test
+    fun reports_the_release_once_when_the_axis_falls_to_the_release_threshold() {
+        val trigger = FastForwardTrigger()
+        trigger.onAxis(1f)
+        trigger.onAxis(0.5f)
+        assertFalse(trigger.released)
+        trigger.onAxis(0.3f)
+        assertTrue(trigger.released)
+        trigger.onAxis(0f)
+        assertFalse(trigger.released)
+    }
+
+    @Test
+    fun reports_no_release_for_a_pad_that_sends_the_key() {
+        val trigger = FastForwardTrigger()
+        trigger.onKeyDown(0)
+        trigger.onAxis(1f)
+        trigger.onAxis(0f)
+        assertFalse(trigger.released)
+    }
 }
