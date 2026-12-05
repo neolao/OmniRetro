@@ -83,16 +83,18 @@ private val TOOLBAR_MAX_WIDTH = 380.dp
 
 /**
  * What the touch editor starts from: the [defaultPlacement] of the screen, the [entry] layout being played with,
- * the [area] controls stay in and the current [opacity]. [onSave] gets the orientation the editor was opened in,
- * what to do with the stored layout and the opacity the player kept.
+ * the [area] controls stay in and the current [opacity]. [profileId] is the profile the editor opened on; [onSave]
+ * gets it back with the orientation the editor was opened in, what to do with the stored layout and the opacity the
+ * player kept, so a profile changed meanwhile is never written by mistake.
  */
 class TouchEditSetup(
     val defaultPlacement: TouchPlacement,
     val entry: CustomLayout,
+    val profileId: Int,
     val area: Rect,
     val opacity: Float,
     val actions: List<TouchAction>,
-    val onSave: (Boolean, LayoutChange, Float) -> Unit,
+    val onSave: (Int, Boolean, LayoutChange, Float) -> Unit,
 ) {
     fun newEditor(): TouchEditor =
         TouchEditor(

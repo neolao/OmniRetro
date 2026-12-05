@@ -44,6 +44,28 @@ class SettingsFile(
         }
     }
 
+    /**
+     * Replaces the value of [key] by what [edit] makes of the stored one (null when absent); a null result removes the
+     * key. The read and the write hold the same lock, so no write of another instance or process is lost between them.
+     * [edit] must not use this file.
+     */
+    fun update(
+        key: String,
+        edit: (String?) -> String?,
+    ) {
+        locked {
+            importLegacy()
+            val current = read()
+            val value = edit(current.getProperty(key))
+            if (value == null) {
+                current.remove(key)
+            } else {
+                current.setProperty(key, value)
+            }
+            write(current)
+        }
+    }
+
     private fun importLegacyIfMissing() {
         if (file.exists()) {
             return

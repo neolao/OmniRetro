@@ -104,4 +104,21 @@ class TouchProfilesTest {
         val profiles = TouchProfiles(file)
         assertEquals(listOf("Default"), profiles.list("gba", true).map { it.name })
     }
+
+    @Test
+    fun `createAssigned creates the profile and gives it to the game`() {
+        val profiles = TouchProfiles(file())
+        val fight = profiles.createAssigned("gba", true, "Fight", null, "k", "Zelda")
+        assertEquals(fight, TouchProfiles(file()).resolve("gba", "k", true))
+    }
+
+    @Test
+    fun `updateLayout of a deleted profile changes nothing`() {
+        val profiles = TouchProfiles(file())
+        val default = profiles.list("gba", true).single()
+        val fight = profiles.create("gba", true, "Fight", null)
+        profiles.delete("gba", true, fight.id)
+        profiles.updateLayout("gba", true, fight.id, null)
+        assertEquals(listOf(default), profiles.list("gba", true))
+    }
 }

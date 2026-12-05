@@ -56,11 +56,20 @@ class TouchProfiles(
         landscape: Boolean,
         name: String,
         from: TouchProfile?,
-    ): TouchProfile {
-        val (set, profile) = load(system, landscape).create(name, from)
-        save(system, landscape, set)
-        return profile
-    }
+    ): TouchProfile = createThen(system, landscape, name, from) { it.set }
+
+    /** Creates the profile and gives it to the game in one write. */
+    fun createAssigned(
+        system: String,
+        landscape: Boolean,
+        name: String,
+        from: TouchProfile?,
+        gameKey: String,
+        gameName: String,
+    ): TouchProfile =
+        createThen(system, landscape, name, from) { created ->
+            created.set.assign(gameKey, gameName, created.profile.id)
+        }
 
     fun rename(
         system: String,
@@ -102,35 +111,66 @@ class TouchProfiles(
         landscape: Boolean,
         id: Int,
     ): DeleteResult {
-        val result = load(system, landscape).delete(id)
-        if (result is DeleteResult.Deleted) {
-            save(system, landscape, result.set)
+        var result: DeleteResult = DeleteResult.Refused
+        change(system, landscape) { current ->
+            val outcome = current.delete(id)
+            result = outcome
+            when (outcome) {
+                is DeleteResult.Deleted -> outcome.set
+                DeleteResult.Refused -> current
+            }
         }
         return result
     }
 
+    private class Created(
+        val set: TouchProfileSet,
+        val profile: TouchProfile,
+    )
+
+    private fun createThen(
+        system: String,
+        landscape: Boolean,
+        name: String,
+        from: TouchProfile?,
+        then: (Created) -> TouchProfileSet,
+    ): TouchProfile {
+        var profile: TouchProfile? = null
+        change(system, landscape) { current ->
+            val (set, made) = current.create(name, from)
+            profile = made
+            then(Created(set, made))
+        }
+        return checkNotNull(profile)
+    }
+
+    /** One read-modify-write under the file lock; the edit starts from the migrated set when nothing is stored. */
     private fun change(
         system: String,
         landscape: Boolean,
         edit: (TouchProfileSet) -> TouchProfileSet,
-    ) = save(system, landscape, edit(load(system, landscape)))
+    ) {
+        store.update(profilesKey(system, landscape)) { stored ->
+            edit(decodeOrInitial(stored, system, landscape)).encode()
+        }
+    }
 
-    private fun load(
+    private fun decodeOrInitial(
+        stored: String?,
         system: String,
         landscape: Boolean,
     ): TouchProfileSet {
-        val stored = decodeTouchProfileSet(store.get(profilesKey(system, landscape)))
-        if (stored != null) {
-            return stored
+        val decoded = decodeTouchProfileSet(stored)
+        if (decoded != null) {
+            return decoded
         }
         return TouchProfileSet.initial(decodeCustomLayout(store.get(legacyKey(system, landscape))))
     }
 
-    private fun save(
+    private fun load(
         system: String,
         landscape: Boolean,
-        set: TouchProfileSet,
-    ) = store.set(profilesKey(system, landscape), set.encode())
+    ): TouchProfileSet = decodeOrInitial(store.get(profilesKey(system, landscape)), system, landscape)
 
     private fun profilesKey(
         system: String,

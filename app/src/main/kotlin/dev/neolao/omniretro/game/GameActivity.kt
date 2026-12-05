@@ -823,7 +823,12 @@ class GameActivity : ComponentActivity() {
                 GameState.Paused ->
                     PausePanel(
                         pauseActions(
-                            touchEditSetup(defaultPlacement, playedLayout(defaultPlacement, saved, area), area),
+                            touchEditSetup(
+                                defaultPlacement,
+                                playedLayout(defaultPlacement, saved, area),
+                                profile.id,
+                                area,
+                            ),
                             profileActions(profile, defaultPlacement.landscape, touch),
                         ),
                     )
@@ -1176,27 +1181,30 @@ class GameActivity : ComponentActivity() {
     private fun touchEditSetup(
         default: TouchPlacement,
         entry: CustomLayout,
+        profileId: Int,
         area: Rect,
     ) = TouchEditSetup(
         default,
         entry,
+        profileId,
         area,
         touchOpacity,
         availableActions(statesAvailable, rewind != null),
         ::saveTouchLayout,
     )
 
+    /** Writes to the profile the editor opened on; if it was deleted meanwhile nothing is written and the game keeps its profile. */
     private fun saveTouchLayout(
+        profileId: Int,
         landscape: Boolean,
         change: LayoutChange,
         opacity: Float,
     ) {
         val settings = Settings(this)
-        val used = profiles.resolve(system, gameKey, landscape)
         when (change) {
             LayoutChange.Keep -> Unit
-            LayoutChange.Clear -> profiles.updateLayout(system, landscape, used.id, null)
-            is LayoutChange.Store -> profiles.updateLayout(system, landscape, used.id, change.layout)
+            LayoutChange.Clear -> profiles.updateLayout(system, landscape, profileId, null)
+            is LayoutChange.Store -> profiles.updateLayout(system, landscape, profileId, change.layout)
         }
         settings.touchOpacity = opacity
         touchOpacity = settings.touchOpacity
@@ -1255,8 +1263,7 @@ class GameActivity : ComponentActivity() {
         if (fromUsed) {
             from = used
         }
-        val created = profiles.create(system, landscape, name, from)
-        profiles.assign(system, landscape, gameKey, gameName, created.id)
+        profiles.createAssigned(system, landscape, name, from, gameKey, gameName)
         touchLayoutVersion++
     }
 

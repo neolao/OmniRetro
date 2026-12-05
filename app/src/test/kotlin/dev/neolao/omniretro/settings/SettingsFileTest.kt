@@ -137,4 +137,41 @@ class SettingsFileTest {
 
         assertFalse(tmp.root.resolve("settings.properties.tmp").exists())
     }
+
+    @Test
+    fun `update gives the function the value stored by another instance`() {
+        val first = open()
+        val second = open()
+        first.set("a", "1")
+        second.update("a") { old -> old + "+2" }
+        assertEquals("1+2", first.get("a"))
+    }
+
+    @Test
+    fun `update removes the key when the function returns null`() {
+        val file = open()
+        file.set("a", "1")
+        file.update("a") { null }
+        assertNull(file.get("a"))
+    }
+
+    @Test
+    fun `an update waits for a running update of another instance and sees its value`() {
+        val first = open()
+        val second = open()
+        val started = java.util.concurrent.CountDownLatch(1)
+        val running =
+            Thread {
+                first.update("a") { old ->
+                    started.countDown()
+                    Thread.sleep(300)
+                    old.orEmpty() + "x"
+                }
+            }
+        running.start()
+        started.await()
+        second.update("a") { old -> old.orEmpty() + "y" }
+        running.join()
+        assertEquals("xy", first.get("a"))
+    }
 }
