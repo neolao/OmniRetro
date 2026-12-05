@@ -27,6 +27,20 @@ fun pressedButtons(
     pointers: List<Point>,
 ): Set<PadButton> = pointers.flatMapTo(mutableSetOf()) { buttonsAt(placement, it) }
 
+/** The actions whose button is under a finger at [pointers]: nothing is remembered between calls. */
+fun touchedActions(
+    placement: TouchPlacement,
+    pointers: List<Point>,
+): Set<TouchAction> {
+    val actions = mutableSetOf<TouchAction>()
+    for ((control, shape) in placement.controls) {
+        if (control is TouchControl.Action && pointers.any { hitArea(shape).contains(it) }) {
+            actions += control.action
+        }
+    }
+    return actions
+}
+
 /** The control under a finger when editing: the last one drawn, as it covers the others; null on empty space. */
 fun controlAt(
     placement: TouchPlacement,
@@ -45,8 +59,8 @@ private fun buttonsAt(
     for ((control, shape) in placement.controls) {
         buttons += buttonsOf(control, shape, point)
     }
-    val onA = placement.controls.getValue(TouchControl.A).contains(point)
-    val onB = placement.controls.getValue(TouchControl.B).contains(point)
+    val onA = placement.controls[TouchControl.A]?.contains(point) == true
+    val onB = placement.controls[TouchControl.B]?.contains(point) == true
     if (!onA && !onB && placement.abSpot?.contains(point) == true) {
         buttons += setOf(PadButton.A, PadButton.B)
     }
@@ -61,11 +75,10 @@ private fun buttonsOf(
     if (!hitArea(shape).contains(point)) {
         return emptySet()
     }
-    val button = control.button
-    if (button == null) {
+    if (control == TouchControl.Dpad) {
         return dpadDirections(shape, point)
     }
-    return setOf(button)
+    return control.buttons
 }
 
 private fun hitArea(shape: Shape): Shape {

@@ -1,23 +1,80 @@
 package dev.neolao.omniretro.touch
 
+internal const val ACTION_DIAMETER = 48f
+
+/** The game buttons a combination can press: the face and shoulder buttons and the pills, never the D-pad. */
+val COMBO_BUTTONS: Set<PadButton> =
+    setOf(PadButton.A, PadButton.B, PadButton.L, PadButton.R, PadButton.Start, PadButton.Select)
+
 /**
  * A touch control with its nominal size in dp (scale 1): [width] by [height], or a diameter for a round control.
- * [button] is the pad button it presses, null for the D-pad which presses directions.
+ * It is one of the seven [Default] controls, or a button the player added: a [Combo] or an [Action].
+ * [buttons] are the pad buttons it presses: none for the D-pad, which presses directions, and for an action.
  */
-enum class TouchControl(
-    val button: PadButton?,
+sealed class TouchControl(
     val round: Boolean,
     val width: Float,
     val height: Float,
 ) {
-    Dpad(null, true, DPAD_SIZE, DPAD_SIZE),
-    A(PadButton.A, true, AB_DIAMETER, AB_DIAMETER),
-    B(PadButton.B, true, AB_DIAMETER, AB_DIAMETER),
-    L(PadButton.L, false, SHOULDER_WIDTH, SHOULDER_HEIGHT),
-    R(PadButton.R, false, SHOULDER_WIDTH, SHOULDER_HEIGHT),
-    Start(PadButton.Start, false, PILL_WIDTH, PILL_HEIGHT),
-    Select(PadButton.Select, false, PILL_WIDTH, PILL_HEIGHT),
+    abstract val name: String
+    abstract val buttons: Set<PadButton>
+
+    /** One of the controls every layout starts with. */
+    sealed class Default(
+        override val name: String,
+        button: PadButton?,
+        round: Boolean,
+        width: Float,
+        height: Float,
+    ) : TouchControl(round, width, height) {
+        override val buttons: Set<PadButton> = setOfNotNull(button)
+    }
+
+    data object Dpad : Default("Dpad", null, true, DPAD_SIZE, DPAD_SIZE)
+
+    data object A : Default("A", PadButton.A, true, AB_DIAMETER, AB_DIAMETER)
+
+    data object B : Default("B", PadButton.B, true, AB_DIAMETER, AB_DIAMETER)
+
+    data object L : Default("L", PadButton.L, false, SHOULDER_WIDTH, SHOULDER_HEIGHT)
+
+    data object R : Default("R", PadButton.R, false, SHOULDER_WIDTH, SHOULDER_HEIGHT)
+
+    data object Start : Default("Start", PadButton.Start, false, PILL_WIDTH, PILL_HEIGHT)
+
+    data object Select : Default("Select", PadButton.Select, false, PILL_WIDTH, PILL_HEIGHT)
+
+    /** A round button pressing two or more [buttons] at once; [id] tells it from the others of its layout. */
+    data class Combo(
+        val id: Int,
+        override val buttons: Set<PadButton>,
+    ) : TouchControl(true, AB_DIAMETER, AB_DIAMETER) {
+        init {
+            require(
+                buttons.size >= 2 && COMBO_BUTTONS.containsAll(buttons),
+            ) { "A combo needs 2 or more of $COMBO_BUTTONS" }
+        }
+
+        override val name: String get() = buttons.sorted().joinToString("+")
+    }
+
+    /** A small round button triggering an app [action]; [id] tells it from the others of its layout. */
+    data class Action(
+        val id: Int,
+        val action: TouchAction,
+    ) : TouchControl(true, ACTION_DIAMETER, ACTION_DIAMETER) {
+        override val name: String get() = action.name
+        override val buttons: Set<PadButton> get() = emptySet()
+    }
+
+    companion object {
+        /** Lazy: the objects initialize their parent class, whose companion would see them still null. */
+        val defaults: List<Default> by lazy { listOf(Dpad, A, B, L, R, Start, Select) }
+    }
 }
+
+/** Whether every pad button this control presses is in [pressed]; the D-pad and the actions never are. */
+fun TouchControl.isPressedIn(pressed: Set<PadButton>): Boolean = buttons.isNotEmpty() && pressed.containsAll(buttons)
 
 /** This control drawn at [size] times its nominal size around [center]. */
 fun TouchControl.shapeAround(

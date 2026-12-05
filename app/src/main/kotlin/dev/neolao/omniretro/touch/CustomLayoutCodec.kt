@@ -1,17 +1,44 @@
 package dev.neolao.omniretro.touch
 
-private const val VERSION = "v1"
+private const val V1 = "v1"
+private const val V2 = "v2"
 private const val SEPARATOR = ";"
 private const val FIELD_SEPARATOR = ":"
-private const val FIELD_COUNT = 4
+private const val LIST_SEPARATOR = ","
+private const val HIDE = "hide"
+private const val HIDE_PREFIX = "$HIDE$FIELD_SEPARATOR"
+private const val COMBO = "combo"
+private const val ACTION = "action"
+private const val SPOT_FIELD_COUNT = 4
+private const val HIDE_FIELD_COUNT = 2
+private const val ADDED_FIELD_COUNT = 6
 
-/** The layout as text: the version, then one `control:x:y:size` entry per control. */
+/**
+ * The layout as text: the version, then one `control:x:y:size` entry per shown default control, one `hide:control`
+ * entry per hidden one, and one `combo:id:button,button:x:y:size` or `action:id:action:x:y:size` entry per added button.
+ */
 fun CustomLayout.encode(): String {
-    val entries =
-        spots.map { (control, spot) ->
-            listOf(control.name, spot.x, spot.y, spot.size).joinToString(FIELD_SEPARATOR)
-        }
-    return (listOf(VERSION) + entries).joinToString(SEPARATOR)
+    val entries = mutableListOf(V2)
+    for ((control, spot) in spots) {
+        entries += entryOf(control, spot)
+    }
+    for (control in hidden) {
+        entries += listOf(HIDE, control.name).joinToString(FIELD_SEPARATOR)
+    }
+    return entries.joinToString(SEPARATOR)
+}
+
+private fun entryOf(
+    control: TouchControl,
+    spot: ControlSpot,
+): String {
+    val spotFields = listOf(spot.x, spot.y, spot.size)
+    return when (control) {
+        is TouchControl.Default -> listOf(control.name) + spotFields
+        is TouchControl.Combo ->
+            listOf(COMBO, control.id, control.buttons.sorted().joinToString(LIST_SEPARATOR)) + spotFields
+        is TouchControl.Action -> listOf(ACTION, control.id, control.action.name) + spotFields
+    }.joinToString(FIELD_SEPARATOR)
 }
 
 /** The layout [encode] wrote, or null for anything else: no text, another version, a missing control, a bad value. */
@@ -20,34 +47,120 @@ fun decodeCustomLayout(text: String?): CustomLayout? {
         return null
     }
     val parts = text.split(SEPARATOR)
-    if (parts.first() != VERSION) {
+    val version = parts.first()
+    if (version != V1 && version != V2) {
         return null
     }
-    val entries = parts.drop(1).map { decodeEntry(it) }
-    if (entries.any { it == null }) {
+    val entries = parts.drop(1)
+    if (version == V1) {
+        return decodeEntries(emptyList(), entries)?.takeIf { it.added.isEmpty() }
+    }
+    val isHide = { entry: String -> entry.startsWith(HIDE_PREFIX) }
+    return decodeEntries(entries.filter(isHide), entries.filterNot(isHide))
+}
+
+private fun decodeEntries(
+    hideEntries: List<String>,
+    spotEntries: List<String>,
+): CustomLayout? {
+    val hidden = hideEntries.map { decodeHidden(it) }
+    val decoded = spotEntries.map { decodeEntry(it) }
+    if (hidden.any { it == null } || decoded.any { it == null }) {
         return null
     }
-    val spots = entries.filterNotNull().toMap()
-    if (spots.keys != TouchControl.entries.toSet() || spots.size != entries.size) {
+    val hiddenSet = hidden.filterNotNull().toSet()
+    val spots = decoded.filterNotNull().toMap()
+    val layout = CustomLayout(spots, hiddenSet)
+    if (!isValid(layout, hidden.size, decoded.size)) {
         return null
     }
-    return CustomLayout(spots)
+    return layout
+}
+
+private fun isValid(
+    layout: CustomLayout,
+    hideCount: Int,
+    spotCount: Int,
+): Boolean {
+    val shownDefaults =
+        layout.spots.keys
+            .filterIsInstance<TouchControl.Default>()
+            .toSet()
+    val ids = layout.added.map { idOf(it) }
+    return layout.hidden.size == hideCount &&
+        layout.spots.size == spotCount &&
+        shownDefaults + layout.hidden == TouchControl.defaults.toSet() &&
+        shownDefaults.intersect(layout.hidden).isEmpty() &&
+        layout.added.size <= MAX_ADDED_BUTTONS &&
+        ids.toSet().size == ids.size
+}
+
+private fun decodeHidden(entry: String): TouchControl.Default? {
+    val fields = entry.split(FIELD_SEPARATOR)
+    if (fields.size != HIDE_FIELD_COUNT) {
+        return null
+    }
+    return TouchControl.defaults.firstOrNull { it.name == fields[1] }
 }
 
 private fun decodeEntry(entry: String): Pair<TouchControl, ControlSpot>? {
     val fields = entry.split(FIELD_SEPARATOR)
-    if (fields.size != FIELD_COUNT) {
+    val control = controlOf(fields)
+    if (control == null) {
         return null
     }
-    val control = TouchControl.entries.firstOrNull { it.name == fields[0] }
-    val x = fields[1].toFloatOrNull()
-    val y = fields[2].toFloatOrNull()
-    val size = fields[3].toFloatOrNull()
-    if (control == null || x == null || y == null || size == null) {
+    val spot = spotOf(fields.takeLast(SPOT_FIELD_COUNT - 1))
+    if (spot == null) {
+        return null
+    }
+    return control to spot
+}
+
+/** The control an entry's leading fields name, or null when they name none or the entry has the wrong length. */
+private fun controlOf(fields: List<String>): TouchControl? {
+    if (fields.size == SPOT_FIELD_COUNT) {
+        return TouchControl.defaults.firstOrNull { it.name == fields[0] }
+    }
+    if (fields.size != ADDED_FIELD_COUNT) {
+        return null
+    }
+    val id = fields[1].toIntOrNull()
+    if (id == null) {
+        return null
+    }
+    if (fields[0] == COMBO) {
+        return comboOf(id, fields[2])
+    }
+    if (fields[0] == ACTION) {
+        return TouchAction.entries.firstOrNull { it.name == fields[2] }?.let { TouchControl.Action(id, it) }
+    }
+    return null
+}
+
+private fun comboOf(
+    id: Int,
+    names: String,
+): TouchControl.Combo? {
+    val buttons = names.split(LIST_SEPARATOR).map { name -> PadButton.entries.firstOrNull { it.name == name } }
+    if (buttons.any { it == null }) {
+        return null
+    }
+    val set = buttons.filterNotNull().toSet()
+    if (set.size != buttons.size || set.size < 2 || !COMBO_BUTTONS.containsAll(set)) {
+        return null
+    }
+    return TouchControl.Combo(id, set)
+}
+
+private fun spotOf(fields: List<String>): ControlSpot? {
+    val x = fields[0].toFloatOrNull()
+    val y = fields[1].toFloatOrNull()
+    val size = fields[2].toFloatOrNull()
+    if (x == null || y == null || size == null) {
         return null
     }
     if (x !in 0f..1f || y !in 0f..1f || size !in MIN_SIZE_FACTOR..MAX_SIZE_FACTOR) {
         return null
     }
-    return control to ControlSpot(x, y, size)
+    return ControlSpot(x, y, size)
 }

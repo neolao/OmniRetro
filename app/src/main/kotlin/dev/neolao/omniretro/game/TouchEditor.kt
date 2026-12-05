@@ -1,17 +1,25 @@
 package dev.neolao.omniretro.game
 
 import dev.neolao.omniretro.touch.CustomLayout
+import dev.neolao.omniretro.touch.MAX_ADDED_BUTTONS
 import dev.neolao.omniretro.touch.MAX_RELATIVE_SIZE
 import dev.neolao.omniretro.touch.MAX_TOUCH_OPACITY
 import dev.neolao.omniretro.touch.MIN_RELATIVE_SIZE
 import dev.neolao.omniretro.touch.MIN_TOUCH_OPACITY
+import dev.neolao.omniretro.touch.PadButton
 import dev.neolao.omniretro.touch.Rect
+import dev.neolao.omniretro.touch.TouchAction
 import dev.neolao.omniretro.touch.TouchControl
 import dev.neolao.omniretro.touch.TouchPlacement
+import dev.neolao.omniretro.touch.adding
 import dev.neolao.omniretro.touch.clearOf
 import dev.neolao.omniretro.touch.customLayoutOf
+import dev.neolao.omniretro.touch.hiding
 import dev.neolao.omniretro.touch.moved
+import dev.neolao.omniretro.touch.nextId
+import dev.neolao.omniretro.touch.removing
 import dev.neolao.omniretro.touch.resized
+import dev.neolao.omniretro.touch.showing
 
 /** What Done does to the stored layout of the edited system and orientation. */
 sealed interface LayoutChange {
@@ -86,6 +94,46 @@ data class TouchEditor(
             return this
         }
         return clearOf(forbidden, area)
+    }
+
+    /** Whether another button can still be added. */
+    val canAdd: Boolean get() = layout.added.size < MAX_ADDED_BUTTONS
+
+    /** Hides the selected default control and unselects it; nothing for an added button or without a selection. */
+    fun hide(): TouchEditor {
+        val control = selected
+        if (control !is TouchControl.Default) {
+            return this
+        }
+        return copy(layout = layout.hiding(control), selected = null)
+    }
+
+    /** Shows the hidden default [control] again at its default place and selects it. */
+    fun show(control: TouchControl.Default): TouchEditor {
+        val spot = default.spots.getValue(control)
+        return copy(layout = layout.showing(control, spot).awayFromPanel(), selected = control)
+    }
+
+    /** Adds a button pressing all of [buttons] at once and selects it; nothing once the limit is reached. */
+    fun addCombo(buttons: Set<PadButton>): TouchEditor = add(TouchControl.Combo(layout.nextId(), buttons))
+
+    /** Adds a button triggering [action] and selects it; nothing once the limit is reached. */
+    fun addAction(action: TouchAction): TouchEditor = add(TouchControl.Action(layout.nextId(), action))
+
+    private fun add(control: TouchControl): TouchEditor {
+        if (!canAdd) {
+            return this
+        }
+        return copy(layout = layout.adding(control, area).awayFromPanel(), selected = control)
+    }
+
+    /** Removes the selected added button and unselects it; nothing for a default control or without a selection. */
+    fun remove(): TouchEditor {
+        val control = selected
+        if (control == null || control is TouchControl.Default) {
+            return this
+        }
+        return copy(layout = layout.removing(control), selected = null)
     }
 
     /** Sizes the selected control to [factor] of its nominal size; nothing without a selection. */

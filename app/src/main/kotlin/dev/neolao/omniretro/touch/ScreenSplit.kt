@@ -55,16 +55,19 @@ data class TouchPlacement(
     val overlapsPicture: Boolean,
     val controls: Map<TouchControl, Shape>,
 ) {
-    val abSpot: Circle? = abSpotOf(controls.getValue(TouchControl.A), controls.getValue(TouchControl.B))
+    val abSpot: Circle? = abSpotOf(controls[TouchControl.A], controls[TouchControl.B])
 }
 
 /** The edge gap under which A and B still share a spot, as a fraction of their mean radius. */
 private const val AB_MAX_GAP_RATIO = 0.75f
 
 private fun abSpotOf(
-    a: Shape,
-    b: Shape,
+    a: Shape?,
+    b: Shape?,
 ): Circle? {
+    if (a == null || b == null) {
+        return null
+    }
     val radius = (a.bounds.width + b.bounds.width) / 4
     val gap = hypot(a.center.x - b.center.x, a.center.y - b.center.y) - 2 * radius
     if (gap > radius * AB_MAX_GAP_RATIO) {

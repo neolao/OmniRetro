@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-private fun uniform(spot: ControlSpot): CustomLayout = CustomLayout(TouchControl.entries.associateWith { spot })
+private fun uniform(spot: ControlSpot): CustomLayout = CustomLayout(TouchControl.defaults.associateWith { spot })
 
 private const val VALID =
     "v1;Dpad:0.5:0.25:1.5;A:0.5:0.25:1.5;B:0.5:0.25:1.5;L:0.5:0.25:1.5;" +
@@ -13,7 +13,7 @@ private const val VALID =
 class CustomLayoutCodecTest {
     @Test
     fun `a layout is written with its version and one entry per control`() {
-        assertEquals(VALID, uniform(ControlSpot(0.5f, 0.25f, 1.5f)).encode())
+        assertEquals(VALID.replaceFirst("v1", "v2"), uniform(ControlSpot(0.5f, 0.25f, 1.5f)).encode())
     }
 
     @Test
@@ -39,7 +39,7 @@ class CustomLayoutCodecTest {
 
     @Test
     fun `an unknown version decodes to no layout`() {
-        assertNull(decodeCustomLayout(VALID.replaceFirst("v1", "v2")))
+        assertNull(decodeCustomLayout(VALID.replaceFirst("v1", "v3")))
     }
 
     @Test

@@ -68,6 +68,7 @@
     <string name="touch_r">R button</string>
     <string name="touch_start">Start</string>
     <string name="touch_select">Select</string>
+    <string name="touch_added">Custom button</string>
     <string name="settings_credits">Game titles from libretro-database, CC BY-SA 4.0</string>
     <string name="settings_set_up_again">Set up again</string>
     <string name="setup_step">%1$d/%2$d</string>

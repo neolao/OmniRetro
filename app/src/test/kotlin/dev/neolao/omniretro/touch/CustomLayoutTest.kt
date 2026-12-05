@@ -215,7 +215,7 @@ class CustomLayoutTest {
         val applied = layout.applyTo(scaled, area)
 
         assertEquals(0.75f, scaled.scale, DELTA)
-        for (control in TouchControl.entries) {
+        for (control in TouchControl.defaults) {
             assertEquals(0.75f, layout.spots.getValue(control).size, DELTA)
             assertEquals(control.round, scaled.controls.getValue(control) is Circle)
             val expected = scaled.controls.getValue(control).bounds

@@ -17,10 +17,54 @@ data class ControlSpot(
     val size: Float,
 )
 
-/** A snapshot of every control's [ControlSpot], valid on any content size. */
+/** The most buttons a player can add to a layout. */
+const val MAX_ADDED_BUTTONS = 8
+
+/**
+ * A snapshot of every shown control's [ControlSpot], valid on any content size: the default controls that are not
+ * [hidden], and the buttons the player added.
+ */
 data class CustomLayout(
     val spots: Map<TouchControl, ControlSpot>,
-)
+    val hidden: Set<TouchControl.Default> = emptySet(),
+) {
+    /** The buttons the player added, in the order they were added. */
+    val added: List<TouchControl> get() = spots.keys.filter { it !is TouchControl.Default }
+}
+
+/** The id the next added button gets: one more than the largest id in use. */
+fun CustomLayout.nextId(): Int = (added.maxOfOrNull { idOf(it) } ?: 0) + 1
+
+internal fun idOf(control: TouchControl): Int =
+    when (control) {
+        is TouchControl.Combo -> control.id
+        is TouchControl.Action -> control.id
+        is TouchControl.Default -> 0
+    }
+
+/** This layout without the default [control]: neither drawn nor hit. */
+fun CustomLayout.hiding(control: TouchControl.Default): CustomLayout = CustomLayout(spots - control, hidden + control)
+
+/** This layout with the hidden default [control] shown again at [spot]. */
+fun CustomLayout.showing(
+    control: TouchControl.Default,
+    spot: ControlSpot,
+): CustomLayout = CustomLayout(spots + (control to spot), hidden - control)
+
+/** This layout with [control] added at the centre of [area], at nominal size; as it is once [MAX_ADDED_BUTTONS] are. */
+fun CustomLayout.adding(
+    control: TouchControl,
+    area: Rect,
+): CustomLayout {
+    if (added.size >= MAX_ADDED_BUTTONS) {
+        return this
+    }
+    val shape = shapeOf(control, area.center, 1f, area)
+    return withSpot(control, spotOf(shape, 1f, area))
+}
+
+/** This layout without the added [control]. */
+fun CustomLayout.removing(control: TouchControl): CustomLayout = copy(spots = spots - control)
 
 /** The area controls stay inside: the content without the system gesture insets. */
 fun touchArea(
@@ -52,7 +96,11 @@ fun playedPlacement(
 fun CustomLayout.applyTo(
     placement: TouchPlacement,
     area: Rect,
-): TouchPlacement = placement.copy(controls = placement.controls.mapValues { (control, _) -> shapeAt(control, area) })
+): TouchPlacement {
+    val defaults = placement.controls.filterKeys { it in spots }
+    val shown = defaults.keys + added
+    return placement.copy(controls = shown.associateWith { shapeAt(it, area) })
+}
 
 /** This layout with [control] moved by ([dx], [dy]) dp, kept inside [area]. */
 fun CustomLayout.moved(
@@ -85,7 +133,7 @@ fun CustomLayout.resized(
 fun CustomLayout.clearOf(
     panel: Rect,
     area: Rect,
-): CustomLayout = CustomLayout(spots.mapValues { (control, spot) -> spotBelow(control, spot, panel, area) })
+): CustomLayout = copy(spots = spots.mapValues { (control, spot) -> spotBelow(control, spot, panel, area) })
 
 private fun CustomLayout.spotBelow(
     control: TouchControl,
@@ -107,7 +155,7 @@ private fun CustomLayout.spotBelow(
 private fun CustomLayout.withSpot(
     control: TouchControl,
     spot: ControlSpot,
-): CustomLayout = CustomLayout(spots + (control to spot))
+): CustomLayout = copy(spots = spots + (control to spot))
 
 private fun CustomLayout.shapeAt(
     control: TouchControl,

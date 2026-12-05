@@ -45,6 +45,7 @@ import dev.neolao.omniretro.touch.Rect
 import dev.neolao.omniretro.touch.Shape
 import dev.neolao.omniretro.touch.TouchControl
 import dev.neolao.omniretro.touch.TouchPlacement
+import dev.neolao.omniretro.touch.isPressedIn
 import dev.neolao.omniretro.touch.padChange
 import dev.neolao.omniretro.touch.padEvents
 import dev.neolao.omniretro.touch.pressedButtons
@@ -154,6 +155,7 @@ internal fun descriptionOf(control: TouchControl): Int =
         TouchControl.R -> R.string.touch_r
         TouchControl.Start -> R.string.touch_start
         TouchControl.Select -> R.string.touch_select
+        is TouchControl.Combo, is TouchControl.Action -> R.string.touch_added
     }
 
 @Composable
@@ -201,7 +203,7 @@ private fun DrawScope.drawControl(
     paint: Paint,
 ) {
     when (shape) {
-        is Rect -> drawPill(shape, control.button in pressed, label, paint)
+        is Rect -> drawPill(shape, control.isPressedIn(pressed), label, paint)
         is Circle -> drawCircleControl(control, shape, pressed, label, paint)
     }
 }
@@ -217,7 +219,7 @@ private fun DrawScope.drawCircleControl(
         drawDpad(circle, pressed)
         return
     }
-    drawRound(circle, control.button in pressed, label, paint)
+    drawRound(circle, control.isPressedIn(pressed), label, paint)
 }
 
 private fun labelPaint(): Paint =

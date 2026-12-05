@@ -4,12 +4,16 @@ import dev.neolao.omniretro.touch.ContentSize
 import dev.neolao.omniretro.touch.ControlSpot
 import dev.neolao.omniretro.touch.CustomLayout
 import dev.neolao.omniretro.touch.Insets
+import dev.neolao.omniretro.touch.PadButton
 import dev.neolao.omniretro.touch.Rect
+import dev.neolao.omniretro.touch.TouchAction
 import dev.neolao.omniretro.touch.TouchControl
 import dev.neolao.omniretro.touch.TouchLayout
+import dev.neolao.omniretro.touch.adding
 import dev.neolao.omniretro.touch.customLayoutOf
 import dev.neolao.omniretro.touch.decodeCustomLayout
 import dev.neolao.omniretro.touch.encode
+import dev.neolao.omniretro.touch.hiding
 import dev.neolao.omniretro.touch.moved
 import dev.neolao.omniretro.touch.splitScreen
 import dev.neolao.omniretro.touch.touchArea
@@ -390,5 +394,115 @@ class TouchEditorTest {
 
         assertEquals(SAVED.moved(TouchControl.A, 0f, -600f, AREA), dragged.layout)
         assertNull(dragged.panel)
+    }
+
+    @Test
+    fun `hiding the selected default control removes it and unselects it`() {
+        val hidden = editor().select(TouchControl.A).hide()
+
+        assertFalse(TouchControl.A in hidden.layout.spots)
+        assertEquals(setOf<TouchControl>(TouchControl.A), hidden.layout.hidden)
+        assertNull(hidden.selected)
+        assertTrue(hidden.dirty)
+    }
+
+    @Test
+    fun `hide does nothing without a selection or on an added button`() {
+        val added = editor().addAction(TouchAction.Menu)
+
+        assertEquals(editor(), editor().hide())
+        assertEquals(added, added.hide())
+    }
+
+    @Test
+    fun `showing a hidden control puts it back at its default place and selects it`() {
+        val shown = editor().select(TouchControl.B).hide().show(TouchControl.B)
+
+        assertEquals(DEFAULT.spots.getValue(TouchControl.B), shown.layout.spots.getValue(TouchControl.B))
+        assertEquals(TouchControl.B, shown.selected)
+        assertTrue(shown.layout.hidden.isEmpty())
+    }
+
+    @Test
+    fun `adding a combo or an action selects the new button`() {
+        val combo = editor().addCombo(setOf(PadButton.A, PadButton.B))
+        val action = combo.addAction(TouchAction.Rewind)
+
+        assertEquals(TouchControl.Combo(1, setOf(PadButton.A, PadButton.B)), combo.selected)
+        assertEquals(TouchControl.Action(2, TouchAction.Rewind), action.selected)
+        assertEquals(2, action.layout.added.size)
+    }
+
+    @Test
+    fun `an added button stays out of the panel`() {
+        val measured = editor().withPanel(Rect(0f, 0f, 360f, 500f)).addAction(TouchAction.Menu)
+
+        val spot = measured.layout.spots.getValue(measured.selected as TouchControl)
+
+        assertTrue(spot.y * AREA.height - 24f >= 500f - DELTA)
+    }
+
+    @Test
+    fun `adding is refused past eight buttons`() {
+        val full = (1..8).fold(editor()) { state, _ -> state.addAction(TouchAction.Menu) }
+
+        assertFalse(full.canAdd)
+        assertEquals(full, full.addAction(TouchAction.Menu))
+        assertTrue(editor().canAdd)
+    }
+
+    @Test
+    fun `removing the selected added button unselects it`() {
+        val removed = editor().addAction(TouchAction.Menu).remove()
+
+        assertEquals(editor().layout, removed.layout)
+        assertNull(removed.selected)
+    }
+
+    @Test
+    fun `remove does nothing on a default control`() {
+        val selected = editor().select(TouchControl.A)
+
+        assertEquals(selected, selected.remove())
+    }
+
+    @Test
+    fun `done stores a layout with a hidden control`() {
+        val hidden = TouchEditor(PLACEMENT, AREA, DEFAULT, 1f).select(TouchControl.A).hide()
+
+        assertEquals(LayoutChange.Store(DEFAULT.hiding(TouchControl.A)), hidden.layoutChange)
+    }
+
+    @Test
+    fun `done clears a stored layout once its hidden control is shown again`() {
+        val stored = TouchEditor(PLACEMENT, AREA, DEFAULT.hiding(TouchControl.A), 1f)
+
+        assertEquals(LayoutChange.Clear, stored.show(TouchControl.A).layoutChange)
+    }
+
+    @Test
+    fun `done stores a layout with an added button`() {
+        val added = TouchEditor(PLACEMENT, AREA, DEFAULT, 1f).addAction(TouchAction.Menu)
+
+        assertTrue((added.layoutChange as LayoutChange.Store).layout.added.isNotEmpty())
+    }
+
+    @Test
+    fun `done clears a stored layout once its added button is removed`() {
+        val stored = TouchEditor(PLACEMENT, AREA, DEFAULT.adding(TouchControl.Action(1, TouchAction.Menu), AREA), 1f)
+
+        assertEquals(LayoutChange.Clear, stored.select(TouchControl.Action(1, TouchAction.Menu)).remove().layoutChange)
+    }
+
+    @Test
+    fun `reset brings back hidden controls and drops added buttons`() {
+        val reset =
+            editor()
+                .select(TouchControl.A)
+                .hide()
+                .addAction(TouchAction.Menu)
+                .reset()
+
+        assertEquals(DEFAULT, reset.layout)
     }
 }
