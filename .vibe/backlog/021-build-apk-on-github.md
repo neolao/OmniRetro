@@ -9,9 +9,10 @@ GitHub builds the APK, so the owner can install OmniRetro on their phone without
 
 ## Acceptance Criteria
 - [ ] Every push to `main` produces a debug APK downloadable from the workflow run
+- [ ] Debug APKs are signed with a fixed debug key from GitHub secrets (the same key can be given to local builds as Gradle properties or environment variables), so each new debug APK installs as an update over the previous one; without that key, the debug build falls back to the default debug key
 - [ ] Pushing a version tag (`v*`) publishes a GitHub release with the APK signed by the owner's private key
 - [ ] The signing keystore and passwords come from GitHub secrets only; a tag build without them fails with a clear message and publishes nothing
-- [ ] The README explains where to download the APK and which secrets to set
+- [ ] The README explains where to download the APKs and which secrets to set (release key and debug key)
 
 ## Notes
-Reuses the signing setup of item 001 and the hardened workflow rules of item 018 (actions pinned to SHAs, secrets through `env:`, wrapper validated). The cores are committed in the repository, so CI needs no extra download. Lemuroid's publish workflow (item 010 there) used shut-down artifact actions and an archived release action: do not copy it.
+Reuses the signing setup of item 001 and the hardened workflow rules of item 018 (actions pinned to SHAs, secrets through `env:`, wrapper validated). The debug key is separate from the release key: a leaked debug key only exposes the test app (`dev.neolao.omniretro.debug`), never the published one. The cores are committed in the repository, so CI needs no extra download. Lemuroid's publish workflow (item 010 there) used shut-down artifact actions and an archived release action: do not copy it.
