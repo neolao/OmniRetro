@@ -190,4 +190,18 @@ class GameSavesTest {
             assertTrue(names("main").isEmpty())
             assertTrue(names("aside").isEmpty())
         }
+
+    @Test
+    fun `after keepOriginal the save of the game is untouched and the progress is set aside`() =
+        runBlocking {
+            File(dir("main"), "game.srm").writeBytes(first)
+            val saves = saves()
+            saves.start(FileFolder(dir("main")), first)
+            saves.markStarted()
+            saves.keepOriginal()
+            val result = saves.save { byteArrayOf(9, 9) }
+            assertEquals(SaveOutcome.Saved, result.outcome)
+            assertArrayEquals(first, saved("main"))
+            assertArrayEquals(byteArrayOf(9, 9), saved("aside"))
+        }
 }

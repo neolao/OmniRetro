@@ -268,12 +268,24 @@ class SaveSession(
     private var attempted: ByteArray? = null
     private var conflicted = false
 
+    // Set from the main thread while a save runs on another one.
+    @Volatile
+    private var originalKept = false
+
     // False after a move until the folder is known to hold [known] (matching read or successful write): [known] then only tells a foreign save from the session's own.
     private var knownInFolder = true
+
+    /** The save in the folder is never written again by this session: its bytes go aside, as after a conflict. */
+    fun keepOriginal() {
+        originalKept = true
+    }
 
     fun save(sram: ByteArray): SaveWrite {
         if (sram.isEmpty() || (knownInFolder && sram.contentEquals(known))) {
             return SaveWrite.Skipped
+        }
+        if (originalKept) {
+            conflicted = true
         }
         if (!conflicted) {
             val current = readSave(folder, name)
@@ -310,6 +322,7 @@ class SaveSession(
         SaveSession(other, name, known, setAside, startedAt).also {
             it.asideName = asideName
             it.attempted = attempted
+            it.originalKept = originalKept
             it.knownInFolder = false
         }
 

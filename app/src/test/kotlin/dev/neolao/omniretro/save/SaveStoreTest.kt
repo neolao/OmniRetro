@@ -465,6 +465,19 @@ class SaveStoreTest {
     }
 
     @Test
+    fun `after keepOriginal the session never writes the original save and sets its bytes aside`() {
+        writeSave(folder(), "game.srm", byteArrayOf(1))
+        val session = session(byteArrayOf(1))
+        session.keepOriginal()
+
+        assertEquals(SaveWrite.Conflict, session.save(byteArrayOf(2)))
+        assertEquals(SaveWrite.Conflict, session.save(byteArrayOf(3)))
+
+        assertArrayEquals(byteArrayOf(1), File(dir(), "game.srm").readBytes())
+        assertArrayEquals(byteArrayOf(3), File(dir("aside"), ASIDE).readBytes())
+    }
+
+    @Test
     fun `a save changed by another app is kept and the session bytes are set aside`() {
         writeSave(folder(), "game.srm", byteArrayOf(1))
         val session = session(byteArrayOf(1))

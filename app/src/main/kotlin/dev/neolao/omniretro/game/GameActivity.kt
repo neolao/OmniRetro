@@ -103,6 +103,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
@@ -124,6 +125,10 @@ private const val SCREENSHOT_MAX_WIDTH = 480
 private const val REDRAW_TIMEOUT_MS = 2_000L
 
 private const val SURFACE_POLL_MS = 10L
+
+// The first seconds of play, in which a game may erase the save it was given.
+private const val WIPE_CHECKS = 5
+private const val WIPE_CHECK_INTERVAL_MS = 2_000L
 
 /** The display whose layout the view has been given, with the surface buffer it was given. */
 private data class AppliedPicture(
@@ -159,6 +164,13 @@ private sealed interface GameState {
 
     /** The save was changed on another device: it was kept and the session's progress set aside. */
     data object SaveConflict : GameState
+
+    /** The emulator did not take the loaded save ([wiped] false) or the game erased it: the original file is kept. */
+    data class SaveRejected(
+        val wiped: Boolean,
+        val fileSize: Int,
+        val coreSize: Int,
+    ) : GameState
 }
 
 /** What a folder pick is for, remembered while the picker is on screen (it pauses the activity). */
@@ -224,6 +236,10 @@ class GameActivity : ComponentActivity() {
                 override fun handleOnBackPressed() {
                     if (state == GameState.Running) {
                         openPause()
+                        return
+                    }
+                    if (state is GameState.SaveRejected) {
+                        finish()
                         return
                     }
                     closing = true
@@ -525,6 +541,7 @@ class GameActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             view.getGLRetroEvents().first { it is GLRetroView.GLRetroEvents.FrameRendered }
+            val taken = saveRam == null || checkTaken(view, saveRam)
             if (resume != null && !unserialize(view, resume)) {
                 toast(R.string.resume_failed)
             }
@@ -532,8 +549,49 @@ class GameActivity : ComponentActivity() {
             if (state == GameState.Loading) {
                 state = GameState.Running
             }
+            if (saveRam != null && taken) {
+                watchForWipe(view, saveRam)
+            }
         }
         return view
+    }
+
+    /** False when the core did not keep [loaded]; a core that does not answer is no verdict. */
+    private suspend fun checkTaken(
+        view: GLRetroView,
+        loaded: ByteArray,
+    ): Boolean {
+        val core = saveRamNow(view)
+        if (core == null || isTaken(loaded, core)) {
+            return true
+        }
+        rejectSave(view, GameState.SaveRejected(wiped = false, fileSize = loaded.size, coreSize = core.size))
+        return false
+    }
+
+    /** During the first seconds of play, looks for a game that erased the save it was given. */
+    private suspend fun watchForWipe(
+        view: GLRetroView,
+        loaded: ByteArray,
+    ) {
+        repeat(WIPE_CHECKS) {
+            delay(WIPE_CHECK_INTERVAL_MS)
+            val core = saveRamNow(view)
+            if (core != null && isWiped(loaded, core)) {
+                rejectSave(view, GameState.SaveRejected(wiped = true, fileSize = loaded.size, coreSize = core.size))
+                return
+            }
+        }
+    }
+
+    private fun rejectSave(
+        view: GLRetroView,
+        rejected: GameState.SaveRejected,
+    ) {
+        saves?.keepOriginal()
+        view.renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
+        view.audioEnabled = false
+        state = rejected
     }
 
     @Composable
@@ -598,6 +656,7 @@ class GameActivity : ComponentActivity() {
                                 stringResource(R.string.game_back) to { finish() },
                             ),
                     )
+                is GameState.SaveRejected -> SaveRejectedScreen(s)
                 GameState.SaveConflict ->
                     SaveProblemScreen(
                         message = stringResource(R.string.save_conflict, gameName),
@@ -636,6 +695,19 @@ class GameActivity : ComponentActivity() {
         SaveProblemScreen(
             message = stringResource(R.string.save_write_failed, gameName),
             actions = listOf(retry, choose, quit),
+        )
+    }
+
+    @Composable
+    private fun SaveRejectedScreen(rejected: GameState.SaveRejected) {
+        val message = if (rejected.wiped) R.string.save_wiped else R.string.save_not_taken
+        SaveProblemScreen(
+            message = stringResource(message, gameName, rejected.fileSize, rejected.coreSize),
+            actions =
+                listOf(
+                    stringResource(R.string.save_quit) to { finish() },
+                    stringResource(R.string.save_play_without_this) to { runAgain() },
+                ),
         )
     }
 

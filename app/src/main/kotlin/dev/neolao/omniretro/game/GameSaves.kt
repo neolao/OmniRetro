@@ -61,6 +61,7 @@ class GameSaves(
         private set
 
     private var conflictShown = false
+    private var originalKept = false
 
     /** Saves go to [folder]; [loaded] is the save read from it, if any. */
     fun start(
@@ -73,6 +74,12 @@ class GameSaves(
     /** Nothing is read from or written to any folder. */
     fun playWithoutSaving() {
         session = null
+    }
+
+    /** The save of the folder must not be written again this game: progress goes to the set-aside folder. */
+    fun keepOriginal() {
+        session?.keepOriginal()
+        originalKept = true
     }
 
     /** The core rendered a frame: its save RAM is now worth taking. */
@@ -132,7 +139,7 @@ class GameSaves(
         if (result is SaveWrite.Failed) {
             return SaveOutcome.ShowWriteFailed(result.cause)
         }
-        if (result == SaveWrite.Conflict && !conflictShown) {
+        if (result == SaveWrite.Conflict && !conflictShown && !originalKept) {
             conflictShown = true
             return SaveOutcome.ShowConflict
         }
