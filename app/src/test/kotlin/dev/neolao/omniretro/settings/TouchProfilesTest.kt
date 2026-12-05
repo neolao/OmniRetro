@@ -1,0 +1,107 @@
+package dev.neolao.omniretro.settings
+
+import dev.neolao.omniretro.touch.ControlSpot
+import dev.neolao.omniretro.touch.CustomLayout
+import dev.neolao.omniretro.touch.DeleteResult
+import dev.neolao.omniretro.touch.TouchControl
+import dev.neolao.omniretro.touch.encode
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+private val OLD = CustomLayout(TouchControl.defaults.associateWith { ControlSpot(0.3f, 0.4f, 1f) })
+
+class TouchProfilesTest {
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    private fun file() = SettingsFile(tmp.root.resolve("s.properties")) { emptyMap() }
+
+    @Test
+    fun `no stored profile gives one Default profile with no layout`() {
+        val profiles = TouchProfiles(file())
+        val list = profiles.list("gba", true)
+        assertEquals(listOf("Default"), list.map { it.name })
+        assertNull(profiles.resolve("gba", "k", true).layout)
+    }
+
+    @Test
+    fun `an existing stored layout becomes the Default profile layout`() {
+        val file = file()
+        file.set("touch_layout_v1_gba_landscape", OLD.encode())
+        val profiles = TouchProfiles(file)
+        assertEquals(OLD, profiles.resolve("gba", "k", true).layout)
+        assertNull(profiles.resolve("gba", "k", false).layout)
+        assertNull(profiles.resolve("nes", "k", true).layout)
+    }
+
+    @Test
+    fun `an old v1 layout text is migrated too`() {
+        val file = file()
+        val v1 =
+            "v1;Dpad:0.3:0.4:1;A:0.3:0.4:1;B:0.3:0.4:1;L:0.3:0.4:1;R:0.3:0.4:1;Start:0.3:0.4:1;Select:0.3:0.4:1"
+        file.set("touch_layout_v1_gba_portrait", v1)
+        assertEquals(OLD, TouchProfiles(file).resolve("gba", "k", false).layout)
+    }
+
+    @Test
+    fun `once profiles are saved the old layout is no longer read`() {
+        val file = file()
+        file.set("touch_layout_v1_gba_landscape", OLD.encode())
+        val profiles = TouchProfiles(file)
+        val id = profiles.list("gba", true).single().id
+        profiles.updateLayout("gba", true, id, null)
+        assertNull(TouchProfiles(file).resolve("gba", "k", true).layout)
+    }
+
+    @Test
+    fun `operations are stored and read back by another instance`() {
+        val file = file()
+        val profiles = TouchProfiles(file)
+        val fight = profiles.create("gba", true, "Fight", null)
+        profiles.assign("gba", true, "gba:0001", "Zelda", fight.id)
+
+        val other = TouchProfiles(file)
+        assertEquals(fight, other.resolve("gba", "gba:0001", true))
+        assertEquals("Default", other.resolve("gba", "gba:0002", true).name)
+        assertEquals("Default", other.resolve("gba", "gba:0001", false).name)
+
+        other.unassign("gba", true, "gba:0001")
+        assertEquals("Default", profiles.resolve("gba", "gba:0001", true).name)
+    }
+
+    @Test
+    fun `delete is refused for the default and returns the games otherwise`() {
+        val profiles = TouchProfiles(file())
+        val default = profiles.list("gba", true).single()
+        assertEquals(DeleteResult.Refused, profiles.delete("gba", true, default.id))
+
+        val fight = profiles.create("gba", true, "Fight", default)
+        profiles.assign("gba", true, "k", "Zelda", fight.id)
+        val result = profiles.delete("gba", true, fight.id)
+
+        assertEquals(listOf("Zelda"), (result as DeleteResult.Deleted).games)
+        assertEquals(default, profiles.resolve("gba", "k", true))
+    }
+
+    @Test
+    fun `rename and default choice are kept`() {
+        val profiles = TouchProfiles(file())
+        val fight = profiles.create("gba", true, "Fight", null)
+        profiles.rename("gba", true, fight.id, "Combat")
+        profiles.setDefault("gba", true, fight.id)
+        assertEquals("Combat", profiles.resolve("gba", "any", true).name)
+        assertTrue(profiles.list("gba", true).size == 2)
+    }
+
+    @Test
+    fun `corrupt stored profiles read as the defaults`() {
+        val file = file()
+        file.set("touch_profiles_v1_gba_landscape", "garbage")
+        val profiles = TouchProfiles(file)
+        assertEquals(listOf("Default"), profiles.list("gba", true).map { it.name })
+    }
+}

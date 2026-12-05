@@ -1,0 +1,147 @@
+package dev.neolao.omniretro.touch
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+private fun layoutAt(x: Float): CustomLayout =
+    CustomLayout(
+        TouchControl.defaults.associateWith {
+            ControlSpot(x, 0.5f, 1f)
+        },
+    )
+
+class TouchProfileSetTest {
+    private val start = TouchProfileSet.initial(layoutAt(0.1f))
+
+    @Test
+    fun `the initial set has one Default profile holding the given layout`() {
+        val profile = start.profiles.single()
+        assertEquals("Default", profile.name)
+        assertEquals(layoutAt(0.1f), profile.layout)
+        assertEquals(profile.id, start.defaultId)
+    }
+
+    @Test
+    fun `a game resolves to its assignment, else the default`() {
+        val (created, fight) = start.create("Fight", null)
+        val assigned = created.assign("nes:0001", "Zelda", fight.id)
+        assertEquals(fight, assigned.resolve("nes:0001"))
+        assertEquals(start.profiles.single(), assigned.resolve("nes:0002"))
+    }
+
+    @Test
+    fun `an assignment to a profile that is gone resolves to the default`() {
+        val broken = start.copy(assignments = mapOf("k" to GameAssignment(99, "G")))
+        assertEquals(start.profiles.single(), broken.resolve("k"))
+    }
+
+    @Test
+    fun `assigning to an unknown profile changes nothing`() {
+        assertEquals(start, start.assign("k", "G", 99))
+    }
+
+    @Test
+    fun `create makes an empty profile or a copy of another layout`() {
+        val (withEmpty, empty) = start.create("Empty", null)
+        assertNull(empty.layout)
+        val (_, copy) = withEmpty.create("Copy", start.profiles.single())
+        assertEquals(layoutAt(0.1f), copy.layout)
+        assertTrue(copy.id !in listOf(start.defaultId, empty.id))
+    }
+
+    @Test
+    fun `a blank name becomes Profile N and names are trimmed`() {
+        val (once, trimmed) = start.create("  Fight  ", null)
+        assertEquals("Fight", trimmed.name)
+        val (_, blank) = once.create("   ", null)
+        assertEquals("Profile 3", blank.name)
+    }
+
+    @Test
+    fun `rename trims and falls back for a blank name`() {
+        val id = start.defaultId
+        assertEquals(
+            "New",
+            start
+                .rename(id, " New ")
+                .profiles
+                .single()
+                .name,
+        )
+        assertEquals(
+            "Profile 1",
+            start
+                .rename(id, "")
+                .profiles
+                .single()
+                .name,
+        )
+    }
+
+    @Test
+    fun `the default profile cannot be deleted`() {
+        assertEquals(DeleteResult.Refused, start.delete(start.defaultId))
+    }
+
+    @Test
+    fun `deleting a profile returns its games which fall back to the default`() {
+        val (created, fight) = start.create("Fight", null)
+        val assigned =
+            created
+                .assign("a", "Alpha", fight.id)
+                .assign("b", "Beta", fight.id)
+                .assign("c", "Gamma", start.defaultId)
+
+        val result = assigned.delete(fight.id) as DeleteResult.Deleted
+
+        assertEquals(listOf("Alpha", "Beta"), result.games)
+        assertEquals(listOf(start.profiles.single()), result.set.profiles)
+        assertEquals(start.profiles.single(), result.set.resolve("a"))
+        assertEquals(setOf("c"), result.set.assignments.keys)
+    }
+
+    @Test
+    fun `another profile can become the default and then the first can be deleted`() {
+        val (created, fight) = start.create("Fight", null)
+        val moved = created.setDefault(fight.id)
+        assertEquals(fight, moved.resolve("any"))
+        assertTrue(moved.delete(start.defaultId) is DeleteResult.Deleted)
+    }
+
+    @Test
+    fun `unassign returns the game to the default`() {
+        val (created, fight) = start.create("Fight", null)
+        val assigned = created.assign("a", "Alpha", fight.id)
+        assertEquals(start.profiles.single(), assigned.unassign("a").resolve("a"))
+    }
+
+    @Test
+    fun `updating a layout changes it for every game using the profile`() {
+        val (created, fight) = start.create("Fight", null)
+        val assigned = created.assign("a", "Alpha", fight.id).assign("b", "Beta", fight.id)
+        val updated = assigned.updateLayout(fight.id, layoutAt(0.9f))
+        assertEquals(layoutAt(0.9f), updated.resolve("a").layout)
+        assertEquals(layoutAt(0.9f), updated.resolve("b").layout)
+        assertEquals(layoutAt(0.1f), updated.resolve("other").layout)
+    }
+
+    @Test
+    fun `a set is read back unchanged, names with special characters included`() {
+        val (created, odd) = start.create("A;b:c,d\ttab\nline %é\\ \"q\"", null)
+        val full = created.assign("nes:00ab", "Zelda: the; \"game\"\n2", odd.id).setDefault(odd.id)
+        assertEquals(full, decodeTouchProfileSet(full.encode()))
+    }
+
+    @Test
+    fun `corrupt text decodes to nothing`() {
+        assertNull(decodeTouchProfileSet(null))
+        assertNull(decodeTouchProfileSet(""))
+        assertNull(decodeTouchProfileSet("garbage"))
+        assertNull(decodeTouchProfileSet("v9\ndefault\t1\nprofile\t1\tD\t"))
+        assertNull(decodeTouchProfileSet("v1\ndefault\t2\nprofile\t1\tD\t"))
+        assertNull(decodeTouchProfileSet("v1\ndefault\t1\nprofile\t1\tD\tnot-a-layout"))
+        assertNull(decodeTouchProfileSet("v1\ndefault\tx\nprofile\t1\tD\t"))
+    }
+}

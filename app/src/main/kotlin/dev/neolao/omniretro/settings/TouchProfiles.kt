@@ -1,0 +1,144 @@
+package dev.neolao.omniretro.settings
+
+import dev.neolao.omniretro.touch.CustomLayout
+import dev.neolao.omniretro.touch.DeleteResult
+import dev.neolao.omniretro.touch.TouchProfile
+import dev.neolao.omniretro.touch.TouchProfileSet
+import dev.neolao.omniretro.touch.decodeCustomLayout
+import dev.neolao.omniretro.touch.decodeTouchProfileSet
+import dev.neolao.omniretro.touch.encode
+
+private const val PROFILES_KEY = "touch_profiles_v1_"
+private const val LEGACY_LAYOUT_KEY = "touch_layout_v1_"
+
+/**
+ * The touch profiles of every system and orientation, one settings key each, read fresh at every call. A key that is
+ * missing or unreadable reads as one "Default" profile holding the layout still stored under the former
+ * `touch_layout_v1_<system>_<orientation>` key; the first change writes the profiles and ends that migration.
+ * A game is named by its [dev.neolao.omniretro.library.GameKey] text.
+ */
+class TouchProfiles(
+    private val store: SettingsFile,
+) {
+    fun list(
+        system: String,
+        landscape: Boolean,
+    ): List<TouchProfile> = load(system, landscape).profiles
+
+    fun defaultId(
+        system: String,
+        landscape: Boolean,
+    ): Int = load(system, landscape).defaultId
+
+    /** The profile the game uses: its own choice, else the system's default. */
+    fun resolve(
+        system: String,
+        gameKey: String,
+        landscape: Boolean,
+    ): TouchProfile = load(system, landscape).resolve(gameKey)
+
+    /** Whether the game has a profile of its own in this orientation. */
+    fun isAssigned(
+        system: String,
+        gameKey: String,
+        landscape: Boolean,
+    ): Boolean = gameKey in load(system, landscape).assignments
+
+    fun create(
+        system: String,
+        landscape: Boolean,
+        name: String,
+        from: TouchProfile?,
+    ): TouchProfile {
+        val (set, profile) = load(system, landscape).create(name, from)
+        save(system, landscape, set)
+        return profile
+    }
+
+    fun rename(
+        system: String,
+        landscape: Boolean,
+        id: Int,
+        name: String,
+    ) = change(system, landscape) { it.rename(id, name) }
+
+    fun updateLayout(
+        system: String,
+        landscape: Boolean,
+        id: Int,
+        layout: CustomLayout?,
+    ) = change(system, landscape) { it.updateLayout(id, layout) }
+
+    fun setDefault(
+        system: String,
+        landscape: Boolean,
+        id: Int,
+    ) = change(system, landscape) { it.setDefault(id) }
+
+    fun assign(
+        system: String,
+        landscape: Boolean,
+        gameKey: String,
+        gameName: String,
+        id: Int,
+    ) = change(system, landscape) { it.assign(gameKey, gameName, id) }
+
+    fun unassign(
+        system: String,
+        landscape: Boolean,
+        gameKey: String,
+    ) = change(system, landscape) { it.unassign(gameKey) }
+
+    /** Deletes the profile unless it is the system's default; the result names the games that go back to the default. */
+    fun delete(
+        system: String,
+        landscape: Boolean,
+        id: Int,
+    ): DeleteResult {
+        val result = load(system, landscape).delete(id)
+        if (result is DeleteResult.Deleted) {
+            save(system, landscape, result.set)
+        }
+        return result
+    }
+
+    private fun change(
+        system: String,
+        landscape: Boolean,
+        edit: (TouchProfileSet) -> TouchProfileSet,
+    ) = save(system, landscape, edit(load(system, landscape)))
+
+    private fun load(
+        system: String,
+        landscape: Boolean,
+    ): TouchProfileSet {
+        val stored = decodeTouchProfileSet(store.get(profilesKey(system, landscape)))
+        if (stored != null) {
+            return stored
+        }
+        return TouchProfileSet.initial(decodeCustomLayout(store.get(legacyKey(system, landscape))))
+    }
+
+    private fun save(
+        system: String,
+        landscape: Boolean,
+        set: TouchProfileSet,
+    ) = store.set(profilesKey(system, landscape), set.encode())
+
+    private fun profilesKey(
+        system: String,
+        landscape: Boolean,
+    ): String = "$PROFILES_KEY${system}_${orientation(landscape)}"
+
+    private fun legacyKey(
+        system: String,
+        landscape: Boolean,
+    ): String = "$LEGACY_LAYOUT_KEY${system}_${orientation(landscape)}"
+
+    private fun orientation(landscape: Boolean): String {
+        if (landscape) {
+            return "landscape"
+        }
+        return "portrait"
+    }
+}
