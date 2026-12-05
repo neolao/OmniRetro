@@ -242,6 +242,8 @@
     <string name="game_menu_play">Play</string>
     <string name="game_menu_save_states">Save states</string>
     <string name="game_menu_restore_save">Restore previous save</string>
+    <string name="game_menu_export_config">Export config</string>
+    <string name="game_menu_import_config">Import config</string>
     <string name="game_menu_action">Game menu</string>
     <string name="states_title">Save states: %1$s</string>
     <string name="states_back">Back</string>
@@ -268,4 +270,19 @@
     <string name="backups_restored">Save restored</string>
     <string name="backups_restore_failed">The save could not be restored.</string>
     <string name="settings_rom_rescan">Rescan</string>
+    <string name="config_export_title">Export config</string>
+    <string name="config_export_failed">The config could not be exported.</string>
+    <string name="config_import_title">Import config</string>
+    <string name="config_import_invalid">This file is not an OmniRetro game config.</string>
+    <string name="config_import_made_on">Made on %1$s %2$s, Android %3$s, OmniRetro %4$s</string>
+    <string name="config_import_made_for">Made for %1$s</string>
+    <string name="config_import_made_for_core">Made for core %1$s</string>
+    <string name="config_import_changes">Changes</string>
+    <string name="config_import_no_changes">Nothing changes.</string>
+    <string name="config_import_change">%1$s: %2$s → %3$s</string>
+    <string name="config_import_default">core default</string>
+    <string name="config_import_system">system</string>
+    <string name="config_import_not_applied">Not applied (unknown to the core): %1$s</string>
+    <string name="config_import_apply">Apply</string>
+    <string name="config_import_done">Config applied to %1$s.</string>
 </resources>

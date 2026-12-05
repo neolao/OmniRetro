@@ -1,0 +1,195 @@
+package dev.neolao.omniretro.share
+
+import dev.neolao.omniretro.display.AspectRatio
+import dev.neolao.omniretro.display.Filter
+import dev.neolao.omniretro.display.HdQuality
+import dev.neolao.omniretro.options.DisplayOverrides
+import dev.neolao.omniretro.options.GameOverrides
+import org.json.JSONException
+import org.json.JSONObject
+
+private const val FORMAT = "omniretro-game-config"
+private const val VERSION = 1
+private const val EXTENSION = ".omniretro.json"
+private const val FALLBACK_NAME = "game"
+
+/** The phone and the app a config was made on. */
+data class MadeOn(
+    val model: String,
+    val manufacturer: String,
+    val android: String,
+    val omniretro: String,
+)
+
+/**
+ * What a game config file holds: the game it was made for ([gameKey] is the library game key text), the phone it was made
+ * on and the game's [overrides]. The touch layout and the gamepad bindings are personal and never part of it.
+ */
+data class GameConfig(
+    val system: String,
+    val core: String,
+    val gameName: String,
+    val gameKey: String,
+    val madeOn: MadeOn,
+    val overrides: GameOverrides,
+)
+
+/** The text of [config]: a readable JSON object, display fields only when the game overrides them. */
+fun encodeConfig(config: GameConfig): String {
+    val game = JSONObject().put("name", config.gameName).put("key", config.gameKey)
+    val made = config.madeOn
+    val madeOn =
+        JSONObject()
+            .put("model", made.model)
+            .put("manufacturer", made.manufacturer)
+            .put("android", made.android)
+            .put("omniretro", made.omniretro)
+    val options = JSONObject()
+    for ((key, value) in config.overrides.options) {
+        options.put(key, value)
+    }
+    val root =
+        JSONObject()
+            .put("format", FORMAT)
+            .put("version", VERSION)
+            .put("system", config.system)
+            .put("core", config.core)
+            .put("game", game)
+            .put("made_on", madeOn)
+            .put("core_options", options)
+            .put("display", encodeDisplay(config.overrides.display))
+    return root.toString(2)
+}
+
+private fun encodeDisplay(display: DisplayOverrides): JSONObject {
+    val json = JSONObject()
+    display.filter?.let { json.put("filter", it.id) }
+    display.hdMode?.let { json.put("hd", it) }
+    display.hdQuality?.let { json.put("hdQuality", it.id) }
+    display.aspect?.let { json.put("aspect", it.id) }
+    display.integerScaling?.let { json.put("integer", it) }
+    return json
+}
+
+/**
+ * The config of [text], or null when it is not one: not JSON, another format, another version, a missing section or a
+ * field of the wrong type. An unknown display id is ignored, as when the app reads its own storage.
+ */
+fun decodeConfig(text: String): GameConfig? {
+    val root = parseObject(text)
+    if (root == null) {
+        return null
+    }
+    if (root.opt("format") != FORMAT || root.opt("version") != VERSION) {
+        return null
+    }
+    val system = root.opt("system") as? String
+    val core = root.opt("core") as? String
+    val game = root.opt("game") as? JSONObject
+    val made = root.opt("made_on") as? JSONObject
+    val options = root.opt("core_options") as? JSONObject
+    val display = root.opt("display") as? JSONObject
+    if (system == null || core == null || game == null || made == null || options == null || display == null) {
+        return null
+    }
+    val gameName = game.opt("name") as? String
+    val gameKey = game.opt("key") as? String
+    val madeOn = decodeMadeOn(made)
+    val values = decodeOptions(options)
+    val shown = decodeDisplay(display)
+    if (gameName == null || gameKey == null || madeOn == null || values == null || shown == null) {
+        return null
+    }
+    return GameConfig(system, core, gameName, gameKey, madeOn, GameOverrides(values, shown))
+}
+
+private fun parseObject(text: String): JSONObject? {
+    try {
+        return JSONObject(text)
+    } catch (_: JSONException) {
+        return null
+    }
+}
+
+private fun decodeMadeOn(json: JSONObject): MadeOn? {
+    val model = json.opt("model") as? String
+    val manufacturer = json.opt("manufacturer") as? String
+    val android = json.opt("android") as? String
+    val omniretro = json.opt("omniretro") as? String
+    if (model == null || manufacturer == null || android == null || omniretro == null) {
+        return null
+    }
+    return MadeOn(model, manufacturer, android, omniretro)
+}
+
+private fun decodeOptions(json: JSONObject): Map<String, String>? {
+    val values = LinkedHashMap<String, String>()
+    for (key in json.keys()) {
+        val value = json.opt(key) as? String
+        if (value == null) {
+            return null
+        }
+        values[key] = value
+    }
+    return values
+}
+
+private fun decodeDisplay(json: JSONObject): DisplayOverrides? {
+    val filter = optionalText(json, "filter")
+    val quality = optionalText(json, "hdQuality")
+    val aspect = optionalText(json, "aspect")
+    val hd = optionalFlag(json, "hd")
+    val integer = optionalFlag(json, "integer")
+    if (filter == null || quality == null || aspect == null || hd == null || integer == null) {
+        return null
+    }
+    return DisplayOverrides(
+        filter = Filter.fromId(filter.value),
+        hdMode = hd.value,
+        hdQuality = HdQuality.fromId(quality.value),
+        aspect = AspectRatio.fromId(aspect.value),
+        integerScaling = integer.value,
+    )
+}
+
+/** A field that may be absent: [value] null; the whole read is null when the field is present with another type. */
+private class Field<T>(
+    val value: T?,
+)
+
+private fun optionalText(
+    json: JSONObject,
+    name: String,
+): Field<String>? {
+    if (!json.has(name)) {
+        return Field(null)
+    }
+    val value = json.opt(name) as? String
+    if (value == null) {
+        return null
+    }
+    return Field(value)
+}
+
+private fun optionalFlag(
+    json: JSONObject,
+    name: String,
+): Field<Boolean>? {
+    if (!json.has(name)) {
+        return Field(null)
+    }
+    val value = json.opt(name) as? Boolean
+    if (value == null) {
+        return null
+    }
+    return Field(value)
+}
+
+/** The file name of the config of the game called [gameName]: path characters are replaced, a blank name falls back. */
+fun exportFileName(gameName: String): String {
+    val name = gameName.trim().replace(Regex("[/\\\\:*?\"<>|\\u0000-\\u001f]"), "_")
+    if (name.isEmpty()) {
+        return FALLBACK_NAME + EXTENSION
+    }
+    return name + EXTENSION
+}

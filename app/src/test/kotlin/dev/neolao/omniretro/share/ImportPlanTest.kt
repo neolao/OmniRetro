@@ -1,0 +1,120 @@
+package dev.neolao.omniretro.share
+
+import dev.neolao.omniretro.display.AspectRatio
+import dev.neolao.omniretro.display.Filter
+import dev.neolao.omniretro.options.CoreOption
+import dev.neolao.omniretro.options.DisplayOverrides
+import dev.neolao.omniretro.options.GameOverrides
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+private val COLOR = CoreOption("color", "Color Correction", listOf("OFF", "GBA", "GBC"), "OFF")
+private val BIOS = CoreOption("bios", "Skip BIOS Intro", listOf("OFF", "ON"), "OFF")
+private val CATALOG = listOf(COLOR, BIOS)
+private val TARGET = ImportTarget("gba", "mgba", "Super Game", "gba:0badc0de")
+private val DEVICE = MadeOn("Pixel 7", "Google", "14", "0.1.0")
+
+private fun config(
+    options: Map<String, String> = emptyMap(),
+    display: DisplayOverrides = DisplayOverrides.NONE,
+    system: String = "gba",
+    core: String = "mgba",
+    name: String = "Super Game",
+    key: String = "gba:0badc0de",
+) = GameConfig(system, core, name, key, DEVICE, GameOverrides(options, display))
+
+private fun plan(
+    config: GameConfig,
+    catalog: List<CoreOption> = CATALOG,
+    system: Map<String, String> = emptyMap(),
+    current: GameOverrides = GameOverrides.NONE,
+) = planImport(config, TARGET, catalog, system, current)
+
+class ImportPlanTest {
+    @Test
+    fun `an option the core knows is applied and listed as a change from its current value`() {
+        val result = plan(config(mapOf("color" to "GBC")), system = mapOf("color" to "GBA"))
+        assertEquals(mapOf("color" to "GBC"), result.overrides.options)
+        assertEquals(listOf(OptionChange("color", "Color Correction", "GBA", "GBC")), result.changes)
+        assertTrue(result.skipped.isEmpty())
+    }
+
+    @Test
+    fun `an option the core does not know is skipped and listed, the rest applies`() {
+        val result = plan(config(mapOf("color" to "GBC", "gone" to "1")))
+        assertEquals(mapOf("color" to "GBC"), result.overrides.options)
+        assertEquals(listOf("gone"), result.skipped)
+    }
+
+    @Test
+    fun `a value the option does not allow is skipped`() {
+        val result = plan(config(mapOf("color" to "purple")))
+        assertTrue(result.overrides.options.isEmpty())
+        assertEquals(listOf("color"), result.skipped)
+    }
+
+    @Test
+    fun `without a catalog the options are kept as they are and shown by key`() {
+        val result = plan(config(mapOf("color" to "GBC")), catalog = emptyList())
+        assertEquals(mapOf("color" to "GBC"), result.overrides.options)
+        assertEquals(listOf(OptionChange("color", "color", null, "GBC")), result.changes)
+        assertTrue(result.skipped.isEmpty())
+    }
+
+    @Test
+    fun `an option the game overrides now and the file lacks goes back to the system value and is listed`() {
+        val current = GameOverrides(mapOf("bios" to "ON"), DisplayOverrides.NONE)
+        val result = plan(config(), current = current)
+        assertTrue(result.overrides.options.isEmpty())
+        assertEquals(listOf(OptionChange("bios", "Skip BIOS Intro", "ON", "OFF")), result.changes)
+    }
+
+    @Test
+    fun `a value equal to the current one is not a change but is still stored`() {
+        val current = GameOverrides(mapOf("color" to "GBC"), DisplayOverrides.NONE)
+        val result = plan(config(mapOf("color" to "GBC")), current = current)
+        assertTrue(result.changes.isEmpty())
+        assertEquals(mapOf("color" to "GBC"), result.overrides.options)
+    }
+
+    @Test
+    fun `display fields replace the current ones and each difference is listed`() {
+        val current = GameOverrides(emptyMap(), DisplayOverrides(Filter.Crt, true, null, null, null))
+        val display = DisplayOverrides(Filter.Lcd, null, null, AspectRatio.FourThree, null)
+        val result = plan(config(display = display), current = current)
+        assertEquals(display, result.overrides.display)
+        assertEquals(
+            listOf(
+                DisplayChange(DisplayField.Filter, "crt", "lcd"),
+                DisplayChange(DisplayField.HdMode, "true", null),
+                DisplayChange(DisplayField.Aspect, null, "4:3"),
+            ),
+            result.display,
+        )
+    }
+
+    @Test
+    fun `a config made for the same system, core and game has no warning`() {
+        val result = plan(config())
+        assertNull(result.otherSystem)
+        assertNull(result.otherCore)
+        assertNull(result.otherGame)
+    }
+
+    @Test
+    fun `a config made for another system, core or game warns and is still applied`() {
+        val result =
+            plan(config(mapOf("color" to "GBC"), system = "snes", core = "snes9x", name = "Other", key = "snes:1"))
+        assertEquals("snes", result.otherSystem)
+        assertEquals("snes9x", result.otherCore)
+        assertEquals("Other", result.otherGame)
+        assertEquals(mapOf("color" to "GBC"), result.overrides.options)
+    }
+
+    @Test
+    fun `a config for the same game under another name warns nothing`() {
+        assertNull(plan(config(name = "Renamed copy")).otherGame)
+    }
+}

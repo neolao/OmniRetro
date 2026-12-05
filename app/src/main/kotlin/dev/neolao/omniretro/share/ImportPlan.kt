@@ -1,0 +1,159 @@
+package dev.neolao.omniretro.share
+
+import dev.neolao.omniretro.options.CoreOption
+import dev.neolao.omniretro.options.DisplayOverrides
+import dev.neolao.omniretro.options.GameOverrides
+
+/** The game an import is aimed at: the one whose menu was opened. */
+data class ImportTarget(
+    val system: String,
+    val core: String,
+    val gameName: String,
+    val gameKey: String,
+)
+
+/** One option whose value changes; [old] and [new] are null when the core default is in force. */
+data class OptionChange(
+    val key: String,
+    val label: String,
+    val old: String?,
+    val new: String?,
+)
+
+enum class DisplayField { Filter, HdMode, HdQuality, Aspect, IntegerScaling }
+
+/** One display field whose override changes; a null value follows the system. */
+data class DisplayChange(
+    val field: DisplayField,
+    val old: String?,
+    val new: String?,
+)
+
+/**
+ * What importing a config does: the [overrides] that replace the game's, the [changes] to show, the option keys
+ * [skipped] because the local core does not know them, and what the file was made for when it is not this game
+ * (each null when it matches). A mismatch only warns.
+ */
+data class ImportPlan(
+    val overrides: GameOverrides,
+    val changes: List<OptionChange>,
+    val display: List<DisplayChange>,
+    val skipped: List<String>,
+    val otherSystem: String?,
+    val otherCore: String?,
+    val otherGame: String?,
+)
+
+/**
+ * The plan to import [config] onto [target], replacing the game's [current] overrides. An option missing from the
+ * [catalog] or with a value it does not allow is skipped. With an empty catalog (the core never ran) nothing can be
+ * checked, so every option is kept: the game screen already ignores what the core does not declare.
+ */
+fun planImport(
+    config: GameConfig,
+    target: ImportTarget,
+    catalog: List<CoreOption>,
+    system: Map<String, String>,
+    current: GameOverrides,
+): ImportPlan {
+    val applied = LinkedHashMap<String, String>()
+    val skipped = mutableListOf<String>()
+    for ((key, value) in config.overrides.options) {
+        if (accepted(catalog, key, value)) {
+            applied[key] = value
+        } else {
+            skipped.add(key)
+        }
+    }
+    val overrides = GameOverrides(applied, config.overrides.display)
+    return ImportPlan(
+        overrides = overrides,
+        changes = optionChanges(catalog, system, current, overrides),
+        display = displayChanges(current.display, overrides.display),
+        skipped = skipped,
+        otherSystem = differing(config.system, target.system),
+        otherCore = differing(config.core, target.core),
+        otherGame = differing(config.gameKey, target.gameKey, config.gameName),
+    )
+}
+
+private fun accepted(
+    catalog: List<CoreOption>,
+    key: String,
+    value: String,
+): Boolean {
+    if (catalog.isEmpty()) {
+        return true
+    }
+    val option = catalog.firstOrNull { it.key == key }
+    if (option == null) {
+        return false
+    }
+    return option.allows(value)
+}
+
+private fun optionChanges(
+    catalog: List<CoreOption>,
+    system: Map<String, String>,
+    before: GameOverrides,
+    after: GameOverrides,
+): List<OptionChange> {
+    val keys = LinkedHashSet<String>()
+    keys.addAll(after.options.keys)
+    keys.addAll(before.options.keys)
+    val changes = mutableListOf<OptionChange>()
+    for (key in keys) {
+        val option = catalog.firstOrNull { it.key == key }
+        val old = shownValue(option, key, system, before)
+        val new = shownValue(option, key, system, after)
+        if (old != new) {
+            changes.add(OptionChange(key, option?.label ?: key, old, new))
+        }
+    }
+    return changes
+}
+
+/** The value in force for [key]: the game's, else the system's, else the core default (null when not known). */
+private fun shownValue(
+    option: CoreOption?,
+    key: String,
+    system: Map<String, String>,
+    game: GameOverrides,
+): String? {
+    val own = game.options[key]
+    if (own != null) {
+        return own
+    }
+    val shared = system[key]
+    if (shared != null) {
+        return shared
+    }
+    return option?.default
+}
+
+private fun displayChanges(
+    before: DisplayOverrides,
+    after: DisplayOverrides,
+): List<DisplayChange> {
+    val pairs =
+        listOf(
+            Triple(DisplayField.Filter, before.filter?.id, after.filter?.id),
+            Triple(DisplayField.HdMode, before.hdMode?.toString(), after.hdMode?.toString()),
+            Triple(DisplayField.HdQuality, before.hdQuality?.id, after.hdQuality?.id),
+            Triple(DisplayField.Aspect, before.aspect?.id, after.aspect?.id),
+            Triple(DisplayField.IntegerScaling, before.integerScaling?.toString(), after.integerScaling?.toString()),
+        )
+    return pairs.filter { it.second != it.third }.map { DisplayChange(it.first, it.second, it.third) }
+}
+
+/** The file's [value] when it is not [expected]; [shown] replaces it in the warning when given. */
+private fun differing(
+    value: String,
+    expected: String,
+    shown: String = value,
+): String? {
+    if (value == expected) {
+        return null
+    }
+    return shown
+}

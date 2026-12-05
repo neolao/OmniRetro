@@ -157,4 +157,6 @@ dependencies {
     implementation("com.github.Swordfish90:LibretroDroid:0.14.0")
 
     testImplementation("junit:junit:4.13.2")
+    // The JVM unit tests have only a stub of org.json; the app uses the one of Android.
+    testImplementation("org.json:json:20260814")
 }

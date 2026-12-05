@@ -67,6 +67,7 @@ fun LibraryScreen(
     var menuGame by remember { mutableStateOf<Game?>(null) }
     var statesGame by remember { mutableStateOf<Game?>(null) }
     var backupsGame by remember { mutableStateOf<Game?>(null) }
+    val configShare = rememberConfigShare()
     val ui = GameUi(records.favorites, download, missing, onLaunch, onToggleFavorite) { menuGame = it }
     val openedStates = statesGame
     if (openedStates != null) {
@@ -93,6 +94,8 @@ fun LibraryScreen(
                 onToggleFavorite = { onToggleFavorite(game) },
                 onSaveStates = { statesGame = game },
                 onRestoreSave = { backupsGame = game },
+                onExportConfig = { configShare.export(game) },
+                onImportConfig = { configShare.import(game) },
                 onDismiss = close,
             )
         GameMenu(game, ui.isFavorite(game), actions)

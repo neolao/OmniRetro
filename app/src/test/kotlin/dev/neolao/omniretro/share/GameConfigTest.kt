@@ -1,0 +1,117 @@
+package dev.neolao.omniretro.share
+
+import dev.neolao.omniretro.display.AspectRatio
+import dev.neolao.omniretro.display.Filter
+import dev.neolao.omniretro.options.DisplayOverrides
+import dev.neolao.omniretro.options.GameOverrides
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+private val DEVICE = MadeOn("Pixel 7", "Google", "14", "0.1.0")
+private val OVERRIDES =
+    GameOverrides(
+        mapOf("color" to "GBC", "bios" to "ON"),
+        DisplayOverrides(Filter.Lcd, null, null, AspectRatio.FourThree, true),
+    )
+private val CONFIG = GameConfig("gba", "mgba", "Super Game", "gba:0badc0de", DEVICE, OVERRIDES)
+
+class GameConfigTest {
+    @Test
+    fun `a config read back from its text is the same config`() {
+        assertEquals(CONFIG, decodeConfig(encodeConfig(CONFIG)))
+    }
+
+    @Test
+    fun `the text names the format, the version, the game and the phone`() {
+        val json = JSONObject(encodeConfig(CONFIG))
+        assertEquals("omniretro-game-config", json.getString("format"))
+        assertEquals(1, json.getInt("version"))
+        assertEquals("gba", json.getString("system"))
+        assertEquals("mgba", json.getString("core"))
+        assertEquals("gba:0badc0de", json.getJSONObject("game").getString("key"))
+        assertEquals("Super Game", json.getJSONObject("game").getString("name"))
+        assertEquals("Pixel 7", json.getJSONObject("made_on").getString("model"))
+        assertEquals("Google", json.getJSONObject("made_on").getString("manufacturer"))
+        assertEquals("14", json.getJSONObject("made_on").getString("android"))
+        assertEquals("0.1.0", json.getJSONObject("made_on").getString("omniretro"))
+        assertEquals("GBC", json.getJSONObject("core_options").getString("color"))
+    }
+
+    @Test
+    fun `only the overridden display fields are written`() {
+        val display = JSONObject(encodeConfig(CONFIG)).getJSONObject("display")
+        assertEquals("lcd", display.getString("filter"))
+        assertEquals("4:3", display.getString("aspect"))
+        assertTrue(display.getBoolean("integer"))
+        assertFalse(display.has("hd"))
+        assertFalse(display.has("hdQuality"))
+    }
+
+    @Test
+    fun `a game without overrides still exports empty sections`() {
+        val config = CONFIG.copy(overrides = GameOverrides.NONE)
+        val json = JSONObject(encodeConfig(config))
+        assertEquals(0, json.getJSONObject("core_options").length())
+        assertEquals(0, json.getJSONObject("display").length())
+        assertEquals(config, decodeConfig(encodeConfig(config)))
+    }
+
+    @Test
+    fun `touch layout and gamepad bindings are not in the text`() {
+        val keys = JSONObject(encodeConfig(CONFIG)).keys().asSequence().toSet()
+        assertEquals(setOf("format", "version", "system", "core", "game", "made_on", "core_options", "display"), keys)
+    }
+
+    @Test
+    fun `text that is not a config is refused`() {
+        assertNull(decodeConfig("not json at all"))
+        assertNull(decodeConfig(""))
+        assertNull(decodeConfig("[1, 2]"))
+        assertNull(decodeConfig("{}"))
+    }
+
+    @Test
+    fun `another format name is refused`() {
+        assertNull(decodeConfig(changed { it.put("format", "something-else") }))
+    }
+
+    @Test
+    fun `a newer version is refused`() {
+        assertNull(decodeConfig(changed { it.put("version", 2) }))
+    }
+
+    @Test
+    fun `a field of the wrong type is refused`() {
+        assertNull(decodeConfig(changed { it.put("system", 5) }))
+        assertNull(decodeConfig(changed { it.put("core_options", JSONObject().put("color", 3)) }))
+        assertNull(decodeConfig(changed { it.put("display", JSONObject().put("hd", "yes")) }))
+        assertNull(decodeConfig(changed { it.put("game", "Super Game") }))
+        assertNull(decodeConfig(changed { it.remove("made_on") }))
+    }
+
+    @Test
+    fun `an unknown display id is ignored and the rest is read`() {
+        val config =
+            decodeConfig(changed { it.put("display", JSONObject().put("filter", "plasma").put("integer", true)) })
+        assertNotNull(config)
+        assertEquals(DisplayOverrides(null, null, null, null, true), config?.overrides?.display)
+    }
+
+    @Test
+    fun `the file name is the game name with the config extension and no path character`() {
+        assertEquals("Super Game.omniretro.json", exportFileName("Super Game"))
+        assertEquals("a_b_c.omniretro.json", exportFileName("a/b:c"))
+        assertEquals("game.omniretro.json", exportFileName("  "))
+    }
+
+    private fun changed(edit: (JSONObject) -> Unit): String {
+        val json = JSONObject(encodeConfig(CONFIG))
+        edit(json)
+        return json.toString()
+    }
+}
