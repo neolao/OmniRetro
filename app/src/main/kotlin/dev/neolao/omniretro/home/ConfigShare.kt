@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -59,23 +60,22 @@ private class PendingImport(
  * writes its overrides only after the user confirms; a file that is not a config changes nothing.
  */
 @Composable
-fun rememberConfigShare(): ConfigShare {
+fun rememberConfigShare(games: List<Game>): ConfigShare {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val store = remember { CoreOptionsStore(settingsFile(context.applicationContext)) }
-    var target by remember { mutableStateOf<Game?>(null) }
+    var targetKey by rememberSaveable { mutableStateOf<String?>(null) }
     var pending by remember { mutableStateOf<PendingImport?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
     val invalid = stringResource(R.string.config_import_invalid)
     val failed = stringResource(R.string.config_export_failed)
     val picker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            val game = target
-            if (uri != null && game != null) {
+            if (uri != null) {
+                val game = games.firstOrNull { it.key.text == targetKey }
                 scope.launch {
-                    val text = withContext(Dispatchers.IO) { readConfigText(context, uri) }
-                    val config = text?.let { decodeConfig(it) }
-                    if (config == null) {
+                    val config = withContext(Dispatchers.IO) { readConfigText(context, uri)?.let { decodeConfig(it) } }
+                    if (game == null || config == null) {
                         notice = invalid
                     } else {
                         pending =
@@ -95,7 +95,7 @@ fun rememberConfigShare(): ConfigShare {
         }
     }
     val import: (Game) -> Unit = { game ->
-        target = game
+        targetKey = game.key.text
         picker.launch(arrayOf("application/json", "*/*"))
     }
     ConfigDialogs(
@@ -173,6 +173,12 @@ private fun readConfigText(
     } catch (_: IOException) {
         return null
     } catch (_: SecurityException) {
+        return null
+    } catch (_: IllegalArgumentException) {
+        return null
+    } catch (_: IllegalStateException) {
+        return null
+    } catch (_: UnsupportedOperationException) {
         return null
     }
 }

@@ -103,6 +103,31 @@ class GameConfigTest {
     }
 
     @Test
+    fun `a deeply nested text is refused`() {
+        assertNull(decodeConfig("[".repeat(500_000)))
+        assertNull(decodeConfig("{\"a\":".repeat(500_000)))
+        val deep = "[".repeat(20) + "]".repeat(20)
+        val text = encodeConfig(CONFIG).replaceFirst("{", "{\"extra\": $deep,")
+        assertNull(decodeConfig(text))
+    }
+
+    @Test
+    fun `brackets inside strings do not count as nesting`() {
+        val json = JSONObject(encodeConfig(CONFIG))
+        json.getJSONObject("game").put("name", "[[[[[[[[[[[[[[[[ \\\" ]]]]]]]]]]]]")
+        assertNotNull(decodeConfig(json.toString()))
+    }
+
+    @Test
+    fun `a long multibyte name gives a file name of at most 255 bytes without a split character`() {
+        val name = exportFileName("é".repeat(200) + "😀".repeat(50))
+        assertTrue(name.toByteArray(Charsets.UTF_8).size <= 255)
+        assertTrue(name.endsWith(".omniretro.json"))
+        assertFalse(name.contains('\uFFFD'))
+        assertFalse(name.dropLast(15).last().isHighSurrogate())
+    }
+
+    @Test
     fun `the file name is the game name with the config extension and no path character`() {
         assertEquals("Super Game.omniretro.json", exportFileName("Super Game"))
         assertEquals("a_b_c.omniretro.json", exportFileName("a/b:c"))

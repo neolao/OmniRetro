@@ -12,6 +12,8 @@ private const val FORMAT = "omniretro-game-config"
 private const val VERSION = 1
 private const val EXTENSION = ".omniretro.json"
 private const val FALLBACK_NAME = "game"
+private const val MAX_NESTING = 8
+private const val MAX_FILE_NAME_BYTES = 255
 
 /** The phone and the app a config was made on. */
 data class MadeOn(
@@ -104,11 +106,45 @@ fun decodeConfig(text: String): GameConfig? {
 }
 
 private fun parseObject(text: String): JSONObject? {
+    if (nestingExceeds(text, MAX_NESTING)) {
+        return null
+    }
     try {
         return JSONObject(text)
     } catch (_: JSONException) {
         return null
     }
+}
+
+/** Whether the braces and brackets of [text] outside its JSON strings are nested deeper than [limit]. */
+private fun nestingExceeds(
+    text: String,
+    limit: Int,
+): Boolean {
+    var depth = 0
+    var inString = false
+    var escaped = false
+    for (char in text) {
+        if (inString) {
+            if (escaped) {
+                escaped = false
+            } else if (char == '\\') {
+                escaped = true
+            } else if (char == '"') {
+                inString = false
+            }
+        } else if (char == '"') {
+            inString = true
+        } else if (char == '{' || char == '[') {
+            depth++
+            if (depth > limit) {
+                return true
+            }
+        } else if (char == '}' || char == ']') {
+            depth--
+        }
+    }
+    return false
 }
 
 private fun decodeMadeOn(json: JSONObject): MadeOn? {
@@ -191,5 +227,23 @@ fun exportFileName(gameName: String): String {
     if (name.isEmpty()) {
         return FALLBACK_NAME + EXTENSION
     }
-    return name + EXTENSION
+    return fitBytes(name, MAX_FILE_NAME_BYTES - EXTENSION.length) + EXTENSION
+}
+
+/** [text] cut to at most [maxBytes] UTF-8 bytes, never inside a code point. */
+private fun fitBytes(
+    text: String,
+    maxBytes: Int,
+): String {
+    var bytes = 0
+    var end = 0
+    while (end < text.length) {
+        val next = text.offsetByCodePoints(end, 1)
+        bytes += text.substring(end, next).toByteArray(Charsets.UTF_8).size
+        if (bytes > maxBytes) {
+            break
+        }
+        end = next
+    }
+    return text.substring(0, end)
 }
