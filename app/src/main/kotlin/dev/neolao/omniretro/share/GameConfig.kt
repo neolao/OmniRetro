@@ -105,7 +105,7 @@ fun decodeConfig(text: String): GameConfig? {
     return GameConfig(system, core, gameName, gameKey, madeOn, GameOverrides(values, shown))
 }
 
-private fun parseObject(text: String): JSONObject? {
+internal fun parseObject(text: String): JSONObject? {
     if (nestingExceeds(text, MAX_NESTING)) {
         return null
     }

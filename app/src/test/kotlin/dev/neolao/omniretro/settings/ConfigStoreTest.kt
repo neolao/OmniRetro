@@ -1,0 +1,256 @@
+package dev.neolao.omniretro.settings
+
+import dev.neolao.omniretro.display.AspectRatio
+import dev.neolao.omniretro.display.DisplaySettings
+import dev.neolao.omniretro.display.Filter
+import dev.neolao.omniretro.folder.Entry
+import dev.neolao.omniretro.folder.FileFolder
+import dev.neolao.omniretro.folder.Folder
+import dev.neolao.omniretro.options.DisplayOverrides
+import dev.neolao.omniretro.options.GameOverrides
+import dev.neolao.omniretro.save.writeSave
+import dev.neolao.omniretro.share.GameConfig
+import dev.neolao.omniretro.share.MadeOn
+import dev.neolao.omniretro.share.decodeConfig
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.IOException
+
+private val DEVICE = MadeOn("Pixel 7", "Google", "14", "0.1.0")
+private val GAME = GameId("gba", "gba:0badc0de", "Super Game (EU).gba", "Super Game", "mgba")
+private val OVERRIDES = GameOverrides(mapOf("color" to "GBC"), DisplayOverrides(Filter.Lcd, null, null, null, true))
+private val DISPLAY = DisplaySettings.DEFAULT.copy(filter = Filter.Crt, aspect = AspectRatio.FourThree)
+
+private class BrokenFolder : Folder {
+    private fun fail(): Nothing = throw IOException("unreachable")
+
+    override fun find(name: String): Entry? = fail()
+
+    override fun names(): List<String> = fail()
+
+    override fun subfolder(
+        name: String,
+        create: Boolean,
+    ): Folder? = fail()
+
+    override fun create(name: String): Entry = fail()
+
+    override fun rename(
+        entry: Entry,
+        name: String,
+    ): String = fail()
+
+    override fun delete(entry: Entry) = fail()
+
+    override fun read(entry: Entry): ByteArray = fail()
+
+    override fun writeSynced(
+        entry: Entry,
+        bytes: ByteArray,
+    ) = fail()
+}
+
+class ConfigStoreTest {
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    private val root by lazy { FileFolder(tmp.root) }
+
+    private fun store(folder: Folder? = root) = FolderConfigStore(folder, DEVICE)
+
+    private fun <T> ready(result: ConfigResult<T>): T {
+        assertTrue("expected Ready but was $result", result is ConfigResult.Ready)
+        return (result as ConfigResult.Ready).value
+    }
+
+    private fun text(path: String) = tmp.root.resolve(path).readText()
+
+    @Test
+    fun `a system file holds the option values and the display, pretty printed`() =
+        runBlocking {
+            val store = store()
+            ready(store.setSystemValue("gba", "region", "pal"))
+            ready(store.setSystemDisplay("gba", DISPLAY))
+            assertEquals(mapOf("region" to "pal"), ready(store.systemValues("gba")))
+            assertEquals(DISPLAY, ready(store.systemDisplay("gba")))
+            val json = JSONObject(text("systems/gba.json"))
+            assertEquals("omniretro-system-config", json.getString("format"))
+            assertEquals("crt", json.getJSONObject("display").getString("filter"))
+            assertTrue(text("systems/gba.json").contains("\n  "))
+        }
+
+    @Test
+    fun `a null value takes a system option back to the core default`() =
+        runBlocking {
+            val store = store()
+            ready(store.setSystemValue("gba", "region", "pal"))
+            ready(store.setSystemValue("gba", "region", null))
+            assertEquals(emptyMap<String, String>(), ready(store.systemValues("gba")))
+        }
+
+    @Test
+    fun `nothing stored reads as defaults and creates nothing`() =
+        runBlocking {
+            val store = store()
+            assertEquals(emptyMap<String, String>(), ready(store.systemValues("gba")))
+            assertEquals(DisplaySettings.DEFAULT, ready(store.systemDisplay("gba")))
+            assertEquals(GameOverrides.NONE, ready(store.game(GAME)))
+            assertEquals(emptyList<String>(), tmp.root.list()!!.toList())
+        }
+
+    @Test
+    fun `a game file is the shared game config named after the rom file without its extension`() =
+        runBlocking {
+            val store = store()
+            ready(store.changeGame(GAME) { OVERRIDES })
+            val expected = GameConfig("gba", "mgba", "Super Game", "gba:0badc0de", DEVICE, OVERRIDES)
+            assertEquals(expected, decodeConfig(text("games/gba/Super Game (EU).json")))
+            assertEquals(OVERRIDES, ready(store.game(GAME)))
+        }
+
+    @Test
+    fun `resetting a game removes its file`() =
+        runBlocking {
+            val store = store()
+            ready(store.changeGame(GAME) { OVERRIDES })
+            ready(store.resetGame(GAME))
+            assertFalse(tmp.root.resolve("games/gba/Super Game (EU).json").exists())
+            assertEquals(GameOverrides.NONE, ready(store.game(GAME)))
+        }
+
+    @Test
+    fun `conflict copies and scratch files are ignored`() =
+        runBlocking {
+            val store = store()
+            ready(store.setSystemValue("gba", "region", "pal"))
+            val dir = tmp.root.resolve("systems")
+            dir
+                .resolve(
+                    "gba.sync-conflict-20260101-000000-ABCDEFG.json",
+                ).writeText(text("systems/gba.json").replace("pal", "ntsc"))
+            dir.resolve(".syncthing.gba.json.tmp").writeText("{")
+            assertEquals(mapOf("region" to "pal"), ready(store.systemValues("gba")))
+        }
+
+    @Test
+    fun `a conflict copy alone does not make a file`() =
+        runBlocking {
+            val store = store()
+            ready(store.setSystemValue("gba", "region", "pal"))
+            val dir = tmp.root.resolve("systems")
+            dir.resolve("gba.json").renameTo(dir.resolve("nes.sync-conflict-20260101-000000-ABCDEFG.json"))
+            assertEquals(emptyMap<String, String>(), ready(store.systemValues("nes")))
+        }
+
+    @Test
+    fun `a corrupt file reads as empty and a change replaces it`() =
+        runBlocking {
+            val store = store()
+            tmp.root.resolve("systems").mkdirs()
+            tmp.root.resolve("systems/gba.json").writeText("not json")
+            tmp.root.resolve("games/gba").mkdirs()
+            tmp.root.resolve("games/gba/Super Game (EU).json").writeText("{\"format\":\"other\"}")
+            assertEquals(emptyMap<String, String>(), ready(store.systemValues("gba")))
+            assertEquals(DisplaySettings.DEFAULT, ready(store.systemDisplay("gba")))
+            assertEquals(GameOverrides.NONE, ready(store.game(GAME)))
+            ready(store.setSystemValue("gba", "region", "pal"))
+            assertEquals(mapOf("region" to "pal"), ready(store.systemValues("gba")))
+        }
+
+    @Test
+    fun `a file changed by another device is what the next read returns`() =
+        runBlocking {
+            val store = store()
+            ready(store.setSystemValue("gba", "region", "pal"))
+            val other = text("systems/gba.json").replace("pal", "ntsc")
+            writeSave(root.subfolder("systems", false)!!, "gba.json", other.toByteArray())
+            assertEquals(mapOf("region" to "ntsc"), ready(store.systemValues("gba")))
+        }
+
+    @Test
+    fun `a folder that cannot be used gives Unreachable for every operation`() =
+        runBlocking {
+            for (folder in listOf(BrokenFolder(), null)) {
+                val store = store(folder)
+                assertTrue(store.systemValues("gba") is ConfigResult.Unreachable)
+                assertTrue(store.setSystemValue("gba", "k", "v") is ConfigResult.Unreachable)
+                assertTrue(store.systemDisplay("gba") is ConfigResult.Unreachable)
+                assertTrue(store.setSystemDisplay("gba", DISPLAY) is ConfigResult.Unreachable)
+                assertTrue(store.game(GAME) is ConfigResult.Unreachable)
+                assertTrue(store.changeGame(GAME) { OVERRIDES } is ConfigResult.Unreachable)
+                assertTrue(store.resetGame(GAME) is ConfigResult.Unreachable)
+                assertTrue(
+                    store.adopt(
+                        LocalConfig(mapOf("gba" to SystemConfig(mapOf("k" to "v"), null)), emptyList()),
+                    ) is ConfigResult.Unreachable,
+                )
+            }
+            assertEquals(emptyList<String>(), tmp.root.list()!!.toList())
+        }
+
+    @Test
+    fun `the first choice keeps the folder files and copies the local data the folder lacks`() =
+        runBlocking {
+            val store = store()
+            ready(store.setSystemValue("gba", "region", "pal"))
+            ready(store.changeGame(GAME) { OVERRIDES })
+            val other = GameId("nes", "nes:1", "Mario.nes", "Mario", "fceumm")
+            val local =
+                LocalConfig(
+                    systems =
+                        mapOf(
+                            "gba" to SystemConfig(mapOf("region" to "local"), null),
+                            "nes" to SystemConfig(mapOf("overscan" to "on"), DISPLAY),
+                            "snes" to SystemConfig(emptyMap(), null),
+                        ),
+                    games =
+                        listOf(
+                            LocalGame(GAME, GameOverrides(mapOf("color" to "local"), DisplayOverrides.NONE)),
+                            LocalGame(other, OVERRIDES),
+                        ),
+                )
+            assertEquals(2, ready(store.adopt(local)))
+            assertEquals(mapOf("region" to "pal"), ready(store.systemValues("gba")))
+            assertEquals(mapOf("overscan" to "on"), ready(store.systemValues("nes")))
+            assertEquals(DISPLAY, ready(store.systemDisplay("nes")))
+            assertEquals(OVERRIDES, ready(store.game(GAME)))
+            assertEquals(OVERRIDES, ready(store.game(other)))
+            assertFalse(tmp.root.resolve("systems/snes.json").exists())
+        }
+
+    @Test
+    fun `the copy plan leaves out what the folder has, even when its file is unreadable`() {
+        val local =
+            LocalConfig(
+                mapOf("gba" to SystemConfig(mapOf("a" to "b"), null), "nes" to SystemConfig(mapOf("a" to "b"), null)),
+                listOf(LocalGame(GAME, OVERRIDES)),
+            )
+        val plan = copyPlan(setOf(ConfigKey("gba", null), ConfigKey("gba", "Super Game (EU)")), local)
+        assertEquals(setOf("nes"), plan.systems.keys)
+        assertEquals(emptyList<LocalGame>(), plan.games)
+    }
+
+    @Test
+    fun `the local store reads and writes the settings file and the display functions`() =
+        runBlocking {
+            val file = SettingsFile(tmp.root.resolve("s.properties")) { emptyMap() }
+            var shown = DisplaySettings.DEFAULT
+            val local = LocalConfigStore(CoreOptionsStore(file), { shown }, { _, value -> shown = value })
+            ready(local.setSystemValue("gba", "region", "pal"))
+            ready(local.setSystemDisplay("gba", DISPLAY))
+            ready(local.changeGame(GAME) { OVERRIDES })
+            assertEquals(mapOf("region" to "pal"), ready(local.systemValues("gba")))
+            assertEquals(DISPLAY, ready(local.systemDisplay("gba")))
+            assertEquals(OVERRIDES, ready(local.game(GAME)))
+            assertNotNull(file.get("game_overrides_v1_gba:0badc0de"))
+            ready(local.resetGame(GAME))
+            assertEquals(GameOverrides.NONE, ready(local.game(GAME)))
+        }
+}
