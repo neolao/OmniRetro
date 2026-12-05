@@ -84,8 +84,60 @@ class CrashMarkerTest {
 
     @Test
     fun `shows the crash screen only for a marker with no game process`() {
-        assertTrue(showCrashScreen(marker, gameProcessRunning = false))
-        assertFalse(showCrashScreen(marker, gameProcessRunning = true))
-        assertFalse(showCrashScreen(null, gameProcessRunning = false))
+        assertTrue(showCrashScreen(marker, gameProcessRunning = false, lastGameExit = null))
+        assertFalse(showCrashScreen(marker, gameProcessRunning = true, lastGameExit = null))
+        assertFalse(showCrashScreen(null, gameProcessRunning = false, lastGameExit = null))
+    }
+
+    private fun screenAfterExit(
+        reason: Int,
+        timestamp: Long = 2_000,
+    ) = showCrashScreen(marker.copy(writtenAt = 1_000), false, GameExit(reason, timestamp))
+
+    @Test
+    fun `pins the Android exit reason codes`() {
+        assertEquals(4, REASON_CRASH)
+        assertEquals(5, REASON_CRASH_NATIVE)
+        assertEquals(6, REASON_ANR)
+    }
+
+    @Test
+    fun `shows the crash screen after a java crash, a native crash or an ANR`() {
+        assertTrue(screenAfterExit(4))
+        assertTrue(screenAfterExit(5))
+        assertTrue(screenAfterExit(6))
+    }
+
+    @Test
+    fun `shows no crash screen after a force stop`() {
+        assertFalse(screenAfterExit(10))
+    }
+
+    @Test
+    fun `shows no crash screen after a normal kill of the game process`() {
+        assertFalse(screenAfterExit(2))
+    }
+
+    @Test
+    fun `shows no crash screen when the crash is older than the marker`() {
+        assertFalse(screenAfterExit(5, timestamp = 500))
+    }
+
+    @Test
+    fun `reads the written time back`() {
+        val written = marker.copy(writtenAt = 123_456_789_012L)
+        writeCrashMarker(temp.root, written)
+
+        assertEquals(written, readCrashMarker(temp.root))
+    }
+
+    @Test
+    fun `reads a marker without a written time as older than any exit`() {
+        writeCrashMarker(temp.root, marker)
+        val file = crashMarkerFile(temp.root)
+        file.writeText(file.readLines().filterNot { it.startsWith("written_at") }.joinToString("\n"))
+
+        assertEquals(0L, readCrashMarker(temp.root)?.writtenAt)
+        assertTrue(showCrashScreen(readCrashMarker(temp.root), false, GameExit(5, 2_000)))
     }
 }

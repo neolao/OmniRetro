@@ -3,6 +3,7 @@ package dev.neolao.omniretro
 import android.app.ActivityManager
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.util.Log
@@ -18,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import dev.neolao.omniretro.game.CrashMarker
 import dev.neolao.omniretro.game.GameActivity
+import dev.neolao.omniretro.game.GameExit
 import dev.neolao.omniretro.game.clearCrashMarker
 import dev.neolao.omniretro.game.readCrashMarker
 import dev.neolao.omniretro.game.showCrashScreen
@@ -106,12 +108,13 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         val marker = readCrashMarker(filesDir)
-        if (showCrashScreen(marker, gameProcessRunning())) {
+        val running = gameProcessRunning()
+        if (showCrashScreen(marker, running, lastGameExit())) {
             crashed = marker
             return
         }
-        // No readable marker: drop a leftover unreadable file.
-        if (marker == null) {
+        // A marker left by a game that is gone without crashing (force stop), or unreadable: drop it.
+        if (!running) {
             clearCrashMarker(filesDir)
         }
     }
@@ -119,6 +122,19 @@ class MainActivity : ComponentActivity() {
     private fun gameProcessRunning(): Boolean {
         val processes = getSystemService(ActivityManager::class.java).runningAppProcesses.orEmpty()
         return processes.any { it.processName.endsWith(":game") }
+    }
+
+    /** The latest exit of the game process; null before Android 11, which keeps no exit records. */
+    private fun lastGameExit(): GameExit? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            return null
+        }
+        val exits = getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(packageName, 0, 0)
+        val latest = exits.filter { it.processName.endsWith(":game") }.maxByOrNull { it.timestamp }
+        if (latest == null) {
+            return null
+        }
+        return GameExit(latest.reason, latest.timestamp)
     }
 
     private fun dismissCrash() {
