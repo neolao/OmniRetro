@@ -1,0 +1,5 @@
+# Dated exceptions to the vulnerability scan. Each one expires on its date, then the scan fails again.
+# [[IgnoredVulns]]
+# id = "GHSA-xxxx-xxxx-xxxx"
+# ignoreUntil = 2027-03-01
+# reason = "No fixed version yet; the vulnerable code is not used by the app."
