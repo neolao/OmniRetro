@@ -41,6 +41,9 @@ sealed interface SaveOutcome {
     /** The save was changed elsewhere; only the first one of the session is shown. */
     data object ShowConflict : SaveOutcome
 
+    /** The save could not be backed up before being written: it was kept and the progress set aside; shown once. */
+    data object ShowBackupFailed : SaveOutcome
+
     /** The game erased the loaded save during the wipe window: the original is kept and the blank bytes were not written. */
     data class ShowWiped(
         val fileSize: Int,
@@ -56,11 +59,12 @@ class SaveResult(
 
 /**
  * The saves of one game screen: the [SaveSession] and every rule around taking the save RAM from
- * the core and writing it. [name] is the save file name, [setAside] where a conflicting session's bytes go.
+ * the core and writing it. [name] is the save file name, [setAside] where a conflicting session's bytes go, [backups] where saves are copied before being overwritten.
  */
 class GameSaves(
     private val name: String,
     private val setAside: Folder,
+    private val backups: Folder,
 ) {
     private var session: SaveSession? = null
     var started = false
@@ -79,7 +83,7 @@ class GameSaves(
         loaded: ByteArray?,
     ) {
         this.loaded = loaded
-        session = SaveSession(folder, name, loaded, setAside)
+        session = SaveSession(folder, name, loaded, setAside, backups)
     }
 
     /** Nothing is read from or written to any folder. */
@@ -172,6 +176,9 @@ class GameSaves(
     private fun outcomeOf(result: SaveWrite): SaveOutcome {
         if (result is SaveWrite.Failed) {
             return SaveOutcome.ShowWriteFailed(result.cause)
+        }
+        if (result == SaveWrite.BackupFailed) {
+            return SaveOutcome.ShowBackupFailed
         }
         if (result == SaveWrite.Conflict && !conflictShown && session?.originalKept != true) {
             conflictShown = true

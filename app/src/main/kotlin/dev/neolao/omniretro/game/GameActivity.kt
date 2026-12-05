@@ -166,6 +166,8 @@ private sealed interface GameState {
     /** The save was changed on another device: it was kept and the session's progress set aside. */
     data object SaveConflict : GameState
 
+    data object SaveBackupFailed : GameState
+
     /** The emulator did not take the loaded save ([wiped] false) or the game erased it: the original file is kept. */
     data class SaveRejected(
         val wiped: Boolean,
@@ -251,10 +253,11 @@ class GameActivity : ComponentActivity() {
         system = intent.getStringExtra(EXTRA_SYSTEM).orEmpty()
         display = Settings(this).display(system)
         touchOpacity = Settings(this).touchOpacity
-        val aside = openSetAside()
+        val aside = openAppFolder("set-aside")
+        val backups = openAppFolder("backups")
         val core = coreOfIntent()
-        if (name != null && aside != null && core != null) {
-            saves = GameSaves(saveName, aside)
+        if (name != null && aside != null && backups != null && core != null) {
+            saves = GameSaves(saveName, aside, backups)
             states = GameStates(gameName, core.id)
             loadSaveThenStart()
         } else {
@@ -262,15 +265,15 @@ class GameActivity : ComponentActivity() {
         }
     }
 
-    /** The folder where a session's bytes go when the save changed meanwhile, or null when it cannot be opened. */
-    private fun openSetAside(): Folder? {
+    /** The app-private folder [parent] of this system (set-aside bytes, save backups), or null when it cannot be opened. */
+    private fun openAppFolder(parent: String): Folder? {
         if (system.isEmpty()) {
             return null
         }
         try {
-            return FileFolder(File(filesDir, "set-aside")).subfolder(system, create = true)
+            return FileFolder(File(filesDir, parent)).subfolder(system, create = true)
         } catch (e: IOException) {
-            Log.w(LOG_TAG, "Cannot open the set-aside folder of $system", e)
+            Log.w(LOG_TAG, "Cannot open the $parent folder of $system", e)
             return null
         }
     }
@@ -471,6 +474,10 @@ class GameActivity : ComponentActivity() {
             }
             if (outcome == SaveOutcome.ShowConflict) {
                 state = GameState.SaveConflict
+                return@launch
+            }
+            if (outcome == SaveOutcome.ShowBackupFailed) {
+                state = GameState.SaveBackupFailed
                 return@launch
             }
             onSaved()
@@ -685,6 +692,11 @@ class GameActivity : ComponentActivity() {
                 GameState.SaveConflict ->
                     SaveProblemScreen(
                         message = stringResource(R.string.save_conflict, gameName),
+                        actions = listOf(stringResource(R.string.ok) to { dismissConflict() }),
+                    )
+                GameState.SaveBackupFailed ->
+                    SaveProblemScreen(
+                        message = stringResource(R.string.save_backup_failed, gameName),
                         actions = listOf(stringResource(R.string.ok) to { dismissConflict() }),
                     )
             }

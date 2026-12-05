@@ -17,6 +17,7 @@
     <string name="save_choose_folder">Choose a folder</string>
     <string name="save_folder_unavailable">The save folder for %1$s cannot be reached. Reconnect the storage or choose the folder again. Progress in this session will not be kept if you play without saving.</string>
     <string name="save_conflict">The save of %1$s was changed on another device while you played. That save was kept; your progress was set aside in the app.</string>
+    <string name="save_backup_failed">Could not back up the save of %1$s before writing it; the save was kept and your progress set aside in the app.</string>
     <string name="save_not_taken">The emulator did not take the save of %1$s: the file is %2$d bytes and the emulator accepts at most %3$d bytes. The original file is kept untouched.</string>
     <string name="save_wiped">The game seems to have erased or rewritten the save of %1$s right after starting (the file is %2$d bytes; the emulator save memory holds up to %3$d bytes). It may come from another emulator or another version of the game. The original file is kept untouched.</string>
     <string name="save_quit">Quit</string>

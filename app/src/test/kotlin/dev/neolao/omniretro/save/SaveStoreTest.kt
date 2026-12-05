@@ -406,7 +406,7 @@ class SaveStoreTest {
     private fun session(
         known: ByteArray?,
         startedAt: Long = STARTED_AT,
-    ) = SaveSession(folder(), "game.srm", known, folder("aside"), startedAt)
+    ) = SaveSession(folder(), "game.srm", known, folder("aside"), folder("backups"), startedAt)
 
     @Test
     fun `session skips the write when bytes are unchanged since load`() {
@@ -441,7 +441,7 @@ class SaveStoreTest {
     @Test
     fun `session retries the same bytes after a failed write`() {
         val flaky = FaultyFolder(folder(), failAt = 1)
-        val session = SaveSession(flaky, "game.srm", null, folder("aside"))
+        val session = SaveSession(flaky, "game.srm", null, folder("aside"), folder("backups"))
         assertTrue(session.save(byteArrayOf(1)) is SaveWrite.Failed)
         assertFalse(File(dir(), "game.srm").exists())
         assertEquals(SaveWrite.Written, session.save(byteArrayOf(1)))
@@ -452,7 +452,7 @@ class SaveStoreTest {
     fun `a conflict whose set-aside write fails fails, keeps the save and retries the set-aside later`() {
         writeSave(folder(), "game.srm", byteArrayOf(1))
         val aside = FaultyFolder(folder("aside"), failAt = 1)
-        val session = SaveSession(folder(), "game.srm", byteArrayOf(1), aside, STARTED_AT)
+        val session = SaveSession(folder(), "game.srm", byteArrayOf(1), aside, folder("backups"), STARTED_AT)
         writeSave(folder(), "game.srm", byteArrayOf(8))
 
         assertTrue(session.save(byteArrayOf(2)) is SaveWrite.Failed)
@@ -562,7 +562,8 @@ class SaveStoreTest {
     @Test
     fun `a session moved back after a late failure does not see its own bytes as a conflict`() {
         writeSave(folder(), "game.srm", old)
-        val session = SaveSession(LateFailFolder(folder(), "game.srm"), "game.srm", old, folder("aside"))
+        val session =
+            SaveSession(LateFailFolder(folder(), "game.srm"), "game.srm", old, folder("aside"), folder("backups"))
         assertTrue(session.save(new) is SaveWrite.Failed)
         assertEquals(SaveWrite.Skipped, session.movedTo(folder()).save(new))
         assertTrue(files("aside").isEmpty())
@@ -594,7 +595,14 @@ class SaveStoreTest {
     @Test
     fun `a session whose backup could not be deleted does not see its own save as a foreign change`() {
         writeSave(folder(), "game.srm", old)
-        val session = SaveSession(FaultyFolder(folder(), failAt = LAST_CHANGE), "game.srm", old, folder("aside"))
+        val session =
+            SaveSession(
+                FaultyFolder(folder(), failAt = LAST_CHANGE),
+                "game.srm",
+                old,
+                folder("aside"),
+                folder("backups"),
+            )
         assertEquals(SaveWrite.Written, session.save(new))
         assertEquals(SaveWrite.Written, session.save(byteArrayOf(9)))
         assertArrayEquals(byteArrayOf(9), loaded(folder()))
@@ -604,7 +612,8 @@ class SaveStoreTest {
     @Test
     fun `a failed write that left its bytes in the folder is not a conflict at the next save`() {
         writeSave(folder(), "game.srm", old)
-        val session = SaveSession(LateFailFolder(folder(), "game.srm"), "game.srm", old, folder("aside"))
+        val session =
+            SaveSession(LateFailFolder(folder(), "game.srm"), "game.srm", old, folder("aside"), folder("backups"))
         assertTrue(session.save(new) is SaveWrite.Failed)
         assertArrayEquals(new, loaded(folder()))
         assertEquals(SaveWrite.Skipped, session.save(new))
@@ -615,7 +624,15 @@ class SaveStoreTest {
     @Test
     fun `a foreign change after a failed attempt is still a conflict`() {
         writeSave(folder(), "game.srm", old)
-        val session = SaveSession(FaultyFolder(folder(), failAt = 1), "game.srm", old, folder("aside"), STARTED_AT)
+        val session =
+            SaveSession(
+                FaultyFolder(folder(), failAt = 1),
+                "game.srm",
+                old,
+                folder("aside"),
+                folder("backups"),
+                STARTED_AT,
+            )
         assertTrue(session.save(new) is SaveWrite.Failed)
         writeSave(folder(), "game.srm", byteArrayOf(7, 7, 7, 7))
         assertEquals(SaveWrite.Conflict, session.save(new))
@@ -699,5 +716,81 @@ class SaveStoreTest {
         File(dir(), "game.auto.omstate").writeBytes(old)
         assertEquals(StateDeletion.Deleted, deleteStateFile(folder(), "game.auto.omstate"))
         assertEquals(emptySet<String>(), files())
+    }
+
+    private fun backupSession(
+        known: ByteArray?,
+        startedAt: Long = STARTED_AT,
+        backups: Folder = folder("backups"),
+    ) = SaveSession(folder(), "game.srm", known, folder("aside"), backups, startedAt)
+
+    @Test
+    fun `first write over an existing save backs up the previous bytes under a timestamped name`() {
+        writeSave(folder(), "game.srm", byteArrayOf(1))
+        assertEquals(SaveWrite.Written, backupSession(byteArrayOf(1)).save(byteArrayOf(2)))
+        assertEquals(setOf("game.19700102-010101.srm"), files("backups"))
+        assertArrayEquals(byteArrayOf(1), File(dir("backups"), "game.19700102-010101.srm").readBytes())
+        assertArrayEquals(byteArrayOf(2), File(dir(), "game.srm").readBytes())
+    }
+
+    @Test
+    fun `a second write in the same session adds no backup`() {
+        writeSave(folder(), "game.srm", byteArrayOf(1))
+        val session = backupSession(byteArrayOf(1))
+        session.save(byteArrayOf(2))
+        assertEquals(SaveWrite.Written, session.save(byteArrayOf(3)))
+        assertEquals(setOf("game.19700102-010101.srm"), files("backups"))
+        assertArrayEquals(byteArrayOf(1), File(dir("backups"), "game.19700102-010101.srm").readBytes())
+    }
+
+    @Test
+    fun `no backup when the save did not exist`() {
+        assertEquals(SaveWrite.Written, backupSession(null).save(byteArrayOf(2)))
+        assertEquals(emptySet<String>(), files("backups"))
+    }
+
+    @Test
+    fun `keeps the 3 most recent backups of a save and deletes the oldest`() {
+        writeSave(folder(), "game.srm", byteArrayOf(0))
+        for (i in 1..4) {
+            backupSession(byteArrayOf((i - 1).toByte()), STARTED_AT + i * 1000L).save(byteArrayOf(i.toByte()))
+        }
+        assertEquals(
+            setOf("game.19700102-010103.srm", "game.19700102-010104.srm", "game.19700102-010105.srm"),
+            files("backups"),
+        )
+        assertArrayEquals(byteArrayOf(1), File(dir("backups"), "game.19700102-010103.srm").readBytes())
+    }
+
+    @Test
+    fun `backups of another save are neither counted nor deleted`() {
+        File(dir("backups"), "other.19700101-000001.srm").writeBytes(byteArrayOf(9))
+        writeSave(folder(), "game.srm", byteArrayOf(0))
+        for (i in 1..4) {
+            backupSession(byteArrayOf((i - 1).toByte()), STARTED_AT + i * 1000L).save(byteArrayOf(i.toByte()))
+        }
+        assertTrue(File(dir("backups"), "other.19700101-000001.srm").exists())
+        assertEquals(4, files("backups").size)
+    }
+
+    @Test
+    fun `a backup that cannot be written keeps the original and sets the progress aside`() {
+        writeSave(folder(), "game.srm", byteArrayOf(1))
+        val failing = FaultyFolder(folder("backups"), failAt = 1)
+        val session = backupSession(byteArrayOf(1), backups = failing)
+        assertEquals(SaveWrite.BackupFailed, session.save(byteArrayOf(2)))
+        assertArrayEquals(byteArrayOf(1), File(dir(), "game.srm").readBytes())
+        assertArrayEquals(byteArrayOf(2), File(dir("aside"), ASIDE).readBytes())
+        assertEquals(SaveWrite.Conflict, session.save(byteArrayOf(3)))
+        assertArrayEquals(byteArrayOf(1), File(dir(), "game.srm").readBytes())
+    }
+
+    @Test
+    fun `a session whose save changed elsewhere makes no backup`() {
+        writeSave(folder(), "game.srm", byteArrayOf(1))
+        val session = backupSession(byteArrayOf(1))
+        writeSave(folder(), "game.srm", byteArrayOf(8))
+        assertEquals(SaveWrite.Conflict, session.save(byteArrayOf(2)))
+        assertEquals(emptySet<String>(), files("backups"))
     }
 }

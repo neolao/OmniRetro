@@ -26,7 +26,7 @@ class GameSavesTest {
 
     private fun dir(name: String): File = File(tmp.root, name).apply { mkdirs() }
 
-    private fun saves() = GameSaves("game.srm", FileFolder(dir("aside")))
+    private fun saves() = GameSaves("game.srm", FileFolder(dir("aside")), FileFolder(dir("backups")))
 
     private fun saved(dir: String): ByteArray {
         val files = dir(dir).listFiles()!!.filter { it.isFile }
@@ -251,5 +251,21 @@ class GameSavesTest {
             val saves = openWindowOver(first)
             assertEquals(SaveOutcome.Saved, saves.save { byteArrayOf(1, 8) }.outcome)
             assertArrayEquals(byteArrayOf(1, 8), saved("main"))
+        }
+
+    @Test
+    fun `a save that could not be backed up is kept, warned once, and the progress is set aside`() =
+        runBlocking {
+            File(dir("main"), "game.srm").writeBytes(byteArrayOf(5))
+            val blocked = File(tmp.root, "backups")
+            blocked.delete()
+            blocked.writeBytes(byteArrayOf(0))
+            val saves = GameSaves("game.srm", FileFolder(dir("aside")), FileFolder(blocked))
+            saves.start(FileFolder(dir("main")), byteArrayOf(5))
+            saves.markStarted()
+            assertEquals(SaveOutcome.ShowBackupFailed, saves.save { first }.outcome)
+            assertEquals(SaveOutcome.Saved, saves.save { byteArrayOf(3) }.outcome)
+            assertArrayEquals(byteArrayOf(5), saved("main"))
+            assertArrayEquals(byteArrayOf(3), saved("aside"))
         }
 }

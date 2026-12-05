@@ -38,6 +38,9 @@ sealed interface SaveWrite {
     /** The folder's save changed during the session: it was kept and the session's bytes were set aside. */
     data object Conflict : SaveWrite
 
+    /** The save could not be backed up: it was kept and the session's bytes were set aside. */
+    data object BackupFailed : SaveWrite
+
     data class Failed(
         val cause: Exception,
     ) : SaveWrite
@@ -254,19 +257,22 @@ private fun rollBack(
  * The save RAM of one play session: remembers the last bytes known in the folder so that an
  * unchanged or empty save memory is not written, and never replaces a save another device
  * changed meanwhile: the session's bytes go to its own file in [setAside] instead, named after
- * [startedAt] (UTC), so no session replaces what another one set aside.
+ * [startedAt] (UTC), so no session replaces what another one set aside. Before its first write over a
+ * save, the save is copied to [backups]; when that fails the save is kept, as after a conflict.
  */
 class SaveSession(
     private val folder: Folder,
     private val name: String,
     loaded: ByteArray?,
     private val setAside: Folder,
+    private val backups: Folder,
     private val startedAt: Long = System.currentTimeMillis(),
 ) {
     private var asideName: String? = null
     private var known: ByteArray? = loaded
     private var attempted: ByteArray? = null
     private var conflicted = false
+    private var backedUp = false
 
     // Set from the main thread while a save runs on another one.
     @Volatile
@@ -288,6 +294,7 @@ class SaveSession(
         if (originalKept) {
             conflicted = true
         }
+        var existing: ByteArray? = null
         if (!conflicted) {
             val current = readSave(folder, name)
             if (current is SaveRead.Unreadable) {
@@ -300,9 +307,22 @@ class SaveSession(
             conflicted = current is SaveRead.Loaded && !current.bytes.contentEquals(known)
             if (!conflicted && current is SaveRead.Loaded) {
                 knownInFolder = true
+                existing = current.bytes
             }
             if (!conflicted && knownInFolder && sram.contentEquals(known)) {
                 return SaveWrite.Skipped
+            }
+        }
+        if (!conflicted && !backedUp) {
+            backedUp = true
+            if (existing != null && !backUp(existing)) {
+                originalKept = true
+                conflicted = true
+                val aside = setAside(sram)
+                if (aside == SaveWrite.Conflict) {
+                    return SaveWrite.BackupFailed
+                }
+                return aside
             }
         }
         if (conflicted) {
@@ -320,12 +340,38 @@ class SaveSession(
 
     /** The session carried on in [other]: a save of the game already there is never replaced. */
     fun movedTo(other: Folder): SaveSession =
-        SaveSession(other, name, known, setAside, startedAt).also {
+        SaveSession(other, name, known, setAside, backups, startedAt).also {
             it.asideName = asideName
             it.attempted = attempted
             it.originalKept = originalKept
             it.knownInFolder = false
         }
+
+    /** Copies [bytes] to [backups], then drops the older ones beyond [BACKUPS_KEPT]; false when the copy failed. */
+    private fun backUp(bytes: ByteArray): Boolean {
+        try {
+            val backupName = freeName(backups, name, startedAt)
+            if (writeSave(backups, backupName, bytes) != SaveWrite.Written) {
+                return false
+            }
+            dropOldBackups()
+        } catch (e: IOException) {
+            return false
+        }
+        return true
+    }
+
+    private fun dropOldBackups() {
+        val pattern = Regex(Regex.escape(name.removeSuffix(SAVE_EXTENSION)) + """\.\d{8}-\d{6}(-\d+)?\.srm""")
+        try {
+            val own = backups.names().filter { pattern.matches(it) }.sorted()
+            for (old in own.dropLast(BACKUPS_KEPT)) {
+                deleteIfPresent(backups, old)
+            }
+        } catch (e: IOException) {
+            // The save is backed up; surplus backups are dropped by the next one.
+        }
+    }
 
     private fun setAside(sram: ByteArray): SaveWrite {
         val asideName: String
@@ -349,18 +395,30 @@ class SaveSession(
         if (chosen != null) {
             return chosen
         }
-        val format = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT)
-        format.timeZone = TimeZone.getTimeZone("UTC")
-        val base = name.removeSuffix(SAVE_EXTENSION) + "." + format.format(Date(startedAt))
-        var candidate = base + SAVE_EXTENSION
-        var number = 1
-        while (setAside.find(candidate) != null) {
-            candidate = "$base-$number$SAVE_EXTENSION"
-            number++
-        }
+        val candidate = freeName(setAside, name, startedAt)
         asideName = candidate
         return candidate
     }
+}
+
+private const val BACKUPS_KEPT = 3
+
+/** `<save>.<time>.srm` (UTC), or a numbered variant when [dir] already has a file of that name. */
+private fun freeName(
+    dir: Folder,
+    name: String,
+    time: Long,
+): String {
+    val format = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT)
+    format.timeZone = TimeZone.getTimeZone("UTC")
+    val base = name.removeSuffix(SAVE_EXTENSION) + "." + format.format(Date(time))
+    var candidate = base + SAVE_EXTENSION
+    var number = 1
+    while (dir.find(candidate) != null) {
+        candidate = "$base-$number$SAVE_EXTENSION"
+        number++
+    }
+    return candidate
 }
 
 data class CopyReport(
