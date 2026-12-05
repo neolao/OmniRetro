@@ -81,6 +81,13 @@
     <string name="setup_done">Done</string>
     <string name="settings_resume_where_left">Resume where I left off</string>
     <string name="settings_resume_explanation">The game is kept as it was when you leave it, and picked up from there next time.</string>
+    <string name="settings_fast_forward_speed">Fast forward speed</string>
+    <string name="settings_fast_forward_speed_value">×%1$d</string>
+    <string name="settings_fast_forward_button">Fast forward button</string>
+    <string name="settings_fast_forward_button_explanation">A gamepad button that turns fast forward on and off while you play.</string>
+    <string name="settings_fast_forward_button_none">None</string>
+    <string name="settings_fast_forward_button_r2">R2 (right trigger)</string>
+    <string name="settings_fast_forward_button_l2">L2 (left trigger)</string>
     <string name="settings_orientation">Game screen orientation</string>
     <string name="settings_orientation_explanation">Auto follows your phone\'s rotation.</string>
     <string name="settings_orientation_auto">Auto</string>
@@ -126,6 +133,9 @@
     <string name="pause_restart_failed">The game could not be restarted.</string>
     <string name="pause_restart_title">Restart from the beginning?</string>
     <string name="pause_restart_message">Unsaved progress will be lost. Your in-game save is kept.</string>
+    <string name="pause_fast_forward_off">Fast forward: Off</string>
+    <string name="pause_fast_forward_on">Fast forward: On (×%1$d)</string>
+    <string name="fast_forward_indicator">▶▶ ×%1$d</string>
     <string name="pause_resume">Resume</string>
     <string name="pause_quick_save">Quick save</string>
     <string name="pause_quick_load">Quick load</string>

@@ -16,6 +16,8 @@ private const val VIBRATE_ON_TOUCH_KEY = "vibrate_on_touch"
 private const val DOWNLOAD_COVERS_KEY = "download_covers"
 private const val RESUME_WHERE_LEFT_KEY = "resume_where_left"
 private const val GAME_ORIENTATION_KEY = "game_orientation"
+private const val FAST_FORWARD_SPEED_KEY = "fast_forward_speed"
+private const val FAST_FORWARD_BUTTON_KEY = "fast_forward_button"
 private const val DISPLAY_FILTER_KEY = "display_filter_"
 private const val DISPLAY_HD_KEY = "display_hd_"
 private const val DISPLAY_HD_QUALITY_KEY = "display_hd_quality_"
@@ -78,6 +80,16 @@ class Settings(
     var gameOrientation: GameOrientation
         get() = gameOrientationOf(string(GAME_ORIENTATION_KEY))
         set(value) = store.set(GAME_ORIENTATION_KEY, value.id)
+
+    /** How fast the game runs while fast forward is on; times two when never chosen or unreadable. */
+    var fastForwardSpeed: FastForwardSpeed
+        get() = fastForwardSpeedOf(string(FAST_FORWARD_SPEED_KEY))
+        set(value) = store.set(FAST_FORWARD_SPEED_KEY, value.id)
+
+    /** The gamepad button that toggles fast forward; the right trigger when never chosen or unreadable. */
+    var fastForwardButton: FastForwardButton
+        get() = fastForwardButtonOf(string(FAST_FORWARD_BUTTON_KEY))
+        set(value) = store.set(FAST_FORWARD_BUTTON_KEY, value.id)
 
     /** How opaque the touch controls are while playing, from [MIN_TOUCH_OPACITY] to [MAX_TOUCH_OPACITY]. */
     var touchOpacity: Float

@@ -69,6 +69,8 @@ class PauseActions(
     val error: String?,
     val loadSlots: suspend () -> List<StateRead>?,
     val onResume: () -> Unit,
+    val fastForward: FastForward,
+    val onFastForward: () -> Unit,
     val onQuickSave: () -> Unit,
     val onQuickLoad: () -> Unit,
     val onSaveSlot: (Int) -> Unit,
@@ -187,6 +189,7 @@ private fun Menu(
     val states = actions.statesAvailable
     val quickLoadable = actions.quick is StateRead.Loaded
     Entry(stringResource(R.string.pause_resume), actions.onResume, Modifier.focusRequester(first))
+    Entry(fastForwardLabel(actions.fastForward), actions.onFastForward)
     Entry(stringResource(R.string.pause_quick_save), actions.onQuickSave, enabled = states)
     Entry(stringResource(R.string.pause_quick_load), actions.onQuickLoad, enabled = states && quickLoadable)
     if (states && actions.quick is StateRead.Missing) {
@@ -204,6 +207,14 @@ private fun Menu(
     Entry(stringResource(R.string.pause_touch_controls), onTouchControls)
     Entry(stringResource(R.string.pause_restart), onRestart)
     Entry(stringResource(R.string.pause_quit), actions.onQuit)
+}
+
+@Composable
+private fun fastForwardLabel(fastForward: FastForward): String {
+    if (fastForward.on) {
+        return stringResource(R.string.pause_fast_forward_on, fastForward.speed.factor)
+    }
+    return stringResource(R.string.pause_fast_forward_off)
 }
 
 @Composable

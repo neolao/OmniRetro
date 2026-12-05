@@ -24,6 +24,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -32,6 +33,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -45,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -80,6 +83,7 @@ import dev.neolao.omniretro.save.openSaveFolder
 import dev.neolao.omniretro.save.saveFileName
 import dev.neolao.omniretro.save.saveLock
 import dev.neolao.omniretro.save.setAsideFolder
+import dev.neolao.omniretro.settings.FastForwardSpeed
 import dev.neolao.omniretro.settings.Settings
 import dev.neolao.omniretro.settings.chooseSaveFolder
 import dev.neolao.omniretro.settings.isHdCapable
@@ -218,6 +222,7 @@ class GameActivity : ComponentActivity() {
     private var touchLayoutVersion by mutableStateOf(0)
     private var orientationBeforeEdit = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     private var touchEditing = false
+    private var fastForward by mutableStateOf(FastForward(FastForwardSpeed.X2))
     private val inputDeviceListener =
         object : InputManager.InputDeviceListener {
             override fun onInputDeviceAdded(deviceId: Int) = refreshGamepadPresence()
@@ -633,6 +638,7 @@ class GameActivity : ComponentActivity() {
             if (state == GameState.Loading) {
                 state = GameState.Running
             }
+            applyFastForward()
             if (saveRam != null && !refused) {
                 watchForWipe(view, saveRam)
             }
@@ -722,6 +728,9 @@ class GameActivity : ComponentActivity() {
                 val sink = if (view != null) libretroSink(view) else noSink
                 TouchControls(placement, sink, vibrateOnTouch, touchOpacity)
             }
+            if (fastForward.on && state == GameState.Running) {
+                FastForwardIndicator(fastForward.speed.factor, Modifier.align(Alignment.TopEnd))
+            }
             val s = state
             when (s) {
                 GameState.Loading -> Text(stringResource(R.string.game_loading), Modifier.align(Alignment.Center))
@@ -766,6 +775,22 @@ class GameActivity : ComponentActivity() {
                         actions = listOf(stringResource(R.string.ok) to { dismissConflict() }),
                     )
             }
+        }
+    }
+
+    /** A chip over the picture; it takes no touch, so the controls under it keep working. */
+    @Composable
+    private fun FastForwardIndicator(
+        factor: Int,
+        modifier: Modifier,
+    ) {
+        Box(
+            modifier
+                .padding(8.dp)
+                .background(Color(0x99000000), RoundedCornerShape(12.dp))
+                .padding(horizontal = 8.dp, vertical = 2.dp),
+        ) {
+            Text(stringResource(R.string.fast_forward_indicator, factor), color = Color.White)
         }
     }
 
@@ -863,6 +888,26 @@ class GameActivity : ComponentActivity() {
         retroView?.audioEnabled = true
         screenshot = null
         state = GameState.Running
+        applyFastForward()
+    }
+
+    private fun applyFastForward() {
+        retroView?.frameSpeed = fastForward.frameSpeed
+    }
+
+    /** The speed is read again from the settings each time, so a change made since is taken. */
+    private fun toggleFastForward() {
+        val speed = Settings(this).fastForwardSpeed
+        fastForward = fastForward.withSpeed(speed).toggled()
+        applyFastForward()
+    }
+
+    private fun fastForwardAndResume() {
+        if (stateBusy) {
+            return
+        }
+        toggleFastForward()
+        runAgain()
     }
 
     /** The picture of the game as a PNG, or no bytes when the system cannot take it. */
@@ -1041,6 +1086,8 @@ class GameActivity : ComponentActivity() {
             error = pauseError,
             loadSlots = { states?.slots() },
             onResume = { resumeWhenIdle() },
+            fastForward = fastForward,
+            onFastForward = { fastForwardAndResume() },
             onQuickSave = { saveState(StateKind.Quick, getString(R.string.pause_quick_saved)) },
             onQuickLoad = { loadState(StateKind.Quick, getString(R.string.pause_quick_loaded)) },
             onSaveSlot = { saveState(StateKind.Slot(it), getString(R.string.pause_slot_saved, it)) },
@@ -1208,11 +1255,23 @@ class GameActivity : ComponentActivity() {
         event: KeyEvent,
     ): Boolean = keyCode == KeyEvent.KEYCODE_BUTTON_B && isGamepad(event.source)
 
+    /** The fast forward button belongs to the app: the core never sees it. */
+    private fun isFastForwardKey(
+        keyCode: Int,
+        event: KeyEvent,
+    ): Boolean = isGamepad(event.source) && Settings(this).fastForwardButton.matches(keyCode)
+
     override fun onKeyDown(
         keyCode: Int,
         event: KeyEvent,
     ): Boolean {
         if (touchEditing && isGamepadCancel(keyCode, event)) {
+            return true
+        }
+        if (isFastForwardKey(keyCode, event)) {
+            if (state == GameState.Running && event.repeatCount == 0) {
+                toggleFastForward()
+            }
             return true
         }
         if (isGamepad(event.source) && keyCode != KeyEvent.KEYCODE_BACK) {
@@ -1227,6 +1286,9 @@ class GameActivity : ComponentActivity() {
     ): Boolean {
         if (touchEditing && isGamepadCancel(keyCode, event)) {
             onBackPressedDispatcher.onBackPressed()
+            return true
+        }
+        if (isFastForwardKey(keyCode, event)) {
             return true
         }
         if (isGamepad(event.source) && keyCode != KeyEvent.KEYCODE_BACK) {
