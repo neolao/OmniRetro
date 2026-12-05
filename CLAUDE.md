@@ -9,7 +9,7 @@ OmniRetro is an Android retro-gaming frontend, a clean rewrite inspired by Lemur
 
 Current state: minimal scaffold (one `app` module, a Compose placeholder screen).
 
-**Stack:** Kotlin 2.0 / Android (Gradle 8.10.2, AGP 8.7.1, Jetpack Compose, minSdk 23, targetSdk 35) / JUnit 4 / ktlint
+**Stack:** Kotlin 2.5 / Android (Gradle 8.14.8, AGP 8.13.2, Jetpack Compose, minSdk 23, targetSdk 35) / JUnit 4 / ktlint
 **Type:** Android application
 
 ## Project language
