@@ -184,6 +184,8 @@
     <string name="touch_edit_size">Size</string>
     <string name="touch_edit_opacity">Opacity</string>
     <string name="touch_edit_reset">Reset</string>
+    <string name="touch_edit_magnet_on">Magnet: on</string>
+    <string name="touch_edit_magnet_off">Magnet: off</string>
     <string name="touch_edit_hide">Hide</string>
     <string name="touch_edit_remove">Remove</string>
     <string name="touch_edit_add">Add</string>

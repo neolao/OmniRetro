@@ -1,5 +1,6 @@
 package dev.neolao.omniretro.game
 
+import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -52,6 +53,7 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -83,7 +85,7 @@ private val TOOLBAR_MAX_WIDTH = 380.dp
 
 /**
  * What the touch editor starts from: the [defaultPlacement] of the screen, the [entry] layout being played with,
- * the [area] controls stay in and the current [opacity]. [profileId] is the profile the editor opened on; [onSave]
+ * the [area] controls stay in and the current [opacity]; [vibrate] ticks when a drag snaps. [profileId] is the profile the editor opened on; [onSave]
  * gets it back with the orientation the editor was opened in, what to do with the stored layout and the opacity the
  * player kept, so a profile changed meanwhile is never written by mistake.
  */
@@ -94,6 +96,7 @@ class TouchEditSetup(
     val area: Rect,
     val opacity: Float,
     val actions: List<TouchAction>,
+    val vibrate: Boolean,
     val onSave: (Int, Boolean, LayoutChange, Float) -> Unit,
 ) {
     fun newEditor(): TouchEditor =
@@ -105,11 +108,15 @@ class TouchEditSetup(
         )
 }
 
-/** The controls over the frozen picture with a toolbar; touches here edit and never reach the game. */
+/**
+ * The controls over the frozen picture with a toolbar; touches here edit and never reach the game. A drag that
+ * snaps ticks when [vibrate].
+ */
 @Composable
 fun TouchEditScreen(
     editor: TouchEditor,
     actions: List<TouchAction>,
+    vibrate: Boolean,
     onChange: (TouchEditor) -> Unit,
     onCancel: () -> Unit,
     onDone: () -> Unit,
@@ -119,6 +126,7 @@ fun TouchEditScreen(
     val latestEditor by rememberUpdatedState(editor)
     val density = LocalDensity.current.density
     val slop = LocalViewConfiguration.current.touchSlop
+    val view = LocalView.current
     val idle = remember { mutableStateOf(emptySet<PadButton>()) }
     Box(Modifier.fillMaxSize()) {
         ControlsCanvas(placement, idle, editor.opacity)
@@ -128,19 +136,27 @@ fun TouchEditScreen(
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     val target = controlAt(latestPlacement, Point(down.position.x / density, down.position.y / density))
+                    val start = target?.let { latestPlacement.controls[it]?.center }
                     var travelled = Offset.Zero
                     var dragging = false
+                    var last: TouchEditor? = null
                     drag(down.id) { change ->
-                        val step = change.positionChange()
-                        travelled += step
+                        travelled += change.positionChange()
                         if (travelled.getDistance() > slop) {
                             dragging = true
                         }
-                        if (dragging && target != null) {
-                            onChange(latestEditor.drag(target, step.x / density, step.y / density))
+                        if (dragging && target != null && start != null) {
+                            val raw = Point(start.x + travelled.x / density, start.y + travelled.y / density)
+                            val next = latestEditor.dragTo(target, raw)
+                            if (next.snapEngaged && vibrate) {
+                                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                            }
+                            last = next
+                            onChange(next)
                         }
                         change.consume()
                     }
+                    last?.let { onChange(it.endDrag()) }
                     if (!dragging) {
                         onChange(latestEditor.select(target))
                     }
@@ -178,7 +194,29 @@ private fun DrawScope.drawOutlines(
         }
         drawOutline(shape, color, Stroke(width * density))
     }
+    drawGuides(editor)
     placement.abSpot?.let { drawOutline(it, EDIT_OUTLINE, Stroke(OUTLINE_WIDTH_DP * density, pathEffect = dash)) }
+}
+
+private fun DrawScope.drawGuides(editor: TouchEditor) {
+    val area = editor.area
+    val stroke = Stroke(OUTLINE_WIDTH_DP * density)
+    editor.guides.x?.let {
+        drawLine(
+            EDIT_SELECTED,
+            Offset(it * density, area.top * density),
+            Offset(it * density, area.bottom * density),
+            stroke.width,
+        )
+    }
+    editor.guides.y?.let {
+        drawLine(
+            EDIT_SELECTED,
+            Offset(area.left * density, it * density),
+            Offset(area.right * density, it * density),
+            stroke.width,
+        )
+    }
 }
 
 private fun DrawScope.drawOutline(
@@ -217,6 +255,10 @@ private fun Toolbar(
     val done = remember { FocusRequester() }
     LaunchedEffect(Unit) { done.requestFocus() }
     val selected = editor.selected
+    var magnetLabel = R.string.touch_edit_magnet_off
+    if (editor.magnet) {
+        magnetLabel = R.string.touch_edit_magnet_on
+    }
     var name = stringResource(R.string.touch_edit_select)
     if (selected != null) {
         name = descriptionText(selected)
@@ -231,7 +273,10 @@ private fun Toolbar(
             .background(TOOLBAR, RoundedCornerShape(12.dp))
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
-        Text(name, style = MaterialTheme.typography.titleSmall)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            TextButton({ onChange(editor.toggleMagnet()) }) { Text(stringResource(magnetLabel)) }
+        }
         SliderRow(
             stringResource(R.string.touch_edit_size),
             editor.selectedRelativeSize,

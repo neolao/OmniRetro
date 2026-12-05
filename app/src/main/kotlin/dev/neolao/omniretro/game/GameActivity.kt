@@ -1423,6 +1423,7 @@ class GameActivity : ComponentActivity() {
         area,
         touchOpacity,
         availableActions(statesAvailable, rewind != null),
+        vibrateOnTouch,
         ::saveTouchLayout,
     )
 

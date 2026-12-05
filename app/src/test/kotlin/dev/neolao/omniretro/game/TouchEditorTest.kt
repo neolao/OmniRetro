@@ -3,8 +3,10 @@ package dev.neolao.omniretro.game
 import dev.neolao.omniretro.touch.ContentSize
 import dev.neolao.omniretro.touch.ControlSpot
 import dev.neolao.omniretro.touch.CustomLayout
+import dev.neolao.omniretro.touch.Guides
 import dev.neolao.omniretro.touch.Insets
 import dev.neolao.omniretro.touch.PadButton
+import dev.neolao.omniretro.touch.Point
 import dev.neolao.omniretro.touch.Rect
 import dev.neolao.omniretro.touch.TouchAction
 import dev.neolao.omniretro.touch.TouchControl
@@ -14,7 +16,7 @@ import dev.neolao.omniretro.touch.customLayoutOf
 import dev.neolao.omniretro.touch.decodeCustomLayout
 import dev.neolao.omniretro.touch.encode
 import dev.neolao.omniretro.touch.hiding
-import dev.neolao.omniretro.touch.moved
+import dev.neolao.omniretro.touch.movedTo
 import dev.neolao.omniretro.touch.splitScreen
 import dev.neolao.omniretro.touch.touchArea
 import org.junit.Assert.assertEquals
@@ -38,7 +40,50 @@ private fun CustomLayout.at(
 // The saved layout has the D-pad in the middle of the area, away from every edge.
 private val SAVED = DEFAULT.at(TouchControl.Dpad, 0.5f, 0.5f)
 
+private fun CustomLayout.centreOf(
+    control: TouchControl,
+    dx: Float,
+    dy: Float,
+): Point {
+    val spot = spots.getValue(control)
+    return Point(AREA.left + spot.x * AREA.width + dx, AREA.top + spot.y * AREA.height + dy)
+}
+
+// Moves a control by a delta from where it is, without the magnet.
+private fun TouchEditor.dragFreeBy(
+    control: TouchControl,
+    dx: Float,
+    dy: Float,
+): TouchEditor = copy(magnet = false).dragTo(control, layout.centreOf(control, dx, dy))
+
 private val PANEL = Rect(0f, 0f, 360f, 200f)
+
+// A, B and the Start pill alone: A in the middle, B low right, Start high left.
+private val SNAP_LAYOUT =
+    CustomLayout(
+        mapOf(
+            TouchControl.A to ControlSpot(0.5f, 0.5f, 1f),
+            TouchControl.B to ControlSpot(0.8f, 0.8f, 1f),
+            TouchControl.Start to ControlSpot(0.25f, 0.1f, 1f),
+        ),
+    )
+
+private fun snapEditor() = TouchEditor(PLACEMENT, AREA, SNAP_LAYOUT, 1f)
+
+// B is 1.5 times and Start 1.3 times their default size; A is at its default size.
+private fun sizedEditor() =
+    TouchEditor(
+        PLACEMENT,
+        AREA,
+        CustomLayout(
+            mapOf(
+                TouchControl.A to ControlSpot(0.5f, 0.5f, PLACEMENT.scale),
+                TouchControl.B to ControlSpot(0.8f, 0.8f, 1.5f * PLACEMENT.scale),
+                TouchControl.Start to ControlSpot(0.25f, 0.1f, 1.3f * PLACEMENT.scale),
+            ),
+        ),
+        1f,
+    )
 
 private fun editor(opacity: Float = 0.8f) = TouchEditor(PLACEMENT, AREA, SAVED, opacity)
 
@@ -54,8 +99,8 @@ class TouchEditorTest {
     }
 
     @Test
-    fun `dragging the D-pad moves it by the delta and makes the editor dirty`() {
-        val dragged = editor().drag(TouchControl.Dpad, 36f, -80f)
+    fun `dragging the D-pad to a point puts its centre there and makes the editor dirty`() {
+        val dragged = editor().dragFreeBy(TouchControl.Dpad, 36f, -80f)
 
         val spot = dragged.layout.spots.getValue(TouchControl.Dpad)
         assertEquals(0.6f, spot.x, DELTA)
@@ -66,14 +111,14 @@ class TouchEditorTest {
 
     @Test
     fun `dragging an unselected control selects it`() {
-        val dragged = editor().select(TouchControl.A).drag(TouchControl.Dpad, 10f, 0f)
+        val dragged = editor().select(TouchControl.A).dragFreeBy(TouchControl.Dpad, 10f, 0f)
 
         assertEquals(TouchControl.Dpad, dragged.selected)
     }
 
     @Test
     fun `dragging past the edge keeps the control inside the area`() {
-        val dragged = editor().drag(TouchControl.Dpad, 1000f, 0f)
+        val dragged = editor().dragFreeBy(TouchControl.Dpad, 1000f, 0f)
 
         assertEquals(
             0.8f,
@@ -149,7 +194,7 @@ class TouchEditorTest {
 
     @Test
     fun `reset puts the default layout back and keeps the opacity`() {
-        val reset = editor(opacity = 0.8f).drag(TouchControl.Dpad, 10f, 0f).withOpacity(0.4f).reset()
+        val reset = editor(opacity = 0.8f).dragFreeBy(TouchControl.Dpad, 10f, 0f).withOpacity(0.4f).reset()
 
         assertEquals(DEFAULT, reset.layout)
         assertEquals(0.4f, reset.opacity, DELTA)
@@ -196,10 +241,13 @@ class TouchEditorTest {
     fun `a layout with a control at the smallest and the largest size survives opening and Done`() {
         val extremes = DEFAULT.at(TouchControl.A, 1f, 0.5f, 2f).at(TouchControl.Start, 0.5f, 0.5f, 0.375f)
 
-        val opened = TouchEditor(PLACEMENT, AREA, extremes, 1f).drag(TouchControl.Dpad, 36f, 0f)
+        val opened = TouchEditor(PLACEMENT, AREA, extremes, 1f).dragFreeBy(TouchControl.Dpad, 36f, 0f)
 
         val change = opened.layoutChange as LayoutChange.Store
-        assertEquals(extremes.moved(TouchControl.Dpad, 36f, 0f, AREA), decodeCustomLayout(change.layout.encode()))
+        assertEquals(
+            extremes.movedTo(TouchControl.Dpad, extremes.centreOf(TouchControl.Dpad, 36f, 0f), AREA),
+            decodeCustomLayout(change.layout.encode()),
+        )
     }
 
     @Test
@@ -222,7 +270,7 @@ class TouchEditorTest {
 
     @Test
     fun `the orientation to save survives editing`() {
-        val edited = editor().drag(TouchControl.A, 5f, 5f).withOpacity(0.4f).reset()
+        val edited = editor().dragFreeBy(TouchControl.A, 5f, 5f).withOpacity(0.4f).reset()
 
         assertFalse(edited.landscape)
         assertEquals(PLACEMENT, edited.defaultPlacement)
@@ -310,7 +358,7 @@ class TouchEditorTest {
     fun `dragging a control into the panel puts its top at the panel bottom`() {
         val measured = TouchEditor(PLACEMENT, AREA, SAVED.at(TouchControl.A, 0.5f, 0.5f), 1f).withPanel(PANEL)
 
-        val dragged = measured.drag(TouchControl.A, 0f, -300f)
+        val dragged = measured.dragFreeBy(TouchControl.A, 0f, -300f)
 
         assertEquals(
             232f / 800f,
@@ -358,7 +406,7 @@ class TouchEditorTest {
     fun `dragging another control after the opening push stores the pushed layout`() {
         val over = TouchEditor(PLACEMENT, AREA, SAVED.at(TouchControl.A, 0.5f, 0.1f), 1f).withPanel(PANEL)
 
-        val change = over.drag(TouchControl.Dpad, 0f, 100f).layoutChange as LayoutChange.Store
+        val change = over.dragFreeBy(TouchControl.Dpad, 0f, 100f).layoutChange as LayoutChange.Store
 
         assertEquals(
             232f / 800f,
@@ -385,7 +433,7 @@ class TouchEditorTest {
 
     @Test
     fun `reset keeps a default control that overlaps the panel just below it`() {
-        val reset = editor().withPanel(Rect(0f, 0f, 360f, 300f)).drag(TouchControl.L, 0f, 400f).reset()
+        val reset = editor().withPanel(Rect(0f, 0f, 360f, 300f)).dragFreeBy(TouchControl.L, 0f, 400f).reset()
 
         assertEquals(
             322f / 800f,
@@ -405,9 +453,9 @@ class TouchEditorTest {
 
     @Test
     fun `an editor whose panel is not measured yet leaves controls where they are`() {
-        val dragged = editor().drag(TouchControl.A, 0f, -600f)
+        val dragged = editor().dragFreeBy(TouchControl.A, 0f, -600f)
 
-        assertEquals(SAVED.moved(TouchControl.A, 0f, -600f, AREA), dragged.layout)
+        assertEquals(SAVED.movedTo(TouchControl.A, SAVED.centreOf(TouchControl.A, 0f, -600f), AREA), dragged.layout)
         assertNull(dragged.panel)
     }
 
@@ -526,5 +574,185 @@ class TouchEditorTest {
         val added = editor().addAction(TouchAction.Menu)
 
         assertEquals(1f, added.selectedRelativeSize, DELTA)
+    }
+
+    @Test
+    fun `dragging near another control's edge snaps to it and shows its guide`() {
+        val dragged = snapEditor().dragTo(TouchControl.Start, Point(183f, 300f))
+
+        val spot = dragged.layout.spots.getValue(TouchControl.Start)
+        assertEquals(184f / 360f, spot.x, DELTA)
+        assertEquals(300f / 800f, spot.y, DELTA)
+        assertEquals(Guides(x = 148f, y = null), dragged.guides)
+    }
+
+    @Test
+    fun `dragging farther than the snap distance follows the finger with no guide`() {
+        val dragged = snapEditor().dragTo(TouchControl.Start, Point(197f, 300f))
+
+        assertEquals(
+            197f / 360f,
+            dragged.layout.spots
+                .getValue(TouchControl.Start)
+                .x,
+            DELTA,
+        )
+        assertEquals(Guides(), dragged.guides)
+    }
+
+    @Test
+    fun `dragging near the area edge snaps to it`() {
+        val dragged = snapEditor().dragTo(TouchControl.Start, Point(40f, 300f))
+
+        assertEquals(
+            36f / 360f,
+            dragged.layout.spots
+                .getValue(TouchControl.Start)
+                .x,
+            DELTA,
+        )
+        assertEquals(Guides(x = 0f, y = null), dragged.guides)
+    }
+
+    @Test
+    fun `a hidden control is not a snap candidate`() {
+        val editor = TouchEditor(PLACEMENT, AREA, SNAP_LAYOUT.hiding(TouchControl.B), 1f)
+
+        val dragged = editor.dragTo(TouchControl.Start, Point(294f, 500f))
+
+        assertEquals(
+            294f / 360f,
+            dragged.layout.spots
+                .getValue(TouchControl.Start)
+                .x,
+            DELTA,
+        )
+        assertEquals(Guides(), dragged.guides)
+    }
+
+    @Test
+    fun `a snap pushed out of the panel shows no guide for the axis the panel moved`() {
+        val layout =
+            CustomLayout(
+                mapOf(
+                    TouchControl.Start to ControlSpot(0.5f, 0.125f, 1f),
+                    TouchControl.A to ControlSpot(0.5f, 0.5f, 1f),
+                ),
+            )
+        val editor = TouchEditor(PLACEMENT, AREA, layout, 1f).withPanel(Rect(0f, 0f, 360f, 80f))
+
+        val dragged = editor.dragTo(TouchControl.A, Point(300f, 98f))
+
+        assertEquals(
+            112f / 800f,
+            dragged.layout.spots
+                .getValue(TouchControl.A)
+                .y,
+            DELTA,
+        )
+        assertEquals(Guides(), dragged.guides)
+    }
+
+    @Test
+    fun `with the magnet off a drag follows the finger and shows no guide`() {
+        val dragged = snapEditor().toggleMagnet().dragTo(TouchControl.Start, Point(183f, 300f))
+
+        assertEquals(
+            183f / 360f,
+            dragged.layout.spots
+                .getValue(TouchControl.Start)
+                .x,
+            DELTA,
+        )
+        assertEquals(Guides(), dragged.guides)
+    }
+
+    @Test
+    fun `the magnet is on in a new editor and toggles`() {
+        assertTrue(snapEditor().magnet)
+        assertFalse(snapEditor().toggleMagnet().magnet)
+        assertTrue(snapEditor().toggleMagnet().toggleMagnet().magnet)
+    }
+
+    @Test
+    fun `switching the magnet off clears the guides at once`() {
+        val snapped = snapEditor().dragTo(TouchControl.Start, Point(183f, 300f))
+
+        assertEquals(Guides(), snapped.toggleMagnet().guides)
+    }
+
+    @Test
+    fun `releasing the drag clears the guides and keeps the position`() {
+        val snapped = snapEditor().dragTo(TouchControl.Start, Point(183f, 300f))
+
+        val released = snapped.endDrag()
+
+        assertEquals(Guides(), released.guides)
+        assertEquals(snapped.layout, released.layout)
+    }
+
+    @Test
+    fun `a snap is reported only when a guide newly appears`() {
+        val first = snapEditor().dragTo(TouchControl.Start, Point(183f, 300f))
+        val held = first.dragTo(TouchControl.Start, Point(182f, 300f))
+        val free = held.dragTo(TouchControl.Start, Point(197f, 300f))
+        val again = free.dragTo(TouchControl.Start, Point(183f, 300f))
+
+        assertTrue(first.snapEngaged)
+        assertFalse(held.snapEngaged)
+        assertFalse(free.snapEngaged)
+        assertTrue(again.snapEngaged)
+    }
+
+    @Test
+    fun `resizing near 100 percent snaps to the default size`() {
+        val resized = sizedEditor().select(TouchControl.A).resizeRelative(0.98f)
+
+        assertEquals(
+            PLACEMENT.scale,
+            resized.layout.spots
+                .getValue(TouchControl.A)
+                .size,
+            DELTA,
+        )
+    }
+
+    @Test
+    fun `resizing near the size of a control of the same shape snaps to it`() {
+        val resized = sizedEditor().select(TouchControl.A).resizeRelative(1.48f)
+
+        assertEquals(
+            1.5f * PLACEMENT.scale,
+            resized.layout.spots
+                .getValue(TouchControl.A)
+                .size,
+            DELTA,
+        )
+    }
+
+    @Test
+    fun `resizing near the size of a control of another shape does not snap`() {
+        val resized = sizedEditor().select(TouchControl.A).resizeRelative(1.31f)
+
+        assertEquals(
+            1.31f * PLACEMENT.scale,
+            resized.layout.spots
+                .getValue(TouchControl.A)
+                .size,
+            DELTA,
+        )
+    }
+
+    @Test
+    fun `resizing with the magnet off does not snap`() {
+        val resized = sizedEditor().toggleMagnet().select(TouchControl.A).resizeRelative(0.98f)
+
+        assertEquals(
+            0.98f * PLACEMENT.scale,
+            resized.layout.spots
+                .getValue(TouchControl.A)
+                .size,
+            DELTA,
+        )
     }
 }

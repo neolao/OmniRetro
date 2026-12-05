@@ -75,7 +75,7 @@ class CustomLayoutTest {
 
     @Test
     fun `dropping a control beyond the right edge keeps it fully inside`() {
-        val moved = BASE.moved(TouchControl.A, 1000f, 0f, AREA).applyTo(DEFAULT, AREA)
+        val moved = BASE.movedTo(TouchControl.A, Point(1312f, 658.26f), AREA).applyTo(DEFAULT, AREA)
 
         val a = moved.circle(TouchControl.A)
         assertEquals(328f, a.center.x, DELTA)
@@ -84,14 +84,14 @@ class CustomLayoutTest {
 
     @Test
     fun `dropping a pill beyond the top left corner keeps it fully inside`() {
-        val moved = BASE.moved(TouchControl.Start, -1000f, -1000f, AREA).applyTo(DEFAULT, AREA)
+        val moved = BASE.movedTo(TouchControl.Start, Point(-1000f, -1000f), AREA).applyTo(DEFAULT, AREA)
 
         assertEquals(Rect(0f, 0f, 72f, 32f), moved.controls.getValue(TouchControl.Start))
     }
 
     @Test
-    fun `dropping a control moves it by the delta when it stays inside`() {
-        val moved = BASE.moved(TouchControl.A, -100f, -50f, AREA).applyTo(DEFAULT, AREA)
+    fun `dropping a control puts its centre at the given point when it stays inside`() {
+        val moved = BASE.movedTo(TouchControl.A, Point(212f, 608.26f), AREA).applyTo(DEFAULT, AREA)
 
         val a = moved.circle(TouchControl.A)
         assertEquals(212f, a.center.x, DELTA)
@@ -99,10 +99,23 @@ class CustomLayoutTest {
     }
 
     @Test
+    fun `dropping a control into an area smaller than it centres it`() {
+        val tiny = Rect(0f, 0f, 40f, 40f)
+
+        val moved = BASE.movedTo(TouchControl.A, Point(5f, 5f), tiny).applyTo(DEFAULT, tiny)
+
+        assertEquals(Point(20f, 20f), moved.circle(TouchControl.A).center)
+    }
+
+    @Test
     fun `dropping respects the gesture insets`() {
         val area = touchArea(CONTENT, Insets(0f, 0f, 40f, 0f))
 
-        val moved = customLayoutOf(DEFAULT, area).moved(TouchControl.A, 1000f, 0f, area).applyTo(DEFAULT, area)
+        val moved =
+            customLayoutOf(
+                DEFAULT,
+                area,
+            ).movedTo(TouchControl.A, Point(1312f, 658.26f), area).applyTo(DEFAULT, area)
 
         assertEquals(288f, moved.circle(TouchControl.A).center.x, DELTA)
     }

@@ -1,25 +1,32 @@
 package dev.neolao.omniretro.game
 
 import dev.neolao.omniretro.touch.CustomLayout
+import dev.neolao.omniretro.touch.Guides
 import dev.neolao.omniretro.touch.MAX_ADDED_BUTTONS
 import dev.neolao.omniretro.touch.MAX_RELATIVE_SIZE
 import dev.neolao.omniretro.touch.MAX_TOUCH_OPACITY
 import dev.neolao.omniretro.touch.MIN_RELATIVE_SIZE
 import dev.neolao.omniretro.touch.MIN_TOUCH_OPACITY
 import dev.neolao.omniretro.touch.PadButton
+import dev.neolao.omniretro.touch.Point
 import dev.neolao.omniretro.touch.Rect
 import dev.neolao.omniretro.touch.TouchAction
 import dev.neolao.omniretro.touch.TouchControl
 import dev.neolao.omniretro.touch.TouchPlacement
 import dev.neolao.omniretro.touch.adding
+import dev.neolao.omniretro.touch.applyTo
 import dev.neolao.omniretro.touch.clearOf
 import dev.neolao.omniretro.touch.customLayoutOf
+import dev.neolao.omniretro.touch.heldGuides
 import dev.neolao.omniretro.touch.hiding
-import dev.neolao.omniretro.touch.moved
+import dev.neolao.omniretro.touch.movedTo
 import dev.neolao.omniretro.touch.nextId
 import dev.neolao.omniretro.touch.removing
 import dev.neolao.omniretro.touch.resized
+import dev.neolao.omniretro.touch.shapeAround
 import dev.neolao.omniretro.touch.showing
+import dev.neolao.omniretro.touch.snapCentre
+import dev.neolao.omniretro.touch.snapSize
 
 /** What Done does to the stored layout of the edited system and orientation. */
 sealed interface LayoutChange {
@@ -39,7 +46,9 @@ sealed interface LayoutChange {
  * The touch controls being edited inside [area]: the working [layout] and [opacity] against the [entry] ones they
  * started from, and the [selected] control. The session is frozen on the [defaultPlacement] it was opened with:
  * [default], what Reset goes back to, and [landscape], the orientation Done saves into, come from it. Once known,
- * the toolbar [panel] is forbidden to controls: they are kept just below it.
+ * the toolbar [panel] is forbidden to controls: they are kept just below it. With the [magnet] on, a drag snaps
+ * onto other controls and the touch area and the lines it holds are the [guides]; [snapEngaged] tells that the last
+ * drag step newly held one.
  */
 data class TouchEditor(
     val defaultPlacement: TouchPlacement,
@@ -50,6 +59,9 @@ data class TouchEditor(
     val opacity: Float = entryOpacity,
     val selected: TouchControl? = null,
     val panel: Rect? = null,
+    val magnet: Boolean = true,
+    val guides: Guides = Guides(),
+    val snapEngaged: Boolean = false,
 ) {
     val default: CustomLayout = customLayoutOf(defaultPlacement, area)
 
@@ -78,12 +90,38 @@ data class TouchEditor(
 
     fun select(control: TouchControl?): TouchEditor = copy(selected = control)
 
-    /** Moves [control] by ([dx], [dy]) dp and selects it. */
-    fun drag(
+    /** Puts the centre of [control] where the finger holds it, [raw] in dp, snapped when the magnet is on; selects it. */
+    fun dragTo(
         control: TouchControl,
-        dx: Float,
-        dy: Float,
-    ): TouchEditor = copy(layout = layout.moved(control, dx, dy, area).awayFromPanel(), selected = control)
+        raw: Point,
+    ): TouchEditor {
+        val candidates = snapCandidates(control)
+        var centre = raw
+        if (magnet) {
+            val size = layout.spots.getValue(control).size
+            centre = snapCentre(control.shapeAround(raw, size).bounds, candidates)
+        }
+        val moved = layout.movedTo(control, centre, area).awayFromPanel()
+        var held = Guides()
+        if (magnet) {
+            held = heldGuides(moved.boundsOf(control), candidates)
+        }
+        return copy(layout = moved, selected = control, guides = held, snapEngaged = held.isNewSince(guides))
+    }
+
+    /** The finger left the control: no guide stays. */
+    fun endDrag(): TouchEditor = copy(guides = Guides(), snapEngaged = false)
+
+    fun toggleMagnet(): TouchEditor = copy(magnet = !magnet, guides = Guides(), snapEngaged = false)
+
+    /** What a dragged [control] snaps onto: the other shown controls, then the touch area. */
+    private fun snapCandidates(control: TouchControl): List<Rect> {
+        val others = layout.applyTo(defaultPlacement, area).controls - control
+        return others.values.map { it.bounds } + area
+    }
+
+    private fun CustomLayout.boundsOf(control: TouchControl): Rect =
+        applyTo(defaultPlacement, area).controls.getValue(control).bounds
 
     /** This editor with the toolbar at [rect], dp in the area's coordinates; controls under it move below it. */
     fun withPanel(rect: Rect): TouchEditor = copy(layout = layout.clearOf(rect, area), panel = rect)
@@ -162,8 +200,24 @@ data class TouchEditor(
             return minOf(MIN_RELATIVE_SIZE, shown)..maxOf(MAX_RELATIVE_SIZE, shown)
         }
 
-    /** Sizes the selected control to [relative] of today's default size. */
-    fun resizeRelative(relative: Float): TouchEditor = resize(relative * defaultPlacement.scale)
+    /** Sizes the selected control to [relative] of today's default size, snapped when the magnet is on. */
+    fun resizeRelative(relative: Float): TouchEditor {
+        val control = selected
+        var snapped = relative
+        if (magnet && control != null) {
+            snapped = snapSize(relative, sizeCandidates(control))
+        }
+        return resize(snapped * defaultPlacement.scale)
+    }
+
+    /** 100% and the sizes, as shares of the default size, of the other shown controls of the same nominal shape. */
+    private fun sizeCandidates(control: TouchControl): List<Float> {
+        val sameShape = layout.spots.filterKeys { it != control && it.sameShapeAs(control) }
+        return listOf(1f) + sameShape.values.map { it.size / defaultPlacement.scale }
+    }
+
+    private fun TouchControl.sameShapeAs(other: TouchControl): Boolean =
+        round == other.round && width == other.width && height == other.height
 
     /** Puts every control back to its default place and size, out of the panel; the opacity stays. */
     fun reset(): TouchEditor {

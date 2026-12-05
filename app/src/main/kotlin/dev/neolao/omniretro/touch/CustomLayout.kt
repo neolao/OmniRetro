@@ -103,16 +103,14 @@ fun CustomLayout.applyTo(
     return placement.copy(controls = shown.associateWith { shapeAt(it, area) })
 }
 
-/** This layout with [control] moved by ([dx], [dy]) dp, kept inside [area]. */
-fun CustomLayout.moved(
+/** This layout with [control] centred on [centre], kept inside [area]. */
+fun CustomLayout.movedTo(
     control: TouchControl,
-    dx: Float,
-    dy: Float,
+    centre: Point,
     area: Rect,
 ): CustomLayout {
-    val now = shapeAt(control, area).center
     val size = spots.getValue(control).size
-    val shape = shapeOf(control, Point(now.x + dx, now.y + dy), size, area)
+    val shape = shapeOf(control, centre, size, area)
     return withSpot(control, spotOf(shape, size, area))
 }
 
