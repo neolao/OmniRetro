@@ -1,5 +1,6 @@
 package dev.neolao.omniretro
 
+import android.app.ActivityManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -15,7 +16,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
+import dev.neolao.omniretro.game.CrashMarker
 import dev.neolao.omniretro.game.GameActivity
+import dev.neolao.omniretro.game.clearCrashMarker
+import dev.neolao.omniretro.game.readCrashMarker
+import dev.neolao.omniretro.game.showCrashScreen
+import dev.neolao.omniretro.home.CrashDialog
 import dev.neolao.omniretro.home.LibraryScreen
 import dev.neolao.omniretro.library.Game
 import dev.neolao.omniretro.library.findGame
@@ -50,6 +56,7 @@ class MainActivity : ComponentActivity() {
     private var message by mutableStateOf<String?>(null)
     private var saveFolderVersion by mutableIntStateOf(0)
     private var romOpening: Job? = null
+    private var crashed by mutableStateOf<CrashMarker?>(null)
     private val states by lazy { LibraryStates(this) }
     private val backups by lazy { LibraryBackups(this) }
     private val app get() = application as OmniRetroApplication
@@ -76,6 +83,9 @@ class MainActivity : ComponentActivity() {
             val state by library.state.collectAsState()
             val records by app.records.records.collectAsState()
             OmniRetroTheme {
+                crashed?.let { marker ->
+                    CrashDialog(marker.gameName, onRestart = { restart(marker) }, onDismiss = ::dismissCrash)
+                }
                 LibraryScreen(
                     state = state,
                     records = records,
@@ -91,6 +101,34 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val marker = readCrashMarker(filesDir)
+        if (showCrashScreen(marker, gameProcessRunning())) {
+            crashed = marker
+            return
+        }
+        // No readable marker: drop a leftover unreadable file.
+        if (marker == null) {
+            clearCrashMarker(filesDir)
+        }
+    }
+
+    private fun gameProcessRunning(): Boolean {
+        val processes = getSystemService(ActivityManager::class.java).runningAppProcesses.orEmpty()
+        return processes.any { it.processName.endsWith(":game") }
+    }
+
+    private fun dismissCrash() {
+        clearCrashMarker(filesDir)
+        crashed = null
+    }
+
+    private fun restart(marker: CrashMarker) {
+        dismissCrash()
+        startActivity(GameActivity.intent(this, marker))
     }
 
     // The folders may have changed since the last look: scan each time the screen comes back.

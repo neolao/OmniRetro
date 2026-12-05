@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
 import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -523,6 +524,38 @@ class GameActivity : ComponentActivity() {
         super.onPause()
     }
 
+    override fun onStart() {
+        super.onStart()
+        if (state == GameState.Running) {
+            writeCrashMarker(filesDir, crashMarker())
+        }
+    }
+
+    // Android killing a game that is out of sight must not look like a crash: the marker goes once the saves are done.
+    override fun onStop() {
+        super.onStop()
+        if (!isFinishing) {
+            saveThen { if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) clearCrashMarker(filesDir) }
+        }
+    }
+
+    // Each game gets a fresh process: no core state or cache from the previous one.
+    override fun onDestroy() {
+        super.onDestroy()
+        if (isFinishing) {
+            clearCrashMarker(filesDir)
+            Process.killProcess(Process.myPid())
+        }
+    }
+
+    private fun crashMarker() =
+        CrashMarker(
+            system,
+            intent.getStringExtra(EXTRA_CORE).orEmpty(),
+            intent.getStringExtra(EXTRA_ROM_PATH).orEmpty(),
+            gameName,
+        )
+
     override fun onResume() {
         super.onResume()
         vibrateOnTouch = Settings(this).vibrateOnTouch
@@ -570,6 +603,9 @@ class GameActivity : ComponentActivity() {
             saves?.markStarted()
             if (state == GameState.Loading) {
                 state = GameState.Running
+            }
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                writeCrashMarker(filesDir, crashMarker())
             }
             if (saveRam != null && !refused) {
                 watchForWipe(view, saveRam)
@@ -1196,5 +1232,15 @@ class GameActivity : ComponentActivity() {
                 .putExtra(EXTRA_CORE, rom.core.name)
                 .putExtra(EXTRA_SYSTEM, rom.system)
                 .putExtra(EXTRA_GAME_NAME, gameName)
+
+        fun intent(
+            context: Context,
+            marker: CrashMarker,
+        ): Intent =
+            Intent(context, GameActivity::class.java)
+                .putExtra(EXTRA_ROM_PATH, marker.romPath)
+                .putExtra(EXTRA_CORE, marker.core)
+                .putExtra(EXTRA_SYSTEM, marker.system)
+                .putExtra(EXTRA_GAME_NAME, marker.gameName)
     }
 }

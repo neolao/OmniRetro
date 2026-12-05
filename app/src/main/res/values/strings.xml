@@ -8,6 +8,9 @@
     <string name="error_unreadable">%1$s could not be read.</string>
     <string name="game_loading">Loading…</string>
     <string name="game_error">The game could not be started.</string>
+    <string name="crash_message">%1$s stopped unexpectedly. Your in-game save and save states were kept.</string>
+    <string name="crash_restart">Restart</string>
+    <string name="crash_back_to_library">Back to library</string>
     <string name="game_back">Back</string>
     <string name="save_unreadable">The save of %1$s exists but cannot be read. Progress in this session will not be kept if you play without saving.</string>
     <string name="save_play_without_saving">Play without saving</string>
