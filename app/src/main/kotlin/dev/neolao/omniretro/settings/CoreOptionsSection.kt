@@ -6,9 +6,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -21,10 +23,17 @@ import dev.neolao.omniretro.options.systemRows
 import dev.neolao.omniretro.options.systemValueToStore
 import dev.neolao.omniretro.rom.coreOf
 import dev.neolao.omniretro.ui.systemName
+import kotlinx.coroutines.launch
 
-/** The options of the core playing [system], with the value each has for the system; a change is saved at once. */
+/**
+ * The options of the core playing [system], with the value each has for the system in [config] (nothing is shown while
+ * it loads or when it cannot be reached); a change is saved at once.
+ */
 @Composable
-fun CoreOptionsSection(system: String) {
+fun CoreOptionsSection(
+    system: String,
+    config: ConfigStore?,
+) {
     val core = coreOf(system)
     if (core == null) {
         return
@@ -32,7 +41,13 @@ fun CoreOptionsSection(system: String) {
     val context = LocalContext.current
     val store = remember { CoreOptionsStore(settingsFile(context.applicationContext)) }
     val catalog = remember { store.catalog(core.id) }
-    var values by remember { mutableStateOf(store.systemValues(system)) }
+    val scope = rememberCoroutineScope()
+    var read by remember { mutableStateOf<ConfigResult<Map<String, String>>?>(null) }
+    LaunchedEffect(config) { read = config?.systemValues(system) }
+    val values = (read as? ConfigResult.Ready)?.value
+    if (config == null || values == null) {
+        return
+    }
     var editing by remember { mutableStateOf<OptionRow?>(null) }
     Column(Modifier.padding(top = 16.dp)) {
         Text(
@@ -60,9 +75,11 @@ fun CoreOptionsSection(system: String) {
             selected = choices.indexOfFirst { it.value == row.value },
             onPick = { index ->
                 val stored = systemValueToStore(option, option.values[index])
-                store.setSystemValue(system, option.key, stored)
-                values = store.systemValues(system)
                 editing = null
+                scope.launch {
+                    config.setSystemValue(system, option.key, stored)
+                    read = config.systemValues(system)
+                }
             },
             onDismiss = { editing = null },
         )

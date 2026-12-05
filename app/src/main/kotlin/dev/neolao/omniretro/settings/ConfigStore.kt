@@ -2,6 +2,8 @@ package dev.neolao.omniretro.settings
 
 import dev.neolao.omniretro.display.DisplaySettings
 import dev.neolao.omniretro.options.GameOverrides
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.IOException
 
 /** The outcome of a [ConfigStore] operation: the value, or the config folder could not be used. */
@@ -57,45 +59,51 @@ interface ConfigStore {
     suspend fun resetGame(game: GameId): ConfigResult<Unit>
 }
 
-/** Today's behaviour: the settings file, and the display functions of [Settings]. Always ready. */
+/** Today's behaviour: the settings file, and the display functions of [Settings], read and written off the main thread. Always ready. */
 class LocalConfigStore(
     private val options: CoreOptionsStore,
     private val display: (String) -> DisplaySettings,
     private val setDisplay: (String, DisplaySettings) -> Unit,
 ) : ConfigStore {
-    override suspend fun systemValues(system: String) = ConfigResult.Ready(options.systemValues(system))
+    override suspend fun systemValues(system: String) = io { ConfigResult.Ready(options.systemValues(system)) }
 
     override suspend fun setSystemValue(
         system: String,
         key: String,
         value: String?,
-    ): ConfigResult<Unit> {
-        options.setSystemValue(system, key, value)
-        return ConfigResult.Ready(Unit)
-    }
+    ): ConfigResult<Unit> =
+        io {
+            options.setSystemValue(system, key, value)
+            ConfigResult.Ready(Unit)
+        }
 
-    override suspend fun systemDisplay(system: String) = ConfigResult.Ready(display(system))
+    override suspend fun systemDisplay(system: String) = io { ConfigResult.Ready(display(system)) }
 
     override suspend fun setSystemDisplay(
         system: String,
         value: DisplaySettings,
-    ): ConfigResult<Unit> {
-        setDisplay(system, value)
-        return ConfigResult.Ready(Unit)
-    }
+    ): ConfigResult<Unit> =
+        io {
+            setDisplay(system, value)
+            ConfigResult.Ready(Unit)
+        }
 
-    override suspend fun game(game: GameId) = ConfigResult.Ready(options.game(game.key))
+    override suspend fun game(game: GameId) = io { ConfigResult.Ready(options.game(game.key)) }
 
     override suspend fun changeGame(
         game: GameId,
         edit: (GameOverrides) -> GameOverrides,
-    ): ConfigResult<Unit> {
-        options.changeGame(game.key, edit)
-        return ConfigResult.Ready(Unit)
-    }
+    ): ConfigResult<Unit> =
+        io {
+            options.changeGame(game.key, edit)
+            ConfigResult.Ready(Unit)
+        }
 
-    override suspend fun resetGame(game: GameId): ConfigResult<Unit> {
-        options.resetGame(game.key)
-        return ConfigResult.Ready(Unit)
-    }
+    override suspend fun resetGame(game: GameId): ConfigResult<Unit> =
+        io {
+            options.resetGame(game.key)
+            ConfigResult.Ready(Unit)
+        }
 }
+
+private suspend fun <T> io(block: () -> T): T = withContext(Dispatchers.IO) { block() }

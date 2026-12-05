@@ -92,16 +92,21 @@ import dev.neolao.omniretro.save.openSaveFolder
 import dev.neolao.omniretro.save.saveFileName
 import dev.neolao.omniretro.save.saveLock
 import dev.neolao.omniretro.save.setAsideFolder
+import dev.neolao.omniretro.settings.ConfigResult
+import dev.neolao.omniretro.settings.ConfigStore
 import dev.neolao.omniretro.settings.CoreOptionsStore
 import dev.neolao.omniretro.settings.FastForwardButton
 import dev.neolao.omniretro.settings.FastForwardSpeed
+import dev.neolao.omniretro.settings.GameId
 import dev.neolao.omniretro.settings.SaveEvent
 import dev.neolao.omniretro.settings.SaveWrite
 import dev.neolao.omniretro.settings.Settings
 import dev.neolao.omniretro.settings.TouchProfiles
+import dev.neolao.omniretro.settings.activeConfigStore
 import dev.neolao.omniretro.settings.chooseSaveFolder
 import dev.neolao.omniretro.settings.fastForwardButtonFor
 import dev.neolao.omniretro.settings.isHdCapable
+import dev.neolao.omniretro.settings.loadGameStart
 import dev.neolao.omniretro.settings.saveRoot
 import dev.neolao.omniretro.settings.settingsFile
 import dev.neolao.omniretro.settings.tickMillis
@@ -244,6 +249,8 @@ class GameActivity : ComponentActivity() {
     private lateinit var saveName: String
     private lateinit var system: String
     private lateinit var gameKey: String
+    private var configStore: ConfigStore? = null
+    private var configReached by mutableStateOf(true)
     private val coreOptions by lazy { CoreOptionsStore(settingsFile(applicationContext)) }
     private val profiles by lazy { TouchProfiles(settingsFile(applicationContext)) }
     private var pendingPick: PickPurpose? = null
@@ -306,9 +313,6 @@ class GameActivity : ComponentActivity() {
         )
         system = intent.getStringExtra(EXTRA_SYSTEM).orEmpty()
         gameKey = launchKey(intent.getStringExtra(EXTRA_GAME_KEY), intent.getStringExtra(EXTRA_ROM_PATH).orEmpty())
-        systemDisplay = Settings(this).display(system)
-        overrides = coreOptions.game(gameKey)
-        display = overrides.display.over(systemDisplay)
         touchOpacity = Settings(this).touchOpacity
         requestedOrientation = Settings(this).gameOrientation.requested
         val aside = openAppFolder("set-aside") { setAsideFolder(filesDir, system) }
@@ -356,12 +360,47 @@ class GameActivity : ComponentActivity() {
 
     private fun loadSaveThenStart() {
         lifecycleScope.launch {
+            loadConfig()
             val opening = withContext(Dispatchers.IO) { saveLock.withLock { openSaves() } }
             when (opening) {
                 is SaveOpening.Ready -> startFrom(opening)
                 is SaveOpening.Unreachable -> state = GameState.FolderUnavailable
                 else -> state = GameState.Error
             }
+        }
+    }
+
+    /** The id of this game for the config stores: the library key locally, the ROM file name in the config folder. */
+    private fun configGame(): GameId {
+        val romName = File(intent.getStringExtra(EXTRA_ROM_PATH).orEmpty()).name
+        return GameId(system, gameKey, romName, gameName, coreOfIntent()?.id.orEmpty())
+    }
+
+    /** Reads the settings of the system and the game fresh from the active store; the defaults when it cannot be reached. */
+    private suspend fun loadConfig() {
+        val store = activeConfigStore(applicationContext)
+        configStore = store
+        val start = loadGameStart(store, configGame())
+        systemOptionValues = start.values
+        systemDisplay = start.systemDisplay
+        overrides = start.overrides
+        display = overrides.display.over(systemDisplay)
+        configReached = start.reached
+        if (!start.reached) {
+            toastLong(R.string.config_unreachable_game)
+        }
+    }
+
+    /** Writes through the active store; nothing is written anywhere when it was not reached, and a failure says so. */
+    private suspend fun saveConfig(write: suspend (ConfigStore) -> ConfigResult<Unit>) {
+        val store = configStore
+        if (store == null || !configReached) {
+            return
+        }
+        val result = write(store)
+        if (result is ConfigResult.Unreachable) {
+            configReached = false
+            toastLong(R.string.config_unreachable_game)
         }
     }
 
@@ -424,6 +463,10 @@ class GameActivity : ComponentActivity() {
 
     private fun toast(message: Int) {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun toastLong(message: Int) {
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
     }
 
     private fun toast(message: String) {
@@ -759,7 +802,7 @@ class GameActivity : ComponentActivity() {
         data.saveRAMState = saveRam
         data.shader = currentShaderConfig()
         val catalog = coreOptions.catalog(core.id)
-        val effective = effectiveOptions(catalog, coreOptions.systemValues(system), coreOptions.game(gameKey))
+        val effective = effectiveOptions(catalog, systemOptionValues, overrides)
         data.variables = startVariables(valuesToApply(catalog, effective))
         data.savesDirectory = File(filesDir, "core-saves").apply { mkdirs() }.absolutePath
         val view = GLRetroView(this, data)
@@ -1205,7 +1248,7 @@ class GameActivity : ComponentActivity() {
             if (view == null) {
                 return@stateAction
             }
-            Settings(this).setDisplay(system, value)
+            saveConfig { it.setSystemDisplay(system, value) }
             systemDisplay = value
             redrawWithoutAdvancing(view, overrides.display.over(value))
         }
@@ -1216,7 +1259,19 @@ class GameActivity : ComponentActivity() {
         if (core != null) {
             optionCatalog = coreOptions.catalog(core.id)
         }
-        systemOptionValues = coreOptions.systemValues(system)
+        val store = configStore
+        if (store == null || !configReached) {
+            return
+        }
+        lifecycleScope.launch {
+            val values = store.systemValues(system)
+            if (values is ConfigResult.Ready) {
+                systemOptionValues = values.value
+            } else {
+                configReached = false
+                toastLong(R.string.config_unreachable_game)
+            }
+        }
     }
 
     /** Sets or clears this game's value of one core option and tells the running core at once. */
@@ -1227,7 +1282,7 @@ class GameActivity : ComponentActivity() {
         stateAction {
             val before = overrides
             val after = withOption(before, option.key, value)
-            coreOptions.changeGame(gameKey) { withOption(it, option.key, value) }
+            saveConfig { it.changeGame(configGame()) { current -> withOption(current, option.key, value) } }
             overrides = after
             pushOptions(before, after)
         }
@@ -1253,7 +1308,7 @@ class GameActivity : ComponentActivity() {
             if (view == null) {
                 return@stateAction
             }
-            coreOptions.changeGame(gameKey) { it.copy(display = value) }
+            saveConfig { it.changeGame(configGame()) { current -> current.copy(display = value) } }
             overrides = overrides.copy(display = value)
             redrawWithoutAdvancing(view, value.over(systemDisplay))
         }
@@ -1267,7 +1322,7 @@ class GameActivity : ComponentActivity() {
                 return@stateAction
             }
             val before = overrides
-            coreOptions.resetGame(gameKey)
+            saveConfig { it.resetGame(configGame()) }
             overrides = GameOverrides.NONE
             pushOptions(before, GameOverrides.NONE)
             redrawWithoutAdvancing(view, systemDisplay)
@@ -1278,6 +1333,7 @@ class GameActivity : ComponentActivity() {
         GameOptionsActions(
             rows = optionRows(optionCatalog, systemOptionValues, overrides),
             display = overrides.display,
+            saved = configReached,
             systemDisplay = systemDisplay,
             screen = screenKind(),
             gameSize = gameSize(),

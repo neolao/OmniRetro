@@ -99,7 +99,12 @@ private fun releaseIfUnused(
     removed: String,
     remaining: List<String>,
 ) {
-    if (!isGrantUnused(removed, remaining, Settings(context).saveFolderUri, ::romFolderId)) {
+    val settings = Settings(context)
+    if (!isGrantUnused(removed, remaining, settings.saveFolderUri, ::romFolderId)) {
+        return
+    }
+    val config = settings.configFolderUri
+    if (config != null && romFolderId(config) == romFolderId(removed)) {
         return
     }
     try {

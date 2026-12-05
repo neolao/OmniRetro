@@ -8,6 +8,7 @@ import dev.neolao.omniretro.touch.MIN_TOUCH_OPACITY
 import java.io.File
 
 private const val SAVE_FOLDER_KEY = "save_folder_uri"
+private const val CONFIG_FOLDER_KEY = "config_folder_uri"
 private const val ROM_FOLDERS_KEY = "rom_folder_uris"
 private const val VIBRATE_ON_TOUCH_KEY = "vibrate_on_touch"
 private const val DOWNLOAD_COVERS_KEY = "download_covers"
@@ -51,6 +52,11 @@ class Settings(
     var saveFolderUri: String?
         get() = string(SAVE_FOLDER_KEY)
         set(value) = store.set(SAVE_FOLDER_KEY, value)
+
+    /** The picked config folder as a tree URI, or null when the settings stay in app storage. */
+    var configFolderUri: String?
+        get() = string(CONFIG_FOLDER_KEY)
+        set(value) = store.set(CONFIG_FOLDER_KEY, value)
 
     /** The picked ROM folders as tree URIs, in the order they were added. */
     var romFolderUris: List<String>

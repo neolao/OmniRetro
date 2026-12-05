@@ -37,11 +37,12 @@ import dev.neolao.omniretro.settings.valueChoiceText
 
 /**
  * What the game options screen shows and does for the played game: its option [rows], its own display fields over the
- * [systemDisplay]. A null value to a callback takes the override back.
+ * [systemDisplay]; [saved] is false when the changes cannot be kept because the config folder cannot be reached. A null value to a callback takes the override back.
  */
 class GameOptionsActions(
     val rows: List<OptionRow>,
     val display: DisplayOverrides,
+    val saved: Boolean,
     val systemDisplay: DisplaySettings,
     val screen: ScreenKind,
     val gameSize: GameSize,
@@ -72,6 +73,9 @@ fun GameOptionsScreen(
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
+        }
+        if (!actions.saved) {
+            Text(stringResource(R.string.config_unreachable_options), color = MaterialTheme.colorScheme.error)
         }
         if (restartNeeded) {
             Text(stringResource(R.string.core_option_restart_needed), color = MaterialTheme.colorScheme.error)

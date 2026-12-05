@@ -9,6 +9,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -20,6 +26,9 @@ import dev.neolao.omniretro.rom.KNOWN_SYSTEMS
 @Composable
 fun SettingsScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    var configVersion by remember { mutableIntStateOf(0) }
+    var config by remember { mutableStateOf<ConfigStore?>(null) }
+    LaunchedEffect(configVersion) { config = activeConfigStore(context) }
     Column(modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text(stringResource(R.string.settings), style = MaterialTheme.typography.headlineMedium)
         OutlinedButton(
@@ -32,6 +41,12 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.titleMedium,
         )
         SaveFolderSection(onChosenChange = {})
+        Text(
+            stringResource(R.string.settings_config_folder),
+            Modifier.padding(top = 16.dp),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        ConfigFolderSection(onChanged = { configVersion += 1 })
         ResumeSection()
         SaveWriteSection()
         OrientationSection()
@@ -39,10 +54,10 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         RewindSection()
         CoversSection()
         for (system in KNOWN_SYSTEMS) {
-            DisplaySection(system)
+            DisplaySection(system, config)
         }
         for (system in KNOWN_SYSTEMS) {
-            CoreOptionsSection(system)
+            CoreOptionsSection(system, config)
         }
         Text(
             stringResource(R.string.settings_rom_folders),
