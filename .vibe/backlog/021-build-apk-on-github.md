@@ -1,5 +1,5 @@
 ---
-status: in_progress
+status: blocked
 depends_on: [001, 018]
 ---
 # Build The APK On GitHub
@@ -16,3 +16,6 @@ GitHub builds the APK, so the owner can install OmniRetro on their phone without
 
 ## Notes
 Reuses the signing setup of item 001 and the hardened workflow rules of item 018 (actions pinned to SHAs, secrets through `env:`, wrapper validated). The debug key is separate from the release key: a leaked debug key only exposes the test app (`dev.neolao.omniretro.debug`), never the published one. The cores are committed in the repository, so CI needs no extra download. Lemuroid's publish workflow (item 010 there) used shut-down artifact actions and an archived release action: do not copy it.
+
+## Blocked
+2026-12-05 — built and verified except the two paths that need the PO's secrets: the signed release on a v* tag and the fixed debug key on GitHub. Next step for the PO: set the secrets listed in the README ("APKs built by GitHub"), then push a version tag; then verify both signing certificates and close the item.
