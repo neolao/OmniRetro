@@ -81,6 +81,8 @@ class PauseActions(
     val gameSize: GameSize,
     val onDisplayChange: (DisplaySettings) -> Unit,
     val touchEdit: TouchEditSetup,
+    /** The touch profiles of the game; null when the touch controls are not shown. */
+    val profiles: ProfileActions?,
     val onTouchEditing: (Boolean) -> Unit,
     val onRestart: () -> Unit,
     val onQuit: () -> Unit,
@@ -143,6 +145,7 @@ fun PausePanel(actions: PauseActions) {
                     actions,
                     onGrid = { mode -> screen = PauseScreen.Grid(mode) },
                     onDisplay = { screen = PauseScreen.Display },
+                    onProfiles = { screen = PauseScreen.Profiles },
                     onTouchControls = {
                         editor = actions.touchEdit.newEditor()
                         screen = PauseScreen.TouchEdit
@@ -150,6 +153,12 @@ fun PausePanel(actions: PauseActions) {
                     onRestart = { screen = PauseScreen.ConfirmRestart },
                 )
             PauseScreen.Display -> DisplayScreen(actions)
+            PauseScreen.Profiles -> {
+                val profiles = actions.profiles
+                if (profiles != null) {
+                    ProfilesDialog(profiles, onClose = { screen = PauseScreen.Menu })
+                }
+            }
             PauseScreen.ConfirmRestart -> RestartConfirmation(actions) { screen = PauseScreen.Menu }
             is PauseScreen.Grid -> {
                 LaunchedEffect(Unit) { slots = actions.loadSlots().orEmpty() }
@@ -182,6 +191,7 @@ private fun Menu(
     actions: PauseActions,
     onGrid: (SlotMode) -> Unit,
     onDisplay: () -> Unit,
+    onProfiles: () -> Unit,
     onTouchControls: () -> Unit,
     onRestart: () -> Unit,
 ) {
@@ -206,6 +216,10 @@ private fun Menu(
     }
     Entry(stringResource(R.string.pause_display), onDisplay)
     Entry(stringResource(R.string.pause_touch_controls), onTouchControls)
+    val profiles = actions.profiles
+    if (profiles != null) {
+        Entry(stringResource(R.string.pause_touch_profile, profiles.usedName), onProfiles)
+    }
     Entry(stringResource(R.string.pause_restart), onRestart)
     Entry(stringResource(R.string.pause_quit), actions.onQuit)
 }

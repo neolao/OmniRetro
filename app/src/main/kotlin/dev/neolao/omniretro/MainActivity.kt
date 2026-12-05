@@ -52,6 +52,8 @@ private const val LOG_TAG = "OmniRetro"
 private class Opened(
     val displayName: String,
     val resolution: RomResolution,
+    /** The library key text of the game, null for a ROM opened from outside the library. */
+    val gameKey: String? = null,
 )
 
 class MainActivity : ComponentActivity() {
@@ -191,7 +193,8 @@ class MainActivity : ComponentActivity() {
                 when (val resolution = opened.resolution) {
                     is RomResolution.Prepared -> {
                         onPrepared()
-                        startActivity(GameActivity.intent(this@MainActivity, resolution, gameName(opened.displayName)))
+                        val name = gameName(opened.displayName)
+                        startActivity(GameActivity.intent(this@MainActivity, resolution, name, opened.gameKey))
                     }
                     is RomResolution.Failure -> message = failureMessage(resolution)
                 }
@@ -217,7 +220,7 @@ class MainActivity : ComponentActivity() {
             prepareRom(game.fileName, {
                 tree.open(file.id)
             }, File(cacheDir, "rom")) { Log.w(LOG_TAG, "Cannot read ROM ${game.fileName}", it) }
-        return Opened(game.fileName, resolution)
+        return Opened(game.fileName, resolution, game.key.text)
     }
 
     // Leaving the screen (Back) while the ROM is being prepared cancels the launch.

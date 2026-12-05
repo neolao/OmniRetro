@@ -3,11 +3,8 @@ package dev.neolao.omniretro.settings
 import android.content.Context
 import dev.neolao.omniretro.display.DisplaySettings
 import dev.neolao.omniretro.display.displaySettingsOf
-import dev.neolao.omniretro.touch.CustomLayout
 import dev.neolao.omniretro.touch.MAX_TOUCH_OPACITY
 import dev.neolao.omniretro.touch.MIN_TOUCH_OPACITY
-import dev.neolao.omniretro.touch.decodeCustomLayout
-import dev.neolao.omniretro.touch.encode
 import java.io.File
 
 private const val SAVE_FOLDER_KEY = "save_folder_uri"
@@ -27,7 +24,6 @@ private const val DISPLAY_HD_KEY = "display_hd_"
 private const val DISPLAY_HD_QUALITY_KEY = "display_hd_quality_"
 private const val DISPLAY_ASPECT_KEY = "display_aspect_"
 private const val DISPLAY_INTEGER_KEY = "display_integer_"
-private const val TOUCH_LAYOUT_KEY = "touch_layout_v1_"
 private const val TOUCH_OPACITY_KEY = "touch_opacity"
 private const val ROM_FOLDERS_SEPARATOR = '\n'
 
@@ -122,38 +118,6 @@ class Settings(
         set(value) =
             store.set(TOUCH_OPACITY_KEY, value.coerceIn(MIN_TOUCH_OPACITY, MAX_TOUCH_OPACITY).toString())
 
-    /** The touch layout the player made for [system] in an orientation, or null for the default or an unreadable one. */
-    fun touchLayout(
-        system: String,
-        landscape: Boolean,
-    ): CustomLayout? = decodeCustomLayout(string(touchLayoutKey(system, landscape)))
-
-    fun setTouchLayout(
-        system: String,
-        landscape: Boolean,
-        value: CustomLayout,
-    ) {
-        store.set(touchLayoutKey(system, landscape), value.encode())
-    }
-
-    fun clearTouchLayout(
-        system: String,
-        landscape: Boolean,
-    ) {
-        store.set(touchLayoutKey(system, landscape), null)
-    }
-
-    private fun touchLayoutKey(
-        system: String,
-        landscape: Boolean,
-    ): String {
-        var orientation = "portrait"
-        if (landscape) {
-            orientation = "landscape"
-        }
-        return "$TOUCH_LAYOUT_KEY${system}_$orientation"
-    }
-
     /** How the picture of [system] is drawn; the default for whatever was never chosen or cannot be read. */
     fun display(system: String): DisplaySettings =
         displaySettingsOf(
@@ -183,7 +147,7 @@ class Settings(
 
 private const val SETTINGS_FILE = "settings.properties"
 
-private fun settingsFile(context: Context): SettingsFile =
+internal fun settingsFile(context: Context): SettingsFile =
     SettingsFile(File(context.filesDir, SETTINGS_FILE)) { legacyPreferences(context) }
 
 /** Every value of the former "settings" preferences as text; they are left in place. */

@@ -52,6 +52,9 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.titleMedium,
         )
         TouchControlsSection()
+        for (system in KNOWN_SYSTEMS) {
+            TouchProfilesSection(system)
+        }
         Text(
             stringResource(R.string.settings_credits),
             Modifier.padding(top = 24.dp),

@@ -106,6 +106,9 @@ data class TouchProfileSet(
         return copy(assignments = assignments + (gameKey to GameAssignment(id, gameName)))
     }
 
+    /** The names of the games that chose the profile [id]. */
+    fun gamesUsing(id: Int): List<String> = assignments.values.filter { it.profileId == id }.map { it.gameName }
+
     fun unassign(gameKey: String): TouchProfileSet = copy(assignments = assignments - gameKey)
 
     private fun mapProfile(

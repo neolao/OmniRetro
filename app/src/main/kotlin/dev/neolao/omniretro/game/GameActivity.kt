@@ -87,10 +87,12 @@ import dev.neolao.omniretro.save.setAsideFolder
 import dev.neolao.omniretro.settings.FastForwardButton
 import dev.neolao.omniretro.settings.FastForwardSpeed
 import dev.neolao.omniretro.settings.Settings
+import dev.neolao.omniretro.settings.TouchProfiles
 import dev.neolao.omniretro.settings.chooseSaveFolder
 import dev.neolao.omniretro.settings.fastForwardButtonFor
 import dev.neolao.omniretro.settings.isHdCapable
 import dev.neolao.omniretro.settings.saveRoot
+import dev.neolao.omniretro.settings.settingsFile
 import dev.neolao.omniretro.state.ResumeDecision
 import dev.neolao.omniretro.state.StateFile
 import dev.neolao.omniretro.state.StateKind
@@ -105,11 +107,14 @@ import dev.neolao.omniretro.touch.Rect
 import dev.neolao.omniretro.touch.TouchAction
 import dev.neolao.omniretro.touch.TouchLayout
 import dev.neolao.omniretro.touch.TouchPlacement
+import dev.neolao.omniretro.touch.TouchProfile
 import dev.neolao.omniretro.touch.availableActions
 import dev.neolao.omniretro.touch.hasGamepad
 import dev.neolao.omniretro.touch.isGamepad
+import dev.neolao.omniretro.touch.newProfileName
 import dev.neolao.omniretro.touch.playedLayout
 import dev.neolao.omniretro.touch.playedPlacement
+import dev.neolao.omniretro.touch.profileOptions
 import dev.neolao.omniretro.touch.splitScreen
 import dev.neolao.omniretro.touch.touchArea
 import dev.neolao.omniretro.ui.OmniRetroTheme
@@ -218,6 +223,8 @@ class GameActivity : ComponentActivity() {
     private lateinit var gameName: String
     private lateinit var saveName: String
     private lateinit var system: String
+    private lateinit var gameKey: String
+    private val profiles by lazy { TouchProfiles(settingsFile(applicationContext)) }
     private var pendingPick: PickPurpose? = null
     private var folderMessage by mutableStateOf<String?>(null)
     private val folderPicker =
@@ -277,6 +284,7 @@ class GameActivity : ComponentActivity() {
             },
         )
         system = intent.getStringExtra(EXTRA_SYSTEM).orEmpty()
+        gameKey = launchKey(intent.getStringExtra(EXTRA_GAME_KEY), intent.getStringExtra(EXTRA_ROM_PATH).orEmpty())
         display = Settings(this).display(system)
         touchOpacity = Settings(this).touchOpacity
         requestedOrientation = Settings(this).gameOrientation.requested
@@ -604,6 +612,7 @@ class GameActivity : ComponentActivity() {
             gameName,
             launchId,
             Process.myPid(),
+            intent.getStringExtra(EXTRA_GAME_KEY),
         )
 
     override fun onResume() {
@@ -778,10 +787,12 @@ class GameActivity : ComponentActivity() {
             val defaultPlacement =
                 remember(content, gestureInsets, touchLayout) { splitScreen(content, gestureInsets, touchLayout) }
             val area = touchArea(content, gestureInsets)
-            val saved =
+            // The profile follows the orientation: turning the phone switches to the one resolved for it.
+            val profile =
                 remember(defaultPlacement, touchLayoutVersion) {
-                    Settings(this@GameActivity).touchLayout(system, defaultPlacement.landscape)
+                    profiles.resolve(system, gameKey, defaultPlacement.landscape)
                 }
+            val saved = profile.layout
             val placement = remember(defaultPlacement, saved) { playedPlacement(defaultPlacement, saved, area) }
             val touch = !gamepadPresent
             val slot = if (touch) placement.picture.asSlot() else SlotDp(0f, 0f, content.width, content.height)
@@ -813,6 +824,7 @@ class GameActivity : ComponentActivity() {
                     PausePanel(
                         pauseActions(
                             touchEditSetup(defaultPlacement, playedLayout(defaultPlacement, saved, area), area),
+                            profileActions(profile, defaultPlacement.landscape, touch),
                         ),
                     )
                 is GameState.ChooseProgress -> ChooseProgressScreen(s)
@@ -1180,13 +1192,71 @@ class GameActivity : ComponentActivity() {
         opacity: Float,
     ) {
         val settings = Settings(this)
+        val used = profiles.resolve(system, gameKey, landscape)
         when (change) {
             LayoutChange.Keep -> Unit
-            LayoutChange.Clear -> settings.clearTouchLayout(system, landscape)
-            is LayoutChange.Store -> settings.setTouchLayout(system, landscape, change.layout)
+            LayoutChange.Clear -> profiles.updateLayout(system, landscape, used.id, null)
+            is LayoutChange.Store -> profiles.updateLayout(system, landscape, used.id, change.layout)
         }
         settings.touchOpacity = opacity
         touchOpacity = settings.touchOpacity
+        touchLayoutVersion++
+    }
+
+    /** The profile choices of the pause panel for the profile [used] in this orientation; null without touch controls. */
+    private fun profileActions(
+        used: TouchProfile,
+        landscape: Boolean,
+        touch: Boolean,
+    ): ProfileActions? {
+        if (!touch) {
+            return null
+        }
+        return ProfileActions(
+            usedName = used.name,
+            options = {
+                val defaultId = profiles.defaultId(system, landscape)
+                profileOptions(profiles.list(system, landscape), defaultId, used.id)
+            },
+            gamesOfUsed = { profiles.gamesUsing(system, landscape, used.id) },
+            newName = { newProfileName(profiles.list(system, landscape)) },
+            onPick = { pickProfile(landscape, it) },
+            onCreate = { name, fromUsed -> createProfile(used, landscape, name, fromUsed) },
+            onRename = { name ->
+                profiles.rename(system, landscape, used.id, name)
+                touchLayoutVersion++
+            },
+            onDelete = {
+                profiles.delete(system, landscape, used.id)
+                touchLayoutVersion++
+            },
+        )
+    }
+
+    private fun pickProfile(
+        landscape: Boolean,
+        id: Int,
+    ) {
+        if (id == profiles.defaultId(system, landscape)) {
+            profiles.unassign(system, landscape, gameKey)
+        } else {
+            profiles.assign(system, landscape, gameKey, gameName, id)
+        }
+        touchLayoutVersion++
+    }
+
+    private fun createProfile(
+        used: TouchProfile,
+        landscape: Boolean,
+        name: String,
+        fromUsed: Boolean,
+    ) {
+        var from: TouchProfile? = null
+        if (fromUsed) {
+            from = used
+        }
+        val created = profiles.create(system, landscape, name, from)
+        profiles.assign(system, landscape, gameKey, gameName, created.id)
         touchLayoutVersion++
     }
 
@@ -1201,29 +1271,32 @@ class GameActivity : ComponentActivity() {
         }
     }
 
-    private fun pauseActions(touchEdit: TouchEditSetup) =
-        PauseActions(
-            quick = quickRead,
-            statesAvailable = statesAvailable,
-            error = pauseError,
-            loadSlots = { states?.slots() },
-            onResume = { resumeWhenIdle() },
-            fastForward = fastForward,
-            onFastForward = { fastForwardAndResume() },
-            onQuickSave = { saveState(StateKind.Quick, getString(R.string.pause_quick_saved)) },
-            onQuickLoad = { loadState(StateKind.Quick, getString(R.string.pause_quick_loaded)) },
-            onSaveSlot = { saveState(StateKind.Slot(it), getString(R.string.pause_slot_saved, it)) },
-            onLoadSlot = { loadState(StateKind.Slot(it), getString(R.string.pause_slot_loaded, it)) },
-            display = display,
-            hdCapable = hdCapable,
-            screen = screenKind(),
-            gameSize = gameSize(),
-            onDisplayChange = { changeDisplay(it) },
-            touchEdit = touchEdit,
-            onTouchEditing = { lockOrientation(it) },
-            onRestart = { restart() },
-            onQuit = { quitWhenIdle() },
-        )
+    private fun pauseActions(
+        touchEdit: TouchEditSetup,
+        profileActions: ProfileActions?,
+    ) = PauseActions(
+        quick = quickRead,
+        statesAvailable = statesAvailable,
+        error = pauseError,
+        loadSlots = { states?.slots() },
+        onResume = { resumeWhenIdle() },
+        fastForward = fastForward,
+        onFastForward = { fastForwardAndResume() },
+        onQuickSave = { saveState(StateKind.Quick, getString(R.string.pause_quick_saved)) },
+        onQuickLoad = { loadState(StateKind.Quick, getString(R.string.pause_quick_loaded)) },
+        onSaveSlot = { saveState(StateKind.Slot(it), getString(R.string.pause_slot_saved, it)) },
+        onLoadSlot = { loadState(StateKind.Slot(it), getString(R.string.pause_slot_loaded, it)) },
+        display = display,
+        hdCapable = hdCapable,
+        screen = screenKind(),
+        gameSize = gameSize(),
+        onDisplayChange = { changeDisplay(it) },
+        touchEdit = touchEdit,
+        profiles = profileActions,
+        onTouchEditing = { lockOrientation(it) },
+        onRestart = { restart() },
+        onQuit = { quitWhenIdle() },
+    )
 
     // A state action still running owns the pause: leaving now would let it act on another screen.
     private fun resumeWhenIdle() {
@@ -1519,6 +1592,7 @@ class GameActivity : ComponentActivity() {
         private const val EXTRA_CORE = "core"
         private const val EXTRA_SYSTEM = "system"
         private const val EXTRA_GAME_NAME = "game_name"
+        private const val EXTRA_GAME_KEY = "game_key"
         private const val EXTRA_FROM_AUTOSAVE = "from_autosave"
 
         // The game process outlives a finishing screen when a new one already started in it.
@@ -1528,8 +1602,10 @@ class GameActivity : ComponentActivity() {
             context: Context,
             rom: RomResolution.Prepared,
             gameName: String,
+            gameKey: String?,
         ): Intent =
             Intent(context, GameActivity::class.java)
+                .putExtra(EXTRA_GAME_KEY, gameKey)
                 .putExtra(EXTRA_ROM_PATH, rom.file.absolutePath)
                 .putExtra(EXTRA_CORE, rom.core.name)
                 .putExtra(EXTRA_SYSTEM, rom.system)
@@ -1546,5 +1622,6 @@ class GameActivity : ComponentActivity() {
                 .putExtra(EXTRA_CORE, marker.core)
                 .putExtra(EXTRA_SYSTEM, marker.system)
                 .putExtra(EXTRA_GAME_NAME, marker.gameName)
+                .putExtra(EXTRA_GAME_KEY, marker.gameKey)
     }
 }

@@ -28,6 +28,7 @@ class PauseNavigationTest {
     fun `back in the display screen or the restart confirmation returns to the menu`() {
         assertEquals(PauseBack.Show(PauseScreen.Menu), PauseScreen.Display.back())
         assertEquals(PauseBack.Show(PauseScreen.Menu), PauseScreen.ConfirmRestart.back())
+        assertEquals(PauseBack.Show(PauseScreen.Menu), PauseScreen.Profiles.back())
     }
 
     @Test

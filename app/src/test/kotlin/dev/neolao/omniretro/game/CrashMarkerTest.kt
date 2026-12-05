@@ -143,4 +143,14 @@ class CrashMarkerTest {
         assertEquals(0, readCrashMarker(temp.root)?.pid)
         assertTrue(showCrashScreen(readCrashMarker(temp.root), false, listOf(GameExit(1111, 10))))
     }
+
+    @Test
+    fun `reads back the game key, and none for a marker written without one`() {
+        val keyed = marker.copy(gameKey = "gba:0badf00d")
+        writeCrashMarker(temp.root, keyed)
+        assertEquals("gba:0badf00d", readCrashMarker(temp.root)?.gameKey)
+
+        writeCrashMarker(temp.root, marker)
+        assertNull(readCrashMarker(temp.root)?.gameKey)
+    }
 }

@@ -44,6 +44,13 @@ class TouchProfiles(
         landscape: Boolean,
     ): Boolean = gameKey in load(system, landscape).assignments
 
+    /** The names of the games that chose the profile [id]. */
+    fun gamesUsing(
+        system: String,
+        landscape: Boolean,
+        id: Int,
+    ): List<String> = load(system, landscape).gamesUsing(id)
+
     fun create(
         system: String,
         landscape: Boolean,
