@@ -22,10 +22,11 @@ class GameMenuActions(
     val onPlay: () -> Unit,
     val onToggleFavorite: () -> Unit,
     val onSaveStates: () -> Unit,
+    val onRestoreSave: () -> Unit,
     val onDismiss: () -> Unit,
 )
 
-/** The menu of a game, opened by a long press: Play, the favorite toggle and Save states. */
+/** The menu of a game, opened by a long press: Play, the favorite toggle, Save states and Restore previous save. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GameMenu(
@@ -54,6 +55,10 @@ fun GameMenu(
             MenuEntry(stringResource(R.string.game_menu_save_states)) {
                 actions.onDismiss()
                 actions.onSaveStates()
+            }
+            MenuEntry(stringResource(R.string.game_menu_restore_save)) {
+                actions.onDismiss()
+                actions.onRestoreSave()
             }
         }
     }

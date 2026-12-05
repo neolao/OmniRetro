@@ -54,6 +54,7 @@ fun LibraryScreen(
     onLaunch: (Game) -> Unit,
     onToggleFavorite: (Game) -> Unit,
     states: GameStatesSource,
+    backups: GameBackupsSource,
     saveFolderVersion: Int,
     onChooseSaveFolder: () -> Unit,
 ) {
@@ -65,10 +66,16 @@ fun LibraryScreen(
     val download = remember(tab) { settings.downloadCovers }
     var menuGame by remember { mutableStateOf<Game?>(null) }
     var statesGame by remember { mutableStateOf<Game?>(null) }
+    var backupsGame by remember { mutableStateOf<Game?>(null) }
     val ui = GameUi(records.favorites, download, missing, onLaunch, onToggleFavorite) { menuGame = it }
     val openedStates = statesGame
     if (openedStates != null) {
         SaveStatesScreen(openedStates, states, saveFolderVersion, onChooseSaveFolder) { statesGame = null }
+        return
+    }
+    val openedBackups = backupsGame
+    if (openedBackups != null) {
+        SaveBackupsScreen(openedBackups, backups, saveFolderVersion, onChooseSaveFolder) { backupsGame = null }
         return
     }
     BackHandler(enabled = tab != Tab.Home) {
@@ -85,6 +92,7 @@ fun LibraryScreen(
                 onPlay = { onLaunch(game) },
                 onToggleFavorite = { onToggleFavorite(game) },
                 onSaveStates = { statesGame = game },
+                onRestoreSave = { backupsGame = game },
                 onDismiss = close,
             )
         GameMenu(game, ui.isFavorite(game), actions)

@@ -163,6 +163,7 @@
     <string name="library_remove_favorite">Remove from favorites</string>
     <string name="game_menu_play">Play</string>
     <string name="game_menu_save_states">Save states</string>
+    <string name="game_menu_restore_save">Restore previous save</string>
     <string name="game_menu_action">Game menu</string>
     <string name="states_title">Save states: %1$s</string>
     <string name="states_back">Back</string>
@@ -178,5 +179,15 @@
     <string name="states_delete_auto_message">The game will start from its in-game save next time. The in-game save is not deleted.</string>
     <string name="states_delete_failed">%1$s could not be deleted.</string>
     <string name="states_retry">Retry</string>
+    <string name="backups_title">Restore previous save: %1$s</string>
+    <string name="backups_loading">Reading the backups…</string>
+    <string name="backups_empty">No backup yet</string>
+    <string name="backups_unreachable">The save folder cannot be reached, so the save cannot be restored.</string>
+    <string name="backups_item">%1$s · %2$d bytes</string>
+    <string name="backups_restore">Restore</string>
+    <string name="backups_restore_title">Restore the save of %1$s?</string>
+    <string name="backups_restore_message">The current save is backed up first.</string>
+    <string name="backups_restored">Save restored</string>
+    <string name="backups_restore_failed">The save could not be restored.</string>
     <string name="settings_rom_rescan">Rescan</string>
 </resources>

@@ -51,6 +51,7 @@ class MainActivity : ComponentActivity() {
     private var saveFolderVersion by mutableIntStateOf(0)
     private var romOpening: Job? = null
     private val states by lazy { LibraryStates(this) }
+    private val backups by lazy { LibraryBackups(this) }
     private val app get() = application as OmniRetroApplication
     private val library get() = app.library
 
@@ -84,6 +85,7 @@ class MainActivity : ComponentActivity() {
                     onLaunch = ::openGame,
                     onToggleFavorite = { app.records.toggleFavorite(it.key) },
                     states = states,
+                    backups = backups,
                     saveFolderVersion = saveFolderVersion,
                     onChooseSaveFolder = { folderPicker.launch(null) },
                 )

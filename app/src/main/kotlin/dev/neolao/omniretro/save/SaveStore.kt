@@ -347,31 +347,7 @@ class SaveSession(
             it.knownInFolder = false
         }
 
-    /** Copies [bytes] to [backups], then drops the older ones beyond [BACKUPS_KEPT]; false when the copy failed. */
-    private fun backUp(bytes: ByteArray): Boolean {
-        try {
-            val backupName = freeName(backups, name, startedAt)
-            if (writeSave(backups, backupName, bytes) != SaveWrite.Written) {
-                return false
-            }
-            dropOldBackups()
-        } catch (e: IOException) {
-            return false
-        }
-        return true
-    }
-
-    private fun dropOldBackups() {
-        val pattern = Regex(Regex.escape(name.removeSuffix(SAVE_EXTENSION)) + """\.\d{8}-\d{6}(-\d+)?\.srm""")
-        try {
-            val own = backups.names().filter { pattern.matches(it) }.sorted()
-            for (old in own.dropLast(BACKUPS_KEPT)) {
-                deleteIfPresent(backups, old)
-            }
-        } catch (e: IOException) {
-            // The save is backed up; surplus backups are dropped by the next one.
-        }
-    }
+    private fun backUp(bytes: ByteArray): Boolean = backUpSave(backups, name, bytes, startedAt)
 
     private fun setAside(sram: ByteArray): SaveWrite {
         val asideName: String
@@ -403,13 +379,126 @@ class SaveSession(
 
 private const val BACKUPS_KEPT = 3
 
+/** Copies [bytes] to [backups] as a backup of [name] taken at [time], then drops the older ones beyond [BACKUPS_KEPT]; false when the copy failed. */
+private fun backUpSave(
+    backups: Folder,
+    name: String,
+    bytes: ByteArray,
+    time: Long,
+): Boolean {
+    try {
+        val backupName = freeName(backups, name, time)
+        if (writeSave(backups, backupName, bytes) != SaveWrite.Written) {
+            return false
+        }
+        dropOldBackups(backups, name)
+    } catch (e: IOException) {
+        return false
+    }
+    return true
+}
+
+private fun dropOldBackups(
+    backups: Folder,
+    name: String,
+) {
+    try {
+        for (old in listBackups(backups, name).drop(BACKUPS_KEPT)) {
+            deleteIfPresent(backups, old.name)
+        }
+    } catch (e: IOException) {
+        // The save is backed up; surplus backups are dropped by the next one.
+    }
+}
+
+/** A backup of a save: its file [name], when it was taken ([takenAt], from the name) and its [size] in bytes. */
+data class SaveBackup(
+    val name: String,
+    val takenAt: Long,
+    val size: Int,
+)
+
+private const val BACKUP_TIME_FORMAT = "yyyyMMdd-HHmmss"
+
+private fun backupPattern(name: String) =
+    Regex(Regex.escape(name.removeSuffix(SAVE_EXTENSION)) + """\.(\d{8}-\d{6})(?:-(\d+))?\.srm""")
+
+/** The backups of the save [name] in [backups], newest first; throws [IOException] when they cannot be listed or read. */
+fun listBackups(
+    backups: Folder,
+    name: String,
+): List<SaveBackup> {
+    val pattern = backupPattern(name)
+    val format = SimpleDateFormat(BACKUP_TIME_FORMAT, Locale.ROOT)
+    format.timeZone = TimeZone.getTimeZone("UTC")
+    val found = mutableListOf<Pair<SaveBackup, Int>>()
+    for (file in backups.names()) {
+        val match = pattern.matchEntire(file)
+        val entry = backups.find(file)
+        if (match != null && entry != null) {
+            val takenAt = format.parse(match.groupValues[1])!!.time
+            val number = match.groupValues[2].toIntOrNull() ?: 0
+            found.add(SaveBackup(file, takenAt, backups.read(entry).size) to number)
+        }
+    }
+    return found
+        .sortedWith(
+            compareByDescending<Pair<SaveBackup, Int>> {
+                it.first.takenAt
+            }.thenByDescending { it.second },
+        ).map { it.first }
+}
+
+sealed interface SaveRestore {
+    data object Restored : SaveRestore
+
+    /** Nothing was changed in the save: [cause] tells why the restore could not start or finish. */
+    data class Failed(
+        val cause: Exception,
+    ) : SaveRestore
+}
+
+/**
+ * Puts the backup [backupName] back as the save [name] of [saves]. The current save is backed up first
+ * (as at [now]) and is not overwritten when it is unreadable or its backup fails.
+ */
+fun restoreSave(
+    saves: Folder,
+    backups: Folder,
+    name: String,
+    backupName: String,
+    now: Long = System.currentTimeMillis(),
+): SaveRestore {
+    try {
+        val entry = backups.find(backupName)
+        if (entry == null || !backupPattern(name).matches(backupName)) {
+            return SaveRestore.Failed(IOException("$backupName is not a backup of $name"))
+        }
+        val bytes = backups.read(entry)
+        val current = readSave(saves, name)
+        if (current is SaveRead.Unreadable) {
+            return SaveRestore.Failed(current.cause)
+        }
+        if (current is SaveRead.Loaded && !backUpSave(backups, name, current.bytes, now)) {
+            return SaveRestore.Failed(IOException("The current save could not be backed up"))
+        }
+        val written = writeSave(saves, name, bytes)
+        if (written is SaveWrite.Failed) {
+            return SaveRestore.Failed(written.cause)
+        }
+        return SaveRestore.Restored
+    } catch (e: IOException) {
+        return SaveRestore.Failed(e)
+    }
+}
+
 /** `<save>.<time>.srm` (UTC), or a numbered variant when [dir] already has a file of that name. */
 private fun freeName(
     dir: Folder,
     name: String,
     time: Long,
 ): String {
-    val format = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT)
+    val format = SimpleDateFormat(BACKUP_TIME_FORMAT, Locale.ROOT)
     format.timeZone = TimeZone.getTimeZone("UTC")
     val base = name.removeSuffix(SAVE_EXTENSION) + "." + format.format(Date(time))
     var candidate = base + SAVE_EXTENSION

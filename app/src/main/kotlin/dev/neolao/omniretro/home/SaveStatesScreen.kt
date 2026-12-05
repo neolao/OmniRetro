@@ -2,6 +2,7 @@ package dev.neolao.omniretro.home
 
 import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -130,8 +131,8 @@ fun SaveStatesScreen(
                 }
             }
             when (val current = load) {
-                null -> Loading()
-                StatesLoad.Unreachable -> Unreachable(onChooseFolder)
+                null -> Loading(R.string.states_loading)
+                StatesLoad.Unreachable -> Unreachable(R.string.states_unreachable, onChooseFolder)
                 is StatesLoad.Rows -> Rows(current.rows) { asking = it }
             }
         }
@@ -142,17 +143,22 @@ fun SaveStatesScreen(
 }
 
 @Composable
-private fun Loading() {
+internal fun Loading(
+    @StringRes message: Int,
+) {
     Row(Modifier.padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         CircularProgressIndicator(Modifier.size(24.dp))
-        Text(stringResource(R.string.states_loading), Modifier.padding(start = 12.dp))
+        Text(stringResource(message), Modifier.padding(start = 12.dp))
     }
 }
 
 @Composable
-private fun Unreachable(onChooseFolder: () -> Unit) {
+internal fun Unreachable(
+    @StringRes message: Int,
+    onChooseFolder: () -> Unit,
+) {
     Column(Modifier.padding(vertical = 16.dp)) {
-        Text(stringResource(R.string.states_unreachable))
+        Text(stringResource(message))
         OutlinedButton(onClick = onChooseFolder, modifier = Modifier.padding(top = 8.dp)) {
             Text(stringResource(R.string.setup_choose_folder))
         }
