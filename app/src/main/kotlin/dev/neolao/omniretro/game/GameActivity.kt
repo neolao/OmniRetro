@@ -994,10 +994,22 @@ class GameActivity : ComponentActivity() {
         }
     }
 
+    /** Runs [action] once a rewind in progress has stopped. */
+    private fun stoppingRewind(action: () -> Unit) {
+        lifecycleScope.launch {
+            rewind?.stopAndJoin()
+            action()
+        }
+    }
+
+    private fun quickSave() = saveState(StateKind.Quick, getString(R.string.pause_quick_saved))
+
+    private fun quickLoad() = loadState(StateKind.Quick, getString(R.string.pause_quick_loaded))
+
     private fun pressAction(action: TouchAction) {
         when (action) {
-            TouchAction.QuickSave -> saveState(StateKind.Quick, getString(R.string.pause_quick_saved))
-            TouchAction.QuickLoad -> loadState(StateKind.Quick, getString(R.string.pause_quick_loaded))
+            TouchAction.QuickSave -> stoppingRewind(::quickSave)
+            TouchAction.QuickLoad -> stoppingRewind(::quickLoad)
             TouchAction.FastForward -> toggleFastForward()
             TouchAction.Rewind -> rewind?.start()
             TouchAction.Menu -> openPause()
@@ -1255,13 +1267,21 @@ class GameActivity : ComponentActivity() {
             if (view == null || current == null) {
                 return@stateAction
             }
-            val png = pausePicture()
+            val png = statePicture(view)
             val outcome = current.write(kind, png, saveRamNow(view)) { view.serializeState() }
             if (outcome is StateSaving.Failed) {
                 Log.w(LOG_TAG, "Cannot write the state of $gameName", outcome.cause)
             }
             afterStateAction(outcome == StateSaving.Saved, message, R.string.pause_save_failed)
         }
+    }
+
+    /** The picture of the pause, or the live one when the state is saved while the game runs. */
+    private suspend fun statePicture(view: GLRetroView): ByteArray {
+        if (state == GameState.Running) {
+            return screenshotPng(view)
+        }
+        return pausePicture()
     }
 
     private fun loadState(

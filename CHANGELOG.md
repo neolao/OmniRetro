@@ -28,6 +28,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Settings gets a "Game screen orientation" choice: Auto (the default, follows the phone's rotation and its rotation lock), Landscape or Portrait. Turning the phone never restarts the game.
 - Fast forward: the pause menu entry or the gamepad's right trigger (R2 by default, L2 or none in Settings) speeds the game up ×2, ×3 or ×4 (set in Settings), with a "▶▶ ×N" mark on screen while it is on; it is off at each game start and turning it off brings the normal speed back.
 - Rewind (off by default, in Settings): hold the gamepad's left trigger (L2 by default) to play the last 5, 10 or 20 seconds backwards, then release to play on from there; Settings shows about how much memory it uses.
+- The touch controls editor can hide any button and add up to eight: combination buttons pressing several game buttons at once (for example A+B) and action buttons for quick save, quick load, fast forward, rewind (held) and the menu; they are saved with the system's layout.
 
 ### Fixed
 - A save the emulator did not take (for example a file from another emulator), or that the game erased or rewrote right after starting, was silently replaced by the game's blank save when leaving the game. The game now pauses and explains it, naming the sizes, the original file is never overwritten, and you can quit or play on with your progress set aside.

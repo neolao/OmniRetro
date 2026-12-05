@@ -166,7 +166,14 @@ data class TouchEditor(
     fun resizeRelative(relative: Float): TouchEditor = resize(relative * defaultPlacement.scale)
 
     /** Puts every control back to its default place and size, out of the panel; the opacity stays. */
-    fun reset(): TouchEditor = copy(layout = shownDefault)
+    fun reset(): TouchEditor {
+        val control = selected
+        val kept = control != null && control in shownDefault.spots
+        if (kept) {
+            return copy(layout = shownDefault)
+        }
+        return copy(layout = shownDefault, selected = null)
+    }
 
     fun withOpacity(value: Float): TouchEditor = copy(opacity = value.coerceIn(MIN_TOUCH_OPACITY, MAX_TOUCH_OPACITY))
 }

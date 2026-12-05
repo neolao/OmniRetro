@@ -157,6 +157,21 @@ class TouchEditorTest {
     }
 
     @Test
+    fun `reset unselects an added button that no longer exists`() {
+        val reset = editor().addAction(TouchAction.QuickSave).reset()
+
+        assertNull(reset.selected)
+        assertEquals(1f, reset.selectedRelativeSize, DELTA)
+    }
+
+    @Test
+    fun `reset keeps a selected default control`() {
+        val reset = editor().select(TouchControl.A).reset()
+
+        assertEquals(TouchControl.A, reset.selected)
+    }
+
+    @Test
     fun `reset on the default layout is not a change`() {
         val reset = TouchEditor(PLACEMENT, AREA, DEFAULT, 1f).reset()
 
