@@ -40,6 +40,12 @@ sealed interface SaveOutcome {
 
     /** The save was changed elsewhere; only the first one of the session is shown. */
     data object ShowConflict : SaveOutcome
+
+    /** The game erased the loaded save during the wipe window: the original is kept and the blank bytes were not written. */
+    data class ShowWiped(
+        val fileSize: Int,
+        val coreSize: Int,
+    ) : SaveOutcome
 }
 
 /** What one [GameSaves.save] did, with the [saveRam] it took from the core (null when it took none). */
@@ -61,13 +67,18 @@ class GameSaves(
         private set
 
     private var conflictShown = false
-    private var originalKept = false
+    private var loaded: ByteArray? = null
+
+    // Read under the save lock by a save, set from the main thread.
+    @Volatile
+    private var wipeWindowOpen = false
 
     /** Saves go to [folder]; [loaded] is the save read from it, if any. */
     fun start(
         folder: Folder,
         loaded: ByteArray?,
     ) {
+        this.loaded = loaded
         session = SaveSession(folder, name, loaded, setAside)
     }
 
@@ -79,7 +90,16 @@ class GameSaves(
     /** The save of the folder must not be written again this game: progress goes to the set-aside folder. */
     fun keepOriginal() {
         session?.keepOriginal()
-        originalKept = true
+        wipeWindowOpen = false
+    }
+
+    /** From now on, a save of bytes the game wiped is never written over the original, until [closeWipeWindow]. */
+    fun openWipeWindow() {
+        wipeWindowOpen = true
+    }
+
+    fun closeWipeWindow() {
+        wipeWindowOpen = false
     }
 
     /** The core rendered a frame: its save RAM is now worth taking. */
@@ -125,6 +145,10 @@ class GameSaves(
             val timeout = IOException("Timed out reading the save memory from the core")
             return SaveResult(SaveOutcome.ShowWriteFailed(timeout), null)
         }
+        val wiped = wipedOutcome(sram)
+        if (wiped != null) {
+            return SaveResult(wiped, sram)
+        }
         try {
             val result = withContext(Dispatchers.IO) { current.save(sram) }
             return SaveResult(outcomeOf(result), sram)
@@ -135,11 +159,21 @@ class GameSaves(
         }
     }
 
+    /** Keeps the original and reports the wipe when [sram] is blank while the wipe window is open; else null. */
+    private fun wipedOutcome(sram: ByteArray): SaveOutcome? {
+        val original = loaded
+        if (!wipeWindowOpen || original == null || !gameErased(original, sram)) {
+            return null
+        }
+        keepOriginal()
+        return SaveOutcome.ShowWiped(original.size, sram.size)
+    }
+
     private fun outcomeOf(result: SaveWrite): SaveOutcome {
         if (result is SaveWrite.Failed) {
             return SaveOutcome.ShowWriteFailed(result.cause)
         }
-        if (result == SaveWrite.Conflict && !conflictShown && !originalKept) {
+        if (result == SaveWrite.Conflict && !conflictShown && session?.originalKept != true) {
             conflictShown = true
             return SaveOutcome.ShowConflict
         }

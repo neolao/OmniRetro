@@ -270,7 +270,8 @@ class SaveSession(
 
     // Set from the main thread while a save runs on another one.
     @Volatile
-    private var originalKept = false
+    var originalKept = false
+        private set
 
     // False after a move until the folder is known to hold [known] (matching read or successful write): [known] then only tells a foreign save from the session's own.
     private var knownInFolder = true

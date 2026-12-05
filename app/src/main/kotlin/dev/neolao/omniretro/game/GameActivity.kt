@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.GLRetroViewData
@@ -127,7 +128,7 @@ private const val REDRAW_TIMEOUT_MS = 2_000L
 private const val SURFACE_POLL_MS = 10L
 
 // The first seconds of play, in which a game may erase the save it was given.
-private const val WIPE_CHECKS = 5
+private const val WIPE_WINDOW_MS = 10_000L
 private const val WIPE_CHECK_INTERVAL_MS = 2_000L
 
 /** The display whose layout the view has been given, with the surface buffer it was given. */
@@ -458,6 +459,16 @@ class GameActivity : ComponentActivity() {
                     toast(R.string.pause_autosave_failed)
                 }
             }
+            if (outcome is SaveOutcome.ShowWiped) {
+                val view = retroView
+                if (view != null) {
+                    rejectSave(
+                        view,
+                        GameState.SaveRejected(wiped = true, fileSize = outcome.fileSize, coreSize = outcome.coreSize),
+                    )
+                }
+                return@launch
+            }
             if (outcome == SaveOutcome.ShowConflict) {
                 state = GameState.SaveConflict
                 return@launch
@@ -541,7 +552,7 @@ class GameActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             view.getGLRetroEvents().first { it is GLRetroView.GLRetroEvents.FrameRendered }
-            val taken = saveRam == null || checkTaken(view, saveRam)
+            val refused = saveRam != null && coreRefusedSave(view, saveRam)
             if (resume != null && !unserialize(view, resume)) {
                 toast(R.string.resume_failed)
             }
@@ -549,39 +560,53 @@ class GameActivity : ComponentActivity() {
             if (state == GameState.Loading) {
                 state = GameState.Running
             }
-            if (saveRam != null && taken) {
+            if (saveRam != null && !refused) {
                 watchForWipe(view, saveRam)
             }
         }
         return view
     }
 
-    /** False when the core did not keep [loaded]; a core that does not answer is no verdict. */
-    private suspend fun checkTaken(
+    /** Rejects the save and returns true when the core did not keep [loaded]; a core that does not answer is no verdict. */
+    private suspend fun coreRefusedSave(
         view: GLRetroView,
         loaded: ByteArray,
     ): Boolean {
         val core = saveRamNow(view)
-        if (core == null || isTaken(loaded, core)) {
-            return true
+        if (core == null || coreKeptSave(loaded, core)) {
+            return false
         }
         rejectSave(view, GameState.SaveRejected(wiped = false, fileSize = loaded.size, coreSize = core.size))
-        return false
+        return true
     }
 
-    /** During the first seconds of play, looks for a game that erased the save it was given. */
+    /**
+     * During the first seconds of play (time spent running and resumed), saves refuse blank bytes and the
+     * sampler shows the rejection promptly when the game erased the save it was given.
+     */
     private suspend fun watchForWipe(
         view: GLRetroView,
         loaded: ByteArray,
     ) {
-        repeat(WIPE_CHECKS) {
+        val current = saves
+        if (current == null) {
+            return
+        }
+        current.openWipeWindow()
+        var played = 0L
+        while (played < WIPE_WINDOW_MS) {
             delay(WIPE_CHECK_INTERVAL_MS)
+            if (state != GameState.Running || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                continue
+            }
+            played += WIPE_CHECK_INTERVAL_MS
             val core = saveRamNow(view)
-            if (core != null && isWiped(loaded, core)) {
+            if (core != null && gameErased(loaded, core)) {
                 rejectSave(view, GameState.SaveRejected(wiped = true, fileSize = loaded.size, coreSize = core.size))
                 return
             }
         }
+        current.closeWipeWindow()
     }
 
     private fun rejectSave(

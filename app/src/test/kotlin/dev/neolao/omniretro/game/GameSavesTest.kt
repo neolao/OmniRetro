@@ -204,4 +204,52 @@ class GameSavesTest {
             assertArrayEquals(first, saved("main"))
             assertArrayEquals(byteArrayOf(9, 9), saved("aside"))
         }
+
+    private val blank = ByteArray(2)
+
+    private fun openWindowOver(original: ByteArray): GameSaves {
+        File(dir("main"), "game.srm").writeBytes(original)
+        val saves = saves()
+        saves.start(FileFolder(dir("main")), original)
+        saves.markStarted()
+        saves.openWipeWindow()
+        return saves
+    }
+
+    @Test
+    fun `a save of wiped bytes while the wipe window is open never touches the original`() =
+        runBlocking {
+            val saves = openWindowOver(first)
+            val result = saves.save { blank }
+            assertEquals(SaveOutcome.ShowWiped(fileSize = 2, coreSize = 2), result.outcome)
+            assertArrayEquals(first, saved("main"))
+            assertTrue(names("aside").isEmpty())
+        }
+
+    @Test
+    fun `after a wipe the later saves go aside`() =
+        runBlocking {
+            val saves = openWindowOver(first)
+            saves.save { blank }
+            assertEquals(SaveOutcome.Saved, saves.save { byteArrayOf(5, 6) }.outcome)
+            assertArrayEquals(first, saved("main"))
+            assertArrayEquals(byteArrayOf(5, 6), saved("aside"))
+        }
+
+    @Test
+    fun `the same wiped bytes are written normally once the wipe window is closed`() =
+        runBlocking {
+            val saves = openWindowOver(first)
+            saves.closeWipeWindow()
+            assertEquals(SaveOutcome.Saved, saves.save { blank }.outcome)
+            assertArrayEquals(blank, saved("main"))
+        }
+
+    @Test
+    fun `bytes that are not wiped are written normally while the wipe window is open`() =
+        runBlocking {
+            val saves = openWindowOver(first)
+            assertEquals(SaveOutcome.Saved, saves.save { byteArrayOf(1, 8) }.outcome)
+            assertArrayEquals(byteArrayOf(1, 8), saved("main"))
+        }
 }

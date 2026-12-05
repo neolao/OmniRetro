@@ -478,6 +478,20 @@ class SaveStoreTest {
     }
 
     @Test
+    fun `a session moved after keepOriginal does not write the save of the other folder`() {
+        val other = FileFolder(dir("other"))
+        writeSave(folder(), "game.srm", byteArrayOf(1))
+        val session = session(byteArrayOf(1))
+        session.keepOriginal()
+        val moved = session.movedTo(other)
+
+        assertEquals(SaveWrite.Conflict, moved.save(byteArrayOf(2)))
+
+        assertFalse(File(dir("other"), "game.srm").exists())
+        assertArrayEquals(byteArrayOf(2), File(dir("aside"), ASIDE).readBytes())
+    }
+
+    @Test
     fun `a save changed by another app is kept and the session bytes are set aside`() {
         writeSave(folder(), "game.srm", byteArrayOf(1))
         val session = session(byteArrayOf(1))
