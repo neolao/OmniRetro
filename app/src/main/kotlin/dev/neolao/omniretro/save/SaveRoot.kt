@@ -5,9 +5,14 @@ import java.io.IOException
 
 /** Where the saves live: app storage, the folder the user chose, or a chosen folder that cannot be reached. */
 sealed interface SaveRoot {
-    data class AppStorage(val folder: Folder) : SaveRoot
+    data class AppStorage(
+        val folder: Folder,
+    ) : SaveRoot
 
-    data class Chosen(val folder: Folder, val displayName: String) : SaveRoot
+    data class Chosen(
+        val folder: Folder,
+        val displayName: String,
+    ) : SaveRoot
 
     /** Never replaced by app storage: that would hide the user's saves. */
     data object Unavailable : SaveRoot

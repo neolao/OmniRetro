@@ -11,7 +11,9 @@ import java.io.IOException
 import java.io.InputStream
 
 /** A tree whose ids say nothing of the names, as a provider's may. */
-private class OpaqueTree(private val dirs: Map<String, List<TreeNode>>) : ReadTree {
+private class OpaqueTree(
+    private val dirs: Map<String, List<TreeNode>>,
+) : ReadTree {
     override val rootId = "r"
 
     override fun children(dirId: String): List<TreeNode> = dirs[dirId] ?: throw IOException("cannot list $dirId")

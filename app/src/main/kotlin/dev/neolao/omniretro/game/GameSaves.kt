@@ -34,7 +34,9 @@ sealed interface SaveOutcome {
     /** Nothing to show: saved, unchanged, or not saving at all. */
     data object Saved : SaveOutcome
 
-    data class ShowWriteFailed(val cause: Exception) : SaveOutcome
+    data class ShowWriteFailed(
+        val cause: Exception,
+    ) : SaveOutcome
 
     /** The save was changed elsewhere; only the first one of the session is shown. */
     data object ShowConflict : SaveOutcome

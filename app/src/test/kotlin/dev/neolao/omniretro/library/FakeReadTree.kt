@@ -6,10 +6,15 @@ import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.io.InputStream
 
-class FakeFile(val bytes: ByteArray, val lastModified: Long = 1L)
+class FakeFile(
+    val bytes: ByteArray,
+    val lastModified: Long = 1L,
+)
 
 /** In-memory tree: node ids are slash paths, the root is "". Counts every [open]. */
-class FakeReadTree(val files: MutableMap<String, FakeFile> = mutableMapOf()) : ReadTree {
+class FakeReadTree(
+    val files: MutableMap<String, FakeFile> = mutableMapOf(),
+) : ReadTree {
     val opened = mutableListOf<String>()
     val unreadable = mutableSetOf<String>()
     val unlistable = mutableSetOf<String>()
@@ -60,7 +65,10 @@ class FakeReadTree(val files: MutableMap<String, FakeFile> = mutableMapOf()) : R
     }
 }
 
-private class BreakingStream(bytes: ByteArray, private val limit: Int) : InputStream() {
+private class BreakingStream(
+    bytes: ByteArray,
+    private val limit: Int,
+) : InputStream() {
     private val source = ByteArrayInputStream(bytes)
     private var count = 0
 

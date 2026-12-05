@@ -266,7 +266,12 @@ class LibraryScanTest {
         }
         val tree = FakeReadTree().apply { put("pack.zip", out.toByteArray()) }
 
-        val entry = scan(LibraryIndex(), "roms" to tree).folders.getValue("roms").entries.getValue("pack.zip")
+        val entry =
+            scan(LibraryIndex(), "roms" to tree)
+                .folders
+                .getValue("roms")
+                .entries
+                .getValue("pack.zip")
 
         assertEquals(firstCrc, entry.crc)
         assertEquals("gba", entry.system)
@@ -283,7 +288,14 @@ class LibraryScanTest {
         val tree = FakeReadTree().apply { put("cp437.zip", out.toByteArray()) }
 
         val first = scan(LibraryIndex(), "roms" to tree)
-        assertEquals(null, first.folders.getValue("roms").entries.getValue("cp437.zip").system)
+        assertEquals(
+            null,
+            first.folders
+                .getValue("roms")
+                .entries
+                .getValue("cp437.zip")
+                .system,
+        )
         tree.opened.clear()
         scan(first, "roms" to tree)
 
@@ -294,7 +306,12 @@ class LibraryScanTest {
     fun `a truncated zip is a file without game, not left out`() {
         val tree = FakeReadTree().apply { put("cut.zip", zipOf("inner/zipped.gba" to zipped).copyOf(50)) }
 
-        val entry = scan(LibraryIndex(), "roms" to tree).folders.getValue("roms").entries.getValue("cut.zip")
+        val entry =
+            scan(LibraryIndex(), "roms" to tree)
+                .folders
+                .getValue("roms")
+                .entries
+                .getValue("cut.zip")
 
         assertEquals(null, entry.system)
     }
@@ -314,7 +331,12 @@ class LibraryScanTest {
         }
         val tree = FakeReadTree().apply { put("stored.zip", out.toByteArray()) }
 
-        val entry = scan(LibraryIndex(), "roms" to tree).folders.getValue("roms").entries.getValue("stored.zip")
+        val entry =
+            scan(LibraryIndex(), "roms" to tree)
+                .folders
+                .getValue("roms")
+                .entries
+                .getValue("stored.zip")
 
         assertEquals(zippedCrc, entry.crc)
         assertEquals("gba", entry.system)
@@ -326,11 +348,23 @@ class LibraryScanTest {
         tree.breaksAfter["broken.zip"] = 60
 
         val first = scan(LibraryIndex(), "roms" to tree)
-        assertTrue(first.folders.getValue("roms").entries.isEmpty())
+        assertTrue(
+            first.folders
+                .getValue("roms")
+                .entries
+                .isEmpty(),
+        )
         tree.breaksAfter.clear()
         val second = scan(first, "roms" to tree)
 
-        assertEquals(zippedCrc, second.folders.getValue("roms").entries.getValue("broken.zip").crc)
+        assertEquals(
+            zippedCrc,
+            second.folders
+                .getValue("roms")
+                .entries
+                .getValue("broken.zip")
+                .crc,
+        )
     }
 
     @Test
@@ -375,7 +409,13 @@ class LibraryScanTest {
             foundPaths(),
         )
         assertEquals(setOf("roms"), found.map { it.folderId }.toSet())
-        assertEquals(index.folders.getValue("roms").entries.values.toList(), found.map { it.entry })
+        assertEquals(
+            index.folders
+                .getValue("roms")
+                .entries.values
+                .toList(),
+            found.map { it.entry },
+        )
     }
 
     @Test

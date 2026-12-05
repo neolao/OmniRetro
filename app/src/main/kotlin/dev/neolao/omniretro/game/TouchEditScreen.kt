@@ -208,9 +208,14 @@ private fun Toolbar(
         name = stringResource(descriptionOf(selected))
     }
     Column(
-        modifier.widthIn(max = TOOLBAR_MAX_WIDTH).fillMaxWidth().blocksTouchesBelow()
-            .onGloballyPositioned { onPlaced(it.boundsInParent()) }.padding(8.dp)
-            .background(TOOLBAR, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
+        modifier
+            .widthIn(max = TOOLBAR_MAX_WIDTH)
+            .fillMaxWidth()
+            .blocksTouchesBelow()
+            .onGloballyPositioned { onPlaced(it.boundsInParent()) }
+            .padding(8.dp)
+            .background(TOOLBAR, RoundedCornerShape(12.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         Text(name, style = MaterialTheme.typography.titleSmall)
         SliderRow(

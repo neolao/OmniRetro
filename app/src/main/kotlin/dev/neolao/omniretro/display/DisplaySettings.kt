@@ -1,7 +1,9 @@
 package dev.neolao.omniretro.display
 
 /** The picture filter; [id] is what is stored, so it must never change. */
-enum class Filter(val id: String) {
+enum class Filter(
+    val id: String,
+) {
     Auto("auto"),
     Sharp("sharp"),
     Smooth("smooth"),
@@ -15,7 +17,9 @@ enum class Filter(val id: String) {
 }
 
 /** The HD mode quality; [id] is what is stored, so it must never change. */
-enum class HdQuality(val id: String) {
+enum class HdQuality(
+    val id: String,
+) {
     Low("low"),
     Medium("medium"),
     High("high"),
@@ -27,7 +31,9 @@ enum class HdQuality(val id: String) {
 }
 
 /** The picture's aspect ratio; [id] is what is stored, so it must never change. Stretch fills the game area. */
-enum class AspectRatio(val id: String) {
+enum class AspectRatio(
+    val id: String,
+) {
     Original("original"),
     FourThree("4:3"),
     SixteenNine("16:9"),

@@ -51,9 +51,10 @@ private class FakeStore : DocumentStore {
         if (nullAnswers) {
             return null
         }
-        return nodes.filter {
-            it.value.parent == folderId
-        }.map { Document(it.key, it.value.name, it.value.isFolder, lastModified = it.value.lastModified) }
+        return nodes
+            .filter {
+                it.value.parent == folderId
+            }.map { Document(it.key, it.value.name, it.value.isFolder, lastModified = it.value.lastModified) }
     }
 
     override fun displayName(id: String): String? {

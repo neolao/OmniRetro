@@ -18,12 +18,16 @@ private const val SAVE_EXTENSION = ".srm"
 private const val PROBE_NAME = SCRATCH_PREFIX + "omniretro-probe" + SAVE_EXTENSION
 
 sealed interface SaveRead {
-    data class Loaded(val bytes: ByteArray) : SaveRead
+    data class Loaded(
+        val bytes: ByteArray,
+    ) : SaveRead
 
     data object Missing : SaveRead
 
     /** The save exists but cannot be read: it must never be treated as [Missing]. */
-    data class Unreadable(val cause: Exception) : SaveRead
+    data class Unreadable(
+        val cause: Exception,
+    ) : SaveRead
 }
 
 sealed interface SaveWrite {
@@ -34,7 +38,9 @@ sealed interface SaveWrite {
     /** The folder's save changed during the session: it was kept and the session's bytes were set aside. */
     data object Conflict : SaveWrite
 
-    data class Failed(val cause: Exception) : SaveWrite
+    data class Failed(
+        val cause: Exception,
+    ) : SaveWrite
 }
 
 /**
@@ -144,7 +150,9 @@ sealed interface StateDeletion {
     /** [name] is not a state name: nothing was touched. */
     data object Refused : StateDeletion
 
-    data class Failed(val cause: Exception) : StateDeletion
+    data class Failed(
+        val cause: Exception,
+    ) : StateDeletion
 }
 
 /**

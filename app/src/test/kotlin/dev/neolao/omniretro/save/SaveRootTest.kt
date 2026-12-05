@@ -13,7 +13,9 @@ import java.io.File
 import java.io.IOException
 
 /** A folder that opens its existing child folders but cannot create new ones. */
-private class NoNewSubfolders(private val inner: Folder) : Folder by inner {
+private class NoNewSubfolders(
+    private val inner: Folder,
+) : Folder by inner {
     override fun subfolder(
         name: String,
         create: Boolean,

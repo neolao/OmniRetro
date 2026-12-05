@@ -1,7 +1,10 @@
 package dev.neolao.omniretro.touch
 
 /** What the gamepad rule needs to know about an input device. */
-data class InputDeviceInfo(val sources: Int, val isVirtual: Boolean)
+data class InputDeviceInfo(
+    val sources: Int,
+    val isVirtual: Boolean,
+)
 
 // InputDevice.SOURCE_GAMEPAD and InputDevice.SOURCE_JOYSTICK, kept as numbers so the rule runs without Android.
 private const val SOURCE_GAMEPAD = 0x00000401

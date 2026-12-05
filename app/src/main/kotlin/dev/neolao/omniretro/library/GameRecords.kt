@@ -5,7 +5,10 @@ private const val KEY_SEPARATOR = ':'
 private const val LINE_SEPARATOR = '\n'
 
 /** A game by its system and the CRC32 of its content, so a moved or renamed file keeps its records. */
-data class GameKey(val system: String, val crc: Long) {
+data class GameKey(
+    val system: String,
+    val crc: Long,
+) {
     /** The stored form "system:crc8hex". */
     val text: String get() = "$system$KEY_SEPARATOR${crcText(crc)}"
 }
@@ -29,7 +32,10 @@ data class GameRecords(
 }
 
 /** The two texts a [GameRecords] is stored as, one key per line. */
-data class StoredRecords(val favorites: String, val history: String)
+data class StoredRecords(
+    val favorites: String,
+    val history: String,
+)
 
 fun encodeRecords(records: GameRecords): StoredRecords =
     StoredRecords(

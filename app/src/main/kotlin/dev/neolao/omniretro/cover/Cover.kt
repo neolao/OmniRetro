@@ -42,7 +42,8 @@ private fun percentEncode(text: String): String {
  */
 fun coverInitials(title: String): String {
     val initials =
-        title.replace(PARENTHESISED, "")
+        title
+            .replace(PARENTHESISED, "")
             .filter { it.isDigit() || it.isUpperCase() || it == '&' }
             .take(INITIALS_MAX)
     if (initials.isNotEmpty()) {

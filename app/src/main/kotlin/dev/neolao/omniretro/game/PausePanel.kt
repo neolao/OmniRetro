@@ -124,7 +124,11 @@ fun PausePanel(actions: PauseActions) {
     }
     val scrim = if (screen == PauseScreen.Display) DISPLAY_SCRIM else SCRIM
     Column(
-        Modifier.fillMaxSize().background(scrim).verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier
+            .fillMaxSize()
+            .background(scrim)
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

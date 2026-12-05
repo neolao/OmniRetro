@@ -21,9 +21,14 @@ fun isOccupied(read: StateRead?): Boolean = read is StateRead.Loaded || read is 
 sealed interface PauseScreen {
     data object Menu : PauseScreen
 
-    data class Grid(val mode: SlotMode) : PauseScreen
+    data class Grid(
+        val mode: SlotMode,
+    ) : PauseScreen
 
-    data class Confirm(val mode: SlotMode, val slot: Int) : PauseScreen
+    data class Confirm(
+        val mode: SlotMode,
+        val slot: Int,
+    ) : PauseScreen
 
     data object Display : PauseScreen
 
@@ -49,5 +54,7 @@ sealed interface PauseScreen {
 sealed interface PauseBack {
     data object Resume : PauseBack
 
-    data class Show(val screen: PauseScreen) : PauseBack
+    data class Show(
+        val screen: PauseScreen,
+    ) : PauseBack
 }

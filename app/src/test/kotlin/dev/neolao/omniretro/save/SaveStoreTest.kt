@@ -20,7 +20,10 @@ import java.io.IOException
 private const val LAST_CHANGE = 6
 
 /** Performs every rename, then fails the one to [lateName]: the provider renamed, its answer failed. */
-private class LateFailFolder(private val inner: Folder, private val lateName: String) : Folder by inner {
+private class LateFailFolder(
+    private val inner: Folder,
+    private val lateName: String,
+) : Folder by inner {
     override fun rename(
         entry: Entry,
         name: String,

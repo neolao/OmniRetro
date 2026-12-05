@@ -11,10 +11,16 @@ const val MIN_TOUCH_OPACITY = 0.1f
 const val MAX_TOUCH_OPACITY = 1f
 
 /** Where one control sits: its centre as a fraction (0 to 1) of the area, and its size as a factor of the nominal. */
-data class ControlSpot(val x: Float, val y: Float, val size: Float)
+data class ControlSpot(
+    val x: Float,
+    val y: Float,
+    val size: Float,
+)
 
 /** A snapshot of every control's [ControlSpot], valid on any content size. */
-data class CustomLayout(val spots: Map<TouchControl, ControlSpot>)
+data class CustomLayout(
+    val spots: Map<TouchControl, ControlSpot>,
+)
 
 /** The area controls stay inside: the content without the system gesture insets. */
 fun touchArea(

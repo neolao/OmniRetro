@@ -12,10 +12,18 @@ import java.io.InputStream
 import java.util.zip.CRC32
 
 /** A ROM folder to scan: its [id] and its [tree], null when it cannot be reached. */
-class RomFolderSource(val id: String, val tree: ReadTree?)
+class RomFolderSource(
+    val id: String,
+    val tree: ReadTree?,
+)
 
 /** A file of the pass that is a known entry: [read] is true when the scan read it, false when it reused [entry]. */
-class FoundEntry(val folderId: String, val path: String, val entry: LibraryEntry, val read: Boolean)
+class FoundEntry(
+    val folderId: String,
+    val path: String,
+    val entry: LibraryEntry,
+    val read: Boolean,
+)
 
 private const val BUFFER_SIZE = 64 * 1024
 private const val NO_CRC = -1L

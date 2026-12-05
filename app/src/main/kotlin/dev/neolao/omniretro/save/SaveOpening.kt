@@ -6,13 +6,21 @@ import java.io.IOException
 /** The outcome of opening the folder where a game's save lives and reading the save from it. */
 sealed interface SaveOpening {
     /** [saves] is the folder of the system; [chosen] tells whether it is in the folder the user chose. */
-    class Ready(val saves: Folder, val chosen: Boolean, val read: SaveRead) : SaveOpening
+    class Ready(
+        val saves: Folder,
+        val chosen: Boolean,
+        val read: SaveRead,
+    ) : SaveOpening
 
     /** The chosen folder cannot be reached or used; [cause] is null when it is not even available. */
-    class Unreachable(val cause: IOException?) : SaveOpening
+    class Unreachable(
+        val cause: IOException?,
+    ) : SaveOpening
 
     /** App storage cannot be used. */
-    class Failed(val cause: IOException) : SaveOpening
+    class Failed(
+        val cause: IOException,
+    ) : SaveOpening
 }
 
 /** Opens the `<system>` folder of [root] and reads [saveName] there. Blocking, under the save lock. */
@@ -58,13 +66,17 @@ private fun unusable(
 
 /** The outcome of opening the folder of a system to list its save states. */
 sealed interface StatesOpening {
-    class Ready(val folder: Folder) : StatesOpening
+    class Ready(
+        val folder: Folder,
+    ) : StatesOpening
 
     /** The system has no folder yet: no state was ever written. */
     data object NoStates : StatesOpening
 
     /** The folder cannot be reached; [cause] is null when the root is not even available. */
-    class Unreachable(val cause: IOException?) : StatesOpening
+    class Unreachable(
+        val cause: IOException?,
+    ) : StatesOpening
 }
 
 /** Opens the `<system>` folder of [root] for its states without creating it. Blocking, under the save lock. */

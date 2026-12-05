@@ -33,21 +33,24 @@ private const val HISTORY_KEY = "history"
 private const val COVERS_CACHE_DIR = "covers"
 private const val COVERS_CACHE_BYTES = 100L * 1024 * 1024
 
-class OmniRetroApplication : Application(), ImageLoaderFactory {
+class OmniRetroApplication :
+    Application(),
+    ImageLoaderFactory {
     /** The cover urls answered "not found" since the process started. */
     val missingCovers = MissingCovers()
 
     /** The one image loader of the app: covers are kept on disk whatever the server's cache headers say. */
     override fun newImageLoader(): ImageLoader =
-        ImageLoader.Builder(this)
+        ImageLoader
+            .Builder(this)
             .respectCacheHeaders(false)
             .diskCache {
-                DiskCache.Builder()
+                DiskCache
+                    .Builder()
                     .directory(File(cacheDir, COVERS_CACHE_DIR))
                     .maxSizeBytes(COVERS_CACHE_BYTES)
                     .build()
-            }
-            .build()
+            }.build()
 
     private val databases by lazy {
         KNOWN_SYSTEMS.associateWith { system -> assets.open("gamedb/$system.tsv").use { GameDatabase.parse(it) } }
@@ -87,7 +90,8 @@ class OmniRetroApplication : Application(), ImageLoaderFactory {
             save = {
                 val stored = encodeRecords(it)
                 val written =
-                    preferences.edit()
+                    preferences
+                        .edit()
                         .putString(FAVORITES_KEY, stored.favorites)
                         .putString(HISTORY_KEY, stored.history)
                         .commit()

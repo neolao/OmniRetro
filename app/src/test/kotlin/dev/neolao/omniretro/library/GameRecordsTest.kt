@@ -28,7 +28,12 @@ class GameRecordsTest {
 
     @Test
     fun `a launch goes first and a repeated one moves to the front without duplicate`() {
-        val records = GameRecords().recordLaunch(a).recordLaunch(b).recordLaunch(c).recordLaunch(a)
+        val records =
+            GameRecords()
+                .recordLaunch(a)
+                .recordLaunch(b)
+                .recordLaunch(c)
+                .recordLaunch(a)
         assertEquals(listOf(a, c, b), records.history)
     }
 

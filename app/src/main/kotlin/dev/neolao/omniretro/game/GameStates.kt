@@ -27,15 +27,21 @@ sealed interface StateSaving {
     /** The game is played without a save folder. */
     data object Unavailable : StateSaving
 
-    data class Failed(val cause: Exception) : StateSaving
+    data class Failed(
+        val cause: Exception,
+    ) : StateSaving
 }
 
 sealed interface StateLoading {
-    class Loaded(val state: ByteArray) : StateLoading
+    class Loaded(
+        val state: ByteArray,
+    ) : StateLoading
 
     data object Missing : StateLoading
 
-    data class Unreadable(val cause: Exception) : StateLoading
+    data class Unreadable(
+        val cause: Exception,
+    ) : StateLoading
 
     data object Unavailable : StateLoading
 }

@@ -38,7 +38,13 @@ class CustomLayoutTest {
         assertEquals(312f, a.center.x, DELTA)
         assertEquals(658.26f, a.center.y, DELTA)
         assertEquals(32f, a.radius, DELTA)
-        assertEquals(184f, applied.controls.getValue(TouchControl.Start).bounds.left, DELTA)
+        assertEquals(
+            184f,
+            applied.controls
+                .getValue(TouchControl.Start)
+                .bounds.left,
+            DELTA,
+        )
         assertEquals(DEFAULT.circle(TouchControl.Dpad).radius, applied.circle(TouchControl.Dpad).radius, DELTA)
     }
 
@@ -173,7 +179,8 @@ class CustomLayoutTest {
     @Test
     fun `the A and B spot disappears when the edge gap passes 24 for radii of 32`() {
         fun gapped(edgeGap: Float): TouchPlacement =
-            BASE.with(TouchControl.A, 0.5f, 0.5f)
+            BASE
+                .with(TouchControl.A, 0.5f, 0.5f)
                 .with(TouchControl.B, (180f + 64f + edgeGap) / 360f, 0.5f)
                 .applyTo(DEFAULT, AREA)
 

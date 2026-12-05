@@ -73,14 +73,18 @@ fun rememberGestureInsets(): Insets {
     return with(density) {
         Insets(
             left =
-                (gestures.getLeft(density, direction) - safe.getLeft(density, direction)).coerceAtLeast(
-                    0,
-                ).toDp().value,
+                (gestures.getLeft(density, direction) - safe.getLeft(density, direction))
+                    .coerceAtLeast(
+                        0,
+                    ).toDp()
+                    .value,
             top = (gestures.getTop(density) - safe.getTop(density)).coerceAtLeast(0).toDp().value,
             right =
-                (gestures.getRight(density, direction) - safe.getRight(density, direction)).coerceAtLeast(
-                    0,
-                ).toDp().value,
+                (gestures.getRight(density, direction) - safe.getRight(density, direction))
+                    .coerceAtLeast(
+                        0,
+                    ).toDp()
+                    .value,
             bottom = (gestures.getBottom(density) - safe.getBottom(density)).coerceAtLeast(0).toDp().value,
         )
     }
@@ -158,7 +162,8 @@ private fun Description(
     text: String,
 ) {
     Box(
-        Modifier.offset(bounds.left.dp, bounds.top.dp)
+        Modifier
+            .offset(bounds.left.dp, bounds.top.dp)
             .size(bounds.width.dp, bounds.height.dp)
             .semantics { contentDescription = text },
     )

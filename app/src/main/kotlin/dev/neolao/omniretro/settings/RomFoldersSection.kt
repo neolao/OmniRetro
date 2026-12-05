@@ -40,7 +40,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private class RomFolderRow(val uri: String, val id: String, val name: String)
+private class RomFolderRow(
+    val uri: String,
+    val id: String,
+    val name: String,
+)
 
 /**
  * The ROM folders with their Remove actions and the Add folder action, shared by Settings and the setup.

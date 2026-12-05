@@ -41,7 +41,10 @@ import java.io.IOException
 
 private const val LOG_TAG = "OmniRetro"
 
-private class Opened(val displayName: String, val resolution: RomResolution)
+private class Opened(
+    val displayName: String,
+    val resolution: RomResolution,
+)
 
 class MainActivity : ComponentActivity() {
     private var message by mutableStateOf<String?>(null)
@@ -174,13 +177,12 @@ class MainActivity : ComponentActivity() {
     private fun prepare(
         uri: Uri,
         displayName: String,
-    ): RomResolution {
-        return prepareRom(
+    ): RomResolution =
+        prepareRom(
             displayName,
             { contentResolver.openInputStream(uri) },
             File(cacheDir, "rom"),
         ) { Log.w(LOG_TAG, "Cannot read ROM $displayName", it) }
-    }
 
     private fun displayNameOf(uri: Uri): String {
         try {

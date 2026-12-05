@@ -19,7 +19,9 @@ data class FolderIndex(
 )
 
 /** A rebuildable cache of the ROM folders' content, by folder id. */
-data class LibraryIndex(val folders: Map<String, FolderIndex> = emptyMap())
+data class LibraryIndex(
+    val folders: Map<String, FolderIndex> = emptyMap(),
+)
 
 private const val HEADER = "omniretro-library\t1"
 private const val FOLDER_LINE = "F"
@@ -45,7 +47,13 @@ fun encodeLibraryIndex(index: LibraryIndex): String {
     val text = StringBuilder(HEADER).append('\n')
     for ((folderId, folder) in index.folders) {
         val reachable = if (folder.reachable) "1" else "0"
-        text.append(FOLDER_LINE).append('\t').append(escape(folderId)).append('\t').append(reachable).append('\n')
+        text
+            .append(FOLDER_LINE)
+            .append('\t')
+            .append(escape(folderId))
+            .append('\t')
+            .append(reachable)
+            .append('\n')
         for ((path, entry) in folder.entries) {
             val crc = crcText(entry.crc)
             val fields = listOf(ENTRY_LINE, escape(path), "${entry.size}", "${entry.lastModified}", crc)
@@ -103,7 +111,11 @@ private fun decodeEntry(fields: List<String>): LibraryEntry? {
 }
 
 private fun escape(value: String): String =
-    value.replace("\\", "\\\\").replace("\t", "\\t").replace("\n", "\\n").replace("\r", "\\r")
+    value
+        .replace("\\", "\\\\")
+        .replace("\t", "\\t")
+        .replace("\n", "\\n")
+        .replace("\r", "\\r")
 
 private fun unescape(value: String): String {
     val text = StringBuilder()

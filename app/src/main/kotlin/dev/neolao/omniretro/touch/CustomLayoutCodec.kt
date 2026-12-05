@@ -8,8 +8,7 @@ private const val FIELD_COUNT = 4
 /** The layout as text: the version, then one `control:x:y:size` entry per control. */
 fun CustomLayout.encode(): String {
     val entries =
-        spots.map {
-                (control, spot) ->
+        spots.map { (control, spot) ->
             listOf(control.name, spot.x, spot.y, spot.size).joinToString(FIELD_SEPARATOR)
         }
     return (listOf(VERSION) + entries).joinToString(SEPARATOR)

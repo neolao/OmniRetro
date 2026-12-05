@@ -10,8 +10,7 @@ class GameTest {
                 "A" to
                     FolderIndex(
                         true,
-                        entries.associate {
-                                (name, system) ->
+                        entries.associate { (name, system) ->
                             name to LibraryEntry(1, 1, 1, system, "$name.gba")
                         },
                     ),

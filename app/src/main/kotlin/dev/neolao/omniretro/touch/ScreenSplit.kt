@@ -20,7 +20,9 @@ const val MAX_SCALE = 1f
 const val MIN_SCALE = 0.75f
 
 /** What a system's touch controls need to know about its picture: its aspect, or null to fill the room left. */
-data class TouchLayout(val pictureAspect: Float?) {
+data class TouchLayout(
+    val pictureAspect: Float?,
+) {
     companion object {
         val GBA = TouchLayout(pictureAspect = 3f / 2f)
         val FILL = TouchLayout(pictureAspect = null)
@@ -28,10 +30,18 @@ data class TouchLayout(val pictureAspect: Float?) {
 }
 
 /** The size of the area that holds the picture and the controls, in dp. */
-data class ContentSize(val width: Float, val height: Float)
+data class ContentSize(
+    val width: Float,
+    val height: Float,
+)
 
 /** The system gesture insets to keep controls out of, in dp. */
-data class Insets(val left: Float, val top: Float, val right: Float, val bottom: Float)
+data class Insets(
+    val left: Float,
+    val top: Float,
+    val right: Float,
+    val bottom: Float,
+)
 
 /**
  * Where the picture and each control sit, in dp, in the content area. [scale] is the one factor shared by every

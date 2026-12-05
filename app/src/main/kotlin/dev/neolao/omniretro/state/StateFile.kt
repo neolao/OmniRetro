@@ -20,9 +20,13 @@ class StateFile(
 )
 
 sealed interface StateDecode {
-    data class Valid(val file: StateFile) : StateDecode
+    data class Valid(
+        val file: StateFile,
+    ) : StateDecode
 
-    data class Invalid(val reason: String) : StateDecode
+    data class Invalid(
+        val reason: String,
+    ) : StateDecode
 }
 
 private const val MAGIC = "OMNISTATE"
@@ -101,7 +105,9 @@ fun decodeStateFile(bytes: ByteArray): StateDecode {
  * Reads [body] front to back. Every length is checked against what remains before anything is
  * allocated; a read past the end or a bad hash length marks the cursor failed and returns an empty value.
  */
-private class Cursor(private val body: ByteBuffer) {
+private class Cursor(
+    private val body: ByteBuffer,
+) {
     private var failed = false
 
     fun take(length: Int): ByteArray {

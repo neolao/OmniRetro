@@ -33,11 +33,15 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 private sealed interface CopyDialog {
-    data class Offer(val count: Int) : CopyDialog
+    data class Offer(
+        val count: Int,
+    ) : CopyDialog
 
     data object Copying : CopyDialog
 
-    data class Done(val report: CopyReport) : CopyDialog
+    data class Done(
+        val report: CopyReport,
+    ) : CopyDialog
 
     data object Failed : CopyDialog
 }

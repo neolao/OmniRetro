@@ -5,7 +5,11 @@ plugins {
     id("org.jlleitschuh.gradle.ktlint")
 }
 
-class SigningValue(val property: String, val env: String, val value: String?)
+class SigningValue(
+    val property: String,
+    val env: String,
+    val value: String?,
+)
 
 fun signingValue(
     property: String,
@@ -79,10 +83,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-
-    kotlinOptions {
-        jvmTarget = "17"
-    }
 }
 
 // Only signing needs the values: tests and lint run without them.
@@ -100,6 +100,12 @@ gradle.taskGraph.whenReady {
         throw GradleException(
             "Release keystore not found: $keystore (from ${storeFileValue.property} or env ${storeFileValue.env})",
         )
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 

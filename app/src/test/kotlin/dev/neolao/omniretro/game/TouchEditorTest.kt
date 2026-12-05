@@ -71,7 +71,13 @@ class TouchEditorTest {
     fun `dragging past the edge keeps the control inside the area`() {
         val dragged = editor().drag(TouchControl.Dpad, 1000f, 0f)
 
-        assertEquals(0.8f, dragged.layout.spots.getValue(TouchControl.Dpad).x, DELTA)
+        assertEquals(
+            0.8f,
+            dragged.layout.spots
+                .getValue(TouchControl.Dpad)
+                .x,
+            DELTA,
+        )
     }
 
     @Test
@@ -88,8 +94,20 @@ class TouchEditorTest {
     fun `resizing sizes the selected control only`() {
         val resized = editor().select(TouchControl.A).resize(1.5f)
 
-        assertEquals(1.5f, resized.layout.spots.getValue(TouchControl.A).size, DELTA)
-        assertEquals(1f, resized.layout.spots.getValue(TouchControl.B).size, DELTA)
+        assertEquals(
+            1.5f,
+            resized.layout.spots
+                .getValue(TouchControl.A)
+                .size,
+            DELTA,
+        )
+        assertEquals(
+            1f,
+            resized.layout.spots
+                .getValue(TouchControl.B)
+                .size,
+            DELTA,
+        )
         assertTrue(resized.dirty)
     }
 
@@ -97,8 +115,24 @@ class TouchEditorTest {
     fun `resizing is limited to 0 375 and twice the nominal size`() {
         val selected = editor().select(TouchControl.A)
 
-        assertEquals(2f, selected.resize(3f).layout.spots.getValue(TouchControl.A).size, DELTA)
-        assertEquals(0.375f, selected.resize(0.1f).layout.spots.getValue(TouchControl.A).size, DELTA)
+        assertEquals(
+            2f,
+            selected
+                .resize(3f)
+                .layout.spots
+                .getValue(TouchControl.A)
+                .size,
+            DELTA,
+        )
+        assertEquals(
+            0.375f,
+            selected
+                .resize(0.1f)
+                .layout.spots
+                .getValue(TouchControl.A)
+                .size,
+            DELTA,
+        )
     }
 
     @Test
@@ -259,7 +293,13 @@ class TouchEditorTest {
 
         val dragged = measured.drag(TouchControl.A, 0f, -300f)
 
-        assertEquals(232f / 800f, dragged.layout.spots.getValue(TouchControl.A).y, DELTA)
+        assertEquals(
+            232f / 800f,
+            dragged.layout.spots
+                .getValue(TouchControl.A)
+                .y,
+            DELTA,
+        )
     }
 
     @Test
@@ -269,7 +309,13 @@ class TouchEditorTest {
 
         val resized = measured.resize(2f)
 
-        assertEquals(264f / 800f, resized.layout.spots.getValue(TouchControl.A).y, DELTA)
+        assertEquals(
+            264f / 800f,
+            resized.layout.spots
+                .getValue(TouchControl.A)
+                .y,
+            DELTA,
+        )
     }
 
     @Test
@@ -278,7 +324,13 @@ class TouchEditorTest {
 
         val measured = over.withPanel(PANEL)
 
-        assertEquals(232f / 800f, measured.layout.spots.getValue(TouchControl.A).y, DELTA)
+        assertEquals(
+            232f / 800f,
+            measured.layout.spots
+                .getValue(TouchControl.A)
+                .y,
+            DELTA,
+        )
         assertFalse(measured.dirty)
         assertEquals(LayoutChange.Keep, measured.layoutChange)
     }
@@ -289,8 +341,20 @@ class TouchEditorTest {
 
         val change = over.drag(TouchControl.Dpad, 0f, 100f).layoutChange as LayoutChange.Store
 
-        assertEquals(232f / 800f, change.layout.spots.getValue(TouchControl.A).y, DELTA)
-        assertEquals(0.625f, change.layout.spots.getValue(TouchControl.Dpad).y, DELTA)
+        assertEquals(
+            232f / 800f,
+            change.layout.spots
+                .getValue(TouchControl.A)
+                .y,
+            DELTA,
+        )
+        assertEquals(
+            0.625f,
+            change.layout.spots
+                .getValue(TouchControl.Dpad)
+                .y,
+            DELTA,
+        )
     }
 
     @Test
@@ -304,8 +368,20 @@ class TouchEditorTest {
     fun `reset keeps a default control that overlaps the panel just below it`() {
         val reset = editor().withPanel(Rect(0f, 0f, 360f, 300f)).drag(TouchControl.L, 0f, 400f).reset()
 
-        assertEquals(322f / 800f, reset.layout.spots.getValue(TouchControl.L).y, DELTA)
-        assertEquals(672f / 800f, reset.layout.spots.getValue(TouchControl.Dpad).y, DELTA)
+        assertEquals(
+            322f / 800f,
+            reset.layout.spots
+                .getValue(TouchControl.L)
+                .y,
+            DELTA,
+        )
+        assertEquals(
+            672f / 800f,
+            reset.layout.spots
+                .getValue(TouchControl.Dpad)
+                .y,
+            DELTA,
+        )
     }
 
     @Test

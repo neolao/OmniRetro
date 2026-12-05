@@ -14,7 +14,9 @@ import java.io.IOException
 const val STATE_SLOT_COUNT = 4
 
 sealed interface StateKind {
-    data class Slot(val number: Int) : StateKind {
+    data class Slot(
+        val number: Int,
+    ) : StateKind {
         init {
             require(number in 1..STATE_SLOT_COUNT) { "No slot $number" }
         }
@@ -26,12 +28,16 @@ sealed interface StateKind {
 }
 
 sealed interface StateRead {
-    data class Loaded(val file: StateFile) : StateRead
+    data class Loaded(
+        val file: StateFile,
+    ) : StateRead
 
     data object Missing : StateRead
 
     /** The file exists but cannot be read or decoded: it must never be treated as [Missing]. */
-    data class Unreadable(val cause: Exception) : StateRead
+    data class Unreadable(
+        val cause: Exception,
+    ) : StateRead
 }
 
 /** `<gameName>.slot<N>.omstate`, `<gameName>.quick.omstate` or `<gameName>.auto.omstate`. */
@@ -81,7 +87,10 @@ fun listSlots(
 ): List<StateRead> = (1..STATE_SLOT_COUNT).map { readState(dir, gameName, StateKind.Slot(it)) }
 
 /** One of a game's six states with what its file holds. */
-data class ListedState(val kind: StateKind, val read: StateRead)
+data class ListedState(
+    val kind: StateKind,
+    val read: StateRead,
+)
 
 /** Slots 1..[STATE_SLOT_COUNT], then quick, then auto; a state of a core other than [coreId] is unreadable. */
 fun listStates(
@@ -114,13 +123,17 @@ sealed interface ResumeDecision {
     /** The switch is off or there is no autosave: load the save RAM as usual. */
     data object StartFromSave : ResumeDecision
 
-    data class Resume(val file: StateFile) : ResumeDecision
+    data class Resume(
+        val file: StateFile,
+    ) : ResumeDecision
 
     /** The autosave cannot be read: say so, keep the file and start from the save RAM. */
     data object AutosaveUnreadable : ResumeDecision
 
     /** The save RAM changed since the autosave: let the player pick. */
-    data class Choose(val file: StateFile) : ResumeDecision
+    data class Choose(
+        val file: StateFile,
+    ) : ResumeDecision
 
     /** The save RAM cannot be read: the caller's unreadable-save handling applies, not a silent resume. */
     data object SaveUnreadable : ResumeDecision

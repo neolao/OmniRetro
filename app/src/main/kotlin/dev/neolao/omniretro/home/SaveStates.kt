@@ -9,17 +9,25 @@ enum class StateEntry { Slot1, Slot2, Slot3, Slot4, Quick, Auto }
 fun StateEntry.mentionsInGameSave(): Boolean = this == StateEntry.Auto
 
 sealed interface StateContent {
-    class Filled(val png: ByteArray, val date: String) : StateContent
+    class Filled(
+        val png: ByteArray,
+        val date: String,
+    ) : StateContent
 
     data object Empty : StateContent
 
     data object Unreadable : StateContent
 }
 
-class StateRow(val entry: StateEntry, val content: StateContent)
+class StateRow(
+    val entry: StateEntry,
+    val content: StateContent,
+)
 
 sealed interface StatesLoad {
-    class Rows(val rows: List<StateRow>) : StatesLoad
+    class Rows(
+        val rows: List<StateRow>,
+    ) : StatesLoad
 
     /** The save folder cannot be reached: no state is listed. */
     data object Unreachable : StatesLoad

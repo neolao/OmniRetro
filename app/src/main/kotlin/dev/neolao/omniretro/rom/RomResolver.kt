@@ -9,7 +9,10 @@ import java.util.zip.ZipException
 import java.util.zip.ZipInputStream
 
 /** [id] is recorded in save states: it must never change for a core already shipped. */
-enum class Core(val id: String, val libraryFileName: String) {
+enum class Core(
+    val id: String,
+    val libraryFileName: String,
+) {
     MGBA("mgba", "libmgba_libretro_android.so"),
 }
 
@@ -17,7 +20,10 @@ enum class Core(val id: String, val libraryFileName: String) {
 enum class ScreenKind { Handheld, Television }
 
 /** The native size of a game's picture, in pixels. */
-data class GameSize(val width: Int, val height: Int) {
+data class GameSize(
+    val width: Int,
+    val height: Int,
+) {
     val aspect: Float get() = width.toFloat() / height
 }
 
@@ -70,18 +76,30 @@ fun platformOfZipEntry(entry: ZipEntry): Platform? {
 private fun extensionOf(fileName: String): String = fileName.substringAfterLast('.', "").lowercase()
 
 sealed interface RomResolution {
-    data class Prepared(val file: File, val core: Core, val system: String) : RomResolution
+    data class Prepared(
+        val file: File,
+        val core: Core,
+        val system: String,
+    ) : RomResolution
 
     sealed interface Failure : RomResolution {
         val fileName: String
 
-        data class Unsupported(override val fileName: String) : Failure
+        data class Unsupported(
+            override val fileName: String,
+        ) : Failure
 
-        data class CorruptZip(override val fileName: String) : Failure
+        data class CorruptZip(
+            override val fileName: String,
+        ) : Failure
 
-        data class Empty(override val fileName: String) : Failure
+        data class Empty(
+            override val fileName: String,
+        ) : Failure
 
-        data class Unreadable(override val fileName: String) : Failure
+        data class Unreadable(
+            override val fileName: String,
+        ) : Failure
     }
 }
 
@@ -151,7 +169,9 @@ private fun resolveZip(
 }
 
 sealed interface ZipGame<out T> {
-    data class Found<T>(val value: T) : ZipGame<T>
+    data class Found<T>(
+        val value: T,
+    ) : ZipGame<T>
 
     data object NoPlayableEntry : ZipGame<Nothing>
 

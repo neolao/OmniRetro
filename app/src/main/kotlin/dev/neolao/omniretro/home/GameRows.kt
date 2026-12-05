@@ -73,7 +73,11 @@ fun GameRow(
     ui: GameUi,
 ) {
     Row(
-        Modifier.fillMaxWidth().gameClick(game, ui).gameMenuAction(game, ui).padding(vertical = 4.dp),
+        Modifier
+            .fillMaxWidth()
+            .gameClick(game, ui)
+            .gameMenuAction(game, ui)
+            .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         GameCover(game.system, game.title, ui.download, ui.missing, Modifier.size(ROW_COVER))

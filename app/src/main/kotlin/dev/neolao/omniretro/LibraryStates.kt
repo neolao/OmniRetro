@@ -21,7 +21,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** Reads and deletes a game's save states in the save folder, on the IO dispatcher under the save lock. */
-class LibraryStates(private val context: Context) : GameStatesSource {
+class LibraryStates(
+    private val context: Context,
+) : GameStatesSource {
     override suspend fun load(game: Game): StatesLoad {
         val core = coreOf(game.system)
         if (core == null) {

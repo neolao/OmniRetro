@@ -8,7 +8,11 @@ import java.io.IOException
  * A file of a [Folder]; [id] is opaque to callers (a path, or a document id). [modified] (epoch
  * milliseconds) is null when unknown, and only meant for display.
  */
-class Entry(val name: String, val id: String, val modified: Long? = null)
+class Entry(
+    val name: String,
+    val id: String,
+    val modified: Long? = null,
+)
 
 /**
  * A flat list of files with child folders, free of Android types so the save protocol
@@ -46,7 +50,9 @@ interface Folder {
 }
 
 /** A [Folder] over a `java.io` directory. */
-class FileFolder(private val dir: File) : Folder {
+class FileFolder(
+    private val dir: File,
+) : Folder {
     override fun find(name: String): Entry? {
         if (name !in listing()) {
             return null

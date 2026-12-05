@@ -31,7 +31,10 @@ fun pressedButtons(
 fun controlAt(
     placement: TouchPlacement,
     point: Point,
-): TouchControl? = placement.controls.entries.lastOrNull { hitArea(it.value).contains(point) }?.key
+): TouchControl? =
+    placement.controls.entries
+        .lastOrNull { hitArea(it.value).contains(point) }
+        ?.key
 
 /** Every control under the finger is pressed; the A and B spot counts only where the finger is on neither. */
 private fun buttonsAt(

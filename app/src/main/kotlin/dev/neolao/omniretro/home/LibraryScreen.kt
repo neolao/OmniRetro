@@ -33,7 +33,10 @@ import dev.neolao.omniretro.library.LibraryState
 import dev.neolao.omniretro.settings.Settings
 import dev.neolao.omniretro.settings.SettingsScreen
 
-private enum class Tab(val label: Int, val icon: ImageVector) {
+private enum class Tab(
+    val label: Int,
+    val icon: ImageVector,
+) {
     Home(R.string.library_tab_home, Icons.Filled.Home),
     Systems(R.string.library_tab_systems, Icons.AutoMirrored.Filled.List),
     Search(R.string.library_tab_search, Icons.Filled.Search),

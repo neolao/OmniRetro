@@ -13,7 +13,9 @@ import java.io.File
 import java.io.IOException
 
 /** A folder whose child folders cannot be created. */
-private class CannotCreateChildren(private val inner: Folder) : Folder by inner {
+private class CannotCreateChildren(
+    private val inner: Folder,
+) : Folder by inner {
     override fun subfolder(
         name: String,
         create: Boolean,

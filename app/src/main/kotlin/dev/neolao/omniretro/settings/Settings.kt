@@ -24,7 +24,9 @@ private const val TOUCH_OPACITY_KEY = "touch_opacity"
 private const val ROM_FOLDERS_SEPARATOR = '\n'
 
 /** The user's settings, kept in the app's preferences. */
-class Settings(context: Context) {
+class Settings(
+    context: Context,
+) {
     private val preferences = context.applicationContext.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     /** The picked save folder as a tree URI, or null for app storage. */
@@ -61,10 +63,11 @@ class Settings(context: Context) {
     /** How opaque the touch controls are while playing, from [MIN_TOUCH_OPACITY] to [MAX_TOUCH_OPACITY]. */
     var touchOpacity: Float
         get() =
-            preferences.getFloat(
-                TOUCH_OPACITY_KEY,
-                MAX_TOUCH_OPACITY,
-            ).coerceIn(MIN_TOUCH_OPACITY, MAX_TOUCH_OPACITY)
+            preferences
+                .getFloat(
+                    TOUCH_OPACITY_KEY,
+                    MAX_TOUCH_OPACITY,
+                ).coerceIn(MIN_TOUCH_OPACITY, MAX_TOUCH_OPACITY)
         set(value) =
             preferences.edit().putFloat(TOUCH_OPACITY_KEY, value.coerceIn(MIN_TOUCH_OPACITY, MAX_TOUCH_OPACITY)).apply()
 
@@ -115,7 +118,8 @@ class Settings(context: Context) {
         system: String,
         value: DisplaySettings,
     ) {
-        preferences.edit()
+        preferences
+            .edit()
             .putString(DISPLAY_FILTER_KEY + system, value.filter.id)
             .putBoolean(DISPLAY_HD_KEY + system, value.hdMode)
             .putString(DISPLAY_HD_QUALITY_KEY + system, value.hdQuality.id)

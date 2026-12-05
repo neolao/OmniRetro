@@ -22,7 +22,9 @@ sealed interface LayoutChange {
     data object Clear : LayoutChange
 
     /** The stored layout becomes [layout]. */
-    data class Store(val layout: CustomLayout) : LayoutChange
+    data class Store(
+        val layout: CustomLayout,
+    ) : LayoutChange
 }
 
 /**

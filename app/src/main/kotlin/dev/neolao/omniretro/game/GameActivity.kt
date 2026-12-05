@@ -126,7 +126,10 @@ private const val REDRAW_TIMEOUT_MS = 2_000L
 private const val SURFACE_POLL_MS = 10L
 
 /** The display whose layout the view has been given, with the surface buffer it was given. */
-private data class AppliedPicture(val display: DisplaySettings, val buffer: PixelSize)
+private data class AppliedPicture(
+    val display: DisplaySettings,
+    val buffer: PixelSize,
+)
 
 private sealed interface GameState {
     data object Loading : GameState

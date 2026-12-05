@@ -42,10 +42,12 @@ fun gamesOfSystem(
 ): List<Game> = byTitle(games.filter { it.system == system })
 
 private fun plain(text: String): String =
-    Normalizer.normalize(
-        text,
-        Normalizer.Form.NFD,
-    ).replace(COMBINING_MARKS, "").lowercase()
+    Normalizer
+        .normalize(
+            text,
+            Normalizer.Form.NFD,
+        ).replace(COMBINING_MARKS, "")
+        .lowercase()
 
 /** The games whose title holds every word of [query], in any order, ignoring case and accents; none for a blank query. */
 fun searchGames(
