@@ -68,21 +68,38 @@ class RewindDriver(
         view.renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
         rewindJob =
             scope.launch {
-                while (isActive) {
+                while (isActive && isRunning()) {
                     step()
                     delay(REWIND_STEP_MS)
                 }
+                // Left Running (problem screen, pause): the rewind is over, the screen that took over keeps the view.
+                stop()
             }
     }
 
-    /** Ends the rewind: the game plays on from the picture it shows. */
+    /** Ends the rewind; the game plays on once the restore in flight, if any, is over. */
     fun stop() {
         if (!rewinding) {
             return
         }
-        rewindJob?.cancel()
-        rewinder.stop()
-        rewinding = false
+        scope.launch { stopAndJoin() }
+    }
+
+    /**
+     * Ends the rewind and returns once no restore is running any more: the callers that read the game right after
+     * (save, screenshot) see the picture it shows. The game plays on only if it is still running, and not rewinding again.
+     */
+    suspend fun stopAndJoin() {
+        val job = rewindJob
+        if (rewinding) {
+            rewinder.stop()
+            rewinding = false
+            job?.cancel()
+        }
+        job?.join()
+        if (rewinding || !isRunning()) {
+            return
+        }
         view.renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
         view.audioEnabled = true
         view.frameSpeed = frameSpeed()
@@ -90,7 +107,9 @@ class RewindDriver(
 
     fun close() {
         watchJob.cancel()
-        stop()
+        rewindJob?.cancel()
+        rewinder.stop()
+        rewinding = false
         executor.shutdown()
     }
 

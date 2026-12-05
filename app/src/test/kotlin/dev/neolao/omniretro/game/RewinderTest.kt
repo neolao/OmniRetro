@@ -121,4 +121,23 @@ class RewinderTest {
         assertTrue(pacer.onFrame(4))
         assertFalse(pacer.onFrame(4))
     }
+
+    @Test
+    fun `drops a snapshot whose capture began before the rewind`() {
+        val rewinder = filled(1, 2, 3)
+        val before = rewinder.epoch()
+        rewinder.start()
+        rewinder.push(bytes(9), before)
+        assertArrayEquals(bytes(3), rewinder.tick())
+        assertArrayEquals(bytes(2), rewinder.tick())
+    }
+
+    @Test
+    fun `drops a snapshot pushed while rewinding even with the current epoch`() {
+        val rewinder = filled(1, 2, 3)
+        rewinder.start()
+        rewinder.push(bytes(9), rewinder.epoch())
+        assertArrayEquals(bytes(3), rewinder.tick())
+        assertArrayEquals(bytes(2), rewinder.tick())
+    }
 }

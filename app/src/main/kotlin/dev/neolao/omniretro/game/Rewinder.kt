@@ -31,7 +31,7 @@ class Rewinder(
     var rewinding = false
         private set
 
-    /** Taken before a snapshot, handed back with it: a [clear] in between drops the snapshot. */
+    /** Taken before a snapshot, handed back with it: a [clear] or a [start] in between drops the snapshot. */
     @Synchronized
     fun epoch(): Int = epoch
 
@@ -50,7 +50,7 @@ class Rewinder(
         snapshot: ByteArray,
         takenAt: Int,
     ) {
-        if (takenAt != epoch) {
+        if (rewinding || takenAt != epoch) {
             return
         }
         var current = buffer
@@ -74,6 +74,8 @@ class Rewinder(
         if (current == null || current.size == 0) {
             return false
         }
+        // A capture already queued began before the rewind: its snapshot is the present, not the past.
+        epoch++
         rewinding = true
         heldOldest = false
         return true

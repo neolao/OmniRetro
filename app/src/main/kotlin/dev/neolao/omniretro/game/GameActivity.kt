@@ -478,6 +478,7 @@ class GameActivity : ComponentActivity() {
      */
     private fun saveThen(onSaved: () -> Unit) {
         lifecycleScope.launch {
+            rewind?.stopAndJoin()
             val result = writeSaveRam()
             val outcome = result.outcome
             if (outcome is SaveOutcome.ShowWriteFailed) {
@@ -690,6 +691,7 @@ class GameActivity : ComponentActivity() {
         lifecycleScope.launch {
             view.getGLRetroErrors().first()
             state = GameState.Error
+            rewind?.stop()
         }
         lifecycleScope.launch {
             view.getGLRetroEvents().first { it is GLRetroView.GLRetroEvents.FrameRendered }
@@ -756,6 +758,7 @@ class GameActivity : ComponentActivity() {
         rejected: GameState.SaveRejected,
     ) {
         saves?.keepOriginal()
+        rewind?.stop()
         view.renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
         view.audioEnabled = false
         state = rejected
@@ -940,14 +943,18 @@ class GameActivity : ComponentActivity() {
         if (view == null) {
             return
         }
-        rewind?.stop()
         pauseError = null
         quickRead = null
         statesAvailable = states?.available == true
         view.renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
         view.audioEnabled = false
         state = GameState.Paused
-        screenshot = lifecycleScope.async { screenshotPng(view) }
+        rewind?.stop()
+        screenshot =
+            lifecycleScope.async {
+                rewind?.stopAndJoin()
+                screenshotPng(view)
+            }
         lifecycleScope.launch { quickRead = states?.read(StateKind.Quick) ?: StateRead.Missing }
     }
 
