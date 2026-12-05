@@ -62,7 +62,7 @@ The release APK is signed with your own key, which never goes in the repository.
 Every push runs two checks on GitHub; their results are in the repository's **Actions** tab, and a failure sends an email.
 
 - **CI**: the lint, the unit tests and the debug build.
-- **Vulnerability scan**: the exact libraries used by the app and its build tools, as locked in the Gradle lockfiles (`*.lockfile`), are checked against known advisories. A High or Critical one fails the check; the others are listed in the run summary. The scan also runs every Monday.
+- **Vulnerability scan**: the exact libraries used by the app and its build tools, as locked in the Gradle lockfiles (`*.lockfile`), are checked against known advisories. A High or Critical one fails the check; the others are listed in the run summary, and one without a severity score raises a warning. The scan also runs every Monday.
 
 When a library changes, refresh the locked versions: `./gradlew buildEnvironment :app:dependencies --write-locks`. A patched version can be forced over the one a build tool bundles in `gradle/security-overrides.properties`. An advisory with no fix, or with no effect on the app, can be accepted until a date in `osv-scanner.toml`; the check fails again after that date.
 <!-- vibe:end:install -->
