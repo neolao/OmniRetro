@@ -51,12 +51,12 @@ private val SCRIM = Color(0xE6101223)
 
 // Lighter than the menu scrim: the picture shows through so a filter can be judged.
 private val DISPLAY_SCRIM = Color(0x66101223)
-private val DISPLAY_CARD = Color(0xE6101223)
+internal val DISPLAY_CARD = Color(0xE6101223)
 private const val SLOTS_PER_ROW = 2
-private val ENTRY_WIDTH = 280.dp
+internal val ENTRY_WIDTH = 280.dp
 private val PICTURE_HEIGHT = 80.dp
 private val SLOT_HEIGHT = 150.dp
-private val SLOT_SHAPE = RoundedCornerShape(12.dp)
+internal val SLOT_SHAPE = RoundedCornerShape(12.dp)
 
 /**
  * What the pause panel shows and does. [quick] is the quick save as stored, null while it is being read;
@@ -80,6 +80,8 @@ class PauseActions(
     val screen: ScreenKind,
     val gameSize: GameSize,
     val onDisplayChange: (DisplaySettings) -> Unit,
+    val gameOptions: GameOptionsActions,
+    val onResetGameOptions: () -> Unit,
     val touchEdit: TouchEditSetup,
     /** The touch profiles of the game; null when the touch controls are not shown. */
     val profiles: ProfileActions?,
@@ -128,7 +130,7 @@ fun PausePanel(actions: PauseActions) {
         }
         return
     }
-    val scrim = if (screen == PauseScreen.Display) DISPLAY_SCRIM else SCRIM
+    val scrim = if (screen == PauseScreen.Display || screen == PauseScreen.GameOptions) DISPLAY_SCRIM else SCRIM
     Column(
         Modifier
             .fillMaxSize()
@@ -146,6 +148,7 @@ fun PausePanel(actions: PauseActions) {
                     actions,
                     onGrid = { mode -> screen = PauseScreen.Grid(mode) },
                     onDisplay = { screen = PauseScreen.Display },
+                    onGameOptions = { screen = PauseScreen.GameOptions },
                     onProfiles = { screen = PauseScreen.Profiles },
                     onTouchControls = {
                         editor = actions.touchEdit.newEditor()
@@ -154,6 +157,20 @@ fun PausePanel(actions: PauseActions) {
                     onRestart = { screen = PauseScreen.ConfirmRestart },
                 )
             PauseScreen.Display -> DisplayScreen(actions)
+            PauseScreen.GameOptions ->
+                GameOptionsScreen(
+                    actions.gameOptions,
+                    onRestart = { screen = PauseScreen.ConfirmRestart },
+                    onReset = { screen = PauseScreen.ConfirmResetOptions },
+                )
+            PauseScreen.ConfirmResetOptions ->
+                ResetOptionsConfirmation(
+                    onCancel = { screen = PauseScreen.GameOptions },
+                    onReset = {
+                        actions.onResetGameOptions()
+                        screen = PauseScreen.GameOptions
+                    },
+                )
             PauseScreen.Profiles -> {
                 val profiles = actions.profiles
                 if (profiles != null) {
@@ -192,6 +209,7 @@ private fun Menu(
     actions: PauseActions,
     onGrid: (SlotMode) -> Unit,
     onDisplay: () -> Unit,
+    onGameOptions: () -> Unit,
     onProfiles: () -> Unit,
     onTouchControls: () -> Unit,
     onRestart: () -> Unit,
@@ -216,6 +234,7 @@ private fun Menu(
         Text(stringResource(R.string.pause_states_unavailable), style = MaterialTheme.typography.bodySmall)
     }
     Entry(stringResource(R.string.pause_display), onDisplay)
+    Entry(stringResource(R.string.pause_game_options), onGameOptions)
     Entry(stringResource(R.string.pause_touch_controls), onTouchControls)
     val profiles = actions.profiles
     if (profiles != null) {
@@ -360,6 +379,24 @@ private fun DisplayScreen(actions: PauseActions) {
             actions.onDisplayChange,
             first,
         )
+    }
+}
+
+@Composable
+private fun ResetOptionsConfirmation(
+    onCancel: () -> Unit,
+    onReset: () -> Unit,
+) {
+    val cancelFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { cancelFocus.requestFocus() }
+    Text(stringResource(R.string.game_options_reset_title), style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.game_options_reset_message), Modifier.padding(bottom = 8.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+        OutlinedButton(
+            onCancel,
+            Modifier.focusRequester(cancelFocus),
+        ) { Text(stringResource(R.string.settings_cancel)) }
+        Button(onReset, Modifier.padding(start = 8.dp)) { Text(stringResource(R.string.game_options_reset_confirm)) }
     }
 }
 

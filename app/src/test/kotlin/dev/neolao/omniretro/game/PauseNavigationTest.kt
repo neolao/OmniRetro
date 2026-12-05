@@ -32,6 +32,12 @@ class PauseNavigationTest {
     }
 
     @Test
+    fun `back in the game options returns to the menu and back in its reset confirmation returns to the options`() {
+        assertEquals(PauseBack.Show(PauseScreen.Menu), PauseScreen.GameOptions.back())
+        assertEquals(PauseBack.Show(PauseScreen.GameOptions), PauseScreen.ConfirmResetOptions.back())
+    }
+
+    @Test
     fun `only an occupied slot asks to be overwritten and every readable slot asks to be loaded`() {
         assertEquals(true, SlotMode.Save.asksConfirmation(occupied = true))
         assertEquals(false, SlotMode.Save.asksConfirmation(occupied = false))

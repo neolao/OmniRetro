@@ -70,8 +70,14 @@ import dev.neolao.omniretro.display.pictureAspect
 import dev.neolao.omniretro.display.pictureLayout
 import dev.neolao.omniretro.display.shaderFor
 import dev.neolao.omniretro.folder.Folder
+import dev.neolao.omniretro.options.CoreOption
+import dev.neolao.omniretro.options.DisplayOverrides
+import dev.neolao.omniretro.options.GameOverrides
+import dev.neolao.omniretro.options.changedValues
 import dev.neolao.omniretro.options.effectiveOptions
+import dev.neolao.omniretro.options.optionRows
 import dev.neolao.omniretro.options.valuesToApply
+import dev.neolao.omniretro.options.withOption
 import dev.neolao.omniretro.rom.Core
 import dev.neolao.omniretro.rom.GameSize
 import dev.neolao.omniretro.rom.RomResolution
@@ -220,6 +226,10 @@ class GameActivity : ComponentActivity() {
     private var screenshot: Deferred<ByteArray>? = null
     private var stateBusy = false
     private var display by mutableStateOf(DisplaySettings.DEFAULT)
+    private var systemDisplay by mutableStateOf(DisplaySettings.DEFAULT)
+    private var overrides by mutableStateOf(GameOverrides.NONE)
+    private var optionCatalog by mutableStateOf<List<CoreOption>>(emptyList())
+    private var systemOptionValues by mutableStateOf<Map<String, String>>(emptyMap())
     private var appliedPicture by mutableStateOf<AppliedPicture?>(null)
     private val hdCapable by lazy { isHdCapable(this) }
     private var closing = false
@@ -289,7 +299,9 @@ class GameActivity : ComponentActivity() {
         )
         system = intent.getStringExtra(EXTRA_SYSTEM).orEmpty()
         gameKey = launchKey(intent.getStringExtra(EXTRA_GAME_KEY), intent.getStringExtra(EXTRA_ROM_PATH).orEmpty())
-        display = coreOptions.game(gameKey).display.over(Settings(this).display(system))
+        systemDisplay = Settings(this).display(system)
+        overrides = coreOptions.game(gameKey)
+        display = overrides.display.over(systemDisplay)
         touchOpacity = Settings(this).touchOpacity
         requestedOrientation = Settings(this).gameOrientation.requested
         val aside = openAppFolder("set-aside") { setAsideFolder(filesDir, system) }
@@ -985,6 +997,7 @@ class GameActivity : ComponentActivity() {
         }
         pauseError = null
         quickRead = null
+        loadOptionLists()
         statesAvailable = states?.available == true
         view.renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
         view.audioEnabled = false
@@ -1126,9 +1139,82 @@ class GameActivity : ComponentActivity() {
                 return@stateAction
             }
             Settings(this).setDisplay(system, value)
-            redrawWithoutAdvancing(view, value)
+            systemDisplay = value
+            redrawWithoutAdvancing(view, overrides.display.over(value))
         }
     }
+
+    private fun loadOptionLists() {
+        val core = coreOfIntent()
+        if (core != null) {
+            optionCatalog = coreOptions.catalog(core.id)
+        }
+        systemOptionValues = coreOptions.systemValues(system)
+    }
+
+    /** Sets or clears this game's value of one core option and tells the running core at once. */
+    private fun changeGameOption(
+        option: CoreOption,
+        value: String?,
+    ) {
+        val before = overrides
+        val after = withOption(before, option.key, value)
+        coreOptions.changeGame(gameKey) { withOption(it, option.key, value) }
+        overrides = after
+        pushOptions(before, after)
+    }
+
+    private fun pushOptions(
+        before: GameOverrides,
+        after: GameOverrides,
+    ) {
+        val view = retroView
+        if (view == null) {
+            return
+        }
+        for ((key, value) in changedValues(optionCatalog, systemOptionValues, before, after)) {
+            changeOption(view, key, value)
+        }
+    }
+
+    /** Saves this game's own display fields and draws the paused picture with them. */
+    private fun changeGameDisplay(value: DisplayOverrides) {
+        stateAction {
+            val view = retroView
+            if (view == null) {
+                return@stateAction
+            }
+            coreOptions.changeGame(gameKey) { it.copy(display = value) }
+            overrides = overrides.copy(display = value)
+            redrawWithoutAdvancing(view, value.over(systemDisplay))
+        }
+    }
+
+    /** Takes back every override of this game, core options and display, and applies the system values. */
+    private fun resetGameOptions() {
+        stateAction {
+            val view = retroView
+            if (view == null) {
+                return@stateAction
+            }
+            val before = overrides
+            coreOptions.resetGame(gameKey)
+            overrides = GameOverrides.NONE
+            pushOptions(before, GameOverrides.NONE)
+            redrawWithoutAdvancing(view, systemDisplay)
+        }
+    }
+
+    private fun gameOptionsActions() =
+        GameOptionsActions(
+            rows = optionRows(optionCatalog, systemOptionValues, overrides),
+            display = overrides.display,
+            systemDisplay = systemDisplay,
+            screen = screenKind(),
+            gameSize = gameSize(),
+            onOption = { option, value -> changeGameOption(option, value) },
+            onDisplay = { changeGameDisplay(it) },
+        )
 
     private suspend fun redrawWithoutAdvancing(
         view: GLRetroView,
@@ -1313,11 +1399,13 @@ class GameActivity : ComponentActivity() {
         onQuickLoad = { loadState(StateKind.Quick, getString(R.string.pause_quick_loaded)) },
         onSaveSlot = { saveState(StateKind.Slot(it), getString(R.string.pause_slot_saved, it)) },
         onLoadSlot = { loadState(StateKind.Slot(it), getString(R.string.pause_slot_loaded, it)) },
-        display = display,
+        display = systemDisplay,
         hdCapable = hdCapable,
         screen = screenKind(),
         gameSize = gameSize(),
         onDisplayChange = { changeDisplay(it) },
+        gameOptions = gameOptionsActions(),
+        onResetGameOptions = { resetGameOptions() },
         touchEdit = touchEdit,
         profiles = profileActions,
         onTouchEditing = { lockOrientation(it) },

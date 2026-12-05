@@ -36,6 +36,10 @@ sealed interface PauseScreen {
 
     data object Profiles : PauseScreen
 
+    data object GameOptions : PauseScreen
+
+    data object ConfirmResetOptions : PauseScreen
+
     data object TouchEdit : PauseScreen
 
     data object ConfirmDiscard : PauseScreen
@@ -44,11 +48,12 @@ sealed interface PauseScreen {
     fun back(touchEditDirty: Boolean = false): PauseBack =
         when (this) {
             Menu -> PauseBack.Resume
-            Display, ConfirmRestart, Profiles -> PauseBack.Show(Menu)
+            Display, ConfirmRestart, Profiles, GameOptions -> PauseBack.Show(Menu)
             is Grid -> PauseBack.Show(Menu)
             is Confirm -> PauseBack.Show(Grid(mode))
             TouchEdit -> if (touchEditDirty) PauseBack.Show(ConfirmDiscard) else PauseBack.Show(Menu)
             ConfirmDiscard -> PauseBack.Show(TouchEdit)
+            ConfirmResetOptions -> PauseBack.Show(GameOptions)
         }
 }
 

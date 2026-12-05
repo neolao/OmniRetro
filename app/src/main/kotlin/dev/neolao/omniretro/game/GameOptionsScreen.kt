@@ -1,0 +1,277 @@
+package dev.neolao.omniretro.game
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import dev.neolao.omniretro.R
+import dev.neolao.omniretro.display.AspectRatio
+import dev.neolao.omniretro.display.DisplaySettings
+import dev.neolao.omniretro.display.Filter
+import dev.neolao.omniretro.options.CoreOption
+import dev.neolao.omniretro.options.DisplayOverrides
+import dev.neolao.omniretro.options.OptionRow
+import dev.neolao.omniretro.options.OptionSource
+import dev.neolao.omniretro.options.OverrideChoice
+import dev.neolao.omniretro.options.gameChoices
+import dev.neolao.omniretro.options.needsRestart
+import dev.neolao.omniretro.options.overrideChoices
+import dev.neolao.omniretro.rom.GameSize
+import dev.neolao.omniretro.rom.ScreenKind
+import dev.neolao.omniretro.settings.ChoiceDialog
+import dev.neolao.omniretro.settings.aspectLabel
+import dev.neolao.omniretro.settings.filterLabel
+import dev.neolao.omniretro.settings.valueChoiceText
+
+/**
+ * What the game options screen shows and does for the played game: its option [rows], its own display fields over the
+ * [systemDisplay]. A null value to a callback takes the override back.
+ */
+class GameOptionsActions(
+    val rows: List<OptionRow>,
+    val display: DisplayOverrides,
+    val systemDisplay: DisplaySettings,
+    val screen: ScreenKind,
+    val gameSize: GameSize,
+    val onOption: (CoreOption, String?) -> Unit,
+    val onDisplay: (DisplayOverrides) -> Unit,
+)
+
+private enum class DisplayField { Filter, Hd, Aspect, Integer }
+
+/** The options of this game only; [onRestart] opens the restart confirmation and [onReset] the reset one. */
+@Composable
+fun GameOptionsScreen(
+    actions: GameOptionsActions,
+    onRestart: () -> Unit,
+    onReset: () -> Unit,
+) {
+    var restartNeeded by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<OptionRow?>(null) }
+    var editingField by remember { mutableStateOf<DisplayField?>(null) }
+    Column(Modifier.width(ENTRY_WIDTH * 2).background(DISPLAY_CARD, SLOT_SHAPE).padding(12.dp)) {
+        if (actions.rows.isEmpty()) {
+            Text(stringResource(R.string.core_options_empty), style = MaterialTheme.typography.bodySmall)
+        }
+        for (row in actions.rows) {
+            Column(Modifier.clickable { editing = row }.padding(vertical = 6.dp)) {
+                Text(row.option.label)
+                Text(
+                    stringResource(R.string.core_option_row, row.value, sourceText(row.source)),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+        if (restartNeeded) {
+            Text(stringResource(R.string.core_option_restart_needed), color = MaterialTheme.colorScheme.error)
+            OutlinedButton(onRestart) { Text(stringResource(R.string.pause_restart)) }
+        }
+        Text(
+            stringResource(R.string.game_options_display),
+            Modifier.padding(top = 12.dp),
+            style = MaterialTheme.typography.titleSmall,
+        )
+        for (field in DisplayField.entries) {
+            Column(Modifier.clickable { editingField = field }.padding(vertical = 6.dp)) {
+                Text(fieldTitle(field))
+                Text(fieldValueText(field, actions), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        Button(onReset, Modifier.padding(top = 12.dp)) { Text(stringResource(R.string.game_options_reset)) }
+    }
+    editing?.let { row ->
+        OptionDialog(
+            row,
+            onPick = { value ->
+                actions.onOption(row.option, value)
+                restartNeeded = restartNeeded || row.option.needsRestart
+                editing = null
+            },
+            onDismiss = { editing = null },
+        )
+    }
+    editingField?.let { field ->
+        FieldDialog(
+            field,
+            actions,
+            onDone = { editingField = null },
+        )
+    }
+}
+
+@Composable
+private fun sourceText(source: OptionSource): String {
+    if (source == OptionSource.Game) {
+        return stringResource(R.string.core_option_this_game)
+    }
+    return stringResource(R.string.core_option_system)
+}
+
+@Composable
+private fun OptionDialog(
+    row: OptionRow,
+    onPick: (String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val choices = gameChoices(row.option)
+    val inForce = if (row.source == OptionSource.Game) row.value else null
+    ChoiceDialog(
+        title = row.option.label,
+        labels = choices.map { valueChoiceText(it) },
+        selected = choices.indexOfFirst { it.value == inForce },
+        onPick = { onPick(choices[it].value) },
+        onDismiss = onDismiss,
+    )
+}
+
+@Composable
+private fun fieldTitle(field: DisplayField): String =
+    when (field) {
+        DisplayField.Filter -> stringResource(R.string.display_filter)
+        DisplayField.Hd -> stringResource(R.string.display_hd_mode)
+        DisplayField.Aspect -> stringResource(R.string.display_aspect)
+        DisplayField.Integer -> stringResource(R.string.display_integer_scaling)
+    }
+
+@Composable
+private fun onOff(value: Boolean): String {
+    if (value) {
+        return stringResource(R.string.display_on)
+    }
+    return stringResource(R.string.display_off)
+}
+
+/** The text of the value of one field: the game's own, or "System (value)" when it follows the system. */
+@Composable
+private fun fieldValueText(
+    field: DisplayField,
+    actions: GameOptionsActions,
+): String {
+    val system = actions.systemDisplay
+    val own = actions.display
+    return when (field) {
+        DisplayField.Filter -> {
+            val filter = own.filter
+            if (filter == null) {
+                stringResource(R.string.display_override_system, filterLabel(system.filter, actions.screen))
+            } else {
+                filterLabel(filter, actions.screen)
+            }
+        }
+        DisplayField.Hd -> {
+            val hd = own.hdMode
+            if (hd == null) {
+                stringResource(R.string.display_override_system, onOff(system.hdMode))
+            } else {
+                onOff(hd)
+            }
+        }
+        DisplayField.Aspect -> {
+            val aspect = own.aspect
+            if (aspect == null) {
+                stringResource(R.string.display_override_system, aspectLabel(system.aspect, actions.gameSize))
+            } else {
+                aspectLabel(aspect, actions.gameSize)
+            }
+        }
+        DisplayField.Integer -> {
+            val integer = own.integerScaling
+            if (integer == null) {
+                stringResource(R.string.display_override_system, onOff(system.integerScaling))
+            } else {
+                onOff(integer)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FieldDialog(
+    field: DisplayField,
+    actions: GameOptionsActions,
+    onDone: () -> Unit,
+) {
+    val own = actions.display
+    val system = actions.systemDisplay
+    when (field) {
+        DisplayField.Filter ->
+            FieldChoices(
+                field,
+                overrideChoices(Filter.entries, own.filter),
+                text = { filterLabel(it, actions.screen) },
+                systemText = { filterLabel(system.filter, actions.screen) },
+                onPick = { actions.onDisplay(own.copy(filter = it)) },
+                onDone = onDone,
+            )
+        DisplayField.Hd ->
+            FieldChoices(
+                field,
+                overrideChoices(listOf(true, false), own.hdMode),
+                text = { onOff(it) },
+                systemText = { onOff(system.hdMode) },
+                onPick = { actions.onDisplay(own.copy(hdMode = it)) },
+                onDone = onDone,
+            )
+        DisplayField.Aspect ->
+            FieldChoices(
+                field,
+                overrideChoices(AspectRatio.entries, own.aspect),
+                text = { aspectLabel(it, actions.gameSize) },
+                systemText = { aspectLabel(system.aspect, actions.gameSize) },
+                onPick = { actions.onDisplay(own.copy(aspect = it)) },
+                onDone = onDone,
+            )
+        DisplayField.Integer ->
+            FieldChoices(
+                field,
+                overrideChoices(listOf(true, false), own.integerScaling),
+                text = { onOff(it) },
+                systemText = { onOff(system.integerScaling) },
+                onPick = { actions.onDisplay(own.copy(integerScaling = it)) },
+                onDone = onDone,
+            )
+    }
+}
+
+@Composable
+private fun <T> FieldChoices(
+    field: DisplayField,
+    choices: List<OverrideChoice<T>>,
+    text: @Composable (T) -> String,
+    systemText: @Composable () -> String,
+    onPick: (T?) -> Unit,
+    onDone: () -> Unit,
+) {
+    val labels =
+        choices.map { choice ->
+            val value = choice.value
+            if (value == null) {
+                stringResource(R.string.display_override_system, systemText())
+            } else {
+                text(value)
+            }
+        }
+    ChoiceDialog(
+        title = fieldTitle(field),
+        labels = labels,
+        selected = choices.indexOfFirst { it.selected },
+        onPick = {
+            onPick(choices[it].value)
+            onDone()
+        },
+        onDismiss = onDone,
+    )
+}

@@ -145,7 +145,7 @@ private fun Reason(text: String) {
 }
 
 @Composable
-private fun filterLabel(
+internal fun filterLabel(
     filter: Filter,
     screen: ScreenKind,
 ): String {
@@ -165,7 +165,7 @@ private fun filterNameRes(filter: Filter): Int =
     }
 
 @Composable
-private fun qualityLabel(quality: HdQuality): String =
+internal fun qualityLabel(quality: HdQuality): String =
     when (quality) {
         HdQuality.Low -> stringResource(R.string.display_hd_quality_low)
         HdQuality.Medium -> stringResource(R.string.display_hd_quality_medium)
@@ -173,7 +173,7 @@ private fun qualityLabel(quality: HdQuality): String =
     }
 
 @Composable
-private fun aspectLabel(
+internal fun aspectLabel(
     aspect: AspectRatio,
     gameSize: GameSize,
 ): String =

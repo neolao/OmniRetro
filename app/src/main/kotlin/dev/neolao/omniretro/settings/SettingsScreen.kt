@@ -40,6 +40,9 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         for (system in KNOWN_SYSTEMS) {
             DisplaySection(system)
         }
+        for (system in KNOWN_SYSTEMS) {
+            CoreOptionsSection(system)
+        }
         Text(
             stringResource(R.string.settings_rom_folders),
             Modifier.padding(top = 16.dp),
