@@ -124,7 +124,7 @@ data class TouchEditor(
         if (!canAdd) {
             return this
         }
-        return copy(layout = layout.adding(control, area).awayFromPanel(), selected = control)
+        return copy(layout = layout.adding(control, area, defaultPlacement.scale).awayFromPanel(), selected = control)
     }
 
     /** Removes the selected added button and unselects it; nothing for a default control or without a selection. */

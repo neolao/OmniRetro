@@ -37,18 +37,24 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
+import dev.neolao.omniretro.touch.ActionChange
 import dev.neolao.omniretro.touch.Circle
 import dev.neolao.omniretro.touch.Insets
 import dev.neolao.omniretro.touch.PadButton
 import dev.neolao.omniretro.touch.Point
 import dev.neolao.omniretro.touch.Rect
 import dev.neolao.omniretro.touch.Shape
+import dev.neolao.omniretro.touch.TouchAction
 import dev.neolao.omniretro.touch.TouchControl
 import dev.neolao.omniretro.touch.TouchPlacement
+import dev.neolao.omniretro.touch.actionChange
+import dev.neolao.omniretro.touch.actionLabel
+import dev.neolao.omniretro.touch.comboLabel
 import dev.neolao.omniretro.touch.isPressedIn
 import dev.neolao.omniretro.touch.padChange
 import dev.neolao.omniretro.touch.padEvents
 import dev.neolao.omniretro.touch.pressedButtons
+import dev.neolao.omniretro.touch.touchedActions
 
 private val NEUTRAL_FILL = Color(0xFF3A3F5C)
 private val NEUTRAL_PRESSED_FILL = Color(0xFF5A6190)
@@ -93,13 +99,15 @@ fun rememberGestureInsets(): Insets {
 
 /**
  * The gamepad drawn over the whole game content, sending what the fingers press to [sink]. Every pressed
- * button is released when the controls leave the screen or [placement] changes. [opacity] fades the drawing only:
+ * button is released when the controls leave the screen or [placement] changes. Action buttons go to [onActions]
+ * instead, never to [sink]; the ones held are released the same way. [opacity] fades the drawing only:
  * the controls answer touches as much as ever.
  */
 @Composable
 fun TouchControls(
     placement: TouchPlacement,
     sink: PadSink,
+    onActions: (ActionChange) -> Unit,
     vibrate: Boolean,
     opacity: Float,
 ) {
@@ -107,6 +115,8 @@ fun TouchControls(
     val density = LocalDensity.current.density
     val vibrateNow by rememberUpdatedState(vibrate)
     val held = remember(placement, sink) { mutableStateOf(emptySet<PadButton>()) }
+    val heldActions = remember(placement, sink) { mutableStateOf(emptySet<TouchAction>()) }
+    val latestOnActions by rememberUpdatedState(onActions)
 
     fun setPressed(next: Set<PadButton>) {
         val previous = held.value
@@ -119,7 +129,24 @@ fun TouchControls(
         held.value = next
     }
 
-    DisposableEffect(held) { onDispose { setPressed(emptySet()) } }
+    fun setActions(next: Set<TouchAction>) {
+        val change = actionChange(heldActions.value, next)
+        heldActions.value = next
+        if (change.pressed.isEmpty() && change.released.isEmpty()) {
+            return
+        }
+        latestOnActions(change)
+        if (change.pressed.isNotEmpty() && vibrateNow) {
+            view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        }
+    }
+
+    DisposableEffect(held) {
+        onDispose {
+            setPressed(emptySet())
+            setActions(emptySet())
+        }
+    }
 
     Box(
         Modifier.fillMaxSize().pointerInput(held) {
@@ -129,6 +156,7 @@ fun TouchControls(
                     val fingers = event.changes.filter { it.pressed && !it.isConsumed }
                     val points = fingers.map { Point(it.position.x / density, it.position.y / density) }
                     setPressed(pressedButtons(placement, points))
+                    setActions(touchedActions(placement, points))
                 }
             }
         },
@@ -141,7 +169,7 @@ fun TouchControls(
 @Composable
 private fun ControlDescriptions(placement: TouchPlacement) {
     for ((control, shape) in placement.controls) {
-        Description(shape.bounds, stringResource(descriptionOf(control)))
+        Description(shape.bounds, descriptionText(control))
     }
 }
 
@@ -155,8 +183,39 @@ internal fun descriptionOf(control: TouchControl): Int =
         TouchControl.R -> R.string.touch_r
         TouchControl.Start -> R.string.touch_start
         TouchControl.Select -> R.string.touch_select
-        is TouchControl.Combo, is TouchControl.Action -> R.string.touch_added
+        is TouchControl.Combo -> R.string.touch_combo
+        is TouchControl.Action -> descriptionOf(control.action)
     }
+
+@StringRes
+internal fun descriptionOf(action: TouchAction): Int =
+    when (action) {
+        TouchAction.QuickSave -> R.string.touch_quick_save
+        TouchAction.QuickLoad -> R.string.touch_quick_load
+        TouchAction.FastForward -> R.string.touch_fast_forward
+        TouchAction.Rewind -> R.string.touch_rewind
+        TouchAction.Menu -> R.string.touch_menu
+    }
+
+/** What the control is called for the player: a combination names its buttons. */
+@Composable
+internal fun descriptionText(control: TouchControl): String {
+    if (control is TouchControl.Combo) {
+        return stringResource(R.string.touch_combo, comboLabel(control.buttons))
+    }
+    return stringResource(descriptionOf(control))
+}
+
+/** What the control shows on its button. */
+private fun labelOf(control: TouchControl): String {
+    if (control is TouchControl.Combo) {
+        return comboLabel(control.buttons)
+    }
+    if (control is TouchControl.Action) {
+        return actionLabel(control.action)
+    }
+    return control.name
+}
 
 @Composable
 private fun Description(
@@ -183,7 +242,7 @@ internal fun ControlsCanvas(
     Canvas(Modifier.fillMaxSize().alpha(opacity)) {
         val pressed = held.value
         for ((control, shape) in placement.controls) {
-            var label = control.name
+            var label = labelOf(control)
             if (control == TouchControl.Start) {
                 label = start
             }

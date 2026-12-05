@@ -505,4 +505,11 @@ class TouchEditorTest {
 
         assertEquals(DEFAULT, reset.layout)
     }
+
+    @Test
+    fun `an added button starts at the default size`() {
+        val added = editor().addAction(TouchAction.Menu)
+
+        assertEquals(1f, added.selectedRelativeSize, DELTA)
+    }
 }

@@ -97,12 +97,15 @@ import dev.neolao.omniretro.state.StateKind
 import dev.neolao.omniretro.state.StateRead
 import dev.neolao.omniretro.state.decideRestart
 import dev.neolao.omniretro.state.decideResume
+import dev.neolao.omniretro.touch.ActionChange
 import dev.neolao.omniretro.touch.ContentSize
 import dev.neolao.omniretro.touch.CustomLayout
 import dev.neolao.omniretro.touch.InputDeviceInfo
 import dev.neolao.omniretro.touch.Rect
+import dev.neolao.omniretro.touch.TouchAction
 import dev.neolao.omniretro.touch.TouchLayout
 import dev.neolao.omniretro.touch.TouchPlacement
+import dev.neolao.omniretro.touch.availableActions
 import dev.neolao.omniretro.touch.hasGamepad
 import dev.neolao.omniretro.touch.isGamepad
 import dev.neolao.omniretro.touch.playedLayout
@@ -792,7 +795,7 @@ class GameActivity : ComponentActivity() {
             }
             if (touch && (state == GameState.Loading || state == GameState.Running)) {
                 val sink = if (view != null) libretroSink(view) else noSink
-                TouchControls(placement, sink, vibrateOnTouch, touchOpacity)
+                TouchControls(placement, sink, ::onTouchActions, vibrateOnTouch, touchOpacity)
             }
             if (rewind?.rewinding == true) {
                 Chip(stringResource(R.string.rewind_indicator), Modifier.align(Alignment.TopEnd))
@@ -978,6 +981,29 @@ class GameActivity : ComponentActivity() {
         applyFastForward()
     }
 
+    /** What the action buttons do: the same as the pause panel and the gamepad shortcuts, never sent to the core. */
+    private fun onTouchActions(change: ActionChange) {
+        if (state != GameState.Running) {
+            return
+        }
+        for (action in change.pressed) {
+            pressAction(action)
+        }
+        if (TouchAction.Rewind in change.released) {
+            rewind?.stop()
+        }
+    }
+
+    private fun pressAction(action: TouchAction) {
+        when (action) {
+            TouchAction.QuickSave -> saveState(StateKind.Quick, getString(R.string.pause_quick_saved))
+            TouchAction.QuickLoad -> loadState(StateKind.Quick, getString(R.string.pause_quick_loaded))
+            TouchAction.FastForward -> toggleFastForward()
+            TouchAction.Rewind -> rewind?.start()
+            TouchAction.Menu -> openPause()
+        }
+    }
+
     private fun fastForwardAndResume() {
         if (stateBusy) {
             return
@@ -1127,7 +1153,14 @@ class GameActivity : ComponentActivity() {
         default: TouchPlacement,
         entry: CustomLayout,
         area: Rect,
-    ) = TouchEditSetup(default, entry, area, touchOpacity, ::saveTouchLayout)
+    ) = TouchEditSetup(
+        default,
+        entry,
+        area,
+        touchOpacity,
+        availableActions(statesAvailable, rewind != null),
+        ::saveTouchLayout,
+    )
 
     private fun saveTouchLayout(
         landscape: Boolean,
@@ -1257,6 +1290,8 @@ class GameActivity : ComponentActivity() {
             if (state == GameState.Paused) {
                 runAgain()
             }
+        } else if (state == GameState.Running) {
+            toast(failure)
         } else {
             pauseError = getString(failure)
         }

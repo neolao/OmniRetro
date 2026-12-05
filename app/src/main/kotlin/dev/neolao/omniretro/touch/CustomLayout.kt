@@ -51,16 +51,17 @@ fun CustomLayout.showing(
     spot: ControlSpot,
 ): CustomLayout = CustomLayout(spots + (control to spot), hidden - control)
 
-/** This layout with [control] added at the centre of [area], at nominal size; as it is once [MAX_ADDED_BUTTONS] are. */
+/** This layout with [control] added at the centre of [area] at [size]; as it is once [MAX_ADDED_BUTTONS] are. */
 fun CustomLayout.adding(
     control: TouchControl,
     area: Rect,
+    size: Float = 1f,
 ): CustomLayout {
     if (added.size >= MAX_ADDED_BUTTONS) {
         return this
     }
-    val shape = shapeOf(control, area.center, 1f, area)
-    return withSpot(control, spotOf(shape, 1f, area))
+    val shape = shapeOf(control, area.center, size, area)
+    return withSpot(control, spotOf(shape, size, area))
 }
 
 /** This layout without the added [control]. */

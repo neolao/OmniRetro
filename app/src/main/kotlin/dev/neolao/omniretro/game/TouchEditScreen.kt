@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -27,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -52,6 +56,7 @@ import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
+import dev.neolao.omniretro.touch.COMBO_BUTTONS
 import dev.neolao.omniretro.touch.Circle
 import dev.neolao.omniretro.touch.CustomLayout
 import dev.neolao.omniretro.touch.MAX_TOUCH_OPACITY
@@ -60,9 +65,12 @@ import dev.neolao.omniretro.touch.PadButton
 import dev.neolao.omniretro.touch.Point
 import dev.neolao.omniretro.touch.Rect
 import dev.neolao.omniretro.touch.Shape
+import dev.neolao.omniretro.touch.TouchAction
+import dev.neolao.omniretro.touch.TouchControl
 import dev.neolao.omniretro.touch.TouchPlacement
 import dev.neolao.omniretro.touch.applyTo
 import dev.neolao.omniretro.touch.controlAt
+import dev.neolao.omniretro.touch.isCombo
 
 private val EDIT_OUTLINE = Color(0xFFE0E3F5)
 private val EDIT_SELECTED = Color(0xFFFFC857)
@@ -83,6 +91,7 @@ class TouchEditSetup(
     val entry: CustomLayout,
     val area: Rect,
     val opacity: Float,
+    val actions: List<TouchAction>,
     val onSave: (Boolean, LayoutChange, Float) -> Unit,
 ) {
     fun newEditor(): TouchEditor =
@@ -98,6 +107,7 @@ class TouchEditSetup(
 @Composable
 fun TouchEditScreen(
     editor: TouchEditor,
+    actions: List<TouchAction>,
     onChange: (TouchEditor) -> Unit,
     onCancel: () -> Unit,
     onDone: () -> Unit,
@@ -138,6 +148,7 @@ fun TouchEditScreen(
         Toolbar(
             editor,
             onChange,
+            actions,
             onCancel,
             onDone,
             Modifier.align(Alignment.TopCenter),
@@ -195,6 +206,7 @@ private fun DrawScope.drawOutline(
 private fun Toolbar(
     editor: TouchEditor,
     onChange: (TouchEditor) -> Unit,
+    actions: List<TouchAction>,
     onCancel: () -> Unit,
     onDone: () -> Unit,
     modifier: Modifier,
@@ -205,7 +217,7 @@ private fun Toolbar(
     val selected = editor.selected
     var name = stringResource(R.string.touch_edit_select)
     if (selected != null) {
-        name = stringResource(descriptionOf(selected))
+        name = descriptionText(selected)
     }
     Column(
         modifier
@@ -230,12 +242,152 @@ private fun Toolbar(
             MIN_TOUCH_OPACITY..MAX_TOUCH_OPACITY,
             enabled = true,
         ) { onChange(editor.withOpacity(it)) }
+        ButtonsRow(editor, actions, onChange)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton({ onChange(editor.reset()) }) { Text(stringResource(R.string.touch_edit_reset)) }
             OutlinedButton(onCancel) { Text(stringResource(R.string.settings_cancel)) }
             Button(onDone, Modifier.focusRequester(done)) { Text(stringResource(R.string.touch_edit_done)) }
         }
     }
+}
+
+/** Hide or remove the selected button, add a button, bring a hidden one back. */
+@Composable
+private fun ButtonsRow(
+    editor: TouchEditor,
+    actions: List<TouchAction>,
+    onChange: (TouchEditor) -> Unit,
+) {
+    val selected = editor.selected
+    var removeLabel = R.string.touch_edit_remove
+    if (selected is TouchControl.Default) {
+        removeLabel = R.string.touch_edit_hide
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton({ onChange(editor.hideOrRemove()) }, enabled = selected != null) {
+            Text(stringResource(removeLabel))
+        }
+        AddMenu(editor, actions, onChange)
+        HiddenMenu(editor, onChange)
+    }
+}
+
+private fun TouchEditor.hideOrRemove(): TouchEditor {
+    if (selected is TouchControl.Default) {
+        return hide()
+    }
+    return remove()
+}
+
+@Composable
+private fun AddMenu(
+    editor: TouchEditor,
+    actions: List<TouchAction>,
+    onChange: (TouchEditor) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    var comboDialog by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton({ open = true }, enabled = editor.canAdd) { Text(stringResource(R.string.touch_edit_add)) }
+        DropdownMenu(open, { open = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.touch_edit_combo)) },
+                onClick = {
+                    open = false
+                    comboDialog = true
+                },
+            )
+            for (action in actions) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(descriptionOf(action))) },
+                    onClick = {
+                        open = false
+                        onChange(editor.addAction(action))
+                    },
+                )
+            }
+        }
+    }
+    if (comboDialog) {
+        ComboDialog(
+            onAdd = {
+                comboDialog = false
+                onChange(editor.addCombo(it))
+            },
+            onCancel = { comboDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun HiddenMenu(
+    editor: TouchEditor,
+    onChange: (TouchEditor) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    val hidden = editor.layout.hidden
+    Box {
+        OutlinedButton({ open = true }, enabled = hidden.isNotEmpty()) {
+            Text(stringResource(R.string.touch_edit_hidden))
+        }
+        DropdownMenu(open, { open = false }) {
+            for (control in TouchControl.defaults.filter { it in hidden }) {
+                DropdownMenuItem(
+                    text = { Text(descriptionText(control)) },
+                    onClick = {
+                        open = false
+                        onChange(editor.show(control))
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** Checkboxes for the buttons of a combination; OK needs two or more and Cancel has the focus. */
+@Composable
+private fun ComboDialog(
+    onAdd: (Set<PadButton>) -> Unit,
+    onCancel: () -> Unit,
+) {
+    var checked by remember { mutableStateOf(emptySet<PadButton>()) }
+    val cancel = remember { FocusRequester() }
+    LaunchedEffect(Unit) { cancel.requestFocus() }
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(stringResource(R.string.touch_edit_combo)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.touch_edit_combo_message))
+                for (button in COMBO_BUTTONS.sorted()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            button in checked,
+                            { on -> checked = toggled(checked, button, on) },
+                        )
+                        Text(button.name)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton({ onAdd(checked) }, enabled = isCombo(checked)) { Text(stringResource(R.string.touch_edit_ok)) }
+        },
+        dismissButton = {
+            TextButton(onCancel, Modifier.focusRequester(cancel)) { Text(stringResource(R.string.settings_cancel)) }
+        },
+    )
+}
+
+private fun toggled(
+    checked: Set<PadButton>,
+    button: PadButton,
+    on: Boolean,
+): Set<PadButton> {
+    if (on) {
+        return checked + button
+    }
+    return checked - button
 }
 
 /** Makes the surface a pointer target, without consuming anything, so touches over it do not reach what is below. */
