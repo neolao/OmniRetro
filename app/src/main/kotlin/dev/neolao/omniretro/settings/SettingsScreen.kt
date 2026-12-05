@@ -33,6 +33,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         )
         SaveFolderSection(onChosenChange = {})
         ResumeSection()
+        SaveWriteSection()
         OrientationSection()
         FastForwardSection()
         RewindSection()

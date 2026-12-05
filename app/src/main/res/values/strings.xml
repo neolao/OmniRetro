@@ -103,6 +103,12 @@
     <string name="settings_rewind_button">Rewind button</string>
     <string name="settings_rewind_button_explanation">Hold it to rewind. If it is also the fast forward button, it rewinds.</string>
     <string name="rewind_indicator">◀◀</string>
+    <string name="settings_save_write">Write the in-game save</string>
+    <string name="settings_save_write_explanation">If Android closes the app in the background, progress since the last save is lost.</string>
+    <string name="settings_save_write_leaving">When leaving the game screen</string>
+    <string name="settings_save_write_closing">Only when closing the game</string>
+    <string name="settings_save_write_periodic">Also every few minutes</string>
+    <string name="settings_save_interval">Every %1$d min</string>
     <string name="settings_orientation">Game screen orientation</string>
     <string name="settings_orientation_explanation">Auto follows your phone\'s rotation.</string>
     <string name="settings_orientation_auto">Auto</string>

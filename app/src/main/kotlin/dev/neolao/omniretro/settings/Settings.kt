@@ -13,6 +13,8 @@ private const val VIBRATE_ON_TOUCH_KEY = "vibrate_on_touch"
 private const val DOWNLOAD_COVERS_KEY = "download_covers"
 private const val RESUME_WHERE_LEFT_KEY = "resume_where_left"
 private const val GAME_ORIENTATION_KEY = "game_orientation"
+private const val SAVE_WRITE_KEY = "save_write"
+private const val SAVE_INTERVAL_KEY = "save_interval_minutes"
 private const val FAST_FORWARD_SPEED_KEY = "fast_forward_speed"
 private const val FAST_FORWARD_BUTTON_KEY = "fast_forward_button"
 private const val REWIND_ENABLED_KEY = "rewind_enabled"
@@ -75,6 +77,16 @@ class Settings(
     var resumeWhereLeft: Boolean
         get() = boolean(RESUME_WHERE_LEFT_KEY, true)
         set(value) = store.set(RESUME_WHERE_LEFT_KEY, value.toString())
+
+    /** When the in-game save is written; on leaving the game screen when never chosen or unreadable. */
+    var saveWrite: SaveWrite
+        get() = saveWriteOf(string(SAVE_WRITE_KEY))
+        set(value) = store.set(SAVE_WRITE_KEY, value.id)
+
+    /** Minutes between two periodic writes; five when never chosen or unreadable. */
+    var saveInterval: SaveInterval
+        get() = saveIntervalOf(string(SAVE_INTERVAL_KEY))
+        set(value) = store.set(SAVE_INTERVAL_KEY, value.id)
 
     /** How the game screen turns; auto when never chosen or unreadable. */
     var gameOrientation: GameOrientation

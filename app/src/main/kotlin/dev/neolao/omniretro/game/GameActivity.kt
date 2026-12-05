@@ -95,6 +95,8 @@ import dev.neolao.omniretro.save.setAsideFolder
 import dev.neolao.omniretro.settings.CoreOptionsStore
 import dev.neolao.omniretro.settings.FastForwardButton
 import dev.neolao.omniretro.settings.FastForwardSpeed
+import dev.neolao.omniretro.settings.SaveEvent
+import dev.neolao.omniretro.settings.SaveWrite
 import dev.neolao.omniretro.settings.Settings
 import dev.neolao.omniretro.settings.TouchProfiles
 import dev.neolao.omniretro.settings.chooseSaveFolder
@@ -102,6 +104,8 @@ import dev.neolao.omniretro.settings.fastForwardButtonFor
 import dev.neolao.omniretro.settings.isHdCapable
 import dev.neolao.omniretro.settings.saveRoot
 import dev.neolao.omniretro.settings.settingsFile
+import dev.neolao.omniretro.settings.tickMillis
+import dev.neolao.omniretro.settings.writesOn
 import dev.neolao.omniretro.state.ResumeDecision
 import dev.neolao.omniretro.state.StateFile
 import dev.neolao.omniretro.state.StateKind
@@ -130,6 +134,7 @@ import dev.neolao.omniretro.ui.OmniRetroTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -219,6 +224,8 @@ class GameActivity : ComponentActivity() {
     private val launchId = UUID.randomUUID().toString()
     private var retroView by mutableStateOf<GLRetroView?>(null)
     private var saves: GameSaves? = null
+    private var saveWrite = SaveWrite.LEAVING
+    private var saveTicker: Job? = null
     private var states: GameStates? = null
     private var statesAvailable by mutableStateOf(false)
     private var quickRead by mutableStateOf<StateRead?>(null)
@@ -502,10 +509,16 @@ class GameActivity : ComponentActivity() {
      * Writes the save RAM off the main thread; on failure shows the retry screen, on the first conflict
      * of the session the conflict screen, else runs [onSaved]. The autosave goes right after a written save,
      * with the save RAM it took; its failure is only logged, and toasted when the screen is closing.
+     * A [periodic] write leaves the rewind and the autosave alone.
      */
-    private fun saveThen(onSaved: () -> Unit) {
+    private fun saveThen(
+        periodic: Boolean = false,
+        onSaved: () -> Unit,
+    ) {
         lifecycleScope.launch {
-            rewind?.stopAndJoin()
+            if (!periodic) {
+                rewind?.stopAndJoin()
+            }
             val result = writeSaveRam()
             val outcome = result.outcome
             if (outcome is SaveOutcome.ShowWriteFailed) {
@@ -521,6 +534,10 @@ class GameActivity : ComponentActivity() {
                         GameState.SaveRejected(wiped = true, fileSize = outcome.fileSize, coreSize = outcome.coreSize),
                     )
                 }
+                return@launch
+            }
+            if (periodic) {
+                onSaved()
                 return@launch
             }
             val autosaved = autosave(result.saveRam)
@@ -569,13 +586,17 @@ class GameActivity : ComponentActivity() {
     // The save is taken before the view goes away: LibretroDroid only stops its emulation thread on destroy.
     // A finishing screen was already saved by Quit or Back on a problem screen, or the user chose to quit without saving.
     override fun onPause() {
+        saveTicker?.cancel()
+        saveTicker = null
         rewind?.stop()
         if (!isFinishing) {
             // Leaving the screen drops a pending close: a later Retry only saves. Picking a folder is not leaving.
             if (pendingPick == null) {
                 closing = false
             }
-            saveThen { }
+            if (writesOn(saveWrite, SaveEvent.LEAVE)) {
+                saveThen { }
+            }
         }
         getSystemService(InputManager::class.java).unregisterInputDeviceListener(inputDeviceListener)
         super.onPause()
@@ -593,7 +614,9 @@ class GameActivity : ComponentActivity() {
         super.onStop()
         rewind?.stop()
         if (!isFinishing) {
-            saveThen { }
+            if (writesOn(saveWrite, SaveEvent.LEAVE)) {
+                saveThen { }
+            }
             clearOwnCrashMarker(filesDir, launchId)
         }
     }
@@ -635,10 +658,31 @@ class GameActivity : ComponentActivity() {
         super.onResume()
         val settings = Settings(this)
         vibrateOnTouch = settings.vibrateOnTouch
+        saveWrite = settings.saveWrite
+        startSaveTicker(tickMillis(settings.saveWrite, settings.saveInterval))
         applyShortcutButtons(settings)
         updateRewind(settings)
         getSystemService(InputManager::class.java).registerInputDeviceListener(inputDeviceListener, null)
         refreshGamepadPresence()
+    }
+
+    /** Writes the save every [millis] while the game runs; none when [millis] is null. A rewind in progress skips the tick. */
+    private fun startSaveTicker(millis: Long?) {
+        saveTicker?.cancel()
+        saveTicker = null
+        if (millis == null) {
+            return
+        }
+        saveTicker =
+            lifecycleScope.launch {
+                while (true) {
+                    delay(millis)
+                    val rewinding = rewind?.rewinding == true
+                    if (state == GameState.Running && !rewinding) {
+                        saveThen(periodic = true) { }
+                    }
+                }
+            }
     }
 
     /** Rewind takes the button it shares with fast forward. */
