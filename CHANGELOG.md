@@ -29,3 +29,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 - A save the emulator did not take (for example a file from another emulator), or that the game erased or rewrote right after starting, was silently replaced by the game's blank save when leaving the game. The game now pauses and explains it, naming the sizes, the original file is never overwritten, and you can quit or play on with your progress set aside.
+- Force-stopping OmniRetro during a game no longer shows "stopped unexpectedly" at the next launch; the crash screen appears only after a real crash of the game (on Android 11 and later, which record why the game ended).

@@ -12,8 +12,8 @@ data class CrashMarker(
     val gameName: String,
     /** Tells the launches of the game screen apart: a screen clears only its own marker. */
     val launchId: String,
-    /** Epoch millis when the marker was written; 0 for a marker written before this field existed. */
-    val writtenAt: Long = 0,
+    /** Pid of the game process that wrote the marker; 0 for a marker written before this field existed. */
+    val pid: Int = 0,
 )
 
 private const val MARKER_NAME = "game-running.properties"
@@ -22,7 +22,7 @@ private const val CORE = "core"
 private const val ROM_PATH = "rom_path"
 private const val GAME_NAME = "game_name"
 private const val LAUNCH_ID = "launch_id"
-private const val WRITTEN_AT = "written_at"
+private const val PID = "pid"
 
 fun crashMarkerFile(dir: File): File = File(dir, MARKER_NAME)
 
@@ -37,7 +37,7 @@ fun writeCrashMarker(
     properties.setProperty(ROM_PATH, marker.romPath)
     properties.setProperty(GAME_NAME, marker.gameName)
     properties.setProperty(LAUNCH_ID, marker.launchId)
-    properties.setProperty(WRITTEN_AT, marker.writtenAt.toString())
+    properties.setProperty(PID, marker.pid.toString())
     val temp = File(dir, "$MARKER_NAME.tmp")
     try {
         temp.outputStream().use { properties.store(it, null) }
@@ -72,8 +72,8 @@ fun readCrashMarker(dir: File): CrashMarker? {
     if (system == null || core == null || romPath == null || gameName == null || launchId == null) {
         return null
     }
-    val writtenAt = properties.getProperty(WRITTEN_AT)?.toLongOrNull() ?: 0L
-    return CrashMarker(system, core, romPath, gameName, launchId, writtenAt)
+    val pid = properties.getProperty(PID)?.toIntOrNull() ?: 0
+    return CrashMarker(system, core, romPath, gameName, launchId, pid)
 }
 
 fun clearCrashMarker(dir: File) {
@@ -101,30 +101,33 @@ const val REASON_CRASH = 4
 const val REASON_CRASH_NATIVE = 5
 const val REASON_ANR = 6
 
-/** How the latest game process ended, from the system exit records (Android 11 and later). */
+/** How a game process ended, from the system exit records (Android 11 and later). */
 data class GameExit(
+    val pid: Int,
     val reason: Int,
-    val timestamp: Long,
 )
 
 /**
  * A marker with no game process left means the game screen died without closing.
- * When the system tells how the game process ended, only a crash or an ANR after the marker counts:
+ * [gameExits] are the exit records of game processes, null when the system keeps none (before Android 11).
+ * When the record of the marker's own process is there, only a crash or an ANR counts:
  * a force stop or a normal kill leaves the marker behind without any crash.
+ * No record yet for that process: show the screen rather than lose a crash.
  */
 fun showCrashScreen(
     marker: CrashMarker?,
     gameProcessRunning: Boolean,
-    lastGameExit: GameExit?,
+    gameExits: List<GameExit>?,
 ): Boolean {
     if (marker == null || gameProcessRunning) {
         return false
     }
-    if (lastGameExit == null) {
+    if (gameExits == null) {
         return true
     }
-    if (lastGameExit.timestamp < marker.writtenAt) {
-        return false
+    val exit = gameExits.firstOrNull { it.pid == marker.pid }
+    if (exit == null) {
+        return true
     }
-    return lastGameExit.reason in listOf(REASON_CRASH, REASON_CRASH_NATIVE, REASON_ANR)
+    return exit.reason in listOf(REASON_CRASH, REASON_CRASH_NATIVE, REASON_ANR)
 }

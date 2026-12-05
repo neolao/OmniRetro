@@ -109,7 +109,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         val marker = readCrashMarker(filesDir)
         val running = gameProcessRunning()
-        if (showCrashScreen(marker, running, lastGameExit())) {
+        if (showCrashScreen(marker, running, gameExits())) {
             crashed = marker
             return
         }
@@ -124,17 +124,13 @@ class MainActivity : ComponentActivity() {
         return processes.any { it.processName.endsWith(":game") }
     }
 
-    /** The latest exit of the game process; null before Android 11, which keeps no exit records. */
-    private fun lastGameExit(): GameExit? {
+    /** The exits of game processes; null before Android 11, which keeps no exit records. */
+    private fun gameExits(): List<GameExit>? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             return null
         }
         val exits = getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(packageName, 0, 0)
-        val latest = exits.filter { it.processName.endsWith(":game") }.maxByOrNull { it.timestamp }
-        if (latest == null) {
-            return null
-        }
-        return GameExit(latest.reason, latest.timestamp)
+        return exits.filter { it.processName.endsWith(":game") }.map { GameExit(it.pid, it.reason) }
     }
 
     private fun dismissCrash() {

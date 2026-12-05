@@ -82,17 +82,16 @@ class CrashMarkerTest {
         assertEquals(listOf("game-running.properties"), temp.root.list()!!.toList())
     }
 
+    private val launched = marker.copy(pid = 4242)
+
     @Test
     fun `shows the crash screen only for a marker with no game process`() {
-        assertTrue(showCrashScreen(marker, gameProcessRunning = false, lastGameExit = null))
-        assertFalse(showCrashScreen(marker, gameProcessRunning = true, lastGameExit = null))
-        assertFalse(showCrashScreen(null, gameProcessRunning = false, lastGameExit = null))
+        assertTrue(showCrashScreen(marker, gameProcessRunning = false, gameExits = null))
+        assertFalse(showCrashScreen(marker, gameProcessRunning = true, gameExits = null))
+        assertFalse(showCrashScreen(null, gameProcessRunning = false, gameExits = null))
     }
 
-    private fun screenAfterExit(
-        reason: Int,
-        timestamp: Long = 2_000,
-    ) = showCrashScreen(marker.copy(writtenAt = 1_000), false, GameExit(reason, timestamp))
+    private fun screenAfterExit(reason: Int) = showCrashScreen(launched, false, listOf(GameExit(4242, reason)))
 
     @Test
     fun `pins the Android exit reason codes`() {
@@ -119,25 +118,29 @@ class CrashMarkerTest {
     }
 
     @Test
-    fun `shows no crash screen when the crash is older than the marker`() {
-        assertFalse(screenAfterExit(5, timestamp = 500))
+    fun `shows the crash screen when only the exit of an earlier game process is recorded`() {
+        assertTrue(showCrashScreen(launched, false, listOf(GameExit(1111, 10))))
     }
 
     @Test
-    fun `reads the written time back`() {
-        val written = marker.copy(writtenAt = 123_456_789_012L)
-        writeCrashMarker(temp.root, written)
-
-        assertEquals(written, readCrashMarker(temp.root))
+    fun `shows the crash screen when no exit is recorded yet`() {
+        assertTrue(showCrashScreen(launched, false, emptyList()))
     }
 
     @Test
-    fun `reads a marker without a written time as older than any exit`() {
-        writeCrashMarker(temp.root, marker)
+    fun `reads the pid back`() {
+        writeCrashMarker(temp.root, launched)
+
+        assertEquals(4242, readCrashMarker(temp.root)?.pid)
+    }
+
+    @Test
+    fun `shows the crash screen for a marker without a pid`() {
+        writeCrashMarker(temp.root, launched)
         val file = crashMarkerFile(temp.root)
-        file.writeText(file.readLines().filterNot { it.startsWith("written_at") }.joinToString("\n"))
+        file.writeText(file.readLines().filterNot { it.startsWith("pid") }.joinToString("\n"))
 
-        assertEquals(0L, readCrashMarker(temp.root)?.writtenAt)
-        assertTrue(showCrashScreen(readCrashMarker(temp.root), false, GameExit(5, 2_000)))
+        assertEquals(0, readCrashMarker(temp.root)?.pid)
+        assertTrue(showCrashScreen(readCrashMarker(temp.root), false, listOf(GameExit(1111, 10))))
     }
 }

@@ -579,7 +579,7 @@ class GameActivity : ComponentActivity() {
             intent.getStringExtra(EXTRA_ROM_PATH).orEmpty(),
             gameName,
             launchId,
-            System.currentTimeMillis(),
+            Process.myPid(),
         )
 
     override fun onResume() {
