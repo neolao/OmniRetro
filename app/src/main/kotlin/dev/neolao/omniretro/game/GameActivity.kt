@@ -70,6 +70,8 @@ import dev.neolao.omniretro.display.pictureAspect
 import dev.neolao.omniretro.display.pictureLayout
 import dev.neolao.omniretro.display.shaderFor
 import dev.neolao.omniretro.folder.Folder
+import dev.neolao.omniretro.options.effectiveOptions
+import dev.neolao.omniretro.options.valuesToApply
 import dev.neolao.omniretro.rom.Core
 import dev.neolao.omniretro.rom.GameSize
 import dev.neolao.omniretro.rom.RomResolution
@@ -84,6 +86,7 @@ import dev.neolao.omniretro.save.openSaveFolder
 import dev.neolao.omniretro.save.saveFileName
 import dev.neolao.omniretro.save.saveLock
 import dev.neolao.omniretro.save.setAsideFolder
+import dev.neolao.omniretro.settings.CoreOptionsStore
 import dev.neolao.omniretro.settings.FastForwardButton
 import dev.neolao.omniretro.settings.FastForwardSpeed
 import dev.neolao.omniretro.settings.Settings
@@ -224,6 +227,7 @@ class GameActivity : ComponentActivity() {
     private lateinit var saveName: String
     private lateinit var system: String
     private lateinit var gameKey: String
+    private val coreOptions by lazy { CoreOptionsStore(settingsFile(applicationContext)) }
     private val profiles by lazy { TouchProfiles(settingsFile(applicationContext)) }
     private var pendingPick: PickPurpose? = null
     private var folderMessage by mutableStateOf<String?>(null)
@@ -285,7 +289,7 @@ class GameActivity : ComponentActivity() {
         )
         system = intent.getStringExtra(EXTRA_SYSTEM).orEmpty()
         gameKey = launchKey(intent.getStringExtra(EXTRA_GAME_KEY), intent.getStringExtra(EXTRA_ROM_PATH).orEmpty())
-        display = Settings(this).display(system)
+        display = coreOptions.game(gameKey).display.over(Settings(this).display(system))
         touchOpacity = Settings(this).touchOpacity
         requestedOrientation = Settings(this).gameOrientation.requested
         val aside = openAppFolder("set-aside") { setAsideFolder(filesDir, system) }
@@ -697,6 +701,9 @@ class GameActivity : ComponentActivity() {
         data.systemDirectory = File(filesDir, "system").apply { mkdirs() }.absolutePath
         data.saveRAMState = saveRam
         data.shader = currentShaderConfig()
+        val catalog = coreOptions.catalog(core.id)
+        val effective = effectiveOptions(catalog, coreOptions.systemValues(system), coreOptions.game(gameKey))
+        data.variables = startVariables(valuesToApply(catalog, effective))
         data.savesDirectory = File(filesDir, "core-saves").apply { mkdirs() }.absolutePath
         val view = GLRetroView(this, data)
         lifecycle.addObserver(view)
@@ -707,6 +714,7 @@ class GameActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             view.getGLRetroEvents().first { it is GLRetroView.GLRetroEvents.FrameRendered }
+            rememberDeclaredOptions(view, core.id)
             val refused = saveRam != null && coreRefusedSave(view, saveRam)
             if (resume != null && !unserialize(view, resume)) {
                 toast(R.string.resume_failed)
@@ -721,6 +729,18 @@ class GameActivity : ComponentActivity() {
             }
         }
         return view
+    }
+
+    /** Stores the options the core declares, so the settings can list them; a core that declares none keeps the last list. */
+    private suspend fun rememberDeclaredOptions(
+        view: GLRetroView,
+        coreId: String,
+    ) {
+        val declared = declaredOptions(view)
+        if (declared.isEmpty()) {
+            return
+        }
+        withContext(Dispatchers.IO) { coreOptions.saveCatalog(coreId, declared) }
     }
 
     /** Rejects the save and returns true when the core did not keep [loaded]; a core that does not answer is no verdict. */

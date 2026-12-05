@@ -1,5 +1,5 @@
 ---
-status: todo
+status: in_progress
 depends_on: [011, 026]
 ---
 # Core And Display Options Per System And Per Game

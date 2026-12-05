@@ -1,0 +1,151 @@
+package dev.neolao.omniretro.options
+
+import dev.neolao.omniretro.display.AspectRatio
+import dev.neolao.omniretro.display.DisplaySettings
+import dev.neolao.omniretro.display.Filter
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+private val REGION = CoreOption("region", "Region", listOf("auto", "ntsc", "pal"), "auto")
+private val OVERCLOCK = CoreOption("overclock", "Overclock", listOf("off", "on"), "off")
+private val CATALOG = listOf(REGION, OVERCLOCK)
+
+class CoreOptionsTest {
+    @Test
+    fun `a description with a label and values gives the label, the values and the first as default`() {
+        val option = parseOption("region", "ntsc", "Region; auto|ntsc|pal")
+        assertEquals(CoreOption("region", "Region", listOf("auto", "ntsc", "pal"), "auto"), option)
+    }
+
+    @Test
+    fun `spaces around the label and the values are trimmed and empty values dropped`() {
+        val option = parseOption("k", "a", "  Some label ;  a | |b  ")
+        assertEquals(CoreOption("k", "Some label", listOf("a", "b"), "a"), option)
+    }
+
+    @Test
+    fun `a description without a semicolon is the label and its values are unknown`() {
+        val option = parseOption("k", "7", "Skip BIOS intro")
+        assertEquals(CoreOption("k", "Skip BIOS intro", emptyList(), "7"), option)
+    }
+
+    @Test
+    fun `an empty description labels the option with its key`() {
+        assertEquals(CoreOption("k", "k", emptyList(), "v"), parseOption("k", "v", ""))
+    }
+
+    @Test
+    fun `a semicolon with no value gives unknown values`() {
+        assertEquals(CoreOption("k", "Label", emptyList(), "v"), parseOption("k", "v", "Label; "))
+    }
+
+    @Test
+    fun `an option with unknown values is not editable`() {
+        assertTrue(!parseOption("k", "v", "Label").editable)
+        assertTrue(REGION.editable)
+    }
+
+    @Test
+    fun `the catalog survives its codec`() {
+        val odd = CoreOption("k", "A\tB\nC", listOf("x", "y"), "x")
+        val decoded = decodeCatalog(encodeCatalog(listOf(REGION, odd, CoreOption("f", "Free", emptyList(), "9"))))
+        assertEquals(listOf(REGION, odd.copy(label = "A B C"), CoreOption("f", "Free", emptyList(), "9")), decoded)
+    }
+
+    @Test
+    fun `a corrupt or unknown version catalog is empty`() {
+        assertEquals(emptyList<CoreOption>(), decodeCatalog(null))
+        assertEquals(emptyList<CoreOption>(), decodeCatalog("garbage"))
+        assertEquals(emptyList<CoreOption>(), decodeCatalog("v9\nregion\tRegion\tauto\tauto|pal"))
+        assertEquals(emptyList<CoreOption>(), decodeCatalog("v1\nonly\ttwo"))
+    }
+
+    @Test
+    fun `a game override wins over the system value which wins over the core default`() {
+        val system = mapOf("region" to "ntsc", "overclock" to "on")
+        val game = GameOverrides(mapOf("region" to "pal"), DisplayOverrides.NONE)
+        val effective = effectiveOptions(CATALOG, system, game)
+        assertEquals(mapOf("region" to "pal", "overclock" to "on"), effective)
+    }
+
+    @Test
+    fun `nothing stored gives the core defaults`() {
+        assertEquals(
+            mapOf("region" to "auto", "overclock" to "off"),
+            effectiveOptions(CATALOG, emptyMap(), GameOverrides.NONE),
+        )
+    }
+
+    @Test
+    fun `unknown keys and values outside the allowed list are ignored`() {
+        val system = mapOf("ghost" to "1", "region" to "mars")
+        val game = GameOverrides(mapOf("overclock" to "turbo"), DisplayOverrides.NONE)
+        val effective = effectiveOptions(CATALOG, system, game)
+        assertEquals(mapOf("region" to "auto", "overclock" to "off"), effective)
+    }
+
+    @Test
+    fun `an invalid game value falls back to the system value`() {
+        val game = GameOverrides(mapOf("region" to "mars"), DisplayOverrides.NONE)
+        assertEquals("ntsc", effectiveOptions(CATALOG, mapOf("region" to "ntsc"), game).getValue("region"))
+    }
+
+    @Test
+    fun `any value is accepted for an option with unknown values`() {
+        val free = CoreOption("f", "Free", emptyList(), "1")
+        assertEquals("42", effectiveOptions(listOf(free), mapOf("f" to "42"), GameOverrides.NONE).getValue("f"))
+    }
+
+    @Test
+    fun `only the values that differ from the core default are applied`() {
+        val effective = mapOf("region" to "auto", "overclock" to "on")
+        assertEquals(mapOf("overclock" to "on"), valuesToApply(CATALOG, effective))
+    }
+
+    @Test
+    fun `game display overrides replace only the fields they set`() {
+        val system = DisplaySettings.DEFAULT.copy(filter = Filter.Crt, integerScaling = true)
+        val game = DisplayOverrides.NONE.copy(aspect = AspectRatio.Stretch, integerScaling = false)
+        val merged = game.over(system)
+        assertEquals(system.copy(aspect = AspectRatio.Stretch, integerScaling = false), merged)
+    }
+
+    @Test
+    fun `no display override keeps the system display`() {
+        val system = DisplaySettings.DEFAULT.copy(filter = Filter.Lcd)
+        assertEquals(system, DisplayOverrides.NONE.over(system))
+    }
+
+    @Test
+    fun `system values survive their codec and a corrupt text is empty`() {
+        val values = mapOf("region" to "pal", "a" to "b c")
+        assertEquals(values, decodeValues(encodeValues(values)))
+        assertEquals(emptyMap<String, String>(), decodeValues("junk"))
+        assertEquals(emptyMap<String, String>(), decodeValues(null))
+        assertEquals(emptyMap<String, String>(), decodeValues("v1\nnotabs"))
+    }
+
+    @Test
+    fun `game overrides survive their codec`() {
+        val game =
+            GameOverrides(
+                mapOf("region" to "pal"),
+                DisplayOverrides(Filter.Sharp, true, null, AspectRatio.FourThree, false),
+            )
+        assertEquals(game, decodeGameOverrides(encodeGameOverrides(game)))
+    }
+
+    @Test
+    fun `corrupt game overrides are none`() {
+        assertEquals(GameOverrides.NONE, decodeGameOverrides("junk"))
+        assertEquals(GameOverrides.NONE, decodeGameOverrides(null))
+        assertEquals(GameOverrides.NONE, decodeGameOverrides("v1\nd\tfilter"))
+    }
+
+    @Test
+    fun `an unknown display id in game overrides is ignored`() {
+        val decoded = decodeGameOverrides("v1\nd\tfilter\tnope\nd\taspect\tstretch")
+        assertEquals(DisplayOverrides.NONE.copy(aspect = AspectRatio.Stretch), decoded.display)
+    }
+}
