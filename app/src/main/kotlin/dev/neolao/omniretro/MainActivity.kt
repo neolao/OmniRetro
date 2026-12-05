@@ -194,7 +194,15 @@ class MainActivity : ComponentActivity() {
                     is RomResolution.Prepared -> {
                         onPrepared()
                         val name = gameName(opened.displayName)
-                        startActivity(GameActivity.intent(this@MainActivity, resolution, name, opened.gameKey))
+                        startActivity(
+                            GameActivity.intent(
+                                this@MainActivity,
+                                resolution,
+                                name,
+                                opened.gameKey,
+                                opened.displayName,
+                            ),
+                        )
                     }
                     is RomResolution.Failure -> message = failureMessage(resolution)
                 }

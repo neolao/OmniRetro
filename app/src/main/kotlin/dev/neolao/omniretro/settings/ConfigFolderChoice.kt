@@ -59,6 +59,22 @@ suspend fun activeConfigStore(context: Context): ConfigStore {
     return configStoreOf(root, localConfigStore(context), deviceMadeOn(context))
 }
 
+/** What a pick of the config folder did: [First] when none was stored before, the only time local data is copied. */
+enum class ConfigChoice { Refused, First, Replaced }
+
+fun configChoiceOf(
+    choice: FolderChoice,
+    previousUri: String?,
+): ConfigChoice {
+    if (choice == FolderChoice.Refused) {
+        return ConfigChoice.Refused
+    }
+    if (previousUri == null) {
+        return ConfigChoice.First
+    }
+    return ConfigChoice.Replaced
+}
+
 /**
  * Adopts the folder picked as [tree] for settings, if it passes the write probe. Blocking: call off the main thread.
  * The previous folder's files are not touched.
@@ -66,22 +82,25 @@ suspend fun activeConfigStore(context: Context): ConfigStore {
 fun chooseConfigFolder(
     context: Context,
     tree: Uri,
-): FolderChoice {
+): ConfigChoice {
     val resolver = context.contentResolver
     val settings = Settings(context)
     try {
         resolver.takePersistableUriPermission(tree, READ_WRITE)
     } catch (e: SecurityException) {
         Log.w(LOG_TAG, "Cannot keep access to $tree", e)
-        return FolderChoice.Refused
+        return ConfigChoice.Refused
     }
-    return chooseFolder(
-        TreeFolder.root(resolver, tree),
-        tree.toString(),
-        settings.configFolderUri,
-        { settings.configFolderUri = it },
-        { releaseConfigGrant(context, it) },
-    )
+    val previous = settings.configFolderUri
+    val choice =
+        chooseFolder(
+            TreeFolder.root(resolver, tree),
+            tree.toString(),
+            previous,
+            { settings.configFolderUri = it },
+            { releaseConfigGrant(context, it) },
+        )
+    return configChoiceOf(choice, previous)
 }
 
 /** Goes back to the settings of the app: the folder and its files stay as they are. */

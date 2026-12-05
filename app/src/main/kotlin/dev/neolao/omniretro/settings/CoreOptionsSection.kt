@@ -1,5 +1,6 @@
 package dev.neolao.omniretro.settings
 
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -77,8 +78,11 @@ fun CoreOptionsSection(
                 val stored = systemValueToStore(option, option.values[index])
                 editing = null
                 scope.launch {
-                    config.setSystemValue(system, option.key, stored)
-                    read = config.systemValues(system)
+                    if (config.setSystemValue(system, option.key, stored) is ConfigResult.Unreachable) {
+                        Toast.makeText(context, R.string.config_folder_unreachable, Toast.LENGTH_LONG).show()
+                    } else {
+                        read = config.systemValues(system)
+                    }
                 }
             },
             onDismiss = { editing = null },

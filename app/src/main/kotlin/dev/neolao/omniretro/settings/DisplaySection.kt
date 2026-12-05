@@ -1,5 +1,6 @@
 package dev.neolao.omniretro.settings
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -56,8 +57,14 @@ fun DisplaySection(
             value = display,
             hdCapable = hdCapable,
             onChange = {
+                val before = display
                 read = ConfigResult.Ready(it)
-                scope.launch { config.setSystemDisplay(system, it) }
+                scope.launch {
+                    if (config.setSystemDisplay(system, it) is ConfigResult.Unreachable) {
+                        read = ConfigResult.Ready(before)
+                        Toast.makeText(context, R.string.config_folder_unreachable, Toast.LENGTH_LONG).show()
+                    }
+                }
             },
         )
     }

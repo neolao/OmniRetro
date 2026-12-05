@@ -17,6 +17,14 @@ class CrashMarkerTest {
         CrashMarker("gba", "MGBA", "/cache/rom/Pokémon = Ruby\n[é].gba", "Pokémon: Ruby\\Sapphire=\n#1", "launch-1")
 
     @Test
+    fun `the library file name of the game survives the marker`() {
+        val marker =
+            CrashMarker("gba", "MGBA", "/cache/rom/Zelda (EU).gba", "Zelda", "launch-1", 7, "gba:1", "Zelda.zip")
+        writeCrashMarker(temp.root, marker)
+        assertEquals("Zelda.zip", readCrashMarker(temp.root)?.romName)
+    }
+
+    @Test
     fun `reads back what was written, special characters included`() {
         writeCrashMarker(temp.root, marker)
 

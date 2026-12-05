@@ -8,6 +8,7 @@ import dev.neolao.omniretro.folder.FileFolder
 import dev.neolao.omniretro.folder.Folder
 import dev.neolao.omniretro.options.DisplayOverrides
 import dev.neolao.omniretro.options.GameOverrides
+import dev.neolao.omniretro.save.FolderChoice
 import dev.neolao.omniretro.save.writeSave
 import dev.neolao.omniretro.share.GameConfig
 import dev.neolao.omniretro.share.MadeOn
@@ -224,6 +225,20 @@ class ConfigStoreTest {
             assertEquals(OVERRIDES, ready(store.game(other)))
             assertFalse(tmp.root.resolve("systems/snes.json").exists())
         }
+
+    @Test
+    fun `characters a provider may rename become underscores in the file key`() {
+        val id = GameId("gba", "gba:1", "A:B*C?D\"E<F>G|H\u0001I/J\\K.gba", "A", "mgba")
+        assertEquals(ConfigKey("gba", "A_B_C_D_E_F_G_H_I_J_K"), gameKey(id))
+    }
+
+    @Test
+    fun `only the first choice of a config folder copies the local data`() {
+        assertEquals(ConfigChoice.First, configChoiceOf(FolderChoice.Chosen, null))
+        assertEquals(ConfigChoice.Replaced, configChoiceOf(FolderChoice.Chosen, "content://a"))
+        assertEquals(ConfigChoice.Replaced, configChoiceOf(FolderChoice.Chosen, "content://same"))
+        assertEquals(ConfigChoice.Refused, configChoiceOf(FolderChoice.Refused, null))
+    }
 
     @Test
     fun `the copy plan leaves out what the folder has, even when its file is unreadable`() {

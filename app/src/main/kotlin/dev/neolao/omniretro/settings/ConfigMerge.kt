@@ -19,10 +19,13 @@ data class LocalConfig(
     val games: List<LocalGame>,
 )
 
-/** The key of the file of [game]: its ROM file name without the extension, path characters replaced. */
+// Path separators, the characters FAT forbids (a provider may rename them) and control characters.
+private val UNSAFE_NAME_CHARACTERS = Regex("[/\\\\:*?\"<>|\\u0000-\\u001f]")
+
+/** The key of the file of [game]: its ROM file name without the extension, path and FAT-invalid characters replaced. */
 fun gameKey(game: GameId): ConfigKey {
     val base = game.romName.substringBeforeLast('.', game.romName)
-    return ConfigKey(game.system, base.replace(Regex("[/\\\\]"), "_"))
+    return ConfigKey(game.system, base.replace(UNSAFE_NAME_CHARACTERS, "_"))
 }
 
 /**

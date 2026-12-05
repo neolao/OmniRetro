@@ -372,7 +372,8 @@ class GameActivity : ComponentActivity() {
 
     /** The id of this game for the config stores: the library key locally, the ROM file name in the config folder. */
     private fun configGame(): GameId {
-        val romName = File(intent.getStringExtra(EXTRA_ROM_PATH).orEmpty()).name
+        val romName =
+            configRomName(intent.getStringExtra(EXTRA_ROM_NAME), intent.getStringExtra(EXTRA_ROM_PATH).orEmpty())
         return GameId(system, gameKey, romName, gameName, coreOfIntent()?.id.orEmpty())
     }
 
@@ -696,6 +697,7 @@ class GameActivity : ComponentActivity() {
             launchId,
             Process.myPid(),
             intent.getStringExtra(EXTRA_GAME_KEY),
+            intent.getStringExtra(EXTRA_ROM_NAME),
         )
 
     override fun onResume() {
@@ -1833,6 +1835,7 @@ class GameActivity : ComponentActivity() {
         private const val EXTRA_SYSTEM = "system"
         private const val EXTRA_GAME_NAME = "game_name"
         private const val EXTRA_GAME_KEY = "game_key"
+        private const val EXTRA_ROM_NAME = "rom_name"
         private const val EXTRA_FROM_AUTOSAVE = "from_autosave"
 
         // The game process outlives a finishing screen when a new one already started in it.
@@ -1843,9 +1846,11 @@ class GameActivity : ComponentActivity() {
             rom: RomResolution.Prepared,
             gameName: String,
             gameKey: String?,
+            romName: String,
         ): Intent =
             Intent(context, GameActivity::class.java)
                 .putExtra(EXTRA_GAME_KEY, gameKey)
+                .putExtra(EXTRA_ROM_NAME, romName)
                 .putExtra(EXTRA_ROM_PATH, rom.file.absolutePath)
                 .putExtra(EXTRA_CORE, rom.core.name)
                 .putExtra(EXTRA_SYSTEM, rom.system)
@@ -1863,5 +1868,6 @@ class GameActivity : ComponentActivity() {
                 .putExtra(EXTRA_SYSTEM, marker.system)
                 .putExtra(EXTRA_GAME_NAME, marker.gameName)
                 .putExtra(EXTRA_GAME_KEY, marker.gameKey)
+                .putExtra(EXTRA_ROM_NAME, marker.romName)
     }
 }

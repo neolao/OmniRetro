@@ -20,7 +20,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
-import dev.neolao.omniretro.save.FolderChoice
 import dev.neolao.omniretro.save.saveLock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -49,14 +48,16 @@ fun ConfigFolderSection(onChanged: () -> Unit) {
         notice = null
         scope.launch {
             val choice = withContext(Dispatchers.IO) { saveLock.withLock { chooseConfigFolder(context, tree) } }
-            if (choice == FolderChoice.Refused) {
+            if (choice == ConfigChoice.Refused) {
                 notice = context.getString(R.string.config_folder_refused)
                 return@launch
             }
             refresh()
-            val copied = copyLocalConfigToFolder(context, libraryGames(context))
-            if (copied != null && copied > 0) {
-                notice = context.getString(R.string.config_folder_copied, copied)
+            if (choice == ConfigChoice.First) {
+                val copied = copyLocalConfigToFolder(context, libraryGames(context))
+                if (copied != null && copied > 0) {
+                    notice = context.getString(R.string.config_folder_copied, copied)
+                }
             }
             onChanged()
         }
