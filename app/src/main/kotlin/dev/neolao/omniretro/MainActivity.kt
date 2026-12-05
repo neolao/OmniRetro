@@ -128,7 +128,7 @@ class MainActivity : ComponentActivity() {
 
     private fun restart(marker: CrashMarker) {
         dismissCrash()
-        startActivity(GameActivity.intent(this, marker))
+        startActivity(GameActivity.restartIntent(this, marker))
     }
 
     // The folders may have changed since the last look: scan each time the screen comes back.

@@ -88,6 +88,7 @@ import dev.neolao.omniretro.state.ResumeDecision
 import dev.neolao.omniretro.state.StateFile
 import dev.neolao.omniretro.state.StateKind
 import dev.neolao.omniretro.state.StateRead
+import dev.neolao.omniretro.state.decideRestart
 import dev.neolao.omniretro.state.decideResume
 import dev.neolao.omniretro.touch.ContentSize
 import dev.neolao.omniretro.touch.CustomLayout
@@ -114,6 +115,8 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
 import kotlin.math.max
@@ -189,6 +192,7 @@ private enum class PickPurpose {
 
 class GameActivity : ComponentActivity() {
     private var state by mutableStateOf<GameState>(GameState.Loading)
+    private val launchId = UUID.randomUUID().toString()
     private var retroView by mutableStateOf<GLRetroView?>(null)
     private var saves: GameSaves? = null
     private var states: GameStates? = null
@@ -225,6 +229,7 @@ class GameActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        liveScreens.incrementAndGet()
         enableEdgeToEdge()
         val name = intent.getStringExtra(EXTRA_GAME_NAME)
         if (name == null) {
@@ -332,7 +337,12 @@ class GameActivity : ComponentActivity() {
         loaded: ByteArray?,
     ) {
         val autosave = states?.read(StateKind.Auto) ?: StateRead.Missing
-        val decision = decideResume(Settings(this).resumeWhereLeft, autosave, opening.read)
+        val decision =
+            if (intent.getBooleanExtra(EXTRA_FROM_AUTOSAVE, false)) {
+                decideRestart(autosave, opening.read)
+            } else {
+                decideResume(Settings(this).resumeWhereLeft, autosave, opening.read)
+            }
         when (decision) {
             ResumeDecision.StartFromSave -> startGame(loaded)
             is ResumeDecision.Resume -> startGame(loaded, decision.file.state)
@@ -526,25 +536,38 @@ class GameActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        if (state == GameState.Running) {
-            writeCrashMarker(filesDir, crashMarker())
+        if (retroView != null) {
+            markRunning()
         }
     }
 
-    // Android killing a game that is out of sight must not look like a crash: the marker goes once the saves are done.
+    // Android killing a game that is out of sight must not look like a crash: the marker goes once the save was tried.
     override fun onStop() {
         super.onStop()
         if (!isFinishing) {
-            saveThen { if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) clearCrashMarker(filesDir) }
+            saveThen { }
+            clearOwnCrashMarker(filesDir, launchId)
         }
     }
 
     // Each game gets a fresh process: no core state or cache from the previous one.
     override fun onDestroy() {
         super.onDestroy()
+        val remaining = liveScreens.decrementAndGet()
         if (isFinishing) {
-            clearCrashMarker(filesDir)
+            clearOwnCrashMarker(filesDir, launchId)
+        }
+        if (shouldKillGameProcess(remaining, isFinishing)) {
             Process.killProcess(Process.myPid())
+        }
+    }
+
+    // Crash recovery is best effort: a marker that cannot be written must not stop the game.
+    private fun markRunning() {
+        try {
+            writeCrashMarker(filesDir, crashMarker())
+        } catch (failure: IOException) {
+            Log.w(LOG_TAG, "Cannot write the crash marker of $gameName", failure)
         }
     }
 
@@ -554,6 +577,7 @@ class GameActivity : ComponentActivity() {
             intent.getStringExtra(EXTRA_CORE).orEmpty(),
             intent.getStringExtra(EXTRA_ROM_PATH).orEmpty(),
             gameName,
+            launchId,
         )
 
     override fun onResume() {
@@ -581,6 +605,9 @@ class GameActivity : ComponentActivity() {
             state = GameState.Error
             return null
         }
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            markRunning()
+        }
         val data = GLRetroViewData(this)
         data.coreFilePath = File(applicationInfo.nativeLibraryDir, core.libraryFileName).absolutePath
         data.gameFilePath = romPath
@@ -603,9 +630,6 @@ class GameActivity : ComponentActivity() {
             saves?.markStarted()
             if (state == GameState.Loading) {
                 state = GameState.Running
-            }
-            if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-                writeCrashMarker(filesDir, crashMarker())
             }
             if (saveRam != null && !refused) {
                 watchForWipe(view, saveRam)
@@ -1221,6 +1245,10 @@ class GameActivity : ComponentActivity() {
         private const val EXTRA_CORE = "core"
         private const val EXTRA_SYSTEM = "system"
         private const val EXTRA_GAME_NAME = "game_name"
+        private const val EXTRA_FROM_AUTOSAVE = "from_autosave"
+
+        // The game process outlives a finishing screen when a new one already started in it.
+        private val liveScreens = AtomicInteger()
 
         fun intent(
             context: Context,
@@ -1233,11 +1261,13 @@ class GameActivity : ComponentActivity() {
                 .putExtra(EXTRA_SYSTEM, rom.system)
                 .putExtra(EXTRA_GAME_NAME, gameName)
 
-        fun intent(
+        /** Starts the crashed game again, from its autosave when there is one. */
+        fun restartIntent(
             context: Context,
             marker: CrashMarker,
         ): Intent =
             Intent(context, GameActivity::class.java)
+                .putExtra(EXTRA_FROM_AUTOSAVE, true)
                 .putExtra(EXTRA_ROM_PATH, marker.romPath)
                 .putExtra(EXTRA_CORE, marker.core)
                 .putExtra(EXTRA_SYSTEM, marker.system)

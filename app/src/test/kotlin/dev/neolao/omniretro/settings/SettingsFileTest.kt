@@ -1,10 +1,14 @@
 package dev.neolao.omniretro.settings
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assume
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.IOException
 
 class SettingsFileTest {
     @get:Rule
@@ -106,5 +110,31 @@ class SettingsFileTest {
         runCatching { open(legacy).get("a") }
         fail = false
         assertEquals("1", open(legacy).get("a"))
+    }
+
+    @Test
+    fun `a read failure during a write leaves the other keys intact`() {
+        val settings = open()
+        settings.set("folder", "/roms")
+        val file = tmp.root.resolve("settings.properties")
+        file.setReadable(false)
+        Assume.assumeFalse("file stays readable (running as root)", file.canRead())
+
+        assertThrows(IOException::class.java) { settings.set("other", "1") }
+
+        file.setReadable(true)
+        assertEquals("/roms", open().get("folder"))
+        assertNull(open().get("other"))
+        assertFalse(tmp.root.resolve("settings.properties.tmp").exists())
+    }
+
+    @Test
+    fun `a failed replace leaves no temp file`() {
+        val settings = open()
+        tmp.root.resolve("settings.properties").mkdir()
+
+        assertThrows(IOException::class.java) { settings.set("a", "1") }
+
+        assertFalse(tmp.root.resolve("settings.properties.tmp").exists())
     }
 }

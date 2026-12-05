@@ -139,6 +139,18 @@ sealed interface ResumeDecision {
     data object SaveUnreadable : ResumeDecision
 }
 
+/** Restart goes back to the autosave whatever the setting and the save RAM; without an autosave it starts normally. */
+fun decideRestart(
+    autosave: StateRead,
+    saveRam: SaveRead,
+): ResumeDecision {
+    val decision = decideResume(true, autosave, saveRam)
+    if (decision is ResumeDecision.Choose) {
+        return ResumeDecision.Resume(decision.file)
+    }
+    return decision
+}
+
 /** Compares save RAM hashes, never clocks: the autosave goes with a save RAM it was started from or written with. */
 fun decideResume(
     resumeOn: Boolean,

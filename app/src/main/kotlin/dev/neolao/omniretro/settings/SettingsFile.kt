@@ -20,7 +20,7 @@ class SettingsFile(
 
     fun get(key: String): String? {
         importLegacyIfMissing()
-        return load().getProperty(key)
+        return loadOrEmpty().getProperty(key)
     }
 
     fun set(
@@ -32,7 +32,7 @@ class SettingsFile(
     fun setAll(values: Map<String, String?>) {
         locked {
             importLegacy()
-            val current = load()
+            val current = read()
             for ((key, value) in values) {
                 if (value == null) {
                     current.remove(key)
@@ -68,12 +68,22 @@ class SettingsFile(
         }
 
     /** A missing or unreadable file reads as no values. */
-    private fun load(): Properties {
-        val properties = Properties()
+    private fun loadOrEmpty(): Properties {
         try {
-            file.inputStream().use { properties.load(it) }
+            return read()
         } catch (failure: IOException) {
             return Properties()
+        }
+    }
+
+    /** A missing or malformed file reads as no values; a file that cannot be read fails, so a write never drops its keys. */
+    private fun read(): Properties {
+        val properties = Properties()
+        if (!file.exists()) {
+            return properties
+        }
+        try {
+            file.inputStream().use { properties.load(it) }
         } catch (failure: IllegalArgumentException) {
             return Properties()
         }
@@ -82,9 +92,14 @@ class SettingsFile(
 
     private fun write(properties: Properties) {
         val temp = File(file.path + ".tmp")
-        temp.outputStream().use { properties.store(it, null) }
-        if (!temp.renameTo(file)) {
-            throw IOException("Cannot replace $file")
+        try {
+            temp.outputStream().use { properties.store(it, null) }
+            if (!temp.renameTo(file)) {
+                throw IOException("Cannot replace $file")
+            }
+        } catch (failure: IOException) {
+            temp.delete()
+            throw failure
         }
     }
 }

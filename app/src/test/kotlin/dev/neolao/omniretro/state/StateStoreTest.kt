@@ -356,4 +356,15 @@ class StateStoreTest {
         val decision = decideResume(true, autosave, SaveRead.Unreadable(IOException("bad")))
         assertEquals(ResumeDecision.SaveUnreadable, decision)
     }
+
+    @Test
+    fun `restart resumes the autosave although the save RAM differs`() {
+        val autosave = autosave(atStart = other, atWrite = other)
+        assertEquals(ResumeDecision.Resume(autosave.file), decideRestart(autosave, SaveRead.Loaded(saved)))
+    }
+
+    @Test
+    fun `restart starts from the save when there is no autosave`() {
+        assertEquals(ResumeDecision.StartFromSave, decideRestart(StateRead.Missing, SaveRead.Loaded(saved)))
+    }
 }
