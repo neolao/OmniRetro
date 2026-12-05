@@ -5,20 +5,33 @@ plugins {
     id("org.jlleitschuh.gradle.ktlint")
 }
 
-// Signing values: Gradle property first, then environment variable.
-val signingNames =
-    mapOf(
-        "storeFile" to ("omniretro.storeFile" to "OMNIRETRO_STORE_FILE"),
-        "storePassword" to ("omniretro.storePassword" to "OMNIRETRO_STORE_PASSWORD"),
-        "keyAlias" to ("omniretro.keyAlias" to "OMNIRETRO_KEY_ALIAS"),
-        "keyPassword" to ("omniretro.keyPassword" to "OMNIRETRO_KEY_PASSWORD"),
-    )
-val signingValues =
-    signingNames.mapValues { (_, names) ->
-        val fromProperty = providers.gradleProperty(names.first)
-        val fromEnvironment = providers.environmentVariable(names.second)
-        fromProperty.orElse(fromEnvironment).orNull
+/** One release signing value: Gradle property first, then environment variable; blank counts as absent. */
+class SigningValue(val property: String, val env: String, val value: String?)
+
+fun signingValue(
+    property: String,
+    env: String,
+): SigningValue {
+    val fromProperty = providers.gradleProperty(property).filter { it.isNotBlank() }
+    val fromEnvironment = providers.environmentVariable(env).filter { it.isNotBlank() }
+    return SigningValue(property, env, fromProperty.orElse(fromEnvironment).orNull)
+}
+
+val storeFileValue = signingValue("omniretro.storeFile", "OMNIRETRO_STORE_FILE")
+val storePasswordValue = signingValue("omniretro.storePassword", "OMNIRETRO_STORE_PASSWORD")
+val keyAliasValue = signingValue("omniretro.keyAlias", "OMNIRETRO_KEY_ALIAS")
+val keyPasswordValue = signingValue("omniretro.keyPassword", "OMNIRETRO_KEY_PASSWORD")
+val signingValues = listOf(storeFileValue, storePasswordValue, keyAliasValue, keyPasswordValue)
+
+/** The keystore path with a leading ~ expanded; a relative path is taken from the repository root. */
+fun keystoreOf(path: String): File {
+    if (path == "~" || path.startsWith("~/")) {
+        return File(System.getProperty("user.home") + path.removePrefix("~"))
     }
+    return rootProject.file(path)
+}
+
+val keystore = storeFileValue.value?.let { keystoreOf(it) }
 
 android {
     namespace = "dev.neolao.omniretro"
@@ -35,10 +48,10 @@ android {
 
     signingConfigs {
         create("release") {
-            signingValues["storeFile"]?.let { storeFile = file(it) }
-            storePassword = signingValues["storePassword"]
-            keyAlias = signingValues["keyAlias"]
-            keyPassword = signingValues["keyPassword"]
+            storeFile = keystore
+            storePassword = storePasswordValue.value
+            keyAlias = keyAliasValue.value
+            keyPassword = keyPasswordValue.value
         }
     }
 
@@ -73,18 +86,22 @@ android {
     }
 }
 
-val checkReleaseSigning by tasks.registering {
-    val missing = signingNames.filterKeys { signingValues[it] == null }.values
-    doLast {
-        if (missing.isNotEmpty()) {
-            val lines = missing.joinToString("\n") { (property, env) -> "  - $property (or env $env)" }
-            throw GradleException("Release signing values missing:\n$lines")
-        }
+// Checked once the task graph is known, before any task runs, and only when a release APK or bundle is signed.
+gradle.taskGraph.whenReady {
+    val signsRelease = hasTask(":app:packageRelease") || hasTask(":app:signReleaseBundle")
+    if (!signsRelease) {
+        return@whenReady
     }
-}
-
-tasks.matching { it.name == "preReleaseBuild" }.configureEach {
-    dependsOn(checkReleaseSigning)
+    val missing = signingValues.filter { it.value == null }
+    if (missing.isNotEmpty()) {
+        val lines = missing.joinToString("\n") { "  - ${it.property} (or env ${it.env})" }
+        throw GradleException("Release signing values missing:\n$lines")
+    }
+    if (keystore != null && !keystore.isFile) {
+        throw GradleException(
+            "Release keystore not found: $keystore (from ${storeFileValue.property} or env ${storeFileValue.env})",
+        )
+    }
 }
 
 dependencies {

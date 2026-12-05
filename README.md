@@ -47,14 +47,14 @@ The release APK is signed with your own key, which never goes in the repository.
 
    | Value | Gradle property | Environment variable |
    |---|---|---|
-   | Keystore file path | `omniretro.storeFile` | `OMNIRETRO_STORE_FILE` |
+   | Keystore file path (absolute, or starting with `~/`) | `omniretro.storeFile` | `OMNIRETRO_STORE_FILE` |
    | Keystore password | `omniretro.storePassword` | `OMNIRETRO_STORE_PASSWORD` |
    | Key alias | `omniretro.keyAlias` | `OMNIRETRO_KEY_ALIAS` |
    | Key password | `omniretro.keyPassword` | `OMNIRETRO_KEY_PASSWORD` |
 
    With the default PKCS12 keystore, the key password is the keystore password: give the same value twice.
 
-4. Build: `./gradlew assembleRelease`. It fails at once, naming each missing value, if one is absent.
+4. Build: `./gradlew assembleRelease`. It fails at once, naming each missing or empty value, or the keystore path when no file is there.
 5. Find `app-release.apk` in `app/build/outputs/apk/release/`.
 <!-- vibe:end:install -->
 
