@@ -72,7 +72,10 @@ fun SaveBackupsScreen(
                     restored = true
                     load = source.load(game)
                 }
-                RestoreOutcome.Failed -> failed = row
+                RestoreOutcome.Failed -> {
+                    failed = row
+                    load = source.load(game)
+                }
                 RestoreOutcome.Unreachable -> load = BackupsLoad.Unreachable
             }
         }

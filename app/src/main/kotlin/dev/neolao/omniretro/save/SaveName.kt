@@ -2,7 +2,7 @@ package dev.neolao.omniretro.save
 
 import dev.neolao.omniretro.rom.baseName
 
-private const val SAVE_EXTENSION = ".srm"
+internal const val SAVE_EXTENSION = ".srm"
 
 /** Extension of the save state files kept next to the save RAM. */
 const val STATE_EXTENSION = ".omstate"

@@ -64,7 +64,6 @@ import dev.neolao.omniretro.display.SlotDp
 import dev.neolao.omniretro.display.pictureAspect
 import dev.neolao.omniretro.display.pictureLayout
 import dev.neolao.omniretro.display.shaderFor
-import dev.neolao.omniretro.folder.FileFolder
 import dev.neolao.omniretro.folder.Folder
 import dev.neolao.omniretro.rom.Core
 import dev.neolao.omniretro.rom.GameSize
@@ -75,9 +74,11 @@ import dev.neolao.omniretro.rom.screenOf
 import dev.neolao.omniretro.save.FolderChoice
 import dev.neolao.omniretro.save.SaveOpening
 import dev.neolao.omniretro.save.SaveRead
+import dev.neolao.omniretro.save.backupsFolder
 import dev.neolao.omniretro.save.openSaveFolder
 import dev.neolao.omniretro.save.saveFileName
 import dev.neolao.omniretro.save.saveLock
+import dev.neolao.omniretro.save.setAsideFolder
 import dev.neolao.omniretro.settings.Settings
 import dev.neolao.omniretro.settings.chooseSaveFolder
 import dev.neolao.omniretro.settings.isHdCapable
@@ -253,8 +254,8 @@ class GameActivity : ComponentActivity() {
         system = intent.getStringExtra(EXTRA_SYSTEM).orEmpty()
         display = Settings(this).display(system)
         touchOpacity = Settings(this).touchOpacity
-        val aside = openAppFolder("set-aside")
-        val backups = openAppFolder("backups")
+        val aside = openAppFolder("set-aside") { setAsideFolder(filesDir, system) }
+        val backups = openAppFolder("backups") { backupsFolder(filesDir, system, create = true) }
         val core = coreOfIntent()
         if (name != null && aside != null && backups != null && core != null) {
             saves = GameSaves(saveName, aside, backups)
@@ -265,15 +266,18 @@ class GameActivity : ComponentActivity() {
         }
     }
 
-    /** The app-private folder [parent] of this system (set-aside bytes, save backups), or null when it cannot be opened. */
-    private fun openAppFolder(parent: String): Folder? {
+    /** The app-private folder [label] of this system (set-aside bytes, save backups) given by [open], or null when it cannot be opened. */
+    private fun openAppFolder(
+        label: String,
+        open: () -> Folder?,
+    ): Folder? {
         if (system.isEmpty()) {
             return null
         }
         try {
-            return FileFolder(File(filesDir, parent)).subfolder(system, create = true)
+            return open()
         } catch (e: IOException) {
-            Log.w(LOG_TAG, "Cannot open the $parent folder of $system", e)
+            Log.w(LOG_TAG, "Cannot open the $label folder of $system", e)
             return null
         }
     }

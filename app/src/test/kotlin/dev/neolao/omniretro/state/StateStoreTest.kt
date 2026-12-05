@@ -6,8 +6,8 @@ import dev.neolao.omniretro.folder.FileFolder
 import dev.neolao.omniretro.save.SaveRead
 import dev.neolao.omniretro.save.SaveWrite
 import dev.neolao.omniretro.save.StateDeletion
-import dev.neolao.omniretro.save.backupName
 import dev.neolao.omniretro.save.completeName
+import dev.neolao.omniretro.save.previousName
 import dev.neolao.omniretro.save.tempName
 import dev.neolao.omniretro.save.writeSave
 import org.junit.Assert.assertArrayEquals
@@ -147,7 +147,7 @@ class StateStoreTest {
         val name = "Game.slot1.omstate"
         File(tmp.root, completeName(name)).writeBytes(encodeStateFile(stateOf(9)))
         File(tmp.root, tempName(name)).writeBytes(byteArrayOf(1))
-        File(tmp.root, backupName(name)).writeBytes(byteArrayOf(1))
+        File(tmp.root, previousName(name)).writeBytes(byteArrayOf(1))
         assertEquals(1L, marker(listSlots(dir, "Game")[0]))
     }
 
@@ -229,7 +229,7 @@ class StateStoreTest {
     @Test
     fun `a leftover backup or complete copy does not bring a deleted state back`() {
         val name = "Game.slot1.omstate"
-        for (leftover in listOf(backupName(name), completeName(name), tempName(name))) {
+        for (leftover in listOf(previousName(name), completeName(name), tempName(name))) {
             val root = tmp.newFolder()
             val dir = FileFolder(root)
             writeState(dir, "Game", StateKind.Slot(1), stateOf(1))
@@ -245,7 +245,7 @@ class StateStoreTest {
     @Test
     fun `a leftover backup alone is deleted with its state`() {
         val name = "Game.auto.omstate"
-        File(tmp.root, backupName(name)).writeBytes(encodeStateFile(stateOf(9)))
+        File(tmp.root, previousName(name)).writeBytes(encodeStateFile(stateOf(9)))
         val dir = FileFolder(tmp.root)
 
         assertEquals(StateDeletion.Deleted, deleteState(dir, "Game", StateKind.Auto))

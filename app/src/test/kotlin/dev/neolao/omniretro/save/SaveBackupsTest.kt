@@ -138,4 +138,36 @@ class SaveBackupsTest {
         assertTrue(result is SaveRestore.Failed)
         assertArrayEquals(byteArrayOf(7, 7), File(dir("saves"), "game.srm").readBytes())
     }
+
+    @Test
+    fun `restore whose final write fails keeps the current save and the chosen oldest backup`() {
+        File(dir("saves"), "game.srm").writeBytes(byteArrayOf(7, 7))
+        backupFile(1, byteArrayOf(1))
+        backupFile(2, byteArrayOf(2))
+        backupFile(3, byteArrayOf(3))
+
+        val result = restoreSave(FaultyFolder(saves, failAt = 1), backups, "game.srm", "game.19700102-010101.srm", NOW)
+
+        assertTrue(result is SaveRestore.Failed)
+        assertArrayEquals(byteArrayOf(7, 7), File(dir("saves"), "game.srm").readBytes())
+        assertArrayEquals(byteArrayOf(1), File(dir("backups"), "game.19700102-010101.srm").readBytes())
+    }
+
+    @Test
+    fun `two backups of the same second are listed in order and pruning keeps the three newest`() {
+        File(dir("saves"), "game.srm").writeBytes(byteArrayOf(7))
+        backupFile(1, byteArrayOf(1))
+        backupFile(2, byteArrayOf(2))
+        backupFile(3, byteArrayOf(3))
+
+        restoreSave(saves, backups, "game.srm", "game.19700102-010103.srm", T1 + 2000)
+
+        val listed = listBackups(backups, "game.srm")
+        assertEquals(
+            listOf("game.19700102-010103-1.srm", "game.19700102-010103.srm", "game.19700102-010102.srm"),
+            listed.map { it.name },
+        )
+        assertArrayEquals(byteArrayOf(7), File(dir("backups"), "game.19700102-010103-1.srm").readBytes())
+        assertEquals(3, dir("backups").list()!!.size)
+    }
 }
