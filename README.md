@@ -57,6 +57,24 @@ The release APK is signed with your own key, which never goes in the repository.
 4. Build: `./gradlew assembleRelease`. It fails at once, naming each missing or empty value, or the keystore path when no file is there.
 5. Find `app-release.apk` in `app/build/outputs/apk/release/`.
 
+### APKs built by GitHub
+
+No Android toolchain is needed to get the app:
+
+- **Latest debug APK**: every push to `main` builds one. Open the repository's **Actions** tab, the latest **Build APK** run, and download `omniretro-debug-…` (a zip holding `app-debug.apk`; GitHub keeps it 90 days).
+- **Release APK**: pushing a version tag (for example `git tag v0.2.0 && git push origin v0.2.0`) publishes a GitHub release with `OmniRetro-v0.2.0.apk`, signed with your release key. Without the release secrets the build fails with the list of missing secrets and publishes nothing.
+
+Secrets to set once (repository **Settings → Secrets and variables → Actions**, or `gh secret set NAME`):
+
+| Secret | Value |
+|---|---|
+| `OMNIRETRO_KEYSTORE_BASE64` | the release keystore as one line of base64: `base64 -w0 ~/omniretro-keys/release.jks` |
+| `OMNIRETRO_STORE_PASSWORD`, `OMNIRETRO_KEY_PASSWORD` | the release keystore password (twice with PKCS12) |
+| `OMNIRETRO_KEY_ALIAS` | the release key alias |
+| `OMNIRETRO_DEBUG_KEYSTORE_BASE64`, `OMNIRETRO_DEBUG_STORE_PASSWORD`, `OMNIRETRO_DEBUG_KEY_ALIAS`, `OMNIRETRO_DEBUG_KEY_PASSWORD` | optional, the same for a fixed debug key, so each new debug APK installs as an update over the previous one |
+
+A fixed debug key can also sign local debug builds: give the Gradle properties `omniretro.debug.storeFile`, `omniretro.debug.storePassword`, `omniretro.debug.keyAlias`, `omniretro.debug.keyPassword` (or the variables `OMNIRETRO_DEBUG_STORE_FILE`…). Without them, debug builds use the machine's default debug key.
+
 ### Automatic checks
 
 Every push runs two checks on GitHub; their results are in the repository's **Actions** tab, and a failure sends an email.

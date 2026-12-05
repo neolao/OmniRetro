@@ -20,12 +20,6 @@ fun signingValue(
     return SigningValue(property, env, fromProperty.orElse(fromEnvironment).orNull)
 }
 
-val storeFileValue = signingValue("omniretro.storeFile", "OMNIRETRO_STORE_FILE")
-val storePasswordValue = signingValue("omniretro.storePassword", "OMNIRETRO_STORE_PASSWORD")
-val keyAliasValue = signingValue("omniretro.keyAlias", "OMNIRETRO_KEY_ALIAS")
-val keyPasswordValue = signingValue("omniretro.keyPassword", "OMNIRETRO_KEY_PASSWORD")
-val signingValues = listOf(storeFileValue, storePasswordValue, keyAliasValue, keyPasswordValue)
-
 /** A relative keystore path is taken from the repository root. */
 fun keystoreOf(path: String): File {
     if (path == "~" || path.startsWith("~/")) {
@@ -34,7 +28,50 @@ fun keystoreOf(path: String): File {
     return rootProject.file(path)
 }
 
-val keystore = storeFileValue.value?.let { keystoreOf(it) }
+/** The four values of one signing key, read as `<property>storeFile`… or `<env>STORE_FILE`…. */
+class SigningKey(
+    val label: String,
+    val storeFile: SigningValue,
+    val storePassword: SigningValue,
+    val keyAlias: SigningValue,
+    val keyPassword: SigningValue,
+) {
+    val values = listOf(storeFile, storePassword, keyAlias, keyPassword)
+    val keystore: File? = storeFile.value?.let { keystoreOf(it) }
+    val given: Boolean get() = values.any { it.value != null }
+
+    /** Fails naming every missing value, or the keystore path when no file is there. */
+    fun check() {
+        val missing = values.filter { it.value == null }
+        if (missing.isNotEmpty()) {
+            val lines = missing.joinToString("\n") { "  - ${it.property} (or env ${it.env})" }
+            throw GradleException("$label signing values missing:\n$lines")
+        }
+        if (keystore != null && !keystore.isFile) {
+            throw GradleException(
+                "$label keystore not found: $keystore (from ${storeFile.property} or env ${storeFile.env})",
+            )
+        }
+    }
+}
+
+fun signingKey(
+    label: String,
+    property: String,
+    env: String,
+): SigningKey =
+    SigningKey(
+        label,
+        signingValue("${property}storeFile", "${env}STORE_FILE"),
+        signingValue("${property}storePassword", "${env}STORE_PASSWORD"),
+        signingValue("${property}keyAlias", "${env}KEY_ALIAS"),
+        signingValue("${property}keyPassword", "${env}KEY_PASSWORD"),
+    )
+
+val releaseKey = signingKey("Release", "omniretro.", "OMNIRETRO_")
+
+// Optional: without it, debug builds use the machine's default debug key.
+val debugKey = signingKey("Debug", "omniretro.debug.", "OMNIRETRO_DEBUG_")
 
 android {
     namespace = "dev.neolao.omniretro"
@@ -51,16 +88,27 @@ android {
 
     signingConfigs {
         create("release") {
-            storeFile = keystore
-            storePassword = storePasswordValue.value
-            keyAlias = keyAliasValue.value
-            keyPassword = keyPasswordValue.value
+            storeFile = releaseKey.keystore
+            storePassword = releaseKey.storePassword.value
+            keyAlias = releaseKey.keyAlias.value
+            keyPassword = releaseKey.keyPassword.value
+        }
+        if (debugKey.given) {
+            create("fixedDebug") {
+                storeFile = debugKey.keystore
+                storePassword = debugKey.storePassword.value
+                keyAlias = debugKey.keyAlias.value
+                keyPassword = debugKey.keyPassword.value
+            }
         }
     }
 
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
+            if (debugKey.given) {
+                signingConfig = signingConfigs.getByName("fixedDebug")
+            }
         }
         release {
             signingConfig = signingConfigs.getByName("release")
@@ -87,19 +135,11 @@ android {
 
 // Only signing needs the values: tests and lint run without them.
 gradle.taskGraph.whenReady {
-    val signsRelease = hasTask(":app:packageRelease") || hasTask(":app:signReleaseBundle")
-    if (!signsRelease) {
-        return@whenReady
+    if (hasTask(":app:packageRelease") || hasTask(":app:signReleaseBundle")) {
+        releaseKey.check()
     }
-    val missing = signingValues.filter { it.value == null }
-    if (missing.isNotEmpty()) {
-        val lines = missing.joinToString("\n") { "  - ${it.property} (or env ${it.env})" }
-        throw GradleException("Release signing values missing:\n$lines")
-    }
-    if (keystore != null && !keystore.isFile) {
-        throw GradleException(
-            "Release keystore not found: $keystore (from ${storeFileValue.property} or env ${storeFileValue.env})",
-        )
+    if (debugKey.given && hasTask(":app:packageDebug")) {
+        debugKey.check()
     }
 }
 

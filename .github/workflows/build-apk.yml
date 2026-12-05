@@ -1,0 +1,78 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  debug:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - name: Debug key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.OMNIRETRO_DEBUG_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.OMNIRETRO_DEBUG_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.OMNIRETRO_DEBUG_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.OMNIRETRO_DEBUG_KEY_PASSWORD }}
+        run: .github/scripts/signing-key.sh OMNIRETRO_DEBUG optional
+      - name: Debug build
+        run: ./gradlew assembleDebug
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: omniretro-debug-${{ github.sha }}
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: true
+      - name: Release key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.OMNIRETRO_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.OMNIRETRO_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.OMNIRETRO_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.OMNIRETRO_KEY_PASSWORD }}
+        run: .github/scripts/signing-key.sh OMNIRETRO required
+      - name: Release build
+        run: ./gradlew assembleRelease
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/OmniRetro-$TAG.apk"
+          gh release create "$TAG" "$RUNNER_TEMP/OmniRetro-$TAG.apk" --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes
