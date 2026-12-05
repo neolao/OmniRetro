@@ -5,7 +5,6 @@ plugins {
     id("org.jlleitschuh.gradle.ktlint")
 }
 
-/** One release signing value: Gradle property first, then environment variable; blank counts as absent. */
 class SigningValue(val property: String, val env: String, val value: String?)
 
 fun signingValue(
@@ -23,7 +22,7 @@ val keyAliasValue = signingValue("omniretro.keyAlias", "OMNIRETRO_KEY_ALIAS")
 val keyPasswordValue = signingValue("omniretro.keyPassword", "OMNIRETRO_KEY_PASSWORD")
 val signingValues = listOf(storeFileValue, storePasswordValue, keyAliasValue, keyPasswordValue)
 
-/** The keystore path with a leading ~ expanded; a relative path is taken from the repository root. */
+/** A relative keystore path is taken from the repository root. */
 fun keystoreOf(path: String): File {
     if (path == "~" || path.startsWith("~/")) {
         return File(System.getProperty("user.home") + path.removePrefix("~"))
@@ -86,7 +85,7 @@ android {
     }
 }
 
-// Checked once the task graph is known, before any task runs, and only when a release APK or bundle is signed.
+// Only signing needs the values: tests and lint run without them.
 gradle.taskGraph.whenReady {
     val signsRelease = hasTask(":app:packageRelease") || hasTask(":app:signReleaseBundle")
     if (!signsRelease) {
