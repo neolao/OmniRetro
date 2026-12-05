@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -52,11 +51,10 @@ class GameOptionsActions(
 
 private enum class DisplayField { Filter, Hd, Aspect, Integer }
 
-/** The options of this game only; [onRestart] opens the restart confirmation and [onReset] the reset one. */
+/** The options of this game only; [onReset] opens the reset confirmation. */
 @Composable
 fun GameOptionsScreen(
     actions: GameOptionsActions,
-    onRestart: () -> Unit,
     onReset: () -> Unit,
 ) {
     var restartNeeded by remember { mutableStateOf(false) }
@@ -77,7 +75,6 @@ fun GameOptionsScreen(
         }
         if (restartNeeded) {
             Text(stringResource(R.string.core_option_restart_needed), color = MaterialTheme.colorScheme.error)
-            OutlinedButton(onRestart) { Text(stringResource(R.string.pause_restart)) }
         }
         Text(
             stringResource(R.string.game_options_display),

@@ -15,8 +15,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
-import dev.neolao.omniretro.options.CoreOption
+import dev.neolao.omniretro.options.OptionRow
 import dev.neolao.omniretro.options.systemChoices
+import dev.neolao.omniretro.options.systemRows
 import dev.neolao.omniretro.options.systemValueToStore
 import dev.neolao.omniretro.rom.coreOf
 import dev.neolao.omniretro.ui.systemName
@@ -30,33 +31,33 @@ fun CoreOptionsSection(system: String) {
     }
     val context = LocalContext.current
     val store = remember { CoreOptionsStore(settingsFile(context.applicationContext)) }
-    val options = remember { store.catalog(core.id).filter { it.editable } }
+    val catalog = remember { store.catalog(core.id) }
     var values by remember { mutableStateOf(store.systemValues(system)) }
-    var editing by remember { mutableStateOf<CoreOption?>(null) }
+    var editing by remember { mutableStateOf<OptionRow?>(null) }
     Column(Modifier.padding(top = 16.dp)) {
         Text(
             stringResource(R.string.settings_core_options, systemName(system)),
             style = MaterialTheme.typography.titleMedium,
         )
-        if (options.isEmpty()) {
+        val rows = systemRows(catalog, values)
+        if (rows.isEmpty()) {
             Text(stringResource(R.string.core_options_none), style = MaterialTheme.typography.bodySmall)
         }
-        for (option in options) {
-            val shown = values[option.key] ?: option.default
-            Column(Modifier.clickable { editing = option }.padding(vertical = 8.dp)) {
-                Text(option.label)
-                Text(shown, style = MaterialTheme.typography.bodySmall)
+        for (row in rows) {
+            Column(Modifier.clickable { editing = row }.padding(vertical = 8.dp)) {
+                Text(row.option.label)
+                Text(row.value, style = MaterialTheme.typography.bodySmall)
             }
         }
     }
-    val option = editing
-    if (option != null) {
+    val row = editing
+    if (row != null) {
+        val option = row.option
         val choices = systemChoices(option)
-        val shown = values[option.key] ?: option.default
         ChoiceDialog(
             title = option.label,
             labels = choices.map { valueChoiceText(it) },
-            selected = choices.indexOfFirst { it.value == shown },
+            selected = choices.indexOfFirst { it.value == row.value },
             onPick = { index ->
                 val stored = systemValueToStore(option, option.values[index])
                 store.setSystemValue(system, option.key, stored)

@@ -31,6 +31,12 @@ fun optionRows(
     return rows
 }
 
+/** The rows of the editable options of [catalog] as the system sets them, ignoring a stored value that is not allowed. */
+fun systemRows(
+    catalog: List<CoreOption>,
+    system: Map<String, String>,
+): List<OptionRow> = optionRows(catalog, system, GameOverrides.NONE)
+
 private fun rowOf(
     option: CoreOption,
     system: Map<String, String>,

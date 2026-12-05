@@ -13,6 +13,7 @@
 - [`modules/display.md`](modules/display.md) — pure picture settings per system: filter, HD mode and quality, aspect ratio and integer scaling, defaults, shader choice, picture rectangle
 - [`modules/home.md`](modules/home.md) — library screen: Home, Systems, Search and Settings tabs, game cards and rows with cover and favorite star, game menu on long press, Save states screen (view and delete)
 - [`modules/cover.md`](modules/cover.md) — pure box-art rules: libretro-thumbnails URL, placeholder initials and hue, covers known missing
+- `options/` — pure core options model: catalog parsing, system values and game overrides (core + display), resolution and codecs (see `modules/game.md`)
 - [`modules/touch.md`](modules/touch.md) — pure touch controls model: control table, screen split, custom layouts and their codec, hit test, pad events, gamepad presence
 
 ## Observed patterns

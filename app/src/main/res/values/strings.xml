@@ -140,7 +140,7 @@
     <string name="core_option_this_game">This game</string>
     <string name="core_option_system">System</string>
     <string name="core_option_row">%1$s · %2$s</string>
-    <string name="core_option_restart_needed">Restart the game to apply</string>
+    <string name="core_option_restart_needed">Applies the next time you start this game.</string>
     <string name="pause_game_options">Game options</string>
     <string name="game_options_display">Picture for this game</string>
     <string name="display_override_system">System (%1$s)</string>

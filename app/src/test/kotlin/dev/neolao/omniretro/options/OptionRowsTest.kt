@@ -110,3 +110,17 @@ class OptionRowsTest {
         assertEquals(system, GameOverrides.NONE.display.over(system))
     }
 }
+
+class SystemRowsTest {
+    @Test
+    fun `a system row shows the default when the stored value is not allowed`() {
+        val rows = systemRows(listOf(COLOR), mapOf("color" to "PURPLE"))
+        assertEquals(listOf(OptionRow(COLOR, "OFF", OptionSource.Default)), rows)
+    }
+
+    @Test
+    fun `a system row shows the stored value when it is allowed`() {
+        val rows = systemRows(listOf(COLOR), mapOf("color" to "GBA"))
+        assertEquals(listOf(OptionRow(COLOR, "GBA", OptionSource.System)), rows)
+    }
+}

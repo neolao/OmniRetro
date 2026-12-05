@@ -1157,11 +1157,13 @@ class GameActivity : ComponentActivity() {
         option: CoreOption,
         value: String?,
     ) {
-        val before = overrides
-        val after = withOption(before, option.key, value)
-        coreOptions.changeGame(gameKey) { withOption(it, option.key, value) }
-        overrides = after
-        pushOptions(before, after)
+        stateAction {
+            val before = overrides
+            val after = withOption(before, option.key, value)
+            coreOptions.changeGame(gameKey) { withOption(it, option.key, value) }
+            overrides = after
+            pushOptions(before, after)
+        }
     }
 
     private fun pushOptions(

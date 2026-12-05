@@ -160,7 +160,6 @@ fun PausePanel(actions: PauseActions) {
             PauseScreen.GameOptions ->
                 GameOptionsScreen(
                     actions.gameOptions,
-                    onRestart = { screen = PauseScreen.ConfirmRestart },
                     onReset = { screen = PauseScreen.ConfirmResetOptions },
                 )
             PauseScreen.ConfirmResetOptions ->
