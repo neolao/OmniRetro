@@ -83,6 +83,7 @@ import dev.neolao.omniretro.save.openSaveFolder
 import dev.neolao.omniretro.save.saveFileName
 import dev.neolao.omniretro.save.saveLock
 import dev.neolao.omniretro.save.setAsideFolder
+import dev.neolao.omniretro.settings.FastForwardButton
 import dev.neolao.omniretro.settings.FastForwardSpeed
 import dev.neolao.omniretro.settings.Settings
 import dev.neolao.omniretro.settings.chooseSaveFolder
@@ -223,6 +224,10 @@ class GameActivity : ComponentActivity() {
     private var orientationBeforeEdit = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     private var touchEditing = false
     private var fastForward by mutableStateOf(FastForward(FastForwardSpeed.X2))
+    private val fastForwardTrigger = FastForwardTrigger()
+
+    // Read when the screen resumes: the input handlers run for every gamepad event.
+    private var fastForwardButton = FastForwardButton.R2
     private val inputDeviceListener =
         object : InputManager.InputDeviceListener {
             override fun onInputDeviceAdded(deviceId: Int) = refreshGamepadPresence()
@@ -589,7 +594,9 @@ class GameActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        vibrateOnTouch = Settings(this).vibrateOnTouch
+        val settings = Settings(this)
+        vibrateOnTouch = settings.vibrateOnTouch
+        fastForwardButton = settings.fastForwardButton
         getSystemService(InputManager::class.java).registerInputDeviceListener(inputDeviceListener, null)
         refreshGamepadPresence()
     }
@@ -1259,7 +1266,7 @@ class GameActivity : ComponentActivity() {
     private fun isFastForwardKey(
         keyCode: Int,
         event: KeyEvent,
-    ): Boolean = isGamepad(event.source) && Settings(this).fastForwardButton.matches(keyCode)
+    ): Boolean = isGamepad(event.source) && fastForwardButton.matches(keyCode)
 
     override fun onKeyDown(
         keyCode: Int,
@@ -1269,7 +1276,8 @@ class GameActivity : ComponentActivity() {
             return true
         }
         if (isFastForwardKey(keyCode, event)) {
-            if (state == GameState.Running && event.repeatCount == 0) {
+            val pressed = fastForwardTrigger.onKeyDown(event.repeatCount)
+            if (state == GameState.Running && pressed) {
                 toggleFastForward()
             }
             return true
@@ -1299,9 +1307,45 @@ class GameActivity : ComponentActivity() {
 
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
         if (isGamepad(event.source)) {
-            return retroView?.onGenericMotionEvent(event) ?: false
+            val forwarded = withoutFastForwardAxes(event)
+            return retroView?.onGenericMotionEvent(forwarded) ?: false
         }
         return super.onGenericMotionEvent(event)
+    }
+
+    /** Reads the shortcut trigger from [event] and returns what the core may see: the trigger axes are zeroed. */
+    private fun withoutFastForwardAxes(event: MotionEvent): MotionEvent {
+        val axes = fastForwardButton.axes
+        if (axes.isEmpty()) {
+            return event
+        }
+        val value = axes.maxOf { event.getAxisValue(it) }
+        if (fastForwardTrigger.onAxis(value) && state == GameState.Running) {
+            toggleFastForward()
+        }
+        val coords = MotionEvent.PointerCoords()
+        event.getPointerCoords(0, coords)
+        for (axis in axes) {
+            coords.setAxisValue(axis, 0f)
+        }
+        val properties = MotionEvent.PointerProperties()
+        event.getPointerProperties(0, properties)
+        return MotionEvent.obtain(
+            event.downTime,
+            event.eventTime,
+            event.action,
+            1,
+            arrayOf(properties),
+            arrayOf(coords),
+            event.metaState,
+            event.buttonState,
+            event.xPrecision,
+            event.yPrecision,
+            event.deviceId,
+            event.edgeFlags,
+            event.source,
+            event.flags,
+        )
     }
 
     companion object {

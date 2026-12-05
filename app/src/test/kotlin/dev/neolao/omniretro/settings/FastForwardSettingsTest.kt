@@ -48,4 +48,11 @@ class FastForwardSettingsTest {
         assertFalse(FastForwardButton.NONE.matches(KeyEvent.KEYCODE_BUTTON_L2))
         assertFalse(FastForwardButton.NONE.matches(0))
     }
+
+    @Test
+    fun buttons_carry_their_trigger_axes() {
+        assertEquals(listOf(18, 22), FastForwardButton.R2.axes)
+        assertEquals(listOf(17, 23), FastForwardButton.L2.axes)
+        assertTrue(FastForwardButton.NONE.axes.isEmpty())
+    }
 }
