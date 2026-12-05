@@ -455,9 +455,23 @@ private fun SliderRow(
     enabled: Boolean,
     onValueChange: (Float) -> Unit,
 ) {
+    // The thumb follows the finger, not [value]: a snapped value fed back would hold the thumb on it.
+    var held by remember { mutableStateOf<Float?>(null) }
+    var thumb = value
+    held?.let { thumb = it }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.widthIn(min = 64.dp))
-        Slider(value, onValueChange, Modifier.weight(1f), enabled = enabled, valueRange = range)
+        Slider(
+            thumb,
+            {
+                held = it
+                onValueChange(it)
+            },
+            Modifier.weight(1f),
+            enabled = enabled,
+            valueRange = range,
+            onValueChangeFinished = { held = null },
+        )
         Text("${(value * PERCENT).toInt()}%", Modifier.widthIn(min = 44.dp))
     }
 }
