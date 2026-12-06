@@ -6,6 +6,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -139,7 +141,6 @@ fun TouchEditScreen(
                     val start = target?.let { latestPlacement.controls[it]?.center }
                     var travelled = Offset.Zero
                     var dragging = false
-                    var last: TouchEditor? = null
                     drag(down.id) { change ->
                         travelled += change.positionChange()
                         if (travelled.getDistance() > slop) {
@@ -151,12 +152,13 @@ fun TouchEditScreen(
                             if (next.snapEngaged && vibrate) {
                                 view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                             }
-                            last = next
                             onChange(next)
                         }
                         change.consume()
                     }
-                    last?.let { onChange(it.endDrag()) }
+                    if (dragging && target != null && start != null) {
+                        onChange(latestEditor.endDrag())
+                    }
                     if (!dragging) {
                         onChange(latestEditor.select(target))
                     }
@@ -282,13 +284,13 @@ private fun Toolbar(
             editor.selectedRelativeSize,
             editor.sliderRange,
             enabled = selected != null,
-        ) { onChange(editor.resizeRelative(it)) }
+        ) { value, dragged -> onChange(editor.resizeRelative(value, dragged)) }
         SliderRow(
             stringResource(R.string.touch_edit_opacity),
             editor.opacity,
             MIN_TOUCH_OPACITY..MAX_TOUCH_OPACITY,
             enabled = true,
-        ) { onChange(editor.withOpacity(it)) }
+        ) { value, _ -> onChange(editor.withOpacity(value)) }
         ButtonsRow(editor, actions, onChange)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton({ onChange(editor.reset()) }) { Text(stringResource(R.string.touch_edit_reset)) }
@@ -453,9 +455,11 @@ private fun SliderRow(
     value: Float,
     range: ClosedFloatingPointRange<Float>,
     enabled: Boolean,
-    onValueChange: (Float) -> Unit,
+    onValueChange: (Float, Boolean) -> Unit,
 ) {
-    // The thumb follows the finger, not [value]: a snapped value fed back would hold the thumb on it.
+    val source = remember { MutableInteractionSource() }
+    val dragged by source.collectIsDraggedAsState()
+    // While dragged, the thumb follows the finger, not [value]: a snapped value fed back would hold the thumb on it.
     var held by remember { mutableStateOf<Float?>(null) }
     var thumb = value
     held?.let { thumb = it }
@@ -464,10 +468,13 @@ private fun SliderRow(
         Slider(
             thumb,
             {
-                held = it
-                onValueChange(it)
+                if (dragged) {
+                    held = it
+                }
+                onValueChange(it, dragged)
             },
             Modifier.weight(1f),
+            interactionSource = source,
             enabled = enabled,
             valueRange = range,
             onValueChangeFinished = { held = null },

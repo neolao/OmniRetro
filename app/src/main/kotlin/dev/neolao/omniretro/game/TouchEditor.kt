@@ -200,11 +200,14 @@ data class TouchEditor(
             return minOf(MIN_RELATIVE_SIZE, shown)..maxOf(MAX_RELATIVE_SIZE, shown)
         }
 
-    /** Sizes the selected control to [relative] of today's default size, snapped when the magnet is on. */
-    fun resizeRelative(relative: Float): TouchEditor {
+    /** Sizes the selected control to [relative] of today's default size, snapped when [snap] is asked and the magnet is on. */
+    fun resizeRelative(
+        relative: Float,
+        snap: Boolean,
+    ): TouchEditor {
         val control = selected
         var snapped = relative
-        if (magnet && control != null) {
+        if (snap && magnet && control != null) {
             snapped = snapSize(relative, sizeCandidates(control))
         }
         return resize(snapped * defaultPlacement.scale)

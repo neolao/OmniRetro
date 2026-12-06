@@ -300,14 +300,14 @@ class TouchEditorTest {
     fun `resizing to the shown value keeps the saved factor`() {
         val opened = sizedEditor(2f, 0.75f)
 
-        val touched = opened.resizeRelative(opened.selectedRelativeSize)
+        val touched = opened.resizeRelative(opened.selectedRelativeSize, true)
 
         assertEquals(2f, touched.sizeOfA(), DELTA)
     }
 
     @Test
     fun `a nudge moves the size from its true current value`() {
-        val nudged = sizedEditor(2f, 0.75f).resizeRelative(2.6f)
+        val nudged = sizedEditor(2f, 0.75f).resizeRelative(2.6f, true)
 
         assertEquals(1.95f, nudged.sizeOfA(), DELTA)
     }
@@ -328,8 +328,8 @@ class TouchEditorTest {
         assertEquals(1f, opened.selectedRelativeSize, DELTA)
         assertEquals(0.5f, opened.sliderRange.start, DELTA)
         assertEquals(2f, opened.sliderRange.endInclusive, DELTA)
-        assertEquals(0.375f, opened.resizeRelative(0.5f).sizeOfA(), DELTA)
-        assertEquals(1.5f, opened.resizeRelative(2f).sizeOfA(), DELTA)
+        assertEquals(0.375f, opened.resizeRelative(0.5f, true).sizeOfA(), DELTA)
+        assertEquals(1.5f, opened.resizeRelative(2f, true).sizeOfA(), DELTA)
     }
 
     @Test
@@ -339,7 +339,7 @@ class TouchEditorTest {
         assertEquals(1f, none.selectedRelativeSize, DELTA)
         assertEquals(0.5f, none.sliderRange.start, DELTA)
         assertEquals(2f, none.sliderRange.endInclusive, DELTA)
-        assertEquals(none, none.resizeRelative(1.5f))
+        assertEquals(none, none.resizeRelative(1.5f, true))
     }
 
     @Test
@@ -347,7 +347,7 @@ class TouchEditorTest {
         for (scale in listOf(0.75f, 0.9f, 1f)) {
             val opened = sizedEditor(scale, scale)
             for (relative in listOf(opened.sliderRange.start, 1f, opened.sliderRange.endInclusive)) {
-                val layout = opened.resizeRelative(relative).layout
+                val layout = opened.resizeRelative(relative, true).layout
 
                 assertEquals(layout, decodeCustomLayout(layout.encode()))
             }
@@ -706,7 +706,7 @@ class TouchEditorTest {
 
     @Test
     fun `resizing near 100 percent snaps to the default size`() {
-        val resized = sizedEditor().select(TouchControl.A).resizeRelative(0.98f)
+        val resized = sizedEditor().select(TouchControl.A).resizeRelative(0.98f, true)
 
         assertEquals(
             PLACEMENT.scale,
@@ -719,7 +719,7 @@ class TouchEditorTest {
 
     @Test
     fun `resizing near the size of a control of the same shape snaps to it`() {
-        val resized = sizedEditor().select(TouchControl.A).resizeRelative(1.48f)
+        val resized = sizedEditor().select(TouchControl.A).resizeRelative(1.48f, true)
 
         assertEquals(
             1.5f * PLACEMENT.scale,
@@ -732,7 +732,7 @@ class TouchEditorTest {
 
     @Test
     fun `resizing near the size of a control of another shape does not snap`() {
-        val resized = sizedEditor().select(TouchControl.A).resizeRelative(1.31f)
+        val resized = sizedEditor().select(TouchControl.A).resizeRelative(1.31f, true)
 
         assertEquals(
             1.31f * PLACEMENT.scale,
@@ -745,7 +745,7 @@ class TouchEditorTest {
 
     @Test
     fun `resizing with the magnet off does not snap`() {
-        val resized = sizedEditor().toggleMagnet().select(TouchControl.A).resizeRelative(0.98f)
+        val resized = sizedEditor().toggleMagnet().select(TouchControl.A).resizeRelative(0.98f, true)
 
         assertEquals(
             0.98f * PLACEMENT.scale,
@@ -754,5 +754,16 @@ class TouchEditorTest {
                 .size,
             DELTA,
         )
+    }
+
+    @Test
+    fun `a small resize step from 100 percent moves off it when not snapping`() {
+        val editor = sizedEditor().select(TouchControl.A)
+
+        val stepped = editor.resizeRelative(1.015f, false)
+        val snapped = editor.resizeRelative(1.015f, true)
+
+        assertEquals(1.015f * PLACEMENT.scale, stepped.sizeOfA(), DELTA)
+        assertEquals(PLACEMENT.scale, snapped.sizeOfA(), DELTA)
     }
 }
