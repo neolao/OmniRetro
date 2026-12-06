@@ -1,5 +1,5 @@
 ---
-status: todo
+status: done
 ---
 # Check For App Updates
 
@@ -7,10 +7,10 @@ status: todo
 The released OmniRetro app checks GitHub Releases for a newer version, at launch (at most once a day) and on demand from Settings, and offers to install it: the APK is downloaded and the Android installer opens for the player to confirm. Today a player has to watch the releases page and sideload each new APK by hand.
 
 ## Acceptance Criteria
-- [ ] With a newer release published, the released app shows "Update available" at launch (checked at most once a day); "Update" downloads the release APK and opens the Android installer, and "Later" closes the message, which comes back at each launch until the update is installed.
-- [ ] A "Check for updates" button in Settings checks at once and says whether the app is up to date or offers the update.
-- [ ] A "Check for updates" switch in Settings, on by default, stops every automatic check (no network request at launch when off); the debug app never checks.
-- [ ] A failed check at launch (no network, GitHub unreachable) shows nothing and is retried at the next launch; a failed check from the Settings button, or a failed download, shows a clear error with Retry.
+- [x] With a newer release published, the released app shows "Update available" at launch (checked at most once a day); "Update" downloads the release APK and opens the Android installer, and "Later" closes the message, which comes back at each launch until the update is installed.
+- [x] A "Check for updates" button in Settings checks at once and says whether the app is up to date or offers the update.
+- [x] A "Check for updates" switch in Settings, on by default, stops every automatic check (no network request at launch when off); the debug app never checks.
+- [x] A failed check at launch (no network, GitHub unreachable) shows nothing and is retried at the next launch; a failed check from the Settings button, or a failed download, shows a clear error with Retry.
 
 ## Notes
 Decisions (PO, 2026-12-06): download then install, not a link only (⚖️ SHOULD); launch check plus Settings button (⚖️ SHOULD); switch on by default, like "Download covers" (⚖️ SHOULD); release build only, debug never checks (✨ NICE); failures silent at launch, explicit on demand; "Later" asks again at each launch.
