@@ -65,9 +65,9 @@ The virtual gamepad drawn on the game screen when no physical gamepad is connect
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/touch/ScreenSplit.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/TouchControls.kt`, `app/src/main/kotlin/dev/neolao/omniretro/touch/Gamepads.kt`, `app/src/main/kotlin/dev/neolao/omniretro/touch/CustomLayout.kt`_
 
 ## Custom touch layout
-The player's own placement of the touch controls for one system and one orientation, made in the pause menu's Touch controls editor: where each control sits and how big it is (half to double its default size), saved on the phone. Reset brings back the default layout; the opacity is a separate, global setting.
+The player's own placement of the touch controls for one system and one orientation, made in the pause menu's Touch controls editor: where each control sits and how big it is (half to double its default size), saved on the phone. While a control is dragged, the Magnet (on each time the editor opens) snaps it into line with the other controls and the edges and middle of the touch area, with guide lines; the Size slider snaps to 100% and to same-shape controls. Reset brings back the default layout; the opacity is a separate, global setting.
 **Do not confuse with:** the default layout, computed from the screen size, which is used until the player saves a custom one.
-_Sources: `app/src/main/kotlin/dev/neolao/omniretro/touch/CustomLayout.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/TouchEditor.kt`_
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/touch/CustomLayout.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/TouchEditor.kt`, `app/src/main/kotlin/dev/neolao/omniretro/touch/Snap.kt`_
 
 ## Save state
 A snapshot of the whole emulator at one moment, with a screenshot and the time it was taken, kept as one file next to the game's save in the save folder so it syncs too. A game has four numbered slots, a quick slot and an autosave. A state that cannot be read, or that was made by another core, is reported as unreadable, never shown as empty. The player can delete one from the game menu's Save states screen; the save is never deleted.

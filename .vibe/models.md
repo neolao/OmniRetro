@@ -188,6 +188,12 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/touch/ScreenSplit.kt`
 | spots | Map<TouchControl, ControlSpot> | every control; ControlSpot = x, y (fractions of the touch area) and size (factor of the nominal size, 0.375..2) |
 Stored as text `v1;Dpad:x:y:size;…` per system and orientation. Defined in: `app/src/main/kotlin/dev/neolao/omniretro/touch/CustomLayout.kt`, `CustomLayoutCodec.kt`
 
+## Guides
+| Field | Type | Notes |
+|---|---|---|
+| x, y | Float? | vertical and horizontal alignment line, dp in the touch area, null when none |
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/touch/Snap.kt`
+
 ## TouchEditor
 | Field | Type | Notes |
 |---|---|---|
@@ -196,6 +202,8 @@ Stored as text `v1;Dpad:x:y:size;…` per system and orientation. Defined in: `a
 | layout, opacity | CustomLayout, Float | working values |
 | selected | TouchControl? | selected control |
 | panel | Rect? | measured edit panel, forbidden to controls |
+| magnet | Boolean | snapping on; true for every new editor, never saved |
+| guides, snapEngaged | Guides, Boolean | alignment lines the dragged control holds; whether the last drag step newly held one (haptic tick) |
 Done gives a `LayoutChange`: Keep, Clear or Store(layout). Defined in: `app/src/main/kotlin/dev/neolao/omniretro/game/TouchEditor.kt`
 
 ## PadEvent
