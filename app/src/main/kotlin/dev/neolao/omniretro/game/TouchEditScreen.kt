@@ -125,7 +125,13 @@ fun TouchEditScreen(
 ) {
     val placement = editor.layout.applyTo(editor.defaultPlacement, editor.area)
     val latestPlacement by rememberUpdatedState(placement)
-    val latestEditor by rememberUpdatedState(editor)
+    // The editor last sent or received: a move and the finger-up can come before the next recomposition.
+    val latest = remember { Latest(editor) }
+    latest.editor = editor
+    val push: (TouchEditor) -> Unit = { next ->
+        latest.editor = next
+        onChange(next)
+    }
     val density = LocalDensity.current.density
     val slop = LocalViewConfiguration.current.touchSlop
     val view = LocalView.current
@@ -148,26 +154,26 @@ fun TouchEditScreen(
                         }
                         if (dragging && target != null && start != null) {
                             val raw = Point(start.x + travelled.x / density, start.y + travelled.y / density)
-                            val next = latestEditor.dragTo(target, raw)
+                            val next = latest.editor.dragTo(target, raw)
                             if (next.snapEngaged && vibrate) {
                                 view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                             }
-                            onChange(next)
+                            push(next)
                         }
                         change.consume()
                     }
                     if (dragging && target != null && start != null) {
-                        onChange(latestEditor.endDrag())
+                        push(latest.editor.endDrag())
                     }
                     if (!dragging) {
-                        onChange(latestEditor.select(target))
+                        push(latest.editor.select(target))
                     }
                 }
             },
         )
         Toolbar(
             editor,
-            onChange,
+            push,
             actions,
             onCancel,
             onDone,
@@ -175,12 +181,16 @@ fun TouchEditScreen(
         ) { bounds ->
             val rect =
                 Rect(bounds.left / density, bounds.top / density, bounds.right / density, bounds.bottom / density)
-            if (rect != latestEditor.panel) {
-                onChange(latestEditor.withPanel(rect))
+            if (rect != latest.editor.panel) {
+                push(latest.editor.withPanel(rect))
             }
         }
     }
 }
+
+private class Latest(
+    var editor: TouchEditor,
+)
 
 private fun DrawScope.drawOutlines(
     placement: TouchPlacement,
