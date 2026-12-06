@@ -25,7 +25,7 @@
 - A save or a save state is written through scratch files named `.syncthing.*` (temp, complete, backup) and recovered before every read.
 - The game screen runs in its own `:game` process; settings live in a locked file store and the save lock also holds a file lock, so both processes stay consistent.
 - File I/O runs on `Dispatchers.IO` under one save lock; failures are sealed result types, not exceptions.
-- Every resolved dependency, build tools included, is locked in `*.lockfile`; patched versions are forced over vulnerable bundled ones from `gradle/security-overrides.properties` (applied in `settings.gradle.kts`), and GitHub Actions runs the checks, an OSV scan over the lockfiles, and builds APKs (debug artifact on main, signed release on v* tags from secrets, via `.github/scripts/signing-key.sh`).
+- Every resolved dependency, build tools included, is locked in `*.lockfile`; patched versions are forced over vulnerable bundled ones from `gradle/security-overrides.properties` (applied in `settings.gradle.kts`), and GitHub Actions runs the checks, an OSV scan over the lockfiles, and builds APKs (debug artifact on main, signed release on v* tags from secrets, via `.github/scripts/signing-key.sh`, described by its CHANGELOG section through `.github/scripts/release-notes.sh`, whose shell tests run in CI).
 - Unit tests live in `app/src/test/kotlin/`, JUnit 4; screens are checked on an emulator, not by tests.
 
 ## Other context files

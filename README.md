@@ -63,7 +63,7 @@ The release APK is signed with your own key, which never goes in the repository.
 No Android toolchain is needed to get the app:
 
 - **Latest debug APK**: every push to `main` builds one. Open the repository's **Actions** tab, the latest **Build APK** run, and download `omniretro-debug-…` (a zip holding `app-debug.apk`; GitHub keeps it 90 days).
-- **Release APK**: pushing a version tag (for example `git tag v0.2.0 && git push origin v0.2.0`) publishes a GitHub release with `OmniRetro-v0.2.0.apk`, signed with your release key. Without the release secrets the build fails with the list of missing secrets and publishes nothing.
+- **Release APK**: pushing a version tag (for example `git tag v0.2.0 && git push origin v0.2.0`) publishes a GitHub release with `OmniRetro-v0.2.0.apk`, signed with your release key. Its description is the version's section of `CHANGELOG.md`, ending with a link to every change since the previous version; without such a section, GitHub writes the notes and the run log shows a warning. Re-running the workflow, or a release created before it, keeps its description and only replaces the APK. Without the release secrets the build fails with the list of missing secrets and publishes nothing.
 
 Secrets to set once (repository **Settings → Secrets and variables → Actions**, or `gh secret set NAME`):
 

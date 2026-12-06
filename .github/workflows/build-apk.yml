@@ -84,8 +84,36 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/OmniRetro-$TAG.apk"
-          gh release create "$TAG" "$RUNNER_TEMP/OmniRetro-$TAG.apk" --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes
+          apk="$RUNNER_TEMP/OmniRetro-$TAG.apk"
+          notes="$RUNNER_TEMP/notes.md"
+          cp app/build/outputs/apk/release/app-release.apk "$apk"
+
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>"$RUNNER_TEMP/view.err"; then
+            gh release upload "$TAG" "$apk" --repo "$GITHUB_REPOSITORY" --clobber
+            exit 0
+          fi
+          if ! grep -q "release not found" "$RUNNER_TEMP/view.err"; then
+            cat "$RUNNER_TEMP/view.err"
+            exit 1
+          fi
+
+          previous=$(git tag --merged "$TAG^" --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)
+          code=0
+          .github/scripts/release-notes.sh "$TAG" "$previous" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" CHANGELOG.md >"$notes" || code=$?
+          if [ "$code" -eq 0 ]; then
+            set -- --notes-file "$notes"
+          elif [ "$code" -eq 3 ]; then
+            echo "::warning::No usable notes for $TAG in CHANGELOG.md, the release notes are generated"
+            set -- --generate-notes
+          else
+            exit "$code"
+          fi
+
+          if ! gh release create "$TAG" "$apk" --repo "$GITHUB_REPOSITORY" --title "$TAG" "$@"; then
+            # The release may have appeared meanwhile: attach the APK to it.
+            gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null
+            gh release upload "$TAG" "$apk" --repo "$GITHUB_REPOSITORY" --clobber
+          fi
       - name: Remove the keystore
         if: always()
         run: rm -f "$RUNNER_TEMP"/*.jks
