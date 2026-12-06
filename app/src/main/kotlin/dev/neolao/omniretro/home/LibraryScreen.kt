@@ -32,6 +32,7 @@ import dev.neolao.omniretro.library.GameRecords
 import dev.neolao.omniretro.library.LibraryState
 import dev.neolao.omniretro.settings.Settings
 import dev.neolao.omniretro.settings.SettingsScreen
+import dev.neolao.omniretro.update.UpdateState
 
 private enum class Tab(
     val label: Int,
@@ -57,6 +58,9 @@ fun LibraryScreen(
     backups: GameBackupsSource,
     saveFolderVersion: Int,
     onChooseSaveFolder: () -> Unit,
+    updateState: UpdateState,
+    /** Null in a debug build, which never looks for updates. */
+    onCheckUpdates: (() -> Unit)?,
 ) {
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
     var system by rememberSaveable { mutableStateOf<String?>(null) }
@@ -123,7 +127,7 @@ fun LibraryScreen(
                     Tab.Home -> HomeTab(state, records, ui, onOpenRom) { tab = Tab.Settings }
                     Tab.Systems -> SystemsTab(state.games, system, ui) { system = it }
                     Tab.Search -> SearchTab(state.games, query, ui) { query = it }
-                    Tab.Settings -> SettingsScreen()
+                    Tab.Settings -> SettingsScreen(updateState, onCheckUpdates)
                 }
             }
         }

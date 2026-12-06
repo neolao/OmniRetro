@@ -21,10 +21,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
 import dev.neolao.omniretro.rom.KNOWN_SYSTEMS
+import dev.neolao.omniretro.update.UpdateState
 
 /** Every setting, in one scrolling column. */
 @Composable
-fun SettingsScreen(modifier: Modifier = Modifier) {
+fun SettingsScreen(
+    updateState: UpdateState,
+    onCheckUpdates: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     var configVersion by remember { mutableIntStateOf(0) }
     var config by remember { mutableStateOf<ConfigStore?>(null) }
@@ -53,6 +58,9 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         FastForwardSection()
         RewindSection()
         CoversSection()
+        if (onCheckUpdates != null) {
+            UpdatesSection(updateState, onCheckUpdates)
+        }
         for (system in KNOWN_SYSTEMS) {
             DisplaySection(system, config)
         }

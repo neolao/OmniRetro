@@ -12,6 +12,9 @@ private const val CONFIG_FOLDER_KEY = "config_folder_uri"
 private const val ROM_FOLDERS_KEY = "rom_folder_uris"
 private const val VIBRATE_ON_TOUCH_KEY = "vibrate_on_touch"
 private const val DOWNLOAD_COVERS_KEY = "download_covers"
+private const val CHECK_FOR_UPDATES_KEY = "check_for_updates"
+private const val LAST_UPDATE_CHECK_KEY = "last_update_check_at"
+private const val REMEMBERED_UPDATE_KEY = "remembered_update"
 private const val RESUME_WHERE_LEFT_KEY = "resume_where_left"
 private const val GAME_ORIENTATION_KEY = "game_orientation"
 private const val SAVE_WRITE_KEY = "save_write"
@@ -78,6 +81,21 @@ class Settings(
     var downloadCovers: Boolean
         get() = boolean(DOWNLOAD_COVERS_KEY, true)
         set(value) = store.set(DOWNLOAD_COVERS_KEY, value.toString())
+
+    /** Whether the app looks for a newer release when it starts. */
+    var checkForUpdates: Boolean
+        get() = boolean(CHECK_FOR_UPDATES_KEY, true)
+        set(value) = store.set(CHECK_FOR_UPDATES_KEY, value.toString())
+
+    /** When the last check (at launch or from the Settings button) reached GitHub, in epoch milliseconds. */
+    var lastUpdateCheckAt: Long?
+        get() = string(LAST_UPDATE_CHECK_KEY)?.toLongOrNull()
+        set(value) = store.set(LAST_UPDATE_CHECK_KEY, value?.toString())
+
+    /** The newer release found by the last check, as written by `encode`, until it is installed. */
+    var rememberedUpdate: String?
+        get() = string(REMEMBERED_UPDATE_KEY)
+        set(value) = store.set(REMEMBERED_UPDATE_KEY, value)
 
     /** Whether a game is written on leaving and picked up again where it was left. */
     var resumeWhereLeft: Boolean

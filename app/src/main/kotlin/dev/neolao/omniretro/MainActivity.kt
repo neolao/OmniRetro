@@ -1,6 +1,7 @@
 package dev.neolao.omniretro
 
 import android.app.ActivityManager
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -11,11 +12,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
 import dev.neolao.omniretro.game.CrashMarker
 import dev.neolao.omniretro.game.GameActivity
@@ -25,6 +29,8 @@ import dev.neolao.omniretro.game.readCrashMarker
 import dev.neolao.omniretro.game.showCrashScreen
 import dev.neolao.omniretro.home.CrashDialog
 import dev.neolao.omniretro.home.LibraryScreen
+import dev.neolao.omniretro.home.UpdateDialog
+import dev.neolao.omniretro.home.UpdateModel
 import dev.neolao.omniretro.library.Game
 import dev.neolao.omniretro.library.findGame
 import dev.neolao.omniretro.library.key
@@ -38,6 +44,9 @@ import dev.neolao.omniretro.settings.SetupActivity
 import dev.neolao.omniretro.settings.chooseSaveFolder
 import dev.neolao.omniretro.settings.shouldShowSetup
 import dev.neolao.omniretro.ui.OmniRetroTheme
+import dev.neolao.omniretro.update.CheckOrigin
+import dev.neolao.omniretro.update.UpdateEvent
+import dev.neolao.omniretro.update.UpdateState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -46,6 +55,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import android.provider.Settings as AndroidSettings
 
 private const val LOG_TAG = "OmniRetro"
 
@@ -61,6 +71,7 @@ class MainActivity : ComponentActivity() {
     private var saveFolderVersion by mutableIntStateOf(0)
     private var romOpening: Job? = null
     private var crashed by mutableStateOf<CrashMarker?>(null)
+    private val updates: UpdateModel by viewModels()
     private val states by lazy { LibraryStates(this) }
     private val backups by lazy { LibraryBackups(this) }
     private val app get() = application as OmniRetroApplication
@@ -85,6 +96,16 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             val state by library.state.collectAsState()
+            var onCheckUpdates: (() -> Unit)? = null
+            if (!updates.debuggable) {
+                onCheckUpdates = { updates.send(UpdateEvent.CheckStarted(CheckOrigin.Manual)) }
+            }
+            val update = updates.state
+            LaunchedEffect(update) {
+                if (update is UpdateState.Installing) {
+                    openInstaller()
+                }
+            }
             val records by app.records.records.collectAsState()
             OmniRetroTheme {
                 crashed?.let { marker ->
@@ -102,13 +123,28 @@ class MainActivity : ComponentActivity() {
                     backups = backups,
                     saveFolderVersion = saveFolderVersion,
                     onChooseSaveFolder = { folderPicker.launch(null) },
+                    updateState = update,
+                    onCheckUpdates = onCheckUpdates,
                 )
+                if (crashed == null) {
+                    UpdateDialog(
+                        state = update,
+                        onUpdate = { updates.send(UpdateEvent.UpdateChosen) },
+                        onLater = { updates.send(UpdateEvent.Dismissed) },
+                        onCancel = updates::cancelDownload,
+                        onRetry = { updates.send(UpdateEvent.Retry) },
+                        onOpenSettings = ::openInstallSettings,
+                    )
+                }
             }
         }
     }
 
     override fun onResume() {
         super.onResume()
+        if (updates.state is UpdateState.PermissionNeeded) {
+            updates.send(UpdateEvent.PermissionChecked(canInstall()))
+        }
         val marker = readCrashMarker(filesDir)
         val running = gameProcessRunning()
         if (showCrashScreen(marker, running, gameExits())) {
@@ -235,6 +271,9 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         romOpening?.cancel()
+        if (updates.state is UpdateState.Downloading && !isChangingConfigurations) {
+            updates.cancelDownload()
+        }
     }
 
     private fun prepare(
@@ -272,4 +311,31 @@ class MainActivity : ComponentActivity() {
             is RomResolution.Failure.Empty -> getString(R.string.error_empty, failure.fileName)
             is RomResolution.Failure.Unreadable -> getString(R.string.error_unreadable, failure.fileName)
         }
+
+    private fun canInstall(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls()
+
+    private fun openInstallSettings() {
+        val target = Uri.parse("package:$packageName")
+        startActivity(Intent(AndroidSettings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, target))
+    }
+
+    private fun openInstaller() {
+        if (!canInstall()) {
+            updates.send(UpdateEvent.InstallBlocked)
+            return
+        }
+        // shortcut: Android 6 installer may reject content URIs, upgrade if a player on API 23 reports it
+        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", updates.apk)
+        val intent =
+            Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try {
+            startActivity(intent)
+        } catch (e: ActivityNotFoundException) {
+            Log.w(LOG_TAG, "No installer for the update", e)
+        }
+        updates.send(UpdateEvent.InstallerOpened)
+    }
 }

@@ -309,3 +309,25 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/game/PausedRedraw.kt`
 | Display | filter, HD, aspect ratio and integer scaling controls; Back → Menu |
 | ConfirmRestart | restart confirmation; Back → Menu |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/game/PauseNavigation.kt`
+
+## Release
+| Field | Type | Notes |
+|---|---|---|
+| version | Version | from `tag_name`, strict `vX.Y.Z` |
+| notes | String | release body, Markdown heading markers removed; "" when none |
+| apkUrl | String | `browser_download_url` of `OmniRetro-<tag>.apk`, https only |
+| apkSize | Long | bytes, > 0 |
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/update/Release.kt`
+
+## UpdateState
+| State | Fields | Notes |
+|---|---|---|
+| Idle | — | nothing shown |
+| Checking | origin: CheckOrigin | Launch (silent) or Manual (Settings) |
+| UpToDate | installed: Version | shown in Settings |
+| Available | release | dialog: Update / Later |
+| Downloading | release, received | progress `fraction` 0..1, Cancel |
+| Installing | release | the activity opens the installer |
+| PermissionNeeded | release | "install unknown apps" not allowed |
+| Failed | reason: UpdateFailure, release? | Check (Settings) or Download (dialog), Retry |
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/update/UpdateFlow.kt`

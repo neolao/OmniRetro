@@ -24,6 +24,7 @@ An Android retro-gaming frontend. Games run embedded through LibretroDroid or in
 - When you choose a folder, the saves already in the app can be copied there; a save already in the folder is not replaced.
 - A save changed on another device while you play is never overwritten: your progress is set aside in the app and you are told. Syncthing conflict copies are ignored.
 - If a save cannot be read or written, or the chosen folder cannot be reached, a message names the game and lets you decide (choose a folder, play without saving, retry, or quit).
+- The released app tells you when a newer version is out: at launch, at most once a day, and from **Check for updates** in **Settings**. The message shows the new version, its download size and what's new; **Update** downloads it with a progress bar and **Cancel**, then opens the Android installer (Android asks once for the permission to install apps), and **Later** asks again at the next launch, even offline. The **Check for updates** switch in **Settings**, on by default, turns the launch check off. The debug app never checks.
 - OmniRetro has its own launcher icon, with a themed (monochrome) variant on recent Android versions.
 - A file OmniRetro cannot play is refused with a message naming it; a damaged game shows an error screen instead of crashing.
 <!-- vibe:end:features -->
@@ -92,7 +93,8 @@ When a library changes, refresh the locked versions: `./gradlew buildEnvironment
 2. On the **Home** tab, tap a game: it starts. Find others in the **Systems** tab, or type part of a title in the **Search** tab; tap the star of a game to keep it in your favorites on **Home**. To play a single file instead, tap the **Open ROM** icon (+) at the top of **Home** and pick a `.gba` file, or a `.zip` holding one.
 3. Without a gamepad, play with the touch controls drawn on the screen; connect a gamepad and they disappear. Press Back to pause: the menu saves or loads a state, restarts the game, changes the picture filter and its shape, or opens **Touch controls** to move and resize the on-screen buttons (drag a button, use **Size** and **Opacity**, then **Done**), and **Quit** leaves the game after writing its in-game save and the state to resume from.
 4. To keep saves in a folder of your choice, open the **Settings** tab, then **Choose folder** under **Save folder**, and pick the folder.
-5. To stop listing a folder's games, tap **Remove** next to it in the **Settings** tab: the files themselves are not deleted. **Rescan**, under the folders, looks for new or removed games right away.
+5. To update OmniRetro, tap **Update** when the app offers a new version, or tap **Check for updates** in the **Settings** tab, then confirm in the Android installer.
+6. To stop listing a folder's games, tap **Remove** next to it in the **Settings** tab: the files themselves are not deleted. **Rescan**, under the folders, looks for new or removed games right away.
 
 For development:
 

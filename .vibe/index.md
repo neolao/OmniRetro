@@ -14,11 +14,12 @@
 - [`modules/home.md`](modules/home.md) — library screen: Home, Systems, Search and Settings tabs, game cards and rows with cover and favorite star, game menu on long press, Save states screen (view and delete)
 - [`modules/cover.md`](modules/cover.md) — pure box-art rules: libretro-thumbnails URL, placeholder initials and hue, covers known missing
 - `options/` — pure core options model: catalog parsing, system values and game overrides (core + display), resolution and codecs (see `modules/game.md`)
+- [`modules/update.md`](modules/update.md) — update check against GitHub releases: version and release parsing, once-a-day rule, update flow state machine, release fetch and APK download
 - [`modules/touch.md`](modules/touch.md) — pure touch controls model: control table, screen split, custom layouts and their codec, snapping and alignment guides, hit test, pad events, gamepad presence
 
 ## Observed patterns
 - Single Gradle module `app`, package `dev.neolao.omniretro`, one sub-package per zone.
-- Logic that can avoid Android types lives in `rom/`, `save/`, `folder/`, `library/`, `cover/`, `touch/`, `state/`, `display/` and `game/GameSaves`, `game/GameStates`, `game/PauseNavigation`, `game/PausedRedraw`, `game/TouchEditor` and is unit-tested on the JVM, with fakes for folders and trees.
+- Logic that can avoid Android types lives in `rom/`, `save/`, `folder/`, `library/`, `cover/`, `touch/`, `state/`, `display/` and `game/GameSaves`, `game/GameStates`, `game/PauseNavigation`, `game/PausedRedraw`, `game/TouchEditor`, and the pure files of `update/` and is unit-tested on the JVM, with fakes for folders and trees.
 - The game library is a cache rebuilt from the ROM folders: an unreadable or unknown-version index only costs a rescan.
 - Per-game user data (favorites, launch history) is keyed by system and content CRC and stored apart from the rebuildable index.
 - A save or a save state is written through scratch files named `.syncthing.*` (temp, complete, backup) and recovered before every read.

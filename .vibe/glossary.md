@@ -112,3 +112,8 @@ _Sources: `app/src/main/kotlin/dev/neolao/omniretro/display/DisplaySettings.kt`,
 ## Integer scaling
 Drawing each game pixel as a whole number of screen pixels: the picture's width in portrait, or its height in landscape, is the largest whole multiple of the game's size that fits, the other side follows the aspect ratio, and the picture is centred; off by default.
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/display/PictureRect.kt`_
+
+## Update check
+The released app looks for a newer final release of OmniRetro on the public GitHub releases: at launch at most once a day while the "Check for updates" setting is on, and at once from the Settings button. A found update is remembered and offered again at each launch until it is installed; the APK is downloaded, then handed to the Android installer. Debug builds never check.
+**Do not confuse with:** Rescan (looks for games in the ROM folders, not for a new app version).
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/update/UpdateFlow.kt`, `app/src/main/kotlin/dev/neolao/omniretro/home/UpdateModel.kt`_

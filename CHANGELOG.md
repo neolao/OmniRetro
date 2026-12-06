@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- The released app now checks GitHub for a newer version, at launch (at most once a day) and from a "Check for updates" button in Settings: a message shows the new version, its download size and what's new; "Update" downloads it with a progress bar and Cancel, then opens the Android installer (after asking once for the permission to install apps), and "Later" asks again at the next launch. A "Check for updates" switch in Settings, on by default, turns the launch check off, and the app stays fully usable offline.
+
 ## [0.2.0] - 2026-12-06
 
 ### Added
