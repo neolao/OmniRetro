@@ -1,5 +1,8 @@
 package dev.neolao.omniretro.display
 
+import dev.neolao.omniretro.rom.ScreenKind
+import dev.neolao.omniretro.rom.screenOf
+
 /** The picture filter; [id] is what is stored, so it must never change. */
 enum class Filter(
     val id: String,
@@ -61,18 +64,29 @@ data class DisplaySettings(
     }
 }
 
-/** The settings of the stored ids; an unknown or missing id gives the default of its field. */
+/** What [system] shows until the user chooses: the original shape of the picture, 4:3 for a television. */
+fun defaultDisplayOf(system: String): DisplaySettings {
+    if (screenOf(system) == ScreenKind.Television) {
+        return DisplaySettings.DEFAULT.copy(aspect = AspectRatio.FourThree)
+    }
+    return DisplaySettings.DEFAULT
+}
+
+/** The settings of the stored ids; an unknown or missing id gives the default of its field for [system]. */
 fun displaySettingsOf(
+    system: String,
     filterId: String?,
     hdMode: Boolean,
     qualityId: String?,
     aspectId: String?,
     integerScaling: Boolean,
-): DisplaySettings =
-    DisplaySettings(
-        filter = Filter.fromId(filterId) ?: DisplaySettings.DEFAULT.filter,
+): DisplaySettings {
+    val default = defaultDisplayOf(system)
+    return DisplaySettings(
+        filter = Filter.fromId(filterId) ?: default.filter,
         hdMode = hdMode,
-        hdQuality = HdQuality.fromId(qualityId) ?: DisplaySettings.DEFAULT.hdQuality,
-        aspect = AspectRatio.fromId(aspectId) ?: DisplaySettings.DEFAULT.aspect,
+        hdQuality = HdQuality.fromId(qualityId) ?: default.hdQuality,
+        aspect = AspectRatio.fromId(aspectId) ?: default.aspect,
         integerScaling = integerScaling,
     )
+}

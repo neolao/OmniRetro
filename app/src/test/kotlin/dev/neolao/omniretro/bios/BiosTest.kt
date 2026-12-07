@@ -366,4 +366,31 @@ class BiosTest {
         assertEquals(BiosStatus.Found(rom), outcome.statuses.getValue(entry))
         assertTrue(good.contentEquals(dir.resolve(entry.fileName).readBytes()))
     }
+
+    @Test
+    fun `catalog holds the optional Game Boy and Game Boy Color bios`() {
+        val gb = BIOS_CATALOG.single { it.system == "gb" }
+        val gbc = BIOS_CATALOG.single { it.system == "gbc" }
+
+        assertEquals(BiosEntry("gb", "gb_bios.bin", 256, 0x59C8598EL, required = false), gb)
+        assertEquals(BiosEntry("gbc", "gbc_bios.bin", 2304, 0x41884E46L, required = false), gbc)
+    }
+
+    @Test
+    fun `a gb bios under another name is found by size and crc`() {
+        val gb = BIOS_CATALOG.single { it.system == "gb" }
+
+        val status = matchBios(BIOS_CATALOG, listOf(BiosCandidate(rom, "dmg dump.bin", 256, 0x59C8598EL))).getValue(gb)
+
+        assertEquals(BiosStatus.Found(rom), status)
+    }
+
+    @Test
+    fun `a gb bios file with other content is a wrong version`() {
+        val gb = BIOS_CATALOG.single { it.system == "gb" }
+
+        val status = matchBios(BIOS_CATALOG, listOf(BiosCandidate(rom, "gb_bios.bin", 256, otherCrc))).getValue(gb)
+
+        assertEquals(BiosStatus.WrongVersion, status)
+    }
 }

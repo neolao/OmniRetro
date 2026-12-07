@@ -179,6 +179,8 @@ internal fun descriptionOf(control: TouchControl): Int =
         TouchControl.Dpad -> R.string.touch_dpad
         TouchControl.A -> R.string.touch_a
         TouchControl.B -> R.string.touch_b
+        TouchControl.X -> R.string.touch_x
+        TouchControl.Y -> R.string.touch_y
         TouchControl.L -> R.string.touch_l
         TouchControl.R -> R.string.touch_r
         TouchControl.Start -> R.string.touch_start

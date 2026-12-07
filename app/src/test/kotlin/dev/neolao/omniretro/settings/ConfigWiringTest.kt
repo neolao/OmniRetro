@@ -1,7 +1,9 @@
 package dev.neolao.omniretro.settings
 
+import dev.neolao.omniretro.display.AspectRatio
 import dev.neolao.omniretro.display.DisplaySettings
 import dev.neolao.omniretro.display.Filter
+import dev.neolao.omniretro.display.defaultDisplayOf
 import dev.neolao.omniretro.folder.FileFolder
 import dev.neolao.omniretro.library.Game
 import dev.neolao.omniretro.options.DisplayOverrides
@@ -46,7 +48,7 @@ class ConfigWiringTest {
             localConfigOf(
                 systems = listOf("gba", "nes"),
                 values = { emptyMap() },
-                display = { if (it == "gba") CRT else DisplaySettings.DEFAULT },
+                display = { if (it == "gba") CRT else defaultDisplayOf(it) },
                 games = emptyList(),
                 overridesOf = { GameOverrides.NONE },
                 coreOf = { "mgba" },
@@ -60,7 +62,7 @@ class ConfigWiringTest {
             localConfigOf(
                 systems = listOf("gba", "nes"),
                 values = { if (it == "nes") mapOf("region" to "pal") else emptyMap() },
-                display = { DisplaySettings.DEFAULT },
+                display = { defaultDisplayOf(it) },
                 games = emptyList(),
                 overridesOf = { GameOverrides.NONE },
                 coreOf = { "mgba" },
@@ -153,5 +155,32 @@ class ConfigWiringTest {
         runBlocking {
             val start = loadGameStart(configStoreOf(ConfigRoot.Unavailable, local, DEVICE), GAME)
             assertEquals(GameStart(emptyMap(), DisplaySettings.DEFAULT, GameOverrides.NONE, false), start)
+        }
+
+    @Test
+    fun `the local config copies a television display only when it differs from 4 to 3`() {
+        val four = DisplaySettings.DEFAULT.copy(aspect = AspectRatio.FourThree)
+        val original = DisplaySettings.DEFAULT
+        val local =
+            localConfigOf(
+                listOf("snes", "gb"),
+                { emptyMap() },
+                { if (it == "snes") four else original },
+                emptyList(),
+                { GameOverrides.NONE },
+                { null },
+            )
+        assertEquals(emptySet<String>(), local.systems.keys)
+        val changed =
+            localConfigOf(listOf("snes"), { emptyMap() }, { original }, emptyList(), { GameOverrides.NONE }, { null })
+        assertEquals(setOf("snes"), changed.systems.keys)
+    }
+
+    @Test
+    fun `game start of a television under an unreachable folder uses 4 to 3`() =
+        runBlocking {
+            val game = GAME.copy(system = "nes")
+            val start = loadGameStart(configStoreOf(ConfigRoot.Unavailable, local, DEVICE), game)
+            assertEquals(AspectRatio.FourThree, start.systemDisplay.aspect)
         }
 }

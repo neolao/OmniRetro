@@ -25,6 +25,8 @@ internal fun keyCodeOf(button: PadButton): Int? =
     when (button) {
         PadButton.A -> KeyEvent.KEYCODE_BUTTON_A
         PadButton.B -> KeyEvent.KEYCODE_BUTTON_B
+        PadButton.X -> KeyEvent.KEYCODE_BUTTON_X
+        PadButton.Y -> KeyEvent.KEYCODE_BUTTON_Y
         PadButton.L -> KeyEvent.KEYCODE_BUTTON_L1
         PadButton.R -> KeyEvent.KEYCODE_BUTTON_R1
         PadButton.Start -> KeyEvent.KEYCODE_BUTTON_START

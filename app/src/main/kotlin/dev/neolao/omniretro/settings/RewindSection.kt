@@ -20,10 +20,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
+import dev.neolao.omniretro.game.largestRewindEstimate
 import dev.neolao.omniretro.game.rewindMemoryMb
-
-// A Game Boy Advance state is about 400 KB: the estimate before any game measured one.
-private const val GBA_SNAPSHOT_BYTES = 400 * 1024
+import dev.neolao.omniretro.ui.systemName
 
 /** Whether rewind is on, how far back it goes with the memory that costs, and its gamepad button. */
 @Composable
@@ -96,5 +95,10 @@ private fun memoryText(
     if (measuredBytes > 0) {
         return stringResource(R.string.settings_rewind_memory_last, rewindMemoryMb(window.seconds, measuredBytes))
     }
-    return stringResource(R.string.settings_rewind_memory_gba, rewindMemoryMb(window.seconds, GBA_SNAPSHOT_BYTES))
+    val largest = largestRewindEstimate()
+    return stringResource(
+        R.string.settings_rewind_memory_estimate,
+        rewindMemoryMb(window.seconds, largest.snapshotBytes),
+        systemName(largest.system),
+    )
 }

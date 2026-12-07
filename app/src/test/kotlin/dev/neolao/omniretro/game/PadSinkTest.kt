@@ -18,6 +18,8 @@ class PadSinkTest {
             mapOf(
                 PadButton.A to KeyEvent.KEYCODE_BUTTON_A,
                 PadButton.B to KeyEvent.KEYCODE_BUTTON_B,
+                PadButton.X to KeyEvent.KEYCODE_BUTTON_X,
+                PadButton.Y to KeyEvent.KEYCODE_BUTTON_Y,
                 PadButton.L to KeyEvent.KEYCODE_BUTTON_L1,
                 PadButton.R to KeyEvent.KEYCODE_BUTTON_R1,
                 PadButton.Start to KeyEvent.KEYCODE_BUTTON_START,

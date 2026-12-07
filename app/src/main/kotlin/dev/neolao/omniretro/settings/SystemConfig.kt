@@ -1,6 +1,7 @@
 package dev.neolao.omniretro.settings
 
 import dev.neolao.omniretro.display.DisplaySettings
+import dev.neolao.omniretro.display.defaultDisplayOf
 import dev.neolao.omniretro.display.displaySettingsOf
 import dev.neolao.omniretro.folder.CONFLICT_MARK
 import dev.neolao.omniretro.folder.SCRATCH_PREFIX
@@ -54,7 +55,10 @@ fun encodeSystemConfig(
 }
 
 /** The config of [text], or null when it is not one: not JSON, another format or version, a field of the wrong type. */
-fun decodeSystemConfig(text: String): SystemConfig? {
+fun decodeSystemConfig(
+    system: String,
+    text: String,
+): SystemConfig? {
     val root = parseObject(text)
     if (root == null) {
         return null
@@ -77,24 +81,28 @@ fun decodeSystemConfig(text: String): SystemConfig? {
     if (!root.has("display")) {
         return SystemConfig(values, null)
     }
-    val display = decodeDisplay(root.opt("display") as? JSONObject)
+    val display = decodeDisplay(system, root.opt("display") as? JSONObject)
     if (display == null) {
         return null
     }
     return SystemConfig(values, display)
 }
 
-private fun decodeDisplay(json: JSONObject?): DisplaySettings? {
+private fun decodeDisplay(
+    system: String,
+    json: JSONObject?,
+): DisplaySettings? {
     if (json == null) {
         return null
     }
-    val default = DisplaySettings.DEFAULT
+    val default = defaultDisplayOf(system)
     val hd = json.opt("hd") ?: default.hdMode
     val integer = json.opt("integer") ?: default.integerScaling
     if (hd !is Boolean || integer !is Boolean) {
         return null
     }
     return displaySettingsOf(
+        system = system,
         filterId = json.opt("filter") as? String,
         hdMode = hd,
         qualityId = json.opt("hdQuality") as? String,

@@ -1,7 +1,9 @@
 package dev.neolao.omniretro.settings
 
 import android.content.Intent
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -20,10 +22,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
-import dev.neolao.omniretro.rom.KNOWN_SYSTEMS
 import dev.neolao.omniretro.update.UpdateState
 
-/** Every setting, in one scrolling column. */
+/** Every setting, in one scrolling column; a console opens its own screen. */
 @Composable
 fun SettingsScreen(
     updateState: UpdateState,
@@ -34,6 +35,12 @@ fun SettingsScreen(
     var configVersion by remember { mutableIntStateOf(0) }
     var config by remember { mutableStateOf<ConfigStore?>(null) }
     LaunchedEffect(configVersion) { config = activeConfigStore(context) }
+    var opened by remember { mutableStateOf<String?>(null) }
+    val console = opened
+    if (console != null) {
+        ConsoleScreen(console, config, onBack = { opened = null }, modifier)
+        return
+    }
     Column(modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text(stringResource(R.string.settings), style = MaterialTheme.typography.headlineMedium)
         OutlinedButton(
@@ -61,11 +68,16 @@ fun SettingsScreen(
         if (onCheckUpdates != null) {
             UpdatesSection(updateState, onCheckUpdates)
         }
-        for (system in KNOWN_SYSTEMS) {
-            DisplaySection(system, config)
-        }
-        for (system in KNOWN_SYSTEMS) {
-            CoreOptionsSection(system, config)
+        Text(
+            stringResource(R.string.settings_consoles),
+            Modifier.padding(top = 16.dp),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        for (console in consoles()) {
+            Text(
+                stringResource(console.nameRes),
+                Modifier.fillMaxWidth().clickable { opened = console.system }.padding(vertical = 12.dp),
+            )
         }
         Text(
             stringResource(R.string.settings_rom_folders),
@@ -85,9 +97,6 @@ fun SettingsScreen(
             style = MaterialTheme.typography.titleMedium,
         )
         TouchControlsSection()
-        for (system in KNOWN_SYSTEMS) {
-            TouchProfilesSection(system)
-        }
         Text(
             stringResource(R.string.settings_credits),
             Modifier.padding(top = 24.dp),

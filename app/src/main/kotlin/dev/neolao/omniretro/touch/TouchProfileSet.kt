@@ -150,8 +150,11 @@ fun TouchProfileSet.encode(): String {
     return lines.joinToString(LINE)
 }
 
-/** The set [encode] wrote, or null for anything else: no text, another version, a bad line, a default that is missing. */
-fun decodeTouchProfileSet(text: String?): TouchProfileSet? {
+/** The set [encode] wrote for a console with [pad], or null for anything else: no text, another version, a bad line, a default that is missing. */
+fun decodeTouchProfileSet(
+    text: String?,
+    pad: List<TouchControl.Default>,
+): TouchProfileSet? {
     if (text.isNullOrEmpty()) {
         return null
     }
@@ -166,41 +169,80 @@ fun decodeTouchProfileSet(text: String?): TouchProfileSet? {
         val fields = line.split(FIELD)
         when (fields.first()) {
             DEFAULT_LINE -> defaultId = fields.getOrNull(1)?.toIntOrNull()
-            PROFILE_LINE -> profiles += decodeProfile(fields) ?: return null
+            PROFILE_LINE -> {
+                val profile = decodeProfile(fields, pad)
+                if (profile == null) {
+                    return null
+                }
+                profiles += profile
+            }
             GAME_LINE -> {
-                val game = decodeGame(fields) ?: return null
+                val game = decodeGame(fields)
+                if (game == null) {
+                    return null
+                }
                 assignments[game.first] = game.second
             }
             else -> return null
         }
     }
-    if (profiles.none { it.id == defaultId } || profiles.map { it.id }.distinct().size != profiles.size) {
+    if (defaultId == null || profiles.none { it.id == defaultId }) {
         return null
     }
-    return TouchProfileSet(profiles, defaultId ?: return null, assignments)
+    if (profiles.map { it.id }.distinct().size != profiles.size) {
+        return null
+    }
+    return TouchProfileSet(profiles, defaultId, assignments)
 }
 
-private fun decodeProfile(fields: List<String>): TouchProfile? {
+private fun decodeProfile(
+    fields: List<String>,
+    pad: List<TouchControl.Default>,
+): TouchProfile? {
     if (fields.size != PROFILE_FIELD_COUNT) {
         return null
     }
-    val id = fields[1].toIntOrNull() ?: return null
-    val layoutText = unescape(fields[3])
-    if (layoutText.isEmpty()) {
-        return TouchProfile(id, unescape(fields[2]), null)
+    val id = fields[1].toIntOrNull()
+    if (id == null) {
+        return null
     }
-    val layout = decodeCustomLayout(layoutText) ?: return null
-    return TouchProfile(id, unescape(fields[2]), layout)
+    val name = unescapeOrNull(fields[2])
+    val layoutText = unescapeOrNull(fields[3])
+    if (name == null || layoutText == null) {
+        return null
+    }
+    if (layoutText.isEmpty()) {
+        return TouchProfile(id, name, null)
+    }
+    val layout = decodeCustomLayout(layoutText, pad)
+    if (layout == null) {
+        return null
+    }
+    return TouchProfile(id, name, layout)
 }
 
 private fun decodeGame(fields: List<String>): Pair<String, GameAssignment>? {
     if (fields.size != GAME_FIELD_COUNT) {
         return null
     }
-    val id = fields[2].toIntOrNull() ?: return null
-    return unescape(fields[1]) to GameAssignment(id, unescape(fields[3]))
+    val id = fields[2].toIntOrNull()
+    if (id == null) {
+        return null
+    }
+    val key = unescapeOrNull(fields[1])
+    val title = unescapeOrNull(fields[3])
+    if (key == null || title == null) {
+        return null
+    }
+    return key to GameAssignment(id, title)
 }
 
-private fun escape(text: String): String = URLEncoder.encode(text, Charsets.UTF_8)
+private fun escape(text: String): String = URLEncoder.encode(text, Charsets.UTF_8.name())
 
-private fun unescape(text: String): String = URLDecoder.decode(text, Charsets.UTF_8)
+/** The text [escape] wrote, or null for a malformed escape. */
+private fun unescapeOrNull(text: String): String? =
+    try {
+        URLDecoder.decode(text, Charsets.UTF_8.name())
+    } catch (_: IllegalArgumentException) {
+        null
+    }

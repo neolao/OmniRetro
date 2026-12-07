@@ -268,4 +268,15 @@ class ConfigStoreTest {
             ready(local.resetGame(GAME))
             assertEquals(GameOverrides.NONE, ready(local.game(GAME)))
         }
+
+    @Test
+    fun `nothing stored reads a television as 4 to 3 and a stored display wins`() =
+        runBlocking {
+            val store = store()
+            assertEquals(AspectRatio.FourThree, ready(store.systemDisplay("snes")).aspect)
+            assertEquals(AspectRatio.Original, ready(store.systemDisplay("gb")).aspect)
+            val original = DisplaySettings.DEFAULT.copy(aspect = AspectRatio.Original)
+            ready(store.setSystemDisplay("snes", original))
+            assertEquals(original, ready(store.systemDisplay("snes")))
+        }
 }

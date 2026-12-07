@@ -47,7 +47,7 @@ private val TouchPlacement.select get() = rect(TouchControl.Select)
 class ScreenSplitTest {
     @Test
     fun `roomy portrait puts a full width 3 to 2 picture on top and full size controls below`() {
-        val placement = splitScreen(ContentSize(360f, 800f), NO_INSETS, TouchLayout.GBA)
+        val placement = splitScreen(ContentSize(360f, 800f), NO_INSETS, TouchLayout.GBA, GBA_PAD)
 
         assertRect(0f, 0f, 360f, 240f, placement.picture)
         assertEquals(1f, placement.scale, DELTA)
@@ -56,7 +56,7 @@ class ScreenSplitTest {
 
     @Test
     fun `roomy portrait places each control in its corner of the region below the picture`() {
-        val placement = splitScreen(ContentSize(360f, 800f), NO_INSETS, TouchLayout.GBA)
+        val placement = splitScreen(ContentSize(360f, 800f), NO_INSETS, TouchLayout.GBA, GBA_PAD)
 
         assertRect(16f, 240f, 104f, 284f, placement.l)
         assertRect(256f, 240f, 344f, 284f, placement.r)
@@ -69,7 +69,7 @@ class ScreenSplitTest {
 
     @Test
     fun `portrait that is a little short shrinks the controls to fit without overlapping`() {
-        val placement = splitScreen(ContentSize(360f, 440f), NO_INSETS, TouchLayout.GBA)
+        val placement = splitScreen(ContentSize(360f, 440f), NO_INSETS, TouchLayout.GBA, GBA_PAD)
 
         assertEquals(0.7797f, placement.scale, 0.001f)
         assertFalse(placement.overlapsPicture)
@@ -77,7 +77,7 @@ class ScreenSplitTest {
 
     @Test
     fun `cramped portrait stops shrinking at 0 75 and overlaps the picture`() {
-        val placement = splitScreen(ContentSize(360f, 400f), NO_INSETS, TouchLayout.GBA)
+        val placement = splitScreen(ContentSize(360f, 400f), NO_INSETS, TouchLayout.GBA, GBA_PAD)
 
         assertEquals(0.75f, placement.scale, DELTA)
         assertTrue(placement.overlapsPicture)
@@ -89,7 +89,7 @@ class ScreenSplitTest {
     @Test
     fun `gesture insets push the controls away from the screen edges`() {
         val insets = Insets(left = 20f, top = 0f, right = 10f, bottom = 12f)
-        val placement = splitScreen(ContentSize(360f, 800f), insets, TouchLayout.GBA)
+        val placement = splitScreen(ContentSize(360f, 800f), insets, TouchLayout.GBA, GBA_PAD)
 
         assertEquals(36f, placement.l.left, DELTA)
         assertEquals(334f, placement.r.right, DELTA)
@@ -98,7 +98,7 @@ class ScreenSplitTest {
 
     @Test
     fun `roomy landscape centers a full height picture and puts a column of controls on each side`() {
-        val placement = splitScreen(ContentSize(1000f, 400f), NO_INSETS, TouchLayout.GBA)
+        val placement = splitScreen(ContentSize(1000f, 400f), NO_INSETS, TouchLayout.GBA, GBA_PAD)
 
         assertRect(200f, 0f, 800f, 400f, placement.picture)
         assertEquals(1f, placement.scale, DELTA)
@@ -115,7 +115,7 @@ class ScreenSplitTest {
     @Test
     fun `landscape with asymmetric insets scales from the narrower side and keeps each column at its own edge`() {
         val insets = Insets(left = 50f, top = 10f, right = 0f, bottom = 20f)
-        val placement = splitScreen(ContentSize(1000f, 400f), insets, TouchLayout.GBA)
+        val placement = splitScreen(ContentSize(1000f, 400f), insets, TouchLayout.GBA, GBA_PAD)
 
         assertRect(200f, 0f, 800f, 400f, placement.picture)
         assertEquals(0.875f, placement.scale, DELTA)
@@ -129,7 +129,7 @@ class ScreenSplitTest {
 
     @Test
     fun `landscape that is short scales the controls down by height without overlapping`() {
-        val placement = splitScreen(ContentSize(1000f, 240f), NO_INSETS, TouchLayout.GBA)
+        val placement = splitScreen(ContentSize(1000f, 240f), NO_INSETS, TouchLayout.GBA, GBA_PAD)
 
         assertRect(320f, 0f, 680f, 240f, placement.picture)
         assertEquals(0.8814f, placement.scale, 0.001f)
@@ -141,7 +141,7 @@ class ScreenSplitTest {
 
     @Test
     fun `landscape with narrow side columns floors the scale at 0 75 and overlaps the picture`() {
-        val placement = splitScreen(ContentSize(800f, 360f), NO_INSETS, TouchLayout.GBA)
+        val placement = splitScreen(ContentSize(800f, 360f), NO_INSETS, TouchLayout.GBA, GBA_PAD)
 
         assertRect(130f, 0f, 670f, 360f, placement.picture)
         assertEquals(0.75f, placement.scale, DELTA)
@@ -150,7 +150,7 @@ class ScreenSplitTest {
 
     @Test
     fun `landscape screen not wide enough for 3 to 2 keeps the picture width and overlaps`() {
-        val placement = splitScreen(ContentSize(500f, 400f), NO_INSETS, TouchLayout.GBA)
+        val placement = splitScreen(ContentSize(500f, 400f), NO_INSETS, TouchLayout.GBA, GBA_PAD)
 
         assertRect(0f, 33.33f, 500f, 366.67f, placement.picture)
         assertEquals(0.75f, placement.scale, DELTA)
@@ -159,14 +159,14 @@ class ScreenSplitTest {
 
     @Test
     fun `a square screen is split as a portrait one`() {
-        val placement = splitScreen(ContentSize(400f, 400f), NO_INSETS, TouchLayout.GBA)
+        val placement = splitScreen(ContentSize(400f, 400f), NO_INSETS, TouchLayout.GBA, GBA_PAD)
 
         assertRect(0f, 0f, 400f, 266.67f, placement.picture)
     }
 
     @Test
     fun `4 to 3 portrait picture is three quarters as tall as wide`() {
-        val placement = splitScreen(ContentSize(360f, 800f), NO_INSETS, TouchLayout(4f / 3f))
+        val placement = splitScreen(ContentSize(360f, 800f), NO_INSETS, TouchLayout(4f / 3f), GBA_PAD)
 
         assertRect(0f, 0f, 360f, 270f, placement.picture)
         assertEquals(1f, placement.scale, DELTA)
@@ -174,14 +174,14 @@ class ScreenSplitTest {
 
     @Test
     fun `16 to 9 landscape picture is wider than a 3 to 2 one`() {
-        val placement = splitScreen(ContentSize(1000f, 400f), NO_INSETS, TouchLayout(16f / 9f))
+        val placement = splitScreen(ContentSize(1000f, 400f), NO_INSETS, TouchLayout(16f / 9f), GBA_PAD)
 
         assertRect(144.44f, 0f, 855.56f, 400f, placement.picture)
     }
 
     @Test
     fun `fill portrait picture takes the full width and the room left above controls at 0 75`() {
-        val placement = splitScreen(ContentSize(360f, 800f), NO_INSETS, TouchLayout.FILL)
+        val placement = splitScreen(ContentSize(360f, 800f), NO_INSETS, TouchLayout.FILL, GBA_PAD)
 
         assertRect(0f, 0f, 360f, 607f, placement.picture)
         assertEquals(0.75f, placement.scale, DELTA)
@@ -190,7 +190,7 @@ class ScreenSplitTest {
 
     @Test
     fun `fill landscape picture takes the full height between the two columns at 0 75`() {
-        val placement = splitScreen(ContentSize(1000f, 400f), NO_INSETS, TouchLayout.FILL)
+        val placement = splitScreen(ContentSize(1000f, 400f), NO_INSETS, TouchLayout.FILL, GBA_PAD)
 
         assertRect(132f, 0f, 868f, 400f, placement.picture)
         assertEquals(0.75f, placement.scale, DELTA)
@@ -199,7 +199,7 @@ class ScreenSplitTest {
 
     @Test
     fun `fill landscape that is too short for the controls overlaps the picture`() {
-        val placement = splitScreen(ContentSize(1000f, 200f), NO_INSETS, TouchLayout.FILL)
+        val placement = splitScreen(ContentSize(1000f, 200f), NO_INSETS, TouchLayout.FILL, GBA_PAD)
 
         assertEquals(0.75f, placement.scale, DELTA)
         assertTrue(placement.overlapsPicture)
@@ -207,8 +207,8 @@ class ScreenSplitTest {
 
     @Test
     fun `placement is landscape only when the content is wider than tall`() {
-        assertTrue(splitScreen(ContentSize(800f, 360f), NO_INSETS, TouchLayout.GBA).landscape)
-        assertFalse(splitScreen(ContentSize(360f, 800f), NO_INSETS, TouchLayout.GBA).landscape)
-        assertFalse(splitScreen(ContentSize(500f, 500f), NO_INSETS, TouchLayout.GBA).landscape)
+        assertTrue(splitScreen(ContentSize(800f, 360f), NO_INSETS, TouchLayout.GBA, GBA_PAD).landscape)
+        assertFalse(splitScreen(ContentSize(360f, 800f), NO_INSETS, TouchLayout.GBA, GBA_PAD).landscape)
+        assertFalse(splitScreen(ContentSize(500f, 500f), NO_INSETS, TouchLayout.GBA, GBA_PAD).landscape)
     }
 }

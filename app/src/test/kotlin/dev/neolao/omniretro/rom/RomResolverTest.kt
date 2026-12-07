@@ -41,14 +41,14 @@ class RomResolverTest {
     @Test
     fun `a gba game is on a handheld screen and an unknown system has none`() {
         assertEquals(ScreenKind.Handheld, screenOf("gba"))
-        assertNull(screenOf("nes"))
+        assertNull(screenOf("psx"))
     }
 
     @Test
     fun `a gba game is 240 by 160 and an unknown system has no size`() {
         assertEquals(GameSize(240, 160), gameSizeOf("gba"))
         assertEquals(1.5f, GameSize(240, 160).aspect, 0.0001f)
-        assertNull(gameSizeOf("nes"))
+        assertNull(gameSizeOf("psx"))
     }
 
     @Test
@@ -110,14 +110,14 @@ class RomResolverTest {
 
     @Test
     fun `refuses an unsupported extension naming the file`() {
-        val result = resolve("mario.nes", romBytes)
+        val result = resolve("mario.n64", romBytes)
 
-        assertEquals(RomResolution.Failure.Unsupported("mario.nes"), result)
+        assertEquals(RomResolution.Failure.Unsupported("mario.n64"), result)
     }
 
     @Test
     fun `refuses a zip without gba entry naming the zip`() {
-        val result = resolve("pack.zip", zipOf("mario.nes" to romBytes))
+        val result = resolve("pack.zip", zipOf("mario.n64" to romBytes))
 
         assertEquals(RomResolution.Failure.Unsupported("pack.zip"), result)
     }
@@ -259,5 +259,76 @@ class RomResolverTest {
         }
 
         assertEquals(RomResolution.Failure.CorruptZip("x.zip"), resolve("x.zip", out.toByteArray()))
+    }
+
+    private fun assertPlatform(
+        fileName: String,
+        system: String,
+        core: Core,
+        screen: ScreenKind,
+        size: GameSize,
+        thumbnails: String,
+    ) {
+        val platform = platformOf(fileName)!!
+        assertEquals(system, platform.system)
+        assertEquals(core, platform.core)
+        assertEquals(screen, platform.screen)
+        assertEquals(size, platform.size)
+        assertEquals(thumbnails, platform.thumbnails)
+    }
+
+    @Test
+    fun `each console extension plays on its own system and core`() {
+        val tv = ScreenKind.Television
+        val nes = "Nintendo_-_Nintendo_Entertainment_System"
+        val snes = "Nintendo_-_Super_Nintendo_Entertainment_System"
+        assertPlatform("a.nes", "nes", Core.FCEUMM, tv, GameSize(256, 240), nes)
+        assertPlatform("a.sfc", "snes", Core.SNES9X, tv, GameSize(256, 224), snes)
+        assertPlatform("a.smc", "snes", Core.SNES9X, tv, GameSize(256, 224), snes)
+        assertPlatform("a.gb", "gb", Core.GAMBATTE, ScreenKind.Handheld, GameSize(160, 144), "Nintendo_-_Game_Boy")
+        assertPlatform(
+            "a.gbc",
+            "gbc",
+            Core.GAMBATTE,
+            ScreenKind.Handheld,
+            GameSize(160, 144),
+            "Nintendo_-_Game_Boy_Color",
+        )
+    }
+
+    @Test
+    fun `an uppercase extension is recognized`() {
+        assertEquals("snes", platformOf("GAME.SFC")!!.system)
+    }
+
+    @Test
+    fun `core library names are the ones vendored`() {
+        assertEquals("libfceumm_libretro_android.so", Core.FCEUMM.libraryFileName)
+        assertEquals("libsnes9x_libretro_android.so", Core.SNES9X.libraryFileName)
+        assertEquals("libgambatte_libretro_android.so", Core.GAMBATTE.libraryFileName)
+        assertEquals("fceumm", Core.FCEUMM.id)
+        assertEquals("snes9x", Core.SNES9X.id)
+        assertEquals("gambatte", Core.GAMBATTE.id)
+    }
+
+    @Test
+    fun `known systems list each playable system once with gba first`() {
+        assertEquals(listOf("gba", "nes", "snes", "gb", "gbc"), KNOWN_SYSTEMS)
+    }
+
+    @Test
+    fun `a zip holding a gbc game resolves to gbc`() {
+        val result = resolve("pack.zip", zipOf("readme.txt" to romBytes, "game.gbc" to romBytes))
+
+        val prepared = result as RomResolution.Prepared
+        assertEquals("gbc", prepared.system)
+        assertEquals(Core.GAMBATTE, prepared.core)
+    }
+
+    @Test
+    fun `a zip holding only a text file is not playable`() {
+        val result = resolve("pack.zip", zipOf("readme.txt" to romBytes))
+
+        assertEquals(RomResolution.Failure.Unsupported("pack.zip"), result)
     }
 }

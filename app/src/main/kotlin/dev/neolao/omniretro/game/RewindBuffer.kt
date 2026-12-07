@@ -1,5 +1,7 @@
 package dev.neolao.omniretro.game
 
+import dev.neolao.omniretro.rom.KNOWN_SYSTEMS
+
 private const val SNAPSHOTS_PER_SECOND = 10
 private const val BUDGET_BYTES = 64L * 1024 * 1024
 private const val MEGABYTE = 1024L * 1024
@@ -70,4 +72,29 @@ class RewindBuffer(
         oldest = 0
         size = 0
     }
+}
+
+/** The snapshot size, in bytes, a system's core takes, and the system it belongs to. */
+data class RewindEstimate(
+    val system: String,
+    val snapshotBytes: Int,
+)
+
+/**
+ * The snapshot size of each system's core.
+ * nes, snes, gb and gbc: state sizes measured on the emulator (fceumm 13726, snes9x 823407, gambatte 35050 and 84202 bytes).
+ */
+val REWIND_SNAPSHOT_BYTES: Map<String, Int> =
+    mapOf(
+        "gba" to 400 * 1024,
+        "nes" to 14 * 1024,
+        "snes" to 805 * 1024,
+        "gb" to 35 * 1024,
+        "gbc" to 83 * 1024,
+    )
+
+/** The system whose snapshots are the largest, the first of the known systems on a tie. */
+fun largestRewindEstimate(): RewindEstimate {
+    val largest = KNOWN_SYSTEMS.maxBy { REWIND_SNAPSHOT_BYTES.getValue(it) }
+    return RewindEstimate(largest, REWIND_SNAPSHOT_BYTES.getValue(largest))
 }

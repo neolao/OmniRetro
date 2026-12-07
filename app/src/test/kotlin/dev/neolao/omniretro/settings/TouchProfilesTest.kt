@@ -3,8 +3,9 @@ package dev.neolao.omniretro.settings
 import dev.neolao.omniretro.touch.ControlSpot
 import dev.neolao.omniretro.touch.CustomLayout
 import dev.neolao.omniretro.touch.DeleteResult
-import dev.neolao.omniretro.touch.TouchControl
+import dev.neolao.omniretro.touch.GBA_PAD
 import dev.neolao.omniretro.touch.encode
+import dev.neolao.omniretro.touch.padOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -12,7 +13,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-private val OLD = CustomLayout(TouchControl.defaults.associateWith { ControlSpot(0.3f, 0.4f, 1f) })
+private val OLD = CustomLayout(GBA_PAD.associateWith { ControlSpot(0.3f, 0.4f, 1f) })
 
 class TouchProfilesTest {
     @get:Rule
@@ -120,5 +121,22 @@ class TouchProfilesTest {
         profiles.delete("gba", true, fight.id)
         profiles.updateLayout("gba", true, fight.id, null)
         assertEquals(listOf(default), profiles.list("gba", true))
+    }
+
+    @Test
+    fun `a layout is stored and resolved for SNES`() {
+        val pad = padOf("snes")!!
+        val layout = CustomLayout(pad.associateWith { ControlSpot(0.2f, 0.6f, 1f) })
+        val profiles = TouchProfiles(file())
+        val id = profiles.list("snes", true).single().id
+        profiles.updateLayout("snes", true, id, layout)
+        assertEquals(layout, TouchProfiles(file()).resolve("snes", "k", true).layout)
+    }
+
+    @Test
+    fun `a system without a pad resolves to one Default profile with no layout`() {
+        val profiles = TouchProfiles(file())
+        assertEquals(listOf("Default"), profiles.list("n64", true).map { it.name })
+        assertNull(profiles.resolve("n64", "k", true).layout)
     }
 }

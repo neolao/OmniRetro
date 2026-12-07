@@ -94,4 +94,17 @@ class RewindBufferTest {
         assertEquals(64, rewindMemoryMb(20, 4 * 1024 * 1024))
         assertEquals(0, rewindMemoryMb(10, 0))
     }
+
+    @Test
+    fun `each known system has the snapshot estimate of its core`() {
+        assertEquals(
+            mapOf("gba" to 400 * 1024, "nes" to 14 * 1024, "snes" to 805 * 1024, "gb" to 35 * 1024, "gbc" to 83 * 1024),
+            REWIND_SNAPSHOT_BYTES,
+        )
+    }
+
+    @Test
+    fun `the largest estimate is the super nintendo one`() {
+        assertEquals(RewindEstimate("snes", 805 * 1024), largestRewindEstimate())
+    }
 }

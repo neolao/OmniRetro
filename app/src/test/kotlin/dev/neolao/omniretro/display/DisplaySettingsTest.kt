@@ -39,7 +39,7 @@ class DisplaySettingsTest {
 
     @Test
     fun `stored ids give back the settings`() {
-        val decoded = displaySettingsOf("sharp", true, "high", "16:9", true)
+        val decoded = displaySettingsOf("gba", "sharp", true, "high", "16:9", true)
 
         assertEquals(DisplaySettings(Filter.Sharp, true, HdQuality.High, AspectRatio.SixteenNine, true), decoded)
     }
@@ -48,11 +48,11 @@ class DisplaySettingsTest {
     fun `an unknown or missing id falls back to the default of its field`() {
         assertEquals(
             DisplaySettings(Filter.Auto, true, HdQuality.Medium, AspectRatio.Original, false),
-            displaySettingsOf("blurry", true, null, null, false),
+            displaySettingsOf("gba", "blurry", true, null, null, false),
         )
         assertEquals(
             DisplaySettings(Filter.Smooth, false, HdQuality.Medium, AspectRatio.Original, true),
-            displaySettingsOf("smooth", false, "ultra", "5:4", true),
+            displaySettingsOf("gba", "smooth", false, "ultra", "5:4", true),
         )
     }
 
@@ -67,5 +67,33 @@ class DisplaySettingsTest {
     fun `an unknown or missing id is not an aspect`() {
         assertNull(AspectRatio.fromId("Stretch"))
         assertNull(AspectRatio.fromId(null))
+    }
+
+    @Test
+    fun `a television system is 4 to 3 by default and a handheld keeps its original shape`() {
+        for (system in listOf("nes", "snes")) {
+            assertEquals(AspectRatio.FourThree, defaultDisplayOf(system).aspect)
+        }
+        for (system in listOf("gba", "gb", "gbc")) {
+            assertEquals(AspectRatio.Original, defaultDisplayOf(system).aspect)
+        }
+    }
+
+    @Test
+    fun `the default of a television differs from the base default only by its aspect`() {
+        assertEquals(DisplaySettings.DEFAULT.copy(aspect = AspectRatio.FourThree), defaultDisplayOf("snes"))
+    }
+
+    @Test
+    fun `an unknown system gets the original shape`() {
+        assertEquals(DisplaySettings.DEFAULT, defaultDisplayOf("saturn"))
+    }
+
+    @Test
+    fun `a missing aspect id falls back to the system default and a stored one wins`() {
+        assertEquals(AspectRatio.FourThree, displaySettingsOf("snes", null, false, null, null, false).aspect)
+        assertEquals(AspectRatio.FourThree, displaySettingsOf("nes", null, false, null, "5:4", false).aspect)
+        assertEquals(AspectRatio.Original, displaySettingsOf("snes", null, false, null, "original", false).aspect)
+        assertEquals(AspectRatio.Original, displaySettingsOf("gb", null, false, null, null, false).aspect)
     }
 }

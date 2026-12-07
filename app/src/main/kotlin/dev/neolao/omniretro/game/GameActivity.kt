@@ -131,6 +131,7 @@ import dev.neolao.omniretro.touch.availableActions
 import dev.neolao.omniretro.touch.hasGamepad
 import dev.neolao.omniretro.touch.isGamepad
 import dev.neolao.omniretro.touch.newProfileName
+import dev.neolao.omniretro.touch.padOf
 import dev.neolao.omniretro.touch.playedLayout
 import dev.neolao.omniretro.touch.playedPlacement
 import dev.neolao.omniretro.touch.profileOptions
@@ -929,8 +930,12 @@ class GameActivity : ComponentActivity() {
             val content = ContentSize(maxWidth.value, maxHeight.value)
             val size = gameSize()
             val touchLayout = TouchLayout(pictureAspect(display.aspect, size))
+            // A system with no known pad has no touch controls: an empty pad draws and hits nothing.
+            val pad = remember(system) { padOf(system).orEmpty() }
             val defaultPlacement =
-                remember(content, gestureInsets, touchLayout) { splitScreen(content, gestureInsets, touchLayout) }
+                remember(content, gestureInsets, touchLayout, pad) {
+                    splitScreen(content, gestureInsets, touchLayout, pad)
+                }
             val area = touchArea(content, gestureInsets)
             // The profile follows the orientation: turning the phone switches to the one resolved for it.
             val profile =
@@ -1239,7 +1244,7 @@ class GameActivity : ComponentActivity() {
     // Only a launch without a known system has no screen kind; it is shown as a handheld.
     private fun screenKind(): ScreenKind = screenOf(system) ?: ScreenKind.Handheld
 
-    // Likewise a handheld is a Game Boy Advance screen.
+    // Likewise the size is that of a Game Boy Advance picture.
     private fun gameSize(): GameSize = gameSizeOf(system) ?: GameSize(240, 160)
 
     private fun currentShaderConfig(): ShaderConfig = shaderConfigOf(shaderFor(display, screenKind(), hdCapable))

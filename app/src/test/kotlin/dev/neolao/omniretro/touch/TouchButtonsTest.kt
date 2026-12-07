@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 private val AREA = touchArea(ContentSize(360f, 800f), Insets(0f, 0f, 0f, 0f))
-private val PLACEMENT = splitScreen(ContentSize(360f, 800f), Insets(0f, 0f, 0f, 0f), TouchLayout.GBA)
+private val PLACEMENT = splitScreen(ContentSize(360f, 800f), Insets(0f, 0f, 0f, 0f), TouchLayout.GBA, GBA_PAD)
 private val BASE = customLayoutOf(PLACEMENT, AREA)
 private val AB = TouchControl.Combo(1, setOf(PadButton.A, PadButton.B))
 private val SAVE = TouchControl.Action(2, TouchAction.QuickSave)
@@ -18,11 +18,11 @@ private fun played(layout: CustomLayout): TouchPlacement = layout.applyTo(PLACEM
 class TouchButtonsTest {
     @Test
     fun `a v1 text still decodes, with nothing hidden or added`() {
-        val v1 = "v1;" + TouchControl.defaults.joinToString(";") { "${it.name}:0.5:0.25:1" }
+        val v1 = "v1;" + GBA_PAD.joinToString(";") { "${it.name}:0.5:0.25:1" }
 
-        val decoded = decodeCustomLayout(v1)
+        val decoded = decodeCustomLayout(v1, GBA_PAD)
 
-        assertEquals(TouchControl.defaults.toSet(), decoded?.spots?.keys)
+        assertEquals(GBA_PAD.toSet(), decoded?.spots?.keys)
         assertEquals(emptySet<TouchControl>(), decoded?.hidden)
     }
 
@@ -33,22 +33,22 @@ class TouchButtonsTest {
         val text = layout.encode()
 
         assertTrue(text.startsWith("v2;"))
-        assertEquals(layout, decodeCustomLayout(text))
+        assertEquals(layout, decodeCustomLayout(text, GBA_PAD))
     }
 
     @Test
     fun `a v2 text that is corrupt decodes to no layout`() {
         val text = BASE.hiding(TouchControl.L).adding(AB, AREA).encode()
 
-        assertNull(decodeCustomLayout(text.replace("hide:L", "hide:Turbo")))
-        assertNull(decodeCustomLayout(text + ";hide:A"))
-        assertNull(decodeCustomLayout(text.replace("hide:L", "hide:A")))
-        assertNull(decodeCustomLayout(text.replace(":A,B:", ":A:")))
-        assertNull(decodeCustomLayout(text.replace(":A,B:", ":Up,A:")))
-        assertNull(decodeCustomLayout(text.replace("combo:1", "combo:x")))
-        assertNull(decodeCustomLayout(text + ";action:1:Menu:0.5:0.5:1"))
-        assertNull(decodeCustomLayout(text + ";action:3:Jump:0.5:0.5:1"))
-        assertNull(decodeCustomLayout(text.substringBeforeLast(":")))
+        assertNull(decodeCustomLayout(text.replace("hide:L", "hide:Turbo"), GBA_PAD))
+        assertNull(decodeCustomLayout(text + ";hide:A", GBA_PAD))
+        assertNull(decodeCustomLayout(text.replace("hide:L", "hide:A"), GBA_PAD))
+        assertNull(decodeCustomLayout(text.replace(":A,B:", ":A:"), GBA_PAD))
+        assertNull(decodeCustomLayout(text.replace(":A,B:", ":Up,A:"), GBA_PAD))
+        assertNull(decodeCustomLayout(text.replace("combo:1", "combo:x"), GBA_PAD))
+        assertNull(decodeCustomLayout(text + ";action:1:Menu:0.5:0.5:1", GBA_PAD))
+        assertNull(decodeCustomLayout(text + ";action:3:Jump:0.5:0.5:1", GBA_PAD))
+        assertNull(decodeCustomLayout(text.substringBeforeLast(":"), GBA_PAD))
     }
 
     @Test
@@ -61,7 +61,7 @@ class TouchButtonsTest {
                 )
             }
 
-        assertNull(decodeCustomLayout(nine.encode()))
+        assertNull(decodeCustomLayout(nine.encode(), GBA_PAD))
     }
 
     @Test

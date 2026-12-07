@@ -14,6 +14,9 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`
 | Value | Notes |
 |---|---|
 | MGBA | plays `.gba`; native library `libmgba_libretro_android.so` |
+| FCEUMM | plays `.nes`; `libfceumm_libretro_android.so` |
+| SNES9X | plays `.sfc`, `.smc`; `libsnes9x_libretro_android.so` |
+| GAMBATTE | plays `.gb`, `.gbc`; `libgambatte_libretro_android.so` |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`
 
 ## SaveRead
@@ -69,6 +72,7 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/game/GameSaves.kt`
 | Field | Type | Notes |
 |---|---|---|
 | folders | Map<String, FolderIndex> | by ROM folder id (`authority|treeDocumentId`) |
+Stored with the header `omniretro-library\t2`; another version reads as an empty index (full rescan).
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryIndex.kt`
 
 ## FolderIndex
@@ -83,7 +87,7 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryIndex.kt`
 |---|---|---|
 | size | Long | bytes, as the provider reports it |
 | lastModified | Long | ms; with size, decides whether the file is read again |
-| crc | Long | unsigned CRC32 of the ROM (of the game entry for a zip) |
+| crc | Long | unsigned CRC32 of the ROM content (of the game entry for a zip), after the 512-byte copier header of a SNES dump |
 | system | String? | null for a zip without game or a corrupt zip |
 | fileName | String | the file's name, used for the save name |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryIndex.kt`
@@ -151,7 +155,7 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryScan.kt`
 | screen | ScreenKind | Handheld or Television |
 | size | GameSize | native picture size |
 | thumbnails | String | libretro-thumbnails repository of its box art (`Nintendo_-_Game_Boy_Advance`) |
-One row per file extension in the single platform table.
+One row per file extension in the single platform table (gba, nes, sfc and smc for snes, gb, gbc).
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`
 
 ## ZipGame
@@ -186,7 +190,7 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/touch/ScreenSplit.kt`
 | Field | Type | Notes |
 |---|---|---|
 | spots | Map<TouchControl, ControlSpot> | every control; ControlSpot = x, y (fractions of the touch area) and size (factor of the nominal size, 0.375..2) |
-Stored as text `v1;Dpad:x:y:size;…` per system and orientation. Defined in: `app/src/main/kotlin/dev/neolao/omniretro/touch/CustomLayout.kt`, `CustomLayoutCodec.kt`
+Stored as text `v2;Dpad:x:y:size;…;hide:L;combo:…;action:…` per system and orientation (v1 still read); decoded against the console's pad: a control the pad lacks or a missing one rejects the text. Defined in: `app/src/main/kotlin/dev/neolao/omniretro/touch/CustomLayout.kt`, `CustomLayoutCodec.kt`
 
 ## Guides
 | Field | Type | Notes |
@@ -274,7 +278,7 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/game/GameStates.kt`
 | hdQuality | HdQuality | Low, Medium, High; stored by its `id` |
 | aspect | AspectRatio | Original, FourThree, SixteenNine, Stretch; stored by its `id` |
 | integerScaling | Boolean | whole multiple of the game size on the width in portrait, the height in landscape |
-`DEFAULT` = Auto, HD off, Medium, Original, integer scaling off; an unknown stored id falls back to the default field.
+`DEFAULT` = Auto, HD off, Medium, Original, integer scaling off; `defaultDisplayOf(system)` gives 4:3 instead of Original for a Television system; an unknown stored id falls back to that system's default field.
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/display/DisplaySettings.kt`
 
 ## PictureLayout

@@ -7,7 +7,7 @@ import org.junit.Test
 
 private fun layoutAt(x: Float): CustomLayout =
     CustomLayout(
-        TouchControl.defaults.associateWith {
+        GBA_PAD.associateWith {
             ControlSpot(x, 0.5f, 1f)
         },
     )
@@ -128,20 +128,49 @@ class TouchProfileSetTest {
     }
 
     @Test
+    fun `a set is read back unchanged for the NES and SNES pads`() {
+        for (system in listOf("nes", "snes")) {
+            val pad = padOf(system)!!
+            val layout = CustomLayout(pad.associateWith { ControlSpot(0.2f, 0.6f, 1f) })
+            val (created, fight) = TouchProfileSet.initial(layout).create("Fight", null)
+            val full = created.assign("$system:00ab", "Game", fight.id)
+            assertEquals(full, decodeTouchProfileSet(full.encode(), pad))
+        }
+    }
+
+    @Test
+    fun `a set holding L and R is rejected with the NES pad`() {
+        assertNull(decodeTouchProfileSet(start.encode(), padOf("nes")!!))
+    }
+
+    @Test
     fun `a set is read back unchanged, names with special characters included`() {
         val (created, odd) = start.create("A;b:c,d\ttab\nline %é\\ \"q\"", null)
         val full = created.assign("nes:00ab", "Zelda: the; \"game\"\n2", odd.id).setDefault(odd.id)
-        assertEquals(full, decodeTouchProfileSet(full.encode()))
+        assertEquals(full, decodeTouchProfileSet(full.encode(), GBA_PAD))
     }
 
     @Test
     fun `corrupt text decodes to nothing`() {
-        assertNull(decodeTouchProfileSet(null))
-        assertNull(decodeTouchProfileSet(""))
-        assertNull(decodeTouchProfileSet("garbage"))
-        assertNull(decodeTouchProfileSet("v9\ndefault\t1\nprofile\t1\tD\t"))
-        assertNull(decodeTouchProfileSet("v1\ndefault\t2\nprofile\t1\tD\t"))
-        assertNull(decodeTouchProfileSet("v1\ndefault\t1\nprofile\t1\tD\tnot-a-layout"))
-        assertNull(decodeTouchProfileSet("v1\ndefault\tx\nprofile\t1\tD\t"))
+        assertNull(decodeTouchProfileSet(null, GBA_PAD))
+        assertNull(decodeTouchProfileSet("", GBA_PAD))
+        assertNull(decodeTouchProfileSet("garbage", GBA_PAD))
+        assertNull(decodeTouchProfileSet("v9\ndefault\t1\nprofile\t1\tD\t", GBA_PAD))
+        assertNull(decodeTouchProfileSet("v1\ndefault\t2\nprofile\t1\tD\t", GBA_PAD))
+        assertNull(decodeTouchProfileSet("v1\ndefault\t1\nprofile\t1\tD\tnot-a-layout", GBA_PAD))
+        assertNull(decodeTouchProfileSet("v1\ndefault\tx\nprofile\t1\tD\t", GBA_PAD))
+    }
+
+    @Test
+    fun `a malformed escape in a profile or game name decodes to nothing`() {
+        assertNull(decodeTouchProfileSet("v1\ndefault\t1\nprofile\t1\tD%\t", GBA_PAD))
+        assertNull(decodeTouchProfileSet("v1\ndefault\t1\nprofile\t1\tD%zz\t", GBA_PAD))
+        assertNull(decodeTouchProfileSet("v1\ndefault\t1\nprofile\t1\tD\t\ngame\tnes%\t1\tD", GBA_PAD))
+    }
+
+    @Test
+    fun `a malformed escape in a layout or a game title decodes to nothing`() {
+        assertNull(decodeTouchProfileSet("v1\ndefault\t1\nprofile\t1\tD\t%zz", GBA_PAD))
+        assertNull(decodeTouchProfileSet("v1\ndefault\t1\nprofile\t1\tD\t\ngame\tnes\t1\tD%", GBA_PAD))
     }
 }

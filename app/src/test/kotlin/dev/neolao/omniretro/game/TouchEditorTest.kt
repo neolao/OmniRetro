@@ -3,6 +3,7 @@ package dev.neolao.omniretro.game
 import dev.neolao.omniretro.touch.ContentSize
 import dev.neolao.omniretro.touch.ControlSpot
 import dev.neolao.omniretro.touch.CustomLayout
+import dev.neolao.omniretro.touch.GBA_PAD
 import dev.neolao.omniretro.touch.Guides
 import dev.neolao.omniretro.touch.Insets
 import dev.neolao.omniretro.touch.PadButton
@@ -17,6 +18,7 @@ import dev.neolao.omniretro.touch.decodeCustomLayout
 import dev.neolao.omniretro.touch.encode
 import dev.neolao.omniretro.touch.hiding
 import dev.neolao.omniretro.touch.movedTo
+import dev.neolao.omniretro.touch.padOf
 import dev.neolao.omniretro.touch.splitScreen
 import dev.neolao.omniretro.touch.touchArea
 import org.junit.Assert.assertEquals
@@ -27,7 +29,7 @@ import org.junit.Test
 
 private const val DELTA = 0.001f
 private val AREA = touchArea(ContentSize(360f, 800f), Insets(0f, 0f, 0f, 0f))
-private val PLACEMENT = splitScreen(ContentSize(360f, 800f), Insets(0f, 0f, 0f, 0f), TouchLayout.GBA)
+private val PLACEMENT = splitScreen(ContentSize(360f, 800f), Insets(0f, 0f, 0f, 0f), TouchLayout.GBA, GBA_PAD)
 private val DEFAULT = customLayoutOf(PLACEMENT, AREA)
 
 private fun CustomLayout.at(
@@ -86,6 +88,10 @@ private fun sizedEditor() =
     )
 
 private fun editor(opacity: Float = 0.8f) = TouchEditor(PLACEMENT, AREA, SAVED, opacity)
+
+private val CONTENT = ContentSize(360f, 800f)
+private val SNES_PLACEMENT = splitScreen(CONTENT, Insets(0f, 0f, 0f, 0f), TouchLayout(4f / 3f), padOf("snes")!!)
+private val NES_PLACEMENT = splitScreen(CONTENT, Insets(0f, 0f, 0f, 0f), TouchLayout(4f / 3f), padOf("nes")!!)
 
 class TouchEditorTest {
     @Test
@@ -246,7 +252,7 @@ class TouchEditorTest {
         val change = opened.layoutChange as LayoutChange.Store
         assertEquals(
             extremes.movedTo(TouchControl.Dpad, extremes.centreOf(TouchControl.Dpad, 36f, 0f), AREA),
-            decodeCustomLayout(change.layout.encode()),
+            decodeCustomLayout(change.layout.encode(), GBA_PAD),
         )
     }
 
@@ -257,7 +263,7 @@ class TouchEditorTest {
 
     @Test
     fun `the editor keeps the orientation and default it was opened with`() {
-        val sideways = splitScreen(ContentSize(800f, 360f), Insets(0f, 0f, 0f, 0f), TouchLayout.GBA)
+        val sideways = splitScreen(ContentSize(800f, 360f), Insets(0f, 0f, 0f, 0f), TouchLayout.GBA, GBA_PAD)
 
         val portraitEditor = editor()
         val landscapeEditor = TouchEditor(sideways, AREA, SAVED, 1f)
@@ -349,7 +355,7 @@ class TouchEditorTest {
             for (relative in listOf(opened.sliderRange.start, 1f, opened.sliderRange.endInclusive)) {
                 val layout = opened.resizeRelative(relative, true).layout
 
-                assertEquals(layout, decodeCustomLayout(layout.encode()))
+                assertEquals(layout, decodeCustomLayout(layout.encode(), GBA_PAD))
             }
         }
     }
@@ -765,5 +771,50 @@ class TouchEditorTest {
 
         assertEquals(1.015f * PLACEMENT.scale, stepped.sizeOfA(), DELTA)
         assertEquals(PLACEMENT.scale, snapped.sizeOfA(), DELTA)
+    }
+
+    @Test
+    fun `reset on snes puts the diamond back`() {
+        val snesDefault = customLayoutOf(SNES_PLACEMENT, AREA)
+        val moved = TouchEditor(SNES_PLACEMENT, AREA, snesDefault, 1f).dragFreeBy(TouchControl.X, 30f, 40f)
+
+        val reset = moved.reset()
+
+        assertEquals(snesDefault, reset.layout)
+        val x = reset.layout.spots.getValue(TouchControl.X)
+        val a = reset.layout.spots.getValue(TouchControl.A)
+        val y = reset.layout.spots.getValue(TouchControl.Y)
+        assertTrue(x.y < a.y)
+        assertTrue(y.x < x.x)
+    }
+
+    @Test
+    fun `the editor of a console lists only the controls of its pad`() {
+        val nes = TouchEditor(NES_PLACEMENT, AREA, customLayoutOf(NES_PLACEMENT, AREA), 1f)
+        val snes = TouchEditor(SNES_PLACEMENT, AREA, customLayoutOf(SNES_PLACEMENT, AREA), 1f)
+
+        assertEquals(padOf("nes"), nes.pad)
+        assertEquals(padOf("snes"), snes.pad)
+        assertFalse(TouchControl.L in nes.layout.spots)
+        assertTrue(TouchControl.X in snes.layout.spots)
+    }
+
+    @Test
+    fun `showing a hidden snes control puts it at its own default place`() {
+        val snesDefault = customLayoutOf(SNES_PLACEMENT, AREA)
+        val hidden = TouchEditor(SNES_PLACEMENT, AREA, snesDefault, 1f).select(TouchControl.Y).hide()
+
+        val shown = hidden.show(TouchControl.Y)
+
+        assertEquals(snesDefault, shown.layout)
+    }
+
+    @Test
+    fun `a combination with X and Y can be added on snes`() {
+        val snes = TouchEditor(SNES_PLACEMENT, AREA, customLayoutOf(SNES_PLACEMENT, AREA), 1f)
+
+        val added = snes.addCombo(setOf(PadButton.X, PadButton.Y))
+
+        assertEquals(setOf(PadButton.X, PadButton.Y), (added.selected as TouchControl.Combo).buttons)
     }
 }

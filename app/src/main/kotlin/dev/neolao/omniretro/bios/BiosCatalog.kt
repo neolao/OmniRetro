@@ -13,6 +13,8 @@ data class BiosEntry(
 val BIOS_CATALOG: List<BiosEntry> =
     listOf(
         BiosEntry("gba", "gba_bios.bin", 16384, 0x81977335L, required = false),
+        BiosEntry("gb", "gb_bios.bin", 256, 0x59C8598EL, required = false),
+        BiosEntry("gbc", "gbc_bios.bin", 2304, 0x41884E46L, required = false),
     )
 
 /** True when a file of this [name] and [size] is worth a look as a BIOS: it has a catalog size or a catalog name (any case). */

@@ -41,8 +41,14 @@ private fun entryOf(
     }.joinToString(FIELD_SEPARATOR)
 }
 
-/** The layout [encode] wrote, or null for anything else: no text, another version, a missing control, a bad value. */
-fun decodeCustomLayout(text: String?): CustomLayout? {
+/**
+ * The layout [encode] wrote for a console with [pad], or null for anything else: no text, another version, a control
+ * the pad has not or a missing one, a bad value.
+ */
+fun decodeCustomLayout(
+    text: String?,
+    pad: List<TouchControl.Default>,
+): CustomLayout? {
     if (text == null) {
         return null
     }
@@ -53,25 +59,26 @@ fun decodeCustomLayout(text: String?): CustomLayout? {
     }
     val entries = parts.drop(1)
     if (version == V1) {
-        return decodeEntries(emptyList(), entries)?.takeIf { it.added.isEmpty() }
+        return decodeEntries(emptyList(), entries, pad)?.takeIf { it.added.isEmpty() }
     }
     val isHide = { entry: String -> entry.startsWith(HIDE_PREFIX) }
-    return decodeEntries(entries.filter(isHide), entries.filterNot(isHide))
+    return decodeEntries(entries.filter(isHide), entries.filterNot(isHide), pad)
 }
 
 private fun decodeEntries(
     hideEntries: List<String>,
     spotEntries: List<String>,
+    pad: List<TouchControl.Default>,
 ): CustomLayout? {
-    val hidden = hideEntries.map { decodeHidden(it) }
-    val decoded = spotEntries.map { decodeEntry(it) }
+    val hidden = hideEntries.map { decodeHidden(it, pad) }
+    val decoded = spotEntries.map { decodeEntry(it, pad) }
     if (hidden.any { it == null } || decoded.any { it == null }) {
         return null
     }
     val hiddenSet = hidden.filterNotNull().toSet()
     val spots = decoded.filterNotNull().toMap()
     val layout = CustomLayout(spots, hiddenSet)
-    if (!isValid(layout, hidden.size, decoded.size)) {
+    if (!isValid(layout, hidden.size, decoded.size, pad)) {
         return null
     }
     return layout
@@ -81,6 +88,7 @@ private fun isValid(
     layout: CustomLayout,
     hideCount: Int,
     spotCount: Int,
+    pad: List<TouchControl.Default>,
 ): Boolean {
     val shownDefaults =
         layout.spots.keys
@@ -89,23 +97,29 @@ private fun isValid(
     val ids = layout.added.map { idOf(it) }
     return layout.hidden.size == hideCount &&
         layout.spots.size == spotCount &&
-        shownDefaults + layout.hidden == TouchControl.defaults.toSet() &&
+        shownDefaults + layout.hidden == pad.toSet() &&
         shownDefaults.intersect(layout.hidden).isEmpty() &&
         layout.added.size <= MAX_ADDED_BUTTONS &&
         ids.toSet().size == ids.size
 }
 
-private fun decodeHidden(entry: String): TouchControl.Default? {
+private fun decodeHidden(
+    entry: String,
+    pad: List<TouchControl.Default>,
+): TouchControl.Default? {
     val fields = entry.split(FIELD_SEPARATOR)
     if (fields.size != HIDE_FIELD_COUNT) {
         return null
     }
-    return TouchControl.defaults.firstOrNull { it.name == fields[1] }
+    return pad.firstOrNull { it.name == fields[1] }
 }
 
-private fun decodeEntry(entry: String): Pair<TouchControl, ControlSpot>? {
+private fun decodeEntry(
+    entry: String,
+    pad: List<TouchControl.Default>,
+): Pair<TouchControl, ControlSpot>? {
     val fields = entry.split(FIELD_SEPARATOR)
-    val control = controlOf(fields)
+    val control = controlOf(fields, pad)
     if (control == null) {
         return null
     }
@@ -117,9 +131,12 @@ private fun decodeEntry(entry: String): Pair<TouchControl, ControlSpot>? {
 }
 
 /** The control an entry's leading fields name, or null when they name none or the entry has the wrong length. */
-private fun controlOf(fields: List<String>): TouchControl? {
+private fun controlOf(
+    fields: List<String>,
+    pad: List<TouchControl.Default>,
+): TouchControl? {
     if (fields.size == SPOT_FIELD_COUNT) {
-        return TouchControl.defaults.firstOrNull { it.name == fields[0] }
+        return pad.firstOrNull { it.name == fields[0] }
     }
     if (fields.size != ADDED_FIELD_COUNT) {
         return null
@@ -129,7 +146,7 @@ private fun controlOf(fields: List<String>): TouchControl? {
         return null
     }
     if (fields[0] == COMBO) {
-        return comboOf(id, fields[2])
+        return comboOf(id, fields[2], pad)
     }
     if (fields[0] == ACTION) {
         return TouchAction.entries.firstOrNull { it.name == fields[2] }?.let { TouchControl.Action(id, it) }
@@ -140,13 +157,14 @@ private fun controlOf(fields: List<String>): TouchControl? {
 private fun comboOf(
     id: Int,
     names: String,
+    pad: List<TouchControl.Default>,
 ): TouchControl.Combo? {
     val buttons = names.split(LIST_SEPARATOR).map { name -> PadButton.entries.firstOrNull { it.name == name } }
     if (buttons.any { it == null }) {
         return null
     }
     val set = buttons.filterNotNull().toSet()
-    if (set.size != buttons.size || set.size < 2 || !COMBO_BUTTONS.containsAll(set)) {
+    if (set.size != buttons.size || set.size < 2 || !comboButtonsOf(pad).containsAll(set)) {
         return null
     }
     return TouchControl.Combo(id, set)

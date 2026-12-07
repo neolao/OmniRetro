@@ -92,6 +92,8 @@
     <string name="touch_dpad">D-pad</string>
     <string name="touch_a">A button</string>
     <string name="touch_b">B button</string>
+    <string name="touch_x">X button</string>
+    <string name="touch_y">Y button</string>
     <string name="touch_l">L button</string>
     <string name="touch_r">R button</string>
     <string name="touch_start">Start</string>
@@ -141,7 +143,8 @@
     <string name="settings_rewind_window">How far back</string>
     <string name="settings_rewind_window_value">%1$d seconds</string>
     <string name="settings_rewind_memory_last">Uses up to about %1$d MB with the last game.</string>
-    <string name="settings_rewind_memory_gba">Uses up to about %1$d MB for Game Boy Advance.</string>
+    <string name="settings_rewind_memory_estimate">Uses up to about %1$d MB (%2$s).</string>
+    <string name="settings_consoles">Consoles</string>
     <string name="settings_rewind_button">Rewind button</string>
     <string name="settings_rewind_button_explanation">Hold it to rewind. If it is also the fast forward button, it rewinds.</string>
     <string name="rewind_indicator">◀◀</string>
@@ -157,6 +160,10 @@
     <string name="settings_orientation_landscape">Landscape</string>
     <string name="settings_orientation_portrait">Portrait</string>
     <string name="system_gba">Game Boy Advance</string>
+    <string name="system_nes">NES</string>
+    <string name="system_snes">Super Nintendo</string>
+    <string name="system_gb">Game Boy</string>
+    <string name="system_gbc">Game Boy Color</string>
     <string name="settings_display">Display — %1$s</string>
     <string name="display_filter">Picture filter</string>
     <string name="display_filter_auto">Auto</string>

@@ -67,6 +67,9 @@ data class TouchEditor(
 
     val landscape: Boolean get() = defaultPlacement.landscape
 
+    /** The default controls of the edited console's pad, in drawing order. */
+    val pad: List<TouchControl.Default> get() = defaultPlacement.controls.keys.filterIsInstance<TouchControl.Default>()
+
     /** The entry layout as shown: pushed out of the panel, which is not a player change. */
     private val shownEntry: CustomLayout get() = entry.awayFromPanel()
 

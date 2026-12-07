@@ -344,18 +344,7 @@ class LibraryScanTest {
 
     @Test
     fun `takes the crc from the entry header when the zip stores it there`() {
-        val out = ByteArrayOutputStream()
-        ZipOutputStream(out).use { zip ->
-            val entry = ZipEntry("zipped.gba")
-            entry.method = ZipEntry.STORED
-            entry.size = zipped.size.toLong()
-            entry.compressedSize = zipped.size.toLong()
-            entry.crc = CRC32().apply { update(zipped) }.value
-            zip.putNextEntry(entry)
-            zip.write(zipped)
-            zip.closeEntry()
-        }
-        val tree = FakeReadTree().apply { put("stored.zip", out.toByteArray()) }
+        val tree = FakeReadTree().apply { put("stored.zip", storedZipOf("zipped.gba", zipped)) }
 
         val entry =
             scan(LibraryIndex(), "roms" to tree)
@@ -495,5 +484,145 @@ class LibraryScanTest {
         scan(first, "roms" to null)
 
         assertEquals(emptyList<Pair<String, Boolean>>(), foundPaths())
+    }
+
+    // 1024 bytes of i % 251; its CRC32 and the CRC32 of 512 bytes of 0xAA followed by it, computed with python zlib.crc32.
+    private val payload = ByteArray(1024) { (it % 251).toByte() }
+    private val payloadCrc = 0x7BE4DFD0L
+    private val copierHeader = ByteArray(512) { 0xAA.toByte() }
+    private val headered = copierHeader + payload
+    private val headeredCrc = 0xE6BB4320L
+
+    private fun scannedCrcOf(
+        path: String,
+        bytes: ByteArray,
+    ): Long? = scannedCrcIn(FakeReadTree().apply { put(path, bytes) }, path)
+
+    private fun scannedCrcIn(
+        tree: FakeReadTree,
+        path: String,
+    ): Long? =
+        scan(LibraryIndex(), "roms" to tree)
+            .folders
+            .getValue("roms")
+            .entries[path]
+            ?.crc
+
+    @Test
+    fun `a SNES file with a copier header gets the CRC of the bytes after the header`() {
+        assertEquals(payloadCrc, scannedCrcOf("game.smc", headered))
+        assertEquals(payloadCrc, CRC32().also { it.update(payload) }.value)
+    }
+
+    @Test
+    fun `a SNES file without a copier header keeps the CRC of the whole file`() {
+        assertEquals(payloadCrc, scannedCrcOf("game.sfc", payload))
+    }
+
+    @Test
+    fun `a NES or GBA file of 512 plus whole kilobytes is not stripped`() {
+        assertEquals(headeredCrc, scannedCrcOf("game.nes", headered))
+        assertEquals(headeredCrc, scannedCrcOf("game.gba", headered))
+    }
+
+    @Test
+    fun `a SNES game with a copier header inside a zip gets the headerless CRC`() {
+        assertEquals(payloadCrc, scannedCrcOf("game.zip", zipOf("game.smc" to headered)))
+    }
+
+    @Test
+    fun `a SNES game without a copier header inside a zip keeps its CRC`() {
+        assertEquals(payloadCrc, scannedCrcOf("game.zip", zipOf("game.sfc" to payload)))
+    }
+
+    private fun storedZipOf(
+        name: String,
+        bytes: ByteArray,
+    ): ByteArray {
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { zip ->
+            val entry = ZipEntry(name)
+            entry.method = ZipEntry.STORED
+            entry.size = bytes.size.toLong()
+            entry.compressedSize = bytes.size.toLong()
+            entry.crc = CRC32().apply { update(bytes) }.value
+            zip.putNextEntry(entry)
+            zip.write(bytes)
+            zip.closeEntry()
+        }
+        return out.toByteArray()
+    }
+
+    @Test
+    fun `a stored SNES zip entry with a copier header gets the headerless CRC`() {
+        assertEquals(payloadCrc, scannedCrcOf("game.zip", storedZipOf("game.smc", headered)))
+    }
+
+    @Test
+    fun `a stored SNES zip entry without a copier header keeps its stored CRC`() {
+        assertEquals(payloadCrc, scannedCrcOf("game.zip", storedZipOf("game.sfc", payload)))
+    }
+
+    @Test
+    fun `a SNES file read in small chunks gets the headerless CRC`() {
+        val tree = FakeReadTree().apply { put("game.smc", headered) }
+        tree.chunkSizes["game.smc"] = 100
+
+        val entry =
+            scan(LibraryIndex(), "roms" to tree)
+                .folders
+                .getValue("roms")
+                .entries
+                .getValue("game.smc")
+
+        assertEquals(payloadCrc, entry.crc)
+    }
+
+    @Test
+    fun `a SNES file larger than the read buffer gets the headerless CRC`() {
+        // 128 KB of i % 251 behind a 512-byte header, CRC32 computed with python zlib.crc32.
+        val big = ByteArray(128 * 1024) { (it % 251).toByte() }
+
+        assertEquals(0x73EDB138L, scannedCrcOf("big.smc", copierHeader + big))
+    }
+
+    @Test
+    fun `a SNES file holding only a copier header gets the CRC of no bytes`() {
+        assertEquals(0L, scannedCrcOf("empty.smc", copierHeader))
+    }
+
+    // 130 KB of ((i * 37) xor (i shr 8)) and 0xFF; CRC32s computed with python zlib.crc32.
+    private val longPayload = ByteArray(130 * 1024) { ((it * 37) xor (it shr 8)).toByte() }
+
+    @Test
+    fun `a long deflated SNES zip entry with a copier header gets the headerless CRC`() {
+        assertEquals(0xD9E395C0L, scannedCrcOf("game.zip", zipOf("game.smc" to copierHeader + longPayload)))
+    }
+
+    @Test
+    fun `a long deflated SNES zip entry without a copier header keeps the CRC of the whole entry`() {
+        assertEquals(0xD9E395C0L, scannedCrcOf("game.zip", zipOf("game.sfc" to longPayload)))
+    }
+
+    @Test
+    fun `a SNES file whose provider reports a size of 0 still gets the headerless CRC`() {
+        val tree = FakeReadTree().apply { put("game.smc", headered) }
+        tree.reportedSizes["game.smc"] = 0L
+
+        assertEquals(payloadCrc, scannedCrcIn(tree, "game.smc"))
+    }
+
+    @Test
+    fun `a deflated NES zip entry and a stored GBA zip entry of 512 plus whole kilobytes keep the full CRC`() {
+        assertEquals(headeredCrc, scannedCrcOf("nes.zip", zipOf("game.nes" to headered)))
+        assertEquals(headeredCrc, scannedCrcOf("gba.zip", storedZipOf("game.gba", headered)))
+    }
+
+    @Test
+    fun `a SNES zip with a copier header read in small chunks gets the headerless CRC`() {
+        val tree = FakeReadTree().apply { put("game.zip", zipOf("game.smc" to headered)) }
+        tree.chunkSizes["game.zip"] = 100
+
+        assertEquals(payloadCrc, scannedCrcIn(tree, "game.zip"))
     }
 }

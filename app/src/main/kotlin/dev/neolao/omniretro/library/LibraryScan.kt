@@ -10,6 +10,7 @@ import dev.neolao.omniretro.rom.readZipGame
 import java.io.IOException
 import java.io.InputStream
 import java.util.zip.CRC32
+import java.util.zip.ZipEntry
 
 /** A ROM folder to scan: its [id] and its [tree], null when it cannot be reached. */
 class RomFolderSource(
@@ -152,7 +153,7 @@ private fun readEntry(
         return tree.open(node.id).use { readZip(it, node) }
     }
     val platform = platformOf(node.name)
-    val crc = tree.open(node.id).use { crcOf(it) }
+    val crc = tree.open(node.id).use { contentCrc(it, platform?.system) }
     return LibraryEntry(node.size, node.lastModified, crc, platform?.system, node.name)
 }
 
@@ -163,7 +164,7 @@ private fun readZip(
 ): LibraryEntry {
     val outcome =
         readZipGame(input) { entry, platform, zip ->
-            val crc = if (entry.crc == NO_CRC) crcOf(zip) else entry.crc
+            val crc = zipEntryCrc(entry, platform.system, zip)
             LibraryEntry(node.size, node.lastModified, crc, platform.system, node.name)
         }
     if (outcome is ZipGame.Found) {
@@ -172,17 +173,64 @@ private fun readZip(
     return LibraryEntry(node.size, node.lastModified, 0, null, node.name)
 }
 
+private const val SNES = "snes"
+private const val COPIER_HEADER_SIZE = 512
+private const val COPIER_BLOCK = 1024
+
+/** The bytes to leave out of the content CRC: the 512-byte copier header of a SNES dump, whose size is 512 plus whole kilobytes. */
+internal fun copierHeaderSize(
+    system: String?,
+    size: Long,
+): Int {
+    if (system == SNES && size % COPIER_BLOCK == COPIER_HEADER_SIZE.toLong()) {
+        return COPIER_HEADER_SIZE
+    }
+    return 0
+}
+
+/** The stored CRC of a zip entry, usable only for a system that never has a copier header; otherwise streamed. */
+private fun zipEntryCrc(
+    entry: ZipEntry,
+    system: String,
+    zip: InputStream,
+): Long {
+    if (entry.crc != NO_CRC && system != SNES) {
+        return entry.crc
+    }
+    return contentCrc(zip, system)
+}
+
 /** The unsigned CRC32 of everything [input] holds; the caller closes it. */
-internal fun crcOf(input: InputStream): Long {
-    val crc = CRC32()
+internal fun crcOf(input: InputStream): Long = contentCrc(input, null)
+
+/**
+ * The CRC32 database CRCs are made of: the whole content, or for a [system] with a copier header the content after it.
+ * Streams once and decides from the number of bytes actually read, whatever size a provider reports; the caller closes it.
+ */
+internal fun contentCrc(
+    input: InputStream,
+    system: String?,
+): Long {
+    val whole = CRC32()
+    val afterHeader = CRC32()
     val buffer = ByteArray(BUFFER_SIZE)
+    var total = 0L
+    var toSkip = COPIER_HEADER_SIZE
     while (true) {
         val count = input.read(buffer)
         if (count < 0) {
-            return crc.value
+            break
         }
-        crc.update(buffer, 0, count)
+        whole.update(buffer, 0, count)
+        val skip = minOf(toSkip, count)
+        afterHeader.update(buffer, skip, count - skip)
+        toSkip -= skip
+        total += count
     }
+    if (copierHeaderSize(system, total) > 0) {
+        return afterHeader.value
+    }
+    return whole.value
 }
 
 private fun isIgnored(name: String): Boolean = name.startsWith(".") || name == "@eaDir" || name.contains(CONFLICT_MARK)

@@ -22,6 +22,12 @@ class FakeReadTree(
     /** Files whose stream throws an IOException after this many bytes. */
     val breaksAfter = mutableMapOf<String, Int>()
 
+    /** Files whose stream hands out at most this many bytes per read. */
+    val chunkSizes = mutableMapOf<String, Int>()
+
+    /** Size a provider reports for a file, whatever its bytes: 0 when it reports none. */
+    val reportedSizes = mutableMapOf<String, Long>()
+
     override val rootId = ""
 
     fun put(
@@ -45,7 +51,12 @@ class FakeReadTree(
             if (rest.contains('/')) {
                 nodes[name] = TreeNode(name, prefix + name, true, 0, 0)
             } else {
-                nodes[name] = TreeNode(name, path, false, file.bytes.size.toLong(), file.lastModified)
+                val size = reportedSizes[path]
+                if (size == null) {
+                    nodes[name] = TreeNode(name, path, false, file.bytes.size.toLong(), file.lastModified)
+                } else {
+                    nodes[name] = TreeNode(name, path, false, size, file.lastModified)
+                }
             }
         }
         return nodes.values.toList()
@@ -57,6 +68,10 @@ class FakeReadTree(
             throw IOException("cannot read $id")
         }
         val bytes = files.getValue(id).bytes
+        val chunk = chunkSizes[id]
+        if (chunk != null) {
+            return ChunkedStream(bytes, chunk)
+        }
         val limit = breaksAfter[id]
         if (limit == null) {
             return ByteArrayInputStream(bytes)
@@ -79,4 +94,19 @@ private class BreakingStream(
         count++
         return source.read()
     }
+}
+
+private class ChunkedStream(
+    bytes: ByteArray,
+    private val chunk: Int,
+) : InputStream() {
+    private val source = ByteArrayInputStream(bytes)
+
+    override fun read(): Int = source.read()
+
+    override fun read(
+        b: ByteArray,
+        off: Int,
+        len: Int,
+    ): Int = source.read(b, off, minOf(len, chunk))
 }

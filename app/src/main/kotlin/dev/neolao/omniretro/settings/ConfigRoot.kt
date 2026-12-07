@@ -1,6 +1,7 @@
 package dev.neolao.omniretro.settings
 
 import dev.neolao.omniretro.display.DisplaySettings
+import dev.neolao.omniretro.display.defaultDisplayOf
 import dev.neolao.omniretro.folder.Folder
 import dev.neolao.omniretro.library.Game
 import dev.neolao.omniretro.library.key
@@ -74,7 +75,7 @@ fun localConfigOf(
     val configs = LinkedHashMap<String, SystemConfig>()
     for (system in systems) {
         val shown = display(system)
-        val config = SystemConfig(values(system), shown.takeIf { it != DisplaySettings.DEFAULT })
+        val config = SystemConfig(values(system), shown.takeIf { it != defaultDisplayOf(system) })
         if (!config.isEmpty) {
             configs[system] = config
         }
@@ -109,5 +110,5 @@ suspend fun loadGameStart(
     if (values is ConfigResult.Ready && display is ConfigResult.Ready && overrides is ConfigResult.Ready) {
         return GameStart(values.value, display.value, overrides.value, true)
     }
-    return GameStart(emptyMap(), DisplaySettings.DEFAULT, GameOverrides.NONE, false)
+    return GameStart(emptyMap(), defaultDisplayOf(game.system), GameOverrides.NONE, false)
 }

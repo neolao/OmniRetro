@@ -1,0 +1,44 @@
+package dev.neolao.omniretro.touch
+
+private val GBA_PAD =
+    listOf(
+        TouchControl.Dpad,
+        TouchControl.A,
+        TouchControl.B,
+        TouchControl.L,
+        TouchControl.R,
+        TouchControl.Start,
+        TouchControl.Select,
+    )
+
+private val TWO_BUTTON_PAD =
+    listOf(TouchControl.Dpad, TouchControl.A, TouchControl.B, TouchControl.Start, TouchControl.Select)
+
+private val SNES_PAD =
+    listOf(
+        TouchControl.Dpad,
+        TouchControl.A,
+        TouchControl.B,
+        TouchControl.X,
+        TouchControl.Y,
+        TouchControl.L,
+        TouchControl.R,
+        TouchControl.Start,
+        TouchControl.Select,
+    )
+
+/**
+ * The default controls of the gamepad of [system] (its id, as the game library names it), in drawing order: exactly
+ * its buttons. Null for a system with no known pad: it has no touch controls.
+ */
+fun padOf(system: String): List<TouchControl.Default>? =
+    when (system) {
+        "gba" -> GBA_PAD
+        "nes", "gb", "gbc" -> TWO_BUTTON_PAD
+        "snes" -> SNES_PAD
+        else -> null
+    }
+
+/** The buttons a combination can press on [pad]: the pad's own buttons that are not the D-pad, in button order. */
+fun comboButtonsOf(pad: List<TouchControl.Default>): List<PadButton> =
+    pad.flatMap { it.buttons }.filter { it in COMBO_BUTTONS }.sorted()

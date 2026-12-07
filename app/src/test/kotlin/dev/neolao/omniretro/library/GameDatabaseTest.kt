@@ -54,4 +54,33 @@ class GameDatabaseTest {
 
         assertEquals("Ice Age 2 - The Meltdown (USA)", db.title(0x000206C0L))
     }
+
+    @Test
+    fun `every shipped console database resolves a known title and keeps every data line`() {
+        val known =
+            mapOf(
+                "nes" to (0x00046B71L to "Jane Austen's 8-bit Adventure (World) (Demo 3)"),
+                "snes" to (0x05FBB855L to "'96 Zenkoku Koukou Soccer Senshuken (Japan)"),
+            )
+        for ((system, expected) in known) {
+            val file = File("src/main/assets/gamedb/$system.tsv")
+            val dataLines = file.readLines().count { !it.startsWith("#") && it.isNotBlank() }
+            val db = file.inputStream().use { GameDatabase.parse(it) }
+
+            assertEquals(system, expected.second, db.title(expected.first))
+            assertEquals(system, dataLines, db.size)
+        }
+    }
+
+    @Test
+    fun `the shipped game boy databases keep every data line`() {
+        for (system in listOf("gb", "gbc")) {
+            val file = File("src/main/assets/gamedb/$system.tsv")
+            val dataLines = file.readLines().count { !it.startsWith("#") && it.isNotBlank() }
+            val db = file.inputStream().use { GameDatabase.parse(it) }
+
+            assertEquals(system, dataLines, db.size)
+            assertEquals(true, dataLines > 1000)
+        }
+    }
 }

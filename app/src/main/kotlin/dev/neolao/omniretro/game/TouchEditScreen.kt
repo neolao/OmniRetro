@@ -60,7 +60,6 @@ import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
-import dev.neolao.omniretro.touch.COMBO_BUTTONS
 import dev.neolao.omniretro.touch.Circle
 import dev.neolao.omniretro.touch.CustomLayout
 import dev.neolao.omniretro.touch.MAX_TOUCH_OPACITY
@@ -73,6 +72,7 @@ import dev.neolao.omniretro.touch.TouchAction
 import dev.neolao.omniretro.touch.TouchControl
 import dev.neolao.omniretro.touch.TouchPlacement
 import dev.neolao.omniretro.touch.applyTo
+import dev.neolao.omniretro.touch.comboButtonsOf
 import dev.neolao.omniretro.touch.controlAt
 import dev.neolao.omniretro.touch.isCombo
 
@@ -369,6 +369,7 @@ private fun AddMenu(
     }
     if (comboDialog) {
         ComboDialog(
+            buttons = comboButtonsOf(editor.pad),
             onAdd = {
                 comboDialog = false
                 onChange(editor.addCombo(it))
@@ -390,7 +391,7 @@ private fun HiddenMenu(
             Text(stringResource(R.string.touch_edit_hidden))
         }
         DropdownMenu(open, { open = false }) {
-            for (control in TouchControl.defaults.filter { it in hidden }) {
+            for (control in editor.pad.filter { it in hidden }) {
                 DropdownMenuItem(
                     text = { Text(descriptionText(control)) },
                     onClick = {
@@ -406,6 +407,7 @@ private fun HiddenMenu(
 /** Checkboxes for the buttons of a combination; OK needs two or more and Cancel has the focus. */
 @Composable
 private fun ComboDialog(
+    buttons: List<PadButton>,
     onAdd: (Set<PadButton>) -> Unit,
     onCancel: () -> Unit,
 ) {
@@ -418,7 +420,7 @@ private fun ComboDialog(
         text = {
             Column {
                 Text(stringResource(R.string.touch_edit_combo_message))
-                for (button in COMBO_BUTTONS.sorted()) {
+                for (button in buttons) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(
                             button in checked,

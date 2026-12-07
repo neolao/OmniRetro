@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-private fun uniform(spot: ControlSpot): CustomLayout = CustomLayout(TouchControl.defaults.associateWith { spot })
+private fun uniform(spot: ControlSpot): CustomLayout = CustomLayout(GBA_PAD.associateWith { spot })
 
 private const val VALID =
     "v1;Dpad:0.5:0.25:1.5;A:0.5:0.25:1.5;B:0.5:0.25:1.5;L:0.5:0.25:1.5;" +
@@ -21,57 +21,57 @@ class CustomLayoutCodecTest {
         val layout = uniform(ControlSpot(0.1234567f, 0.9f, 0.5f))
         val varied = CustomLayout(layout.spots + (TouchControl.B to ControlSpot(1f, 0f, 2f)))
 
-        assertEquals(varied, decodeCustomLayout(varied.encode()))
+        assertEquals(varied, decodeCustomLayout(varied.encode(), GBA_PAD))
     }
 
     @Test
     fun `no text decodes to no layout`() {
-        assertNull(decodeCustomLayout(null))
-        assertNull(decodeCustomLayout(""))
+        assertNull(decodeCustomLayout(null, GBA_PAD))
+        assertNull(decodeCustomLayout("", GBA_PAD))
     }
 
     @Test
     fun `garbage decodes to no layout`() {
-        assertNull(decodeCustomLayout("garbage"))
-        assertNull(decodeCustomLayout("v1;nonsense"))
-        assertNull(decodeCustomLayout("v1;Dpad:a:b:c;A:0.5:0.5:1"))
+        assertNull(decodeCustomLayout("garbage", GBA_PAD))
+        assertNull(decodeCustomLayout("v1;nonsense", GBA_PAD))
+        assertNull(decodeCustomLayout("v1;Dpad:a:b:c;A:0.5:0.5:1", GBA_PAD))
     }
 
     @Test
     fun `an unknown version decodes to no layout`() {
-        assertNull(decodeCustomLayout(VALID.replaceFirst("v1", "v3")))
+        assertNull(decodeCustomLayout(VALID.replaceFirst("v1", "v3"), GBA_PAD))
     }
 
     @Test
     fun `a missing control decodes to no layout`() {
-        assertNull(decodeCustomLayout(VALID.substringBeforeLast(";Select")))
-        assertNull(decodeCustomLayout(VALID.replace("Select:", "Start:")))
+        assertNull(decodeCustomLayout(VALID.substringBeforeLast(";Select"), GBA_PAD))
+        assertNull(decodeCustomLayout(VALID.replace("Select:", "Start:"), GBA_PAD))
     }
 
     @Test
     fun `a repeated control decodes to no layout`() {
-        assertNull(decodeCustomLayout("$VALID;A:0.5:0.25:1.5"))
+        assertNull(decodeCustomLayout("$VALID;A:0.5:0.25:1.5", GBA_PAD))
     }
 
     @Test
     fun `an unknown control decodes to no layout`() {
-        assertNull(decodeCustomLayout(VALID.replace("Select:", "Turbo:")))
+        assertNull(decodeCustomLayout(VALID.replace("Select:", "Turbo:"), GBA_PAD))
     }
 
     @Test
     fun `a size factor out of range decodes to no layout`() {
-        assertNull(decodeCustomLayout(VALID.replaceFirst("1.5", "2.5")))
-        assertNull(decodeCustomLayout(VALID.replaceFirst("1.5", "0.3")))
+        assertNull(decodeCustomLayout(VALID.replaceFirst("1.5", "2.5"), GBA_PAD))
+        assertNull(decodeCustomLayout(VALID.replaceFirst("1.5", "0.3"), GBA_PAD))
     }
 
     @Test
     fun `a position out of the area decodes to no layout`() {
-        assertNull(decodeCustomLayout(VALID.replaceFirst("0.5", "1.5")))
-        assertNull(decodeCustomLayout(VALID.replaceFirst("0.25", "-0.1")))
+        assertNull(decodeCustomLayout(VALID.replaceFirst("0.5", "1.5"), GBA_PAD))
+        assertNull(decodeCustomLayout(VALID.replaceFirst("0.25", "-0.1"), GBA_PAD))
     }
 
     @Test
     fun `a value that is not a number decodes to no layout`() {
-        assertNull(decodeCustomLayout(VALID.replaceFirst("0.5", "NaN")))
+        assertNull(decodeCustomLayout(VALID.replaceFirst("0.5", "NaN"), GBA_PAD))
     }
 }

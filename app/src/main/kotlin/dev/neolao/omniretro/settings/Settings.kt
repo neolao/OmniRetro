@@ -2,6 +2,7 @@ package dev.neolao.omniretro.settings
 
 import android.content.Context
 import dev.neolao.omniretro.display.DisplaySettings
+import dev.neolao.omniretro.display.defaultDisplayOf
 import dev.neolao.omniretro.display.displaySettingsOf
 import dev.neolao.omniretro.touch.MAX_TOUCH_OPACITY
 import dev.neolao.omniretro.touch.MIN_TOUCH_OPACITY
@@ -163,12 +164,13 @@ class Settings(
     /** How the picture of [system] is drawn; the default for whatever was never chosen or cannot be read. */
     fun display(system: String): DisplaySettings =
         displaySettingsOf(
+            system = system,
             filterId = string(DISPLAY_FILTER_KEY + system),
-            hdMode = boolean(DISPLAY_HD_KEY + system, DisplaySettings.DEFAULT.hdMode),
+            hdMode = boolean(DISPLAY_HD_KEY + system, defaultDisplayOf(system).hdMode),
             qualityId = string(DISPLAY_HD_QUALITY_KEY + system),
             aspectId = string(DISPLAY_ASPECT_KEY + system),
             integerScaling =
-                boolean(DISPLAY_INTEGER_KEY + system, DisplaySettings.DEFAULT.integerScaling),
+                boolean(DISPLAY_INTEGER_KEY + system, defaultDisplayOf(system).integerScaling),
         )
 
     fun setDisplay(

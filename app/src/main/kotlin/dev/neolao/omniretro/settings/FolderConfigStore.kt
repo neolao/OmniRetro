@@ -1,6 +1,7 @@
 package dev.neolao.omniretro.settings
 
 import dev.neolao.omniretro.display.DisplaySettings
+import dev.neolao.omniretro.display.defaultDisplayOf
 import dev.neolao.omniretro.folder.Folder
 import dev.neolao.omniretro.options.GameOverrides
 import dev.neolao.omniretro.save.SaveRead
@@ -52,7 +53,7 @@ class FolderConfigStore(
     }
 
     override suspend fun systemDisplay(system: String) =
-        inFolder { loadSystem(it, system).display ?: DisplaySettings.DEFAULT }
+        inFolder { loadSystem(it, system).display ?: defaultDisplayOf(system) }
 
     override suspend fun setSystemDisplay(
         system: String,
@@ -123,7 +124,7 @@ class FolderConfigStore(
         if (text == null) {
             return SystemConfig.EMPTY
         }
-        return decodeSystemConfig(text) ?: SystemConfig.EMPTY
+        return decodeSystemConfig(system, text) ?: SystemConfig.EMPTY
     }
 
     private fun storeSystem(

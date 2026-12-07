@@ -1,0 +1,374 @@
+package dev.neolao.omniretro.touch
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.hypot
+
+private const val DELTA = 0.01f
+private val NO_INSETS = Insets(0f, 0f, 0f, 0f)
+private val SMALL_SCREENS = listOf(ContentSize(360f, 640f), ContentSize(640f, 360f))
+private val ALL_SCREENS =
+    SMALL_SCREENS +
+        listOf(
+            ContentSize(320f, 480f),
+            ContentSize(360f, 520f),
+            ContentSize(800f, 1280f),
+            ContentSize(1280f, 800f),
+        )
+private val PICTURES = listOf(TouchLayout.GBA, TouchLayout(4f / 3f), TouchLayout.FILL)
+private const val GBA_SPOTS =
+    "Dpad:0.2:0.8:1.0;A:0.9:0.7:1.0;B:0.8:0.8:1.0;L:0.1:0.1:1.0;R:0.9:0.1:1.0;Start:0.6:0.9:1.0;Select:0.4:0.9:1.0"
+private const val NES_SPOTS = "Dpad:0.2:0.8:1;A:0.9:0.7:1;B:0.8:0.8:1;Start:0.6:0.9:1;Select:0.4:0.9:1"
+private val SYSTEMS = listOf("gba", "nes", "snes", "gb", "gbc")
+
+private fun pad(system: String): List<TouchControl.Default> = padOf(system)!!
+
+private fun names(pad: List<TouchControl.Default>): List<String> = pad.map { it.name }
+
+private fun overlap(
+    a: Shape,
+    b: Shape,
+): Boolean {
+    if (a is Circle && b is Circle) {
+        return hypot(a.center.x - b.center.x, a.center.y - b.center.y) < a.radius + b.radius
+    }
+    if (a is Circle && b is Rect) {
+        return circleOverlapsRect(a, b)
+    }
+    if (a is Rect && b is Circle) {
+        return circleOverlapsRect(b, a)
+    }
+    val first = a.bounds
+    val second = b.bounds
+    return first.left < second.right &&
+        second.left < first.right &&
+        first.top < second.bottom &&
+        second.top < first.bottom
+}
+
+private fun circleOverlapsRect(
+    circle: Circle,
+    rect: Rect,
+): Boolean {
+    val x = circle.center.x.coerceIn(rect.left, rect.right)
+    val y = circle.center.y.coerceIn(rect.top, rect.bottom)
+    return hypot(circle.center.x - x, circle.center.y - y) < circle.radius
+}
+
+private fun overlappingPairs(placement: TouchPlacement): List<String> {
+    val entries = placement.controls.entries.toList()
+    val pairs = mutableListOf<String>()
+    for (i in entries.indices) {
+        for (j in i + 1 until entries.size) {
+            if (overlap(entries[i].value, entries[j].value)) {
+                pairs += "${entries[i].key.name}/${entries[j].key.name}"
+            }
+        }
+    }
+    return pairs
+}
+
+private fun assertCircle(
+    expected: Triple<Float, Float, Float>,
+    actual: Shape?,
+) {
+    val circle = actual as Circle
+    assertEquals(expected.first, circle.center.x, DELTA)
+    assertEquals(expected.second, circle.center.y, DELTA)
+    assertEquals(expected.third, circle.radius, DELTA)
+}
+
+private fun assertRect(
+    expected: List<Float>,
+    actual: Shape?,
+) {
+    val rect = actual as Rect
+    assertEquals(expected, listOf(rect.left, rect.top, rect.right, rect.bottom).map { it })
+}
+
+class TouchPadTest {
+    @Test
+    fun `each console has exactly its gamepad buttons`() {
+        assertEquals(listOf("Dpad", "A", "B", "L", "R", "Start", "Select"), names(pad("gba")))
+        assertEquals(listOf("Dpad", "A", "B", "Start", "Select"), names(pad("nes")))
+        assertEquals(listOf("Dpad", "A", "B", "Start", "Select"), names(pad("gb")))
+        assertEquals(listOf("Dpad", "A", "B", "Start", "Select"), names(pad("gbc")))
+        assertEquals(listOf("Dpad", "A", "B", "X", "Y", "L", "R", "Start", "Select"), names(pad("snes")))
+    }
+
+    @Test
+    fun `a system with no known pad has no touch controls`() {
+        assertNull(padOf("unknown"))
+        assertNull(padOf(""))
+        assertNull(padOf("GBA"))
+    }
+
+    @Test
+    fun `a combination offers only the buttons of the pad`() {
+        assertEquals(
+            listOf(PadButton.A, PadButton.B, PadButton.Start, PadButton.Select),
+            comboButtonsOf(pad("nes")),
+        )
+        assertEquals(
+            listOf(PadButton.A, PadButton.B, PadButton.L, PadButton.R, PadButton.Start, PadButton.Select),
+            comboButtonsOf(pad("gba")),
+        )
+        assertEquals(
+            listOf(
+                PadButton.A,
+                PadButton.B,
+                PadButton.X,
+                PadButton.Y,
+                PadButton.L,
+                PadButton.R,
+                PadButton.Start,
+                PadButton.Select,
+            ),
+            comboButtonsOf(pad("snes")),
+        )
+    }
+
+    @Test
+    fun `a placement holds exactly the controls of its pad`() {
+        for (system in SYSTEMS) {
+            for (content in ALL_SCREENS) {
+                val placement = splitScreen(content, NO_INSETS, TouchLayout(4f / 3f), pad(system))
+
+                assertEquals("$system $content", pad(system).toSet(), placement.controls.keys)
+            }
+        }
+    }
+
+    @Test
+    fun `an empty pad places no control`() {
+        val placement = splitScreen(ContentSize(360f, 640f), NO_INSETS, TouchLayout.GBA, emptyList())
+
+        assertTrue(placement.controls.isEmpty())
+    }
+
+    @Test
+    fun `no two controls of any pad overlap on small and large screens in both orientations`() {
+        for (system in SYSTEMS) {
+            for (content in ALL_SCREENS) {
+                for (picture in PICTURES) {
+                    val placement = splitScreen(content, NO_INSETS, picture, pad(system))
+
+                    assertEquals("$system $content $picture", emptyList<String>(), overlappingPairs(placement))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `every control of every pad stays inside the screen`() {
+        for (system in SYSTEMS) {
+            for (content in ALL_SCREENS) {
+                val placement = splitScreen(content, NO_INSETS, TouchLayout(4f / 3f), pad(system))
+
+                for ((control, shape) in placement.controls) {
+                    val bounds = shape.bounds
+                    val inside =
+                        bounds.left >= 0f &&
+                            bounds.top >= 0f &&
+                            bounds.right <= content.width &&
+                            bounds.bottom <= content.height
+                    assertTrue("$system ${control.name} on $content: $bounds", inside)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the gba placement is unchanged in portrait`() {
+        val placement = splitScreen(ContentSize(360f, 640f), NO_INSETS, TouchLayout.GBA, pad("gba"))
+
+        assertEquals(1f, placement.scale, DELTA)
+        assertCircle(Triple(88f, 512f, 72f), placement.controls[TouchControl.Dpad])
+        assertCircle(Triple(312f, 498.26f, 32f), placement.controls[TouchControl.A])
+        assertCircle(Triple(258.26f, 552f, 32f), placement.controls[TouchControl.B])
+        assertRect(listOf(16f, 240f, 104f, 284f), placement.controls[TouchControl.L])
+        assertRect(listOf(256f, 240f, 344f, 284f), placement.controls[TouchControl.R])
+        assertRect(listOf(184f, 592f, 256f, 624f), placement.controls[TouchControl.Start])
+        assertRect(listOf(104f, 592f, 176f, 624f), placement.controls[TouchControl.Select])
+    }
+
+    @Test
+    fun `the gba placement is unchanged in landscape`() {
+        val placement = splitScreen(ContentSize(640f, 360f), NO_INSETS, TouchLayout.GBA, pad("gba"))
+
+        assertEquals(0.75f, placement.scale, DELTA)
+        assertCircle(Triple(70f, 260f, 54f), placement.controls[TouchControl.Dpad])
+        assertCircle(Triple(590.15f, 249.69f, 24f), placement.controls[TouchControl.A])
+        assertCircle(Triple(549.85f, 290f, 24f), placement.controls[TouchControl.B])
+        assertRect(listOf(37f, 16f, 103f, 49f), placement.controls[TouchControl.L])
+        assertRect(listOf(537f, 16f, 603f, 49f), placement.controls[TouchControl.R])
+        assertRect(listOf(543f, 320f, 597f, 344f), placement.controls[TouchControl.Start])
+        assertRect(listOf(43f, 320f, 97f, 344f), placement.controls[TouchControl.Select])
+    }
+
+    @Test
+    fun `the two button pads keep the gba place of A and B`() {
+        val gba = splitScreen(ContentSize(360f, 640f), NO_INSETS, TouchLayout.GBA, pad("gba"))
+        val nes = splitScreen(ContentSize(360f, 640f), NO_INSETS, TouchLayout.GBA, pad("nes"))
+
+        assertEquals(gba.controls.getValue(TouchControl.A).center, nes.controls.getValue(TouchControl.A).center)
+        assertEquals(gba.controls.getValue(TouchControl.B).center, nes.controls.getValue(TouchControl.B).center)
+    }
+
+    @Test
+    fun `the snes face buttons form a diamond with X on top, Y left, A right and B at the bottom`() {
+        for (content in SMALL_SCREENS) {
+            val controls = splitScreen(content, NO_INSETS, TouchLayout(4f / 3f), pad("snes")).controls
+            val a = controls.getValue(TouchControl.A).center
+            val b = controls.getValue(TouchControl.B).center
+            val x = controls.getValue(TouchControl.X).center
+            val y = controls.getValue(TouchControl.Y).center
+
+            assertEquals("$content", x.x, b.x, DELTA)
+            assertEquals("$content", a.y, y.y, DELTA)
+            assertTrue("$content X above the A/Y line", x.y < a.y)
+            assertTrue("$content B below the A/Y line", b.y > a.y)
+            assertTrue("$content Y left of the X/B line", y.x < x.x)
+            assertTrue("$content A right of the X/B line", a.x > x.x)
+            assertEquals("$content", a.x - x.x, x.x - y.x, DELTA)
+            assertEquals("$content", b.y - a.y, a.y - x.y, DELTA)
+        }
+    }
+
+    @Test
+    fun `the snes diamond sits right of the D-pad and below the shoulders`() {
+        for (content in SMALL_SCREENS) {
+            val controls = splitScreen(content, NO_INSETS, TouchLayout(4f / 3f), pad("snes")).controls
+            val dpad = controls.getValue(TouchControl.Dpad).bounds
+            val shoulder = controls.getValue(TouchControl.R).bounds
+            val y = controls.getValue(TouchControl.Y).bounds
+            val x = controls.getValue(TouchControl.X).bounds
+
+            assertTrue("$content", y.left > dpad.right)
+            assertTrue("$content", x.top > shoulder.bottom)
+        }
+    }
+
+    @Test
+    fun `without L and R the stack has no top row so the other controls can be larger`() {
+        val content = ContentSize(360f, 480f)
+        val gba = splitScreen(content, NO_INSETS, TouchLayout(4f / 3f), pad("gba"))
+        val nes = splitScreen(content, NO_INSETS, TouchLayout(4f / 3f), pad("nes"))
+
+        assertTrue("${nes.scale} vs ${gba.scale}", nes.scale > gba.scale)
+    }
+
+    @Test
+    fun `Start and Select stay at the bottom of every pad in both orientations`() {
+        for (system in SYSTEMS) {
+            for (content in SMALL_SCREENS) {
+                val controls = splitScreen(content, NO_INSETS, TouchLayout(4f / 3f), pad(system)).controls
+                val start = controls.getValue(TouchControl.Start).bounds
+                val select = controls.getValue(TouchControl.Select).bounds
+                val dpad = controls.getValue(TouchControl.Dpad).bounds
+
+                assertTrue("$system $content", start.top >= dpad.bottom)
+                assertTrue("$system $content", select.top >= dpad.bottom)
+                assertEquals("$system $content", content.height - 16f, start.bottom, DELTA)
+            }
+        }
+    }
+
+    @Test
+    fun `a finger on a snes button presses only that button`() {
+        val placement = splitScreen(ContentSize(360f, 640f), NO_INSETS, TouchLayout(4f / 3f), pad("snes"))
+        val expected =
+            mapOf(
+                TouchControl.X to PadButton.X,
+                TouchControl.Y to PadButton.Y,
+                TouchControl.A to PadButton.A,
+                TouchControl.B to PadButton.B,
+            )
+
+        for ((control, button) in expected) {
+            val centre = placement.controls.getValue(control).center
+
+            assertEquals(setOf(button), pressedButtons(placement, listOf(centre)))
+        }
+    }
+
+    @Test
+    fun `A and B share a spot on the diamond as they are adjacent, and X and Y do not`() {
+        val placement = splitScreen(ContentSize(360f, 640f), NO_INSETS, TouchLayout(4f / 3f), pad("snes"))
+        val spot = placement.abSpot
+
+        assertNotNull(spot)
+        assertEquals(setOf(PadButton.A, PadButton.B), pressedButtons(placement, listOf(spot!!.center)))
+    }
+
+    @Test
+    fun `a gba layout saved by the current format still decodes for gba`() {
+        val saved = "v2;$GBA_SPOTS"
+
+        val decoded = decodeCustomLayout(saved, pad("gba"))
+
+        assertEquals(pad("gba").toSet(), decoded?.spots?.keys)
+        assertEquals(ControlSpot(0.2f, 0.8f, 1f), decoded?.spots?.get(TouchControl.Dpad))
+    }
+
+    @Test
+    fun `a gba layout hiding L still decodes for gba`() {
+        val saved = "v2;${GBA_SPOTS.replace("L:0.1:0.1:1.0;", "")};hide:L"
+
+        val decoded = decodeCustomLayout(saved, pad("gba"))
+
+        assertEquals(setOf(TouchControl.L), decoded?.hidden)
+    }
+
+    @Test
+    fun `a layout holding L is not accepted for nes`() {
+        val gbaLayout =
+            customLayoutOf(splitScreen(ContentSize(360f, 640f), NO_INSETS, TouchLayout.GBA, pad("gba")), AREA)
+
+        assertNull(decodeCustomLayout(gbaLayout.encode(), pad("nes")))
+        assertNull(
+            decodeCustomLayout(
+                "v2;$NES_SPOTS;hide:L",
+                pad("nes"),
+            ),
+        )
+    }
+
+    @Test
+    fun `a nes layout round trips for nes and is not accepted for gba or snes`() {
+        val nes = customLayoutOf(splitScreen(ContentSize(360f, 640f), NO_INSETS, TouchLayout.GBA, pad("nes")), AREA)
+
+        assertEquals(nes, decodeCustomLayout(nes.encode(), pad("nes")))
+        assertNull(decodeCustomLayout(nes.encode(), pad("gba")))
+        assertNull(decodeCustomLayout(nes.encode(), pad("snes")))
+    }
+
+    @Test
+    fun `a snes layout with X and Y round trips for snes only`() {
+        val snes = customLayoutOf(splitScreen(ContentSize(360f, 640f), NO_INSETS, TouchLayout.GBA, pad("snes")), AREA)
+
+        assertEquals(snes, decodeCustomLayout(snes.encode(), pad("snes")))
+        assertNull(decodeCustomLayout(snes.encode(), pad("gba")))
+    }
+
+    @Test
+    fun `a combination holding a button the pad has not is not accepted`() {
+        val combo = "combo:1:A,X:0.5:0.5:1"
+
+        assertNull(decodeCustomLayout("v2;$GBA_SPOTS;$combo", pad("gba")))
+        assertNull(decodeCustomLayout("v2;$NES_SPOTS;$combo", pad("nes")))
+        val snesLayout = "v2;$GBA_SPOTS;X:0.1:0.1:1;Y:0.2:0.2:1;$combo"
+        assertNotNull(decodeCustomLayout(snesLayout, pad("snes")))
+    }
+
+    @Test
+    fun `an empty pad accepts only an empty layout`() {
+        assertNull(decodeCustomLayout("v2;Dpad:0.2:0.8:1", emptyList()))
+        assertEquals(CustomLayout(emptyMap()), decodeCustomLayout("v2", emptyList()))
+    }
+}
+
+private val AREA = Rect(0f, 0f, 360f, 640f)

@@ -4,11 +4,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import dev.neolao.omniretro.R
 
-/** The name of a system folder as the user knows it; an unnamed system shows its folder name. */
+/** The name of each known system as the user knows it, by system folder name. */
+val SYSTEM_NAMES: Map<String, Int> =
+    mapOf(
+        "gba" to R.string.system_gba,
+        "nes" to R.string.system_nes,
+        "snes" to R.string.system_snes,
+        "gb" to R.string.system_gb,
+        "gbc" to R.string.system_gbc,
+    )
+
+/** The name of a system folder as the user knows it; a folder of no known system shows its own name. */
 @Composable
 fun systemName(system: String): String {
-    if (system == "gba") {
-        return stringResource(R.string.system_gba)
+    val name = SYSTEM_NAMES[system]
+    if (name == null) {
+        return system
     }
-    return system
+    return stringResource(name)
 }

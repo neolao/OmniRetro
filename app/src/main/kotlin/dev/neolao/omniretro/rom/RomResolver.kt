@@ -14,6 +14,9 @@ enum class Core(
     val libraryFileName: String,
 ) {
     MGBA("mgba", "libmgba_libretro_android.so"),
+    FCEUMM("fceumm", "libfceumm_libretro_android.so"),
+    SNES9X("snes9x", "libsnes9x_libretro_android.so"),
+    GAMBATTE("gambatte", "libgambatte_libretro_android.so"),
 }
 
 /** The kind of screen a system was played on; it decides the picture filter chosen by Auto. */
@@ -39,11 +42,32 @@ class Platform(
     val thumbnails: String,
 )
 
+private val snes =
+    Platform(
+        "snes",
+        Core.SNES9X,
+        ScreenKind.Television,
+        GameSize(256, 224),
+        "Nintendo_-_Super_Nintendo_Entertainment_System",
+    )
+
 /** Single table of what can be played: file extension (lowercase) to its platform. */
 private val PLATFORM_BY_EXTENSION =
     mapOf(
         "gba" to
             Platform("gba", Core.MGBA, ScreenKind.Handheld, GameSize(240, 160), "Nintendo_-_Game_Boy_Advance"),
+        "nes" to
+            Platform(
+                "nes",
+                Core.FCEUMM,
+                ScreenKind.Television,
+                GameSize(256, 240),
+                "Nintendo_-_Nintendo_Entertainment_System",
+            ),
+        "sfc" to snes,
+        "smc" to snes,
+        "gb" to Platform("gb", Core.GAMBATTE, ScreenKind.Handheld, GameSize(160, 144), "Nintendo_-_Game_Boy"),
+        "gbc" to Platform("gbc", Core.GAMBATTE, ScreenKind.Handheld, GameSize(160, 144), "Nintendo_-_Game_Boy_Color"),
     )
 
 /** The system folder names of everything that can be played, each once. */

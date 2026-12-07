@@ -9,7 +9,7 @@ private const val DELTA = 0.01f
 private val NO_INSETS = Insets(0f, 0f, 0f, 0f)
 private val CONTENT = ContentSize(360f, 800f)
 private val AREA = touchArea(CONTENT, NO_INSETS)
-private val DEFAULT = splitScreen(CONTENT, NO_INSETS, TouchLayout.GBA)
+private val DEFAULT = splitScreen(CONTENT, NO_INSETS, TouchLayout.GBA, GBA_PAD)
 private val PANEL_LANDSCAPE = Rect(210f, 0f, 590f, 200f)
 private val BASE = customLayoutOf(DEFAULT, AREA)
 
@@ -66,7 +66,7 @@ class CustomLayoutTest {
 
     @Test
     fun `a size factor is taken against the nominal size whatever the default scale`() {
-        val small = splitScreen(ContentSize(360f, 440f), NO_INSETS, TouchLayout.GBA)
+        val small = splitScreen(ContentSize(360f, 440f), NO_INSETS, TouchLayout.GBA, GBA_PAD)
         val area = touchArea(ContentSize(360f, 440f), NO_INSETS)
         val applied = BASE.with(TouchControl.A, 0.5f, 0.5f, 1.5f).applyTo(small, area)
 
@@ -152,7 +152,7 @@ class CustomLayoutTest {
     @Test
     fun `a layout stored on one content size keeps its proportions on another`() {
         val bigContent = ContentSize(720f, 1600f)
-        val big = splitScreen(bigContent, NO_INSETS, TouchLayout.GBA)
+        val big = splitScreen(bigContent, NO_INSETS, TouchLayout.GBA, GBA_PAD)
 
         val applied = BASE.applyTo(big, touchArea(bigContent, NO_INSETS))
 
@@ -221,14 +221,14 @@ class CustomLayoutTest {
     @Test
     fun `the default layout of a scaled placement gives each control the scale and its shape kind`() {
         val content = ContentSize(360f, 400f)
-        val scaled = splitScreen(content, NO_INSETS, TouchLayout.GBA)
+        val scaled = splitScreen(content, NO_INSETS, TouchLayout.GBA, GBA_PAD)
         val area = touchArea(content, NO_INSETS)
 
         val layout = customLayoutOf(scaled, area)
         val applied = layout.applyTo(scaled, area)
 
         assertEquals(0.75f, scaled.scale, DELTA)
-        for (control in TouchControl.defaults) {
+        for (control in GBA_PAD) {
             assertEquals(0.75f, layout.spots.getValue(control).size, DELTA)
             assertEquals(control.round, scaled.controls.getValue(control) is Circle)
             val expected = scaled.controls.getValue(control).bounds
@@ -243,7 +243,7 @@ class CustomLayoutTest {
     @Test
     fun `the default placement is played when nothing usable was saved`() {
         assertEquals(DEFAULT, playedPlacement(DEFAULT, null, AREA))
-        assertEquals(DEFAULT, playedPlacement(DEFAULT, decodeCustomLayout("v1;garbage"), AREA))
+        assertEquals(DEFAULT, playedPlacement(DEFAULT, decodeCustomLayout("v1;garbage", GBA_PAD), AREA))
     }
 
     @Test
@@ -267,7 +267,7 @@ class CustomLayoutTest {
     fun `a control over the panel is put just below it, keeping its x`() {
         val land = touchArea(ContentSize(800f, 360f), NO_INSETS)
         val layout =
-            customLayoutOf(splitScreen(ContentSize(800f, 360f), NO_INSETS, TouchLayout.GBA), land)
+            customLayoutOf(splitScreen(ContentSize(800f, 360f), NO_INSETS, TouchLayout.GBA, GBA_PAD), land)
                 .with(TouchControl.A, 0.5f, 0.1f)
 
         val cleared = layout.clearOf(PANEL_LANDSCAPE, land)
@@ -281,7 +281,7 @@ class CustomLayoutTest {
     fun `a control beside the panel or away from it is not moved`() {
         val land = touchArea(ContentSize(800f, 360f), NO_INSETS)
         val layout =
-            customLayoutOf(splitScreen(ContentSize(800f, 360f), NO_INSETS, TouchLayout.GBA), land)
+            customLayoutOf(splitScreen(ContentSize(800f, 360f), NO_INSETS, TouchLayout.GBA, GBA_PAD), land)
                 .with(TouchControl.A, 0.1f, 0.1f)
                 .with(TouchControl.B, 0.5f, 0.9f)
 
@@ -302,7 +302,8 @@ class CustomLayoutTest {
         val portrait = BASE
         val landscapeContent = ContentSize(800f, 360f)
         val landscapeArea = touchArea(landscapeContent, NO_INSETS)
-        val landscape = customLayoutOf(splitScreen(landscapeContent, NO_INSETS, TouchLayout.GBA), landscapeArea)
+        val landscape =
+            customLayoutOf(splitScreen(landscapeContent, NO_INSETS, TouchLayout.GBA, GBA_PAD), landscapeArea)
 
         assertEquals(portrait, portrait.clearOf(Rect(0f, 0f, 360f, 200f), AREA))
         assertEquals(landscape, landscape.clearOf(PANEL_LANDSCAPE, landscapeArea))

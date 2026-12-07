@@ -2,13 +2,22 @@ package dev.neolao.omniretro.touch
 
 internal const val ACTION_DIAMETER = 48f
 
-/** The game buttons a combination can press: the face and shoulder buttons and the pills, never the D-pad. */
+/** The game buttons a combination can press, over every console: the face and shoulder buttons and the pills, never the D-pad. */
 val COMBO_BUTTONS: Set<PadButton> =
-    setOf(PadButton.A, PadButton.B, PadButton.L, PadButton.R, PadButton.Start, PadButton.Select)
+    setOf(
+        PadButton.A,
+        PadButton.B,
+        PadButton.X,
+        PadButton.Y,
+        PadButton.L,
+        PadButton.R,
+        PadButton.Start,
+        PadButton.Select,
+    )
 
 /**
  * A touch control with its nominal size in dp (scale 1): [width] by [height], or a diameter for a round control.
- * It is one of the seven [Default] controls, or a button the player added: a [Combo] or an [Action].
+ * It is one of the [Default] controls of its console's pad (see [padOf]), or a button the player added: a [Combo] or an [Action].
  * [buttons] are the pad buttons it presses: none for the D-pad, which presses directions, and for an action.
  */
 sealed class TouchControl(
@@ -35,6 +44,10 @@ sealed class TouchControl(
     data object A : Default("A", PadButton.A, true, AB_DIAMETER, AB_DIAMETER)
 
     data object B : Default("B", PadButton.B, true, AB_DIAMETER, AB_DIAMETER)
+
+    data object X : Default("X", PadButton.X, true, AB_DIAMETER, AB_DIAMETER)
+
+    data object Y : Default("Y", PadButton.Y, true, AB_DIAMETER, AB_DIAMETER)
 
     data object L : Default("L", PadButton.L, false, SHOULDER_WIDTH, SHOULDER_HEIGHT)
 
@@ -65,11 +78,6 @@ sealed class TouchControl(
     ) : TouchControl(true, ACTION_DIAMETER, ACTION_DIAMETER) {
         override val name: String get() = action.name
         override val buttons: Set<PadButton> get() = emptySet()
-    }
-
-    companion object {
-        /** Lazy: the objects initialize their parent class, whose companion would see them still null. */
-        val defaults: List<Default> by lazy { listOf(Dpad, A, B, L, R, Start, Select) }
     }
 }
 

@@ -1,7 +1,7 @@
 # Ubiquitous Language
 
 ## ROM
-A game file (`.gba`, or a `.zip` holding one), picked by the user or found in a ROM folder. It is copied into the app's cache before a core runs it.
+A game file (`.gba`, `.nes`, `.sfc`/`.smc`, `.gb`, `.gbc`, or a `.zip` holding one), picked by the user or found in a ROM folder. It is copied into the app's cache before a core runs it.
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`, `app/src/main/kotlin/dev/neolao/omniretro/MainActivity.kt`_
 
 ## Core
@@ -19,8 +19,8 @@ Where saves are kept: the folder the user picked in Settings (for example one sy
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/save/SaveRoot.kt`, `app/src/main/kotlin/dev/neolao/omniretro/settings/SaveFolderChoice.kt`_
 
 ## System
-The kind of console a game is for, named like the ROM folders of RetroArch-based handhelds (`gba`). It names the save subfolder.
-_Sources: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`_
+The kind of console a game is for, named like the ROM folders of RetroArch-based handhelds (`gba`, `nes`, `snes`, `gb`, `gbc`). It names the save subfolder; Settings lists each one as a console with its own screen (display, core options, default touch profile). Each per-system fact lives in one table row, and a test fails when a known system lacks a row (ADR 020).
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`, `app/src/main/kotlin/dev/neolao/omniretro/ui/SystemName.kt`, `app/src/main/kotlin/dev/neolao/omniretro/settings/Console.kt`, `app/src/test/kotlin/dev/neolao/omniretro/rom/KnownSystemsTest.kt`_
 
 ## Set-aside save
 The progress of a play session kept in the app when the same game's save was changed on another device meanwhile: the other device's save is kept, the session's bytes go to a file of their own, never overwritten.
@@ -60,9 +60,9 @@ The two-step guide that asks for the ROM folders, then the save folder, each wit
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/settings/SetupActivity.kt`, `app/src/main/kotlin/dev/neolao/omniretro/settings/Setup.kt`_
 
 ## Touch controls
-The virtual gamepad drawn on the game screen when no physical gamepad is connected: D-pad, A, B, L, R, Start and Select for a Game Boy Advance game, placed beside the game picture (below it in portrait, on its sides in landscape). They hide as soon as a gamepad connects; each press can vibrate the phone, unless "Vibrate on touch" is off in Settings. Their layout model is meant to be reused for the overlay over external emulators. The player can move and resize each one and set their opacity from the pause menu (a custom layout, kept per system and orientation).
+The virtual gamepad drawn on the game screen when no physical gamepad is connected: the buttons of the game's console (D-pad, A, B, L, R, Start and Select for a Game Boy Advance; no L and R for NES, Game Boy and Game Boy Color; X and Y added as a diamond for a Super Nintendo), placed beside the game picture (below it in portrait, on its sides in landscape). They hide as soon as a gamepad connects; each press can vibrate the phone, unless "Vibrate on touch" is off in Settings. Their layout model is meant to be reused for the overlay over external emulators. The player can move and resize each one and set their opacity from the pause menu (a custom layout, kept per system and orientation).
 **Do not confuse with:** a gamepad (a physical controller, whose presence hides the touch controls).
-_Sources: `app/src/main/kotlin/dev/neolao/omniretro/touch/ScreenSplit.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/TouchControls.kt`, `app/src/main/kotlin/dev/neolao/omniretro/touch/Gamepads.kt`, `app/src/main/kotlin/dev/neolao/omniretro/touch/CustomLayout.kt`_
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/touch/ScreenSplit.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/TouchControls.kt`, `app/src/main/kotlin/dev/neolao/omniretro/touch/Gamepads.kt`, `app/src/main/kotlin/dev/neolao/omniretro/touch/CustomLayout.kt`, `app/src/main/kotlin/dev/neolao/omniretro/touch/TouchPad.kt`_
 
 ## Custom touch layout
 The player's own placement of the touch controls for one system and one orientation, made in the pause menu's Touch controls editor: where each control sits and how big it is (half to double its default size), saved on the phone. While a control is dragged, the Magnet (on each time the editor opens) snaps it into line with the other controls and the edges and middle of the touch area, with guide lines; the Size slider snaps to 100% and to same-shape controls. Reset brings back the default layout; the opacity is a separate, global setting.
@@ -93,8 +93,8 @@ What Back opens during a game: the emulation stops and the panel offers resume, 
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/game/PausePanel.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/PauseNavigation.kt`_
 
 ## Display settings
-How a system's games are drawn: a picture filter, an HD mode with its quality, an aspect ratio and integer scaling. They belong to a system (not to one game) and are the same value in Settings and in the pause panel; changing them while paused redraws the frozen picture without advancing the game.
-**Do not confuse with:** Core options (item 023, not built yet).
+How a system's games are drawn: a picture filter, an HD mode with its quality, an aspect ratio and integer scaling. They belong to a system (a game can override them) and are the same value in Settings and in the pause panel; changing them while paused redraws the frozen picture without advancing the game. Until the user chooses, a television system shows 4:3 and a handheld its original shape.
+**Do not confuse with:** Core options (the core's own settings).
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/display/DisplaySettings.kt`, `app/src/main/kotlin/dev/neolao/omniretro/settings/Settings.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/GameActivity.kt`_
 
 ## Picture filter
@@ -119,7 +119,7 @@ The released app looks for a newer final release of OmniRetro on the public GitH
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/update/UpdateFlow.kt`, `app/src/main/kotlin/dev/neolao/omniretro/home/UpdateModel.kt`_
 
 ## BIOS
-An original system file some cores need or can use (the Game Boy Advance one is `gba_bios.bin`, optional). It is recognized by its size and CRC whatever its name, in the BIOS folder or in a ROM folder, and is then copied into the core's system directory. A file with the expected name but other content is "not the right version".
+An original system file some cores need or can use (`gba_bios.bin`, `gb_bios.bin`, `gbc_bios.bin`, all optional). It is recognized by its size and CRC whatever its name, in the BIOS folder or in a ROM folder, and is then copied into the core's system directory. A file with the expected name but other content is "not the right version".
 **Do not confuse with:** System (the kind of console); the libretro system directory is where BIOS copies go, not a System.
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/bios/BiosCatalog.kt`, `app/src/main/kotlin/dev/neolao/omniretro/bios/BiosMatch.kt`, `app/src/main/kotlin/dev/neolao/omniretro/bios/SystemDirectory.kt`_
 
@@ -127,3 +127,7 @@ _Sources: `app/src/main/kotlin/dev/neolao/omniretro/bios/BiosCatalog.kt`, `app/s
 The folder the user picks to hold BIOS files, read only, kept across restarts; it can be removed (its files are not touched) and is flagged when it cannot be reached.
 **Do not confuse with:** ROM folder, Save folder.
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/settings/BiosFolderChoice.kt`, `app/src/main/kotlin/dev/neolao/omniretro/settings/BiosSection.kt`_
+
+## Copier header
+The 512 bytes a SNES backup unit (copier) put in front of some dumps; such a file is 512 bytes plus whole kilobytes. The library leaves it out of the content CRC, so a headered and a clean dump of one game have the same CRC and match the game database.
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryScan.kt`_

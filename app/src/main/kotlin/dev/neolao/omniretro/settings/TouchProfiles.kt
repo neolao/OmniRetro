@@ -7,6 +7,7 @@ import dev.neolao.omniretro.touch.TouchProfileSet
 import dev.neolao.omniretro.touch.decodeCustomLayout
 import dev.neolao.omniretro.touch.decodeTouchProfileSet
 import dev.neolao.omniretro.touch.encode
+import dev.neolao.omniretro.touch.padOf
 
 private const val PROFILES_KEY = "touch_profiles_v1_"
 private const val LEGACY_LAYOUT_KEY = "touch_layout_v1_"
@@ -160,11 +161,13 @@ class TouchProfiles(
         system: String,
         landscape: Boolean,
     ): TouchProfileSet {
-        val decoded = decodeTouchProfileSet(stored)
+        // A system without a pad has no touch controls, so no layout is valid for it.
+        val pad = padOf(system).orEmpty()
+        val decoded = decodeTouchProfileSet(stored, pad)
         if (decoded != null) {
             return decoded
         }
-        return TouchProfileSet.initial(decodeCustomLayout(store.get(legacyKey(system, landscape))))
+        return TouchProfileSet.initial(decodeCustomLayout(store.get(legacyKey(system, landscape)), pad))
     }
 
     private fun load(
