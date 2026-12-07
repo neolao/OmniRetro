@@ -1,5 +1,5 @@
 ---
-status: todo
+status: done
 depends_on: [022]
 ---
 # NES, SNES And Game Boy Color
