@@ -1,6 +1,6 @@
 ---
 status: todo
-depends_on: [008, 013]
+depends_on: [008, 052, 053, 054]
 ---
 # Touch Analog Sticks
 

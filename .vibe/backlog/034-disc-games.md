@@ -1,6 +1,6 @@
 ---
 status: todo
-depends_on: [006, 011, 013]
+depends_on: [006, 011, 050, 052, 053]
 ---
 # Disc-Based Games
 

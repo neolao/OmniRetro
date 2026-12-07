@@ -1,6 +1,6 @@
 ---
 status: todo
-depends_on: [008, 013]
+depends_on: [008, 054]
 ---
 # Dual Screen And Touch Screen Systems
 
