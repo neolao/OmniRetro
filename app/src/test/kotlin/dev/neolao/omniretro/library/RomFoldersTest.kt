@@ -1,9 +1,7 @@
 package dev.neolao.omniretro.library
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The test URIs are `tree:<id>`. */
@@ -51,25 +49,5 @@ class RomFoldersTest {
     @Test
     fun `replacing by a folder that overlaps another one is refused`() {
         assertNull(replaceRomFolder(listOf("tree:a:x", "tree:a:y"), "tree:a:y", "tree:a:x/sub", ::idOf))
-    }
-
-    @Test
-    fun `a removed folder's grant is released when nothing else uses it`() {
-        assertTrue(isGrantUnused("tree:a:x", listOf("tree:a:y"), null, ::idOf))
-    }
-
-    @Test
-    fun `a removed folder's grant is kept while another ROM folder uses the same tree`() {
-        assertFalse(isGrantUnused("tree:a:x", listOf("tree:a:y", "tree:a:x"), null, ::idOf))
-    }
-
-    @Test
-    fun `a removed folder's grant is kept while the save folder is the same tree`() {
-        assertFalse(isGrantUnused("tree:a:x", emptyList(), "tree:a:x", ::idOf))
-    }
-
-    @Test
-    fun `a save folder that is another tree does not keep the grant`() {
-        assertTrue(isGrantUnused("tree:a:x", emptyList(), "tree:a:x/sub", ::idOf))
     }
 }

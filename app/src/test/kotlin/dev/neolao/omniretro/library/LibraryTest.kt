@@ -126,6 +126,30 @@ class LibraryTest {
     }
 
     @Test
+    fun `counts each completed scan`() {
+        val library = library()
+        library.requestScan()
+        library.awaitIdle()
+        library.requestScan()
+        library.awaitIdle()
+        assertEquals(2, library.state.value.completedScans)
+    }
+
+    @Test
+    fun `requests merged into a running scan end with one more count`() {
+        scanGate = CountDownLatch(1)
+        val library = library()
+        library.requestScan()
+        assertTrue(scanStarted.await(5, TimeUnit.SECONDS))
+        library.requestScan()
+        library.requestScan()
+        scanGate!!.countDown()
+        library.awaitIdle()
+        assertEquals(1, library.state.value.completedScans)
+        assertEquals(2, scanned.size)
+    }
+
+    @Test
     fun `a request after a scan ended starts a new scan`() {
         val library = library()
         library.requestScan()

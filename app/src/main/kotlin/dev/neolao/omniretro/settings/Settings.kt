@@ -9,6 +9,7 @@ import java.io.File
 
 private const val SAVE_FOLDER_KEY = "save_folder_uri"
 private const val CONFIG_FOLDER_KEY = "config_folder_uri"
+private const val BIOS_FOLDER_KEY = "bios_folder_uri"
 private const val ROM_FOLDERS_KEY = "rom_folder_uris"
 private const val VIBRATE_ON_TOUCH_KEY = "vibrate_on_touch"
 private const val DOWNLOAD_COVERS_KEY = "download_covers"
@@ -60,6 +61,11 @@ class Settings(
     var configFolderUri: String?
         get() = string(CONFIG_FOLDER_KEY)
         set(value) = store.set(CONFIG_FOLDER_KEY, value)
+
+    /** The picked BIOS folder as a tree URI, or null when none is set. */
+    var biosFolderUri: String?
+        get() = string(BIOS_FOLDER_KEY)
+        set(value) = store.set(BIOS_FOLDER_KEY, value)
 
     /** The picked ROM folders as tree URIs, in the order they were added. */
     var romFolderUris: List<String>

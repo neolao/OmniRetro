@@ -117,3 +117,13 @@ _Sources: `app/src/main/kotlin/dev/neolao/omniretro/display/PictureRect.kt`_
 The released app looks for a newer final release of OmniRetro on the public GitHub releases: at launch at most once a day while the "Check for updates" setting is on, and at once from the Settings button. A found update is remembered and offered again at each launch until it is installed; the APK is downloaded, then handed to the Android installer. Debug builds never check.
 **Do not confuse with:** Rescan (looks for games in the ROM folders, not for a new app version).
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/update/UpdateFlow.kt`, `app/src/main/kotlin/dev/neolao/omniretro/home/UpdateModel.kt`_
+
+## BIOS
+An original system file some cores need or can use (the Game Boy Advance one is `gba_bios.bin`, optional). It is recognized by its size and CRC whatever its name, in the BIOS folder or in a ROM folder, and is then copied into the core's system directory. A file with the expected name but other content is "not the right version".
+**Do not confuse with:** System (the kind of console); the libretro system directory is where BIOS copies go, not a System.
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/bios/BiosCatalog.kt`, `app/src/main/kotlin/dev/neolao/omniretro/bios/BiosMatch.kt`, `app/src/main/kotlin/dev/neolao/omniretro/bios/SystemDirectory.kt`_
+
+## BIOS folder
+The folder the user picks to hold BIOS files, read only, kept across restarts; it can be removed (its files are not touched) and is flagged when it cannot be reached.
+**Do not confuse with:** ROM folder, Save folder.
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/settings/BiosFolderChoice.kt`, `app/src/main/kotlin/dev/neolao/omniretro/settings/BiosSection.kt`_

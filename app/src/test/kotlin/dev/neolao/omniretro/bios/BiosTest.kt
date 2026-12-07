@@ -1,0 +1,369 @@
+package dev.neolao.omniretro.bios
+
+import dev.neolao.omniretro.library.FakeReadTree
+import dev.neolao.omniretro.library.FolderIndex
+import dev.neolao.omniretro.library.LibraryEntry
+import dev.neolao.omniretro.library.LibraryIndex
+import dev.neolao.omniretro.library.RomFolderSource
+import dev.neolao.omniretro.library.scanLibrary
+import dev.neolao.omniretro.library.visibleGames
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayInputStream
+import java.io.IOException
+import java.io.InputStream
+
+class BiosTest {
+    @get:Rule
+    val temp = TemporaryFolder()
+
+    // Sizes and CRC32 values computed independently with python zlib.crc32.
+    private val good = "good bios".toByteArray()
+    private val goodCrc = 0x05DA8C59L
+    private val other = "other bios".toByteArray()
+    private val otherCrc = 0xCEC26619L
+    private val oldCopyCrc = 0x1EA54D39L
+    private val entry = BiosEntry("gba", "test_bios.bin", 9, goodCrc, required = false)
+    private val catalog = listOf(entry)
+
+    private val rom = BiosSource.RomFolder("roms", "dumps/x.bin")
+    private val inBiosFolder = BiosSource.BiosFolder("b1")
+
+    private fun candidate(
+        source: BiosSource,
+        name: String = entry.fileName,
+        size: Long = 9,
+        crc: Long = goodCrc,
+    ) = BiosCandidate(source, name, size, crc)
+
+    private fun match(vararg candidates: BiosCandidate) = matchBios(catalog, candidates.toList()).getValue(entry)
+
+    @Test
+    fun `catalog holds the GBA bios`() {
+        val gba = BIOS_CATALOG.single { it.system == "gba" }
+
+        assertEquals("gba_bios.bin", gba.fileName)
+        assertEquals(16384L, gba.size)
+        assertEquals(0x81977335L, gba.crc)
+        assertEquals(false, gba.required)
+    }
+
+    @Test
+    fun `finds the right bios under another name`() {
+        assertEquals(BiosStatus.Found(rom), match(candidate(rom, name = "my dump.bin")))
+    }
+
+    @Test
+    fun `prefers the bios folder over a rom folder`() {
+        val status = match(candidate(rom), candidate(inBiosFolder, name = "b.bin"))
+
+        assertEquals(BiosStatus.Found(inBiosFolder), status)
+    }
+
+    @Test
+    fun `reports a wrong version when the expected name holds other content`() {
+        assertEquals(BiosStatus.WrongVersion, match(candidate(rom, name = "TEST_BIOS.BIN", size = 10, crc = otherCrc)))
+    }
+
+    @Test
+    fun `same size and name but other crc is a wrong version`() {
+        assertEquals(BiosStatus.WrongVersion, match(candidate(rom, size = 9, crc = otherCrc)))
+    }
+
+    @Test
+    fun `a correct file wins over a wrong one with the expected name`() {
+        val wrong = candidate(inBiosFolder, crc = otherCrc)
+
+        assertEquals(BiosStatus.Found(rom), match(wrong, candidate(rom, name = "z.bin")))
+    }
+
+    @Test
+    fun `reports missing when no file has the content or the name`() {
+        assertEquals(BiosStatus.Missing, match(candidate(rom, name = "unrelated.bin", crc = otherCrc)))
+        assertEquals(BiosStatus.Missing, match())
+    }
+
+    private fun indexOf(
+        reachable: Boolean,
+        vararg files: Pair<String, LibraryEntry>,
+    ) = LibraryIndex(mapOf("roms" to FolderIndex(reachable, files.toMap())))
+
+    @Test
+    fun `projects index entries of a catalog size with the last segment of the path as name`() {
+        val index =
+            indexOf(
+                true,
+                "dumps/x.bin" to LibraryEntry(9, 1, goodCrc, null, "x.bin"),
+                "big.gba" to LibraryEntry(1000, 1, otherCrc, "gba", "big.gba"),
+            )
+
+        assertEquals(
+            listOf(BiosCandidate(BiosSource.RomFolder("roms", "dumps/x.bin"), "x.bin", 9, goodCrc)),
+            romFolderCandidates(index, catalog),
+        )
+    }
+
+    @Test
+    fun `projection keeps the entries of an unreachable rom folder`() {
+        val index = indexOf(false, "x.bin" to LibraryEntry(9, 1, goodCrc, null, "x.bin"))
+
+        assertEquals(
+            listOf(BiosCandidate(BiosSource.RomFolder("roms", "x.bin"), "x.bin", 9, goodCrc)),
+            romFolderCandidates(index, catalog),
+        )
+    }
+
+    @Test
+    fun `scan indexes a file of an accepted size with no system and keeps it out of the games`() {
+        val tree =
+            FakeReadTree().apply {
+                put("dumps/x.bin", good)
+                put("notes.txt", other)
+            }
+
+        val index = scanLibrary(listOf(RomFolderSource("roms", tree)), LibraryIndex(), { _, size -> size == 9L }) {}
+
+        val entries = index.folders.getValue("roms").entries
+        assertEquals(setOf("dumps/x.bin"), entries.keys)
+        assertEquals(goodCrc, entries.getValue("dumps/x.bin").crc)
+        assertEquals(null, entries.getValue("dumps/x.bin").system)
+        assertEquals(emptyList<Any>(), visibleGames(index, emptyMap(), listOf("gba")))
+    }
+
+    @Test
+    fun `scan reads no extra file by default`() {
+        val tree = FakeReadTree().apply { put("dumps/x.bin", good) }
+
+        val index = scanLibrary(listOf(RomFolderSource("roms", tree)), LibraryIndex()) {}
+
+        assertEquals(emptyMap<String, LibraryEntry>(), index.folders.getValue("roms").entries)
+        assertEquals(emptyList<String>(), tree.opened)
+    }
+
+    @Test
+    fun `bios folder pass reads only files of a catalog size and ignores scratch names`() {
+        val tree =
+            FakeReadTree().apply {
+                put("sub/my.bin", good)
+                put("big.bin", ByteArray(50))
+                put(".syncthing.tmp.bin", good)
+            }
+
+        val pass = scanBiosFolder(tree, catalog)
+
+        assertEquals(
+            BiosFolderPass.Listed(listOf(BiosCandidate(BiosSource.BiosFolder("sub/my.bin"), "my.bin", 9, goodCrc))),
+            pass,
+        )
+        assertEquals(listOf("sub/my.bin"), tree.opened)
+    }
+
+    @Test
+    fun `bios folder file named like the bios but of another size is a wrong version`() {
+        val tree = FakeReadTree().apply { put("TEST_bios.bin", ByteArray(4)) }
+
+        val pass = scanBiosFolder(tree, catalog) as BiosFolderPass.Listed
+
+        assertEquals(BiosStatus.WrongVersion, matchBios(catalog, pass.candidates).getValue(entry))
+        assertEquals(emptyList<String>(), tree.opened)
+    }
+
+    @Test
+    fun `rom folder file named like the bios but of another size is a wrong version`() {
+        val tree = FakeReadTree().apply { put("sub/test_bios.bin", ByteArray(4)) }
+        val index =
+            scanLibrary(
+                listOf(RomFolderSource("roms", tree)),
+                LibraryIndex(),
+                { name, size -> mayBeBios(catalog, name, size) },
+            ) {}
+
+        val candidates = romFolderCandidates(index, catalog)
+
+        assertEquals(BiosStatus.WrongVersion, matchBios(catalog, candidates).getValue(entry))
+    }
+
+    @Test
+    fun `a correct bios elsewhere wins over a wrong sized one with the expected name`() {
+        val tree =
+            FakeReadTree().apply {
+                put("test_bios.bin", ByteArray(4))
+                put("other/dump.bin", good)
+            }
+
+        val pass = scanBiosFolder(tree, catalog) as BiosFolderPass.Listed
+
+        assertEquals(
+            BiosStatus.Found(BiosSource.BiosFolder("other/dump.bin")),
+            matchBios(catalog, pass.candidates).getValue(entry),
+        )
+    }
+
+    @Test
+    fun `bios folder pass is unreachable when listing fails`() {
+        val tree = FakeReadTree().apply { put("a.bin", good) }
+        tree.unlistable += ""
+
+        assertEquals(BiosFolderPass.Unreachable, scanBiosFolder(tree, catalog))
+    }
+
+    @Test
+    fun `bios folder pass is unreachable when a file cannot be read`() {
+        val tree =
+            FakeReadTree().apply {
+                put("a.bin", good)
+                put("b.bin", good)
+            }
+        tree.unreadable += "b.bin"
+
+        assertEquals(BiosFolderPass.Unreachable, scanBiosFolder(tree, catalog))
+    }
+
+    private fun found(source: BiosSource = rom) = mapOf(entry to BiosStatus.Found(source) as BiosStatus)
+
+    @Test
+    fun `plans a copy of a found bios that is absent`() {
+        val plan = planBiosSync(found(), emptyMap(), sourcesReachable = true)
+
+        assertEquals(listOf(BiosCopy(entry, rom)), plan.copies)
+        assertEquals(emptyList<String>(), plan.deletions)
+    }
+
+    @Test
+    fun `plans a copy when the existing copy differs`() {
+        val plan = planBiosSync(found(), mapOf(entry.fileName to oldCopyCrc), sourcesReachable = true)
+
+        assertEquals(listOf(BiosCopy(entry, rom)), plan.copies)
+    }
+
+    @Test
+    fun `plans nothing when the existing copy is unchanged`() {
+        val plan = planBiosSync(found(), mapOf(entry.fileName to goodCrc), sourcesReachable = true)
+
+        assertEquals(BiosSyncPlan(emptyList(), emptyList()), plan)
+    }
+
+    @Test
+    fun `plans the deletion of a copy whose bios is missing or a wrong version`() {
+        for (status in listOf(BiosStatus.Missing, BiosStatus.WrongVersion)) {
+            val plan = planBiosSync(mapOf(entry to status), mapOf(entry.fileName to goodCrc), sourcesReachable = true)
+
+            assertEquals(listOf(entry.fileName), plan.deletions)
+        }
+    }
+
+    @Test
+    fun `plans no deletion when a source was unreachable`() {
+        val plan =
+            planBiosSync(mapOf(entry to BiosStatus.Missing), mapOf(entry.fileName to goodCrc), sourcesReachable = false)
+
+        assertEquals(BiosSyncPlan(emptyList(), emptyList()), plan)
+    }
+
+    @Test
+    fun `never deletes a name outside the catalog`() {
+        val plan =
+            planBiosSync(mapOf(entry to BiosStatus.Missing), mapOf("custom.rom" to otherCrc), sourcesReachable = true)
+
+        assertEquals(emptyList<String>(), plan.deletions)
+    }
+
+    private fun opener(vararg sources: Pair<BiosSource, ByteArray>): (BiosSource) -> InputStream {
+        val bytes = sources.toMap()
+        return { source -> ByteArrayInputStream(bytes[source] ?: throw IOException("gone")) }
+    }
+
+    @Test
+    fun `applier copies through a temp file and leaves only the target`() {
+        val dir = temp.newFolder("system")
+        val plan = BiosSyncPlan(listOf(BiosCopy(entry, rom)), emptyList())
+
+        val results = applyBiosSync(plan, dir, opener(rom to good))
+
+        assertEquals(listOf<BiosCopyResult>(BiosCopyResult.Copied(entry)), results)
+        assertEquals(listOf(entry.fileName), dir.list()!!.toList())
+        assertTrue(good.contentEquals(dir.resolve(entry.fileName).readBytes()))
+    }
+
+    @Test
+    fun `applier replaces a differing copy and deletes planned names only`() {
+        val dir = temp.newFolder("system")
+        dir.resolve(entry.fileName).writeBytes("old copy".toByteArray())
+        dir.resolve("old_bios.bin").writeBytes(other)
+        dir.resolve("custom.rom").writeBytes(other)
+        val plan = BiosSyncPlan(listOf(BiosCopy(entry, rom)), listOf("old_bios.bin"))
+
+        applyBiosSync(plan, dir, opener(rom to good))
+
+        assertEquals(listOf("custom.rom", entry.fileName), dir.list()!!.sorted())
+        assertTrue(good.contentEquals(dir.resolve(entry.fileName).readBytes()))
+    }
+
+    @Test
+    fun `applier reports a failed copy and keeps the previous file`() {
+        val dir = temp.newFolder("system")
+        dir.resolve(entry.fileName).writeBytes("old copy".toByteArray())
+        val plan = BiosSyncPlan(listOf(BiosCopy(entry, rom)), emptyList())
+
+        val results = applyBiosSync(plan, dir, opener())
+
+        assertTrue(results.single() is BiosCopyResult.Failed)
+        assertEquals(listOf(entry.fileName), dir.list()!!.toList())
+        assertEquals("old copy", dir.resolve(entry.fileName).readText())
+    }
+
+    @Test
+    fun `applier creates a missing directory`() {
+        val dir = temp.root.resolve("a/system")
+        val plan = BiosSyncPlan(listOf(BiosCopy(entry, rom)), emptyList())
+
+        applyBiosSync(plan, dir, opener(rom to good))
+
+        assertTrue(good.contentEquals(dir.resolve(entry.fileName).readBytes()))
+    }
+
+    @Test
+    fun `applier leaves no temp file and keeps the previous copy when the stream breaks`() {
+        val dir = temp.newFolder("system")
+        dir.resolve(entry.fileName).writeBytes("old copy".toByteArray())
+        val plan = BiosSyncPlan(listOf(BiosCopy(entry, rom)), emptyList())
+        val breaking: (BiosSource) -> InputStream = {
+            object : InputStream() {
+                private var count = 0
+
+                override fun read(): Int {
+                    if (count++ >= 3) {
+                        throw IOException("stream broken")
+                    }
+                    return 1
+                }
+            }
+        }
+
+        val results = applyBiosSync(plan, dir, breaking)
+
+        assertTrue(results.single() is BiosCopyResult.Failed)
+        assertEquals(listOf(entry.fileName), dir.list()!!.toList())
+        assertEquals("old copy", dir.resolve(entry.fileName).readText())
+    }
+
+    @Test
+    fun `refresh keeps the copy of a rom folder bios whose re-read fails`() {
+        val tree = FakeReadTree().apply { put("dumps/x.bin", good) }
+        val sources = listOf(RomFolderSource("roms", tree))
+        val first = scanLibrary(sources, LibraryIndex(), { _, size -> size == 9L }) {}
+        val dir = temp.newFolder("system")
+        dir.resolve(entry.fileName).writeBytes(good)
+        tree.put("dumps/x.bin", good, lastModified = 2L)
+        tree.unreadable += "dumps/x.bin"
+        val second = scanLibrary(sources, first, { _, size -> size == 9L }) {}
+
+        val outcome = refreshBios(catalog, second, null, emptyMap(), dir) { throw IOException("gone") }
+
+        assertEquals(BiosStatus.Found(rom), outcome.statuses.getValue(entry))
+        assertTrue(good.contentEquals(dir.resolve(entry.fileName).readBytes()))
+    }
+}

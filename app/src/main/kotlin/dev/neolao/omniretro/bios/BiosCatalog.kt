@@ -1,0 +1,23 @@
+package dev.neolao.omniretro.bios
+
+/** A BIOS file a core looks for in the system directory: [fileName] is the name libretro expects. [crc] is an unsigned CRC32. */
+data class BiosEntry(
+    val system: String,
+    val fileName: String,
+    val size: Long,
+    val crc: Long,
+    val required: Boolean,
+)
+
+/** The BIOS files of the playable systems. */
+val BIOS_CATALOG: List<BiosEntry> =
+    listOf(
+        BiosEntry("gba", "gba_bios.bin", 16384, 0x81977335L, required = false),
+    )
+
+/** True when a file of this [name] and [size] is worth a look as a BIOS: it has a catalog size or a catalog name (any case). */
+fun mayBeBios(
+    catalog: List<BiosEntry>,
+    name: String,
+    size: Long,
+): Boolean = catalog.any { it.size == size || it.fileName.equals(name, ignoreCase = true) }

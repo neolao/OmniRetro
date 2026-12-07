@@ -98,7 +98,7 @@ fun chooseConfigFolder(
             tree.toString(),
             previous,
             { settings.configFolderUri = it },
-            { releaseConfigGrant(context, it) },
+            { releaseUnneededGrant(context, it, READ_WRITE) },
         )
     return configChoiceOf(choice, previous)
 }
@@ -109,7 +109,7 @@ fun useAppStorageForConfig(context: Context) {
     val previous = settings.configFolderUri
     settings.configFolderUri = null
     if (previous != null) {
-        releaseConfigGrant(context, previous)
+        releaseUnneededGrant(context, previous, READ_WRITE)
     }
 }
 
@@ -151,23 +151,3 @@ suspend fun configReachable(context: Context): Boolean {
 fun libraryGames(context: Context) =
     (context.applicationContext as OmniRetroApplication)
         .library.state.value.games
-
-private fun releaseConfigGrant(
-    context: Context,
-    uri: String,
-) {
-    // The save folder keeps the same tree with both grants, a ROM folder needs the read grant.
-    val settings = Settings(context)
-    val id = romFolderId(uri)
-    val save = settings.saveFolderUri
-    if (save != null && romFolderId(save) == id) {
-        return
-    }
-    val isRomFolder = settings.romFolderUris.any { romFolderId(it) == id }
-    val flags = if (isRomFolder) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else READ_WRITE
-    try {
-        context.contentResolver.releasePersistableUriPermission(Uri.parse(uri), flags)
-    } catch (e: SecurityException) {
-        Log.w(LOG_TAG, "Cannot release access to $uri", e)
-    }
-}

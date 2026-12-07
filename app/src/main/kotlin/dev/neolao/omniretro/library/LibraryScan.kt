@@ -30,20 +30,23 @@ private const val NO_CRC = -1L
 
 /**
  * Scans every folder of [folders] and returns the new index; a folder absent from [folders] is dropped.
- * A file with the size and date it had in [previous] is not read again. A file that cannot be read is
- * left out of the index so the next scan tries it again. A folder or subfolder that cannot be listed
+ * A file with the size and date it had in [previous] is not read again. A file that cannot be read keeps its
+ * previous entry, which the next scan reads again since its size or date differ; a new file that cannot be read
+ * is left out so the next scan tries it again. A folder or subfolder that cannot be listed
  * keeps its previous entries: a failed listing never means the files are gone.
- * [onEntry] gets each entry found or reused by this pass, not the ones carried over from a failed listing.
+ * [onEntry] gets each entry found or reused by this pass, not the ones carried over from a failed listing or read.
+ * A file that is not a ROM candidate is also read and indexed (null system) when [alsoRead] accepts its name and size.
  */
 fun scanLibrary(
     folders: List<RomFolderSource>,
     previous: LibraryIndex,
+    alsoRead: (name: String, size: Long) -> Boolean = { _, _ -> false },
     onEntry: (FoundEntry) -> Unit,
 ): LibraryIndex {
     val result = LinkedHashMap<String, FolderIndex>()
     for (folder in folders) {
         val before = previous.folders[folder.id]?.entries.orEmpty()
-        result[folder.id] = scanFolder(folder, before, onEntry)
+        result[folder.id] = scanFolder(folder, before, alsoRead, onEntry)
     }
     return LibraryIndex(result)
 }
@@ -51,6 +54,7 @@ fun scanLibrary(
 private fun scanFolder(
     folder: RomFolderSource,
     before: Map<String, LibraryEntry>,
+    alsoRead: (String, Long) -> Boolean,
     onEntry: (FoundEntry) -> Unit,
 ): FolderIndex {
     val tree = folder.tree
@@ -63,7 +67,7 @@ private fun scanFolder(
         } catch (e: IOException) {
             return FolderIndex(false, before)
         }
-    val scan = FolderScan(tree, folder.id, before, onEntry)
+    val scan = FolderScan(tree, folder.id, before, alsoRead, onEntry)
     scan.scanChildren(rootChildren, "")
     return FolderIndex(true, scan.entries)
 }
@@ -73,6 +77,7 @@ private class FolderScan(
     private val tree: ReadTree,
     private val folderId: String,
     private val before: Map<String, LibraryEntry>,
+    private val alsoRead: (String, Long) -> Boolean,
     private val onEntry: (FoundEntry) -> Unit,
 ) {
     val entries = LinkedHashMap<String, LibraryEntry>()
@@ -88,7 +93,7 @@ private class FolderScan(
             val path = prefix + node.name
             if (node.isFolder) {
                 scanSubfolder(node, path)
-            } else if (isCandidate(node.name)) {
+            } else if (isCandidate(node.name) || alsoRead(node.name, node.size)) {
                 scanFile(node, path)
             }
         }
@@ -122,7 +127,10 @@ private class FolderScan(
         try {
             found(path, readEntry(tree, node), read = true)
         } catch (e: IOException) {
-            // Left out on purpose: the next scan tries this file again.
+            // The previous entry stays: its size or date differ, so the next scan tries this file again.
+            if (known != null) {
+                entries[path] = known
+            }
         }
     }
 
@@ -164,7 +172,8 @@ private fun readZip(
     return LibraryEntry(node.size, node.lastModified, 0, null, node.name)
 }
 
-private fun crcOf(input: InputStream): Long {
+/** The unsigned CRC32 of everything [input] holds; the caller closes it. */
+internal fun crcOf(input: InputStream): Long {
     val crc = CRC32()
     val buffer = ByteArray(BUFFER_SIZE)
     while (true) {

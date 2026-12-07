@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 - The released app now checks GitHub for a newer version, at launch (at most once a day) and from a "Check for updates" button in Settings: a message shows the new version, its download size and what's new; "Update" downloads it with a progress bar and Cancel, then opens the Android installer (after asking once for the permission to install apps), and "Later" asks again at the next launch. A "Check for updates" switch in Settings, on by default, turns the launch check off, and the app stays fully usable offline.
 - A version tag now publishes its GitHub release with the version's changelog section as description, ending with a link to every change since the previous version; without such a section GitHub writes the notes and the run log shows a warning, and a release that already exists keeps its description (only the APK is replaced).
+- Users can choose a BIOS folder in Settings (or as a skippable third step of the first-launch setup), for example the `bios` folder of a handheld synced with Syncthing, and remove it later: BIOS files are recognized by their content whatever their name, in that folder and in the ROM folders, at every launch; Settings lists, for each playable system (Game Boy Advance today), whether its BIOS is found, missing (optional, games still run) or not the right version, and a folder that can no longer be reached is flagged with a way to choose it again. A Game Boy Advance BIOS that is found is used by the games.
 
 ## [0.2.0] - 2026-12-06
 

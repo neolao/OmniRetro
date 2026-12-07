@@ -62,6 +62,7 @@ import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.GLRetroViewData
 import com.swordfish.libretrodroid.ShaderConfig
 import dev.neolao.omniretro.R
+import dev.neolao.omniretro.bios.systemDirectory
 import dev.neolao.omniretro.display.DisplaySettings
 import dev.neolao.omniretro.display.PictureRect
 import dev.neolao.omniretro.display.PixelSize
@@ -800,7 +801,7 @@ class GameActivity : ComponentActivity() {
         val data = GLRetroViewData(this)
         data.coreFilePath = File(applicationInfo.nativeLibraryDir, core.libraryFileName).absolutePath
         data.gameFilePath = romPath
-        data.systemDirectory = File(filesDir, "system").apply { mkdirs() }.absolutePath
+        data.systemDirectory = systemDirectory(filesDir).apply { mkdirs() }.absolutePath
         data.saveRAMState = saveRam
         data.shader = currentShaderConfig()
         val catalog = coreOptions.catalog(core.id)

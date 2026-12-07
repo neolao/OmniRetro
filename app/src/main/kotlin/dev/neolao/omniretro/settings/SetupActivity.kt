@@ -28,9 +28,9 @@ import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
 import dev.neolao.omniretro.ui.OmniRetroTheme
 
-enum class SetupStep { RomFolders, SaveFolder }
+enum class SetupStep { RomFolders, SaveFolder, BiosFolder }
 
-/** The two-step setup: ROM folders, then the optional save folder. Closing it returns to where it was opened. */
+/** The three-step setup: ROM folders, then the optional save and BIOS folders. Closing it returns to where it was opened. */
 class SetupActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,10 +46,11 @@ class SetupActivity : ComponentActivity() {
         var step by rememberSaveable { mutableStateOf(SetupStep.RomFolders) }
         var hasRomFolders by remember { mutableStateOf(Settings(this).romFolderUris.isNotEmpty()) }
         var saveFolderChosen by remember { mutableStateOf(false) }
+        var biosFolderChosen by remember { mutableStateOf(false) }
         val primaryFocus = remember { FocusRequester() }
         // Focus starts on the step's primary action, the first thing to do there.
         LaunchedEffect(step) { primaryFocus.requestFocus() }
-        BackHandler(enabled = step == SetupStep.SaveFolder) { step = SetupStep.RomFolders }
+        BackHandler(enabled = step != SetupStep.RomFolders) { step = previousStep(step) }
         Column(Modifier.fillMaxSize().padding(16.dp)) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 when (step) {
@@ -69,17 +70,32 @@ class SetupActivity : ComponentActivity() {
                         ) {
                             SaveFolderSection({ saveFolderChosen = it }, Modifier.focusRequester(primaryFocus))
                         }
+                    SetupStep.BiosFolder ->
+                        StepContent(
+                            number = 3,
+                            title = R.string.setup_bios_title,
+                            explanation = R.string.setup_bios_explanation,
+                        ) {
+                            BiosFolderRow({ biosFolderChosen = it }, Modifier.focusRequester(primaryFocus))
+                            Text(
+                                stringResource(R.string.setup_bios_note),
+                                Modifier.padding(top = 8.dp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
                 }
             }
             Button(
                 onClick = {
                     when (step) {
                         SetupStep.RomFolders -> step = SetupStep.SaveFolder
-                        SetupStep.SaveFolder -> finish()
+                        SetupStep.SaveFolder -> step = SetupStep.BiosFolder
+                        SetupStep.BiosFolder -> finish()
                     }
                 },
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            ) { Text(stringResource(forwardLabel(step, hasRomFolders, saveFolderChosen))) }
+            ) { Text(stringResource(forwardLabel(step, hasRomFolders, saveFolderChosen, biosFolderChosen))) }
         }
     }
 
@@ -87,10 +103,18 @@ class SetupActivity : ComponentActivity() {
         step: SetupStep,
         hasRomFolders: Boolean,
         saveFolderChosen: Boolean,
+        biosFolderChosen: Boolean,
     ): Int =
         when (step) {
             SetupStep.RomFolders -> if (hasRomFolders) R.string.setup_next else R.string.setup_skip
-            SetupStep.SaveFolder -> if (saveFolderChosen) R.string.setup_done else R.string.setup_skip
+            SetupStep.SaveFolder -> if (saveFolderChosen) R.string.setup_next else R.string.setup_skip
+            SetupStep.BiosFolder -> if (biosFolderChosen) R.string.setup_done else R.string.setup_skip
+        }
+
+    private fun previousStep(step: SetupStep): SetupStep =
+        when (step) {
+            SetupStep.BiosFolder -> SetupStep.SaveFolder
+            else -> SetupStep.RomFolders
         }
 
     @Composable

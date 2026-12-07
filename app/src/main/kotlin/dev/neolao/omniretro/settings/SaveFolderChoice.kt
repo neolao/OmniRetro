@@ -60,27 +60,8 @@ fun chooseSaveFolder(
         tree.toString(),
         settings.saveFolderUri,
         { settings.saveFolderUri = it },
-        { releaseGrant(context, it) },
+        { releaseUnneededGrant(context, it, READ_WRITE) },
     )
-}
-
-private fun releaseGrant(
-    context: Context,
-    uri: String,
-) {
-    // A ROM folder on the same tree still needs the read grant.
-    val settings = Settings(context)
-    val config = settings.configFolderUri
-    if (config != null && romFolderId(config) == romFolderId(uri)) {
-        return
-    }
-    val isRomFolder = settings.romFolderUris.any { romFolderId(it) == romFolderId(uri) }
-    val flags = if (isRomFolder) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else READ_WRITE
-    try {
-        context.contentResolver.releasePersistableUriPermission(Uri.parse(uri), flags)
-    } catch (e: SecurityException) {
-        Log.w(LOG_TAG, "Cannot release access to $uri", e)
-    }
 }
 
 /** How many saves app storage holds; 0 when they cannot be listed. Blocking, under the save lock. */

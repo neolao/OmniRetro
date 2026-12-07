@@ -74,6 +74,12 @@ fun SettingsScreen(
         )
         RomFoldersSection(onHasFoldersChange = {})
         Text(
+            stringResource(R.string.settings_bios_folder),
+            Modifier.padding(top = 16.dp),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        BiosSection()
+        Text(
             stringResource(R.string.settings_touch_controls),
             Modifier.padding(top = 16.dp),
             style = MaterialTheme.typography.titleMedium,

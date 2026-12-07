@@ -28,20 +28,3 @@ fun replaceRomFolder(
     }
     return uris.map { if (it == replaced) added else it }
 }
-
-/**
- * Whether the read grant of the folder [removed] can be released: neither a folder of [remaining] nor
- * the [saveFolder] (which holds a read and write grant) is the same tree.
- */
-fun isGrantUnused(
-    removed: String,
-    remaining: List<String>,
-    saveFolder: String?,
-    idOf: (String) -> String,
-): Boolean {
-    val id = idOf(removed)
-    if (remaining.any { idOf(it) == id }) {
-        return false
-    }
-    return saveFolder == null || idOf(saveFolder) != id
-}

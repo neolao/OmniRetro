@@ -24,7 +24,8 @@ private fun overlay(
 /**
  * What the home screen shows. [loaded] is true once the stored index was read; [hasFolders] says
  * whether any ROM folder is set; [unreachable] holds the ids of the folders the last scan could not read;
- * [found] counts the playable games confirmed so far by the running scan pass.
+ * [found] counts the playable games confirmed so far by the running scan pass;
+ * [completedScans] grows by one each time the scanner is freed, so a scan too short to show as [scanning] still changes the state.
  */
 data class LibraryState(
     val games: List<Game> = emptyList(),
@@ -34,6 +35,7 @@ data class LibraryState(
     val scanning: Boolean = false,
     val scanned: Boolean = false,
     val found: Int = 0,
+    val completedScans: Int = 0,
 ) {
     /** No empty-list message during the first scan, which may still find games. */
     val showEmptyState: Boolean get() = loaded && games.isEmpty() && (scanned || !scanning)
@@ -135,7 +137,9 @@ class Library(
         try {
             publish(finished = true)
         } finally {
-            mutableState.update { it.copy(scanning = false, scanned = true, found = 0) }
+            mutableState.update {
+                it.copy(scanning = false, scanned = true, found = 0, completedScans = it.completedScans + 1)
+            }
         }
     }
 

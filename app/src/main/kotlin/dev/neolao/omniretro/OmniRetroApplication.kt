@@ -5,6 +5,16 @@ import android.util.Log
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.disk.DiskCache
+import dev.neolao.omniretro.bios.BIOS_CATALOG
+import dev.neolao.omniretro.bios.Bios
+import dev.neolao.omniretro.bios.BiosEntry
+import dev.neolao.omniretro.bios.BiosSnapshot
+import dev.neolao.omniretro.bios.BiosStatus
+import dev.neolao.omniretro.bios.biosOpener
+import dev.neolao.omniretro.bios.indexForBios
+import dev.neolao.omniretro.bios.mayBeBios
+import dev.neolao.omniretro.bios.refreshBios
+import dev.neolao.omniretro.bios.systemDirectory
 import dev.neolao.omniretro.cover.MissingCovers
 import dev.neolao.omniretro.library.GameDatabase
 import dev.neolao.omniretro.library.GameRecordStore
@@ -20,10 +30,15 @@ import dev.neolao.omniretro.library.writeIndexFile
 import dev.neolao.omniretro.rom.KNOWN_SYSTEMS
 import dev.neolao.omniretro.save.saveLock
 import dev.neolao.omniretro.settings.Settings
+import dev.neolao.omniretro.settings.readBiosFolder
 import dev.neolao.omniretro.settings.romFolderSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import java.io.File
 import java.io.IOException
 
@@ -75,9 +90,40 @@ class OmniRetroApplication :
             romFolders = ::romFolders,
             gamesOf = { visibleGames(it, databases, KNOWN_SYSTEMS) },
             countOf = { countPlayable(it, KNOWN_SYSTEMS) },
-            scan = ::scanLibrary,
+            scan = {
+                folders,
+                previous,
+                onEntry,
+                ->
+                scanLibrary(folders, previous, { name, size -> mayBeBios(BIOS_CATALOG, name, size) }, onEntry)
+            },
             onError = { Log.w(LOG_TAG, "Cannot save the library index", it) },
         )
+    }
+
+    /** The BIOS files found in the BIOS folder and the ROM folders, copied for the cores; see [keepBiosCurrent]. */
+    val bios: Bios by lazy {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val holder = Bios(scope, ::computeBios) { Log.w(LOG_TAG, "Cannot refresh the BIOS files", it) }
+        // The scan saves the index before it ends: each end of a scan is a new look at the ROM folders.
+        scope.launch {
+            library.state.map { it.completedScans }.distinctUntilChanged().drop(1).collect {
+                holder.requestRefresh()
+            }
+        }
+        holder
+    }
+
+    /** Looks for the BIOS files now and after each library scan. The home screen calls it once per launch. */
+    fun keepBiosCurrent() = bios.requestRefresh()
+
+    private fun computeBios(previous: Map<BiosEntry, BiosStatus>): BiosSnapshot {
+        val sources = romFolders()
+        val index = indexForBios(readIndexFile(indexFile()), sources.map { it.id }.toSet())
+        val folder = readBiosFolder(this, BIOS_CATALOG)
+        val open = biosOpener(folder.tree) { id -> sources.firstOrNull { it.id == id }?.tree }
+        val outcome = refreshBios(BIOS_CATALOG, index, folder.outcome.pass, previous, systemDirectory(filesDir), open)
+        return BiosSnapshot(outcome, folder.outcome.state)
     }
 
     /** The favorites and launch history, kept in their own preferences file apart from the rebuildable index. */

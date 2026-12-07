@@ -79,6 +79,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        app.keepBiosCurrent()
         if (shouldShowSetup(savedInstanceState == null, Settings(this).romFolderUris)) {
             startActivity(Intent(this, SetupActivity::class.java))
         }

@@ -160,6 +160,32 @@ class LibraryScanTest {
     }
 
     @Test
+    fun `keeps the previous entry of a file that can no longer be read`() {
+        val tree = nominalTree()
+        val first = scan(LibraryIndex(), "roms" to tree)
+        tree.put("known.gba", known, lastModified = 2L)
+        tree.unreadable += "known.gba"
+
+        val second = scan(first, "roms" to tree)
+
+        assertEquals(
+            first.folders.getValue("roms").entries["known.gba"],
+            second.folders.getValue("roms").entries["known.gba"],
+        )
+        assertEquals(3, titles(second).size)
+    }
+
+    @Test
+    fun `leaves out a new file that cannot be read`() {
+        val tree = nominalTree()
+        tree.unreadable += "known.gba"
+
+        val index = scan(LibraryIndex(), "roms" to tree)
+
+        assertEquals(null, index.folders.getValue("roms").entries["known.gba"])
+    }
+
+    @Test
     fun `hides the games of an unreachable folder and shows them again without reading`() {
         val tree = nominalTree()
         val first = scan(LibraryIndex(), "roms" to tree)

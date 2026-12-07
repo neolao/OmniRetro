@@ -10,7 +10,6 @@ import dev.neolao.omniretro.folder.StoreReadTree
 import dev.neolao.omniretro.folder.TreeFolder
 import dev.neolao.omniretro.library.RomFolderSource
 import dev.neolao.omniretro.library.addRomFolder
-import dev.neolao.omniretro.library.isGrantUnused
 import dev.neolao.omniretro.library.replaceRomFolder
 import java.io.IOException
 
@@ -75,7 +74,7 @@ fun chooseRomFolder(
         }
         settings.romFolderUris = updated
         if (replacing != null) {
-            releaseIfUnused(context, replacing, updated)
+            releaseUnneededGrant(context, replacing, READ)
         }
         return RomFolderResult.Done
     }
@@ -88,28 +87,7 @@ fun removeRomFolder(
 ) {
     synchronized(romFoldersLock) {
         val settings = Settings(context)
-        val remaining = settings.romFolderUris - uri
-        settings.romFolderUris = remaining
-        releaseIfUnused(context, uri, remaining)
-    }
-}
-
-private fun releaseIfUnused(
-    context: Context,
-    removed: String,
-    remaining: List<String>,
-) {
-    val settings = Settings(context)
-    if (!isGrantUnused(removed, remaining, settings.saveFolderUri, ::romFolderId)) {
-        return
-    }
-    val config = settings.configFolderUri
-    if (config != null && romFolderId(config) == romFolderId(removed)) {
-        return
-    }
-    try {
-        context.contentResolver.releasePersistableUriPermission(Uri.parse(removed), READ)
-    } catch (e: SecurityException) {
-        Log.w(LOG_TAG, "Cannot release access to $removed", e)
+        settings.romFolderUris = settings.romFolderUris - uri
+        releaseUnneededGrant(context, uri, READ)
     }
 }
