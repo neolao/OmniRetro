@@ -1,5 +1,5 @@
 ---
-status: todo
+status: done
 depends_on: [004, 006]
 ---
 # Choose The BIOS Folder
