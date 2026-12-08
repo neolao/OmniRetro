@@ -1,0 +1,108 @@
+<title>OmniRetro Style — Console</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap">
+<style>
+:root{--pg-bg:#F4F4F6;--pg-fg:#1d1d22;--pg-muted:#5c5c66;--pg-line:#d9d9e0;--pg-card:#ffffff}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--pg-bg:#141418;--pg-fg:#ececf1;--pg-muted:#a6a6b2;--pg-line:#33333b;--pg-card:#1c1c22;color-scheme:dark}}
+:root[data-theme="dark"]{--pg-bg:#141418;--pg-fg:#ececf1;--pg-muted:#a6a6b2;--pg-line:#33333b;--pg-card:#1c1c22;color-scheme:dark}
+body{background:var(--pg-bg);color:var(--pg-fg);font:15px/1.5 system-ui,Roboto,sans-serif;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:24px 48px}
+.wrap{max-width:1180px;margin:0 auto;display:grid;gap:28px}
+header h1{font:700 34px/1.2 'Lexend',system-ui,sans-serif;margin:0 0 6px;text-wrap:balance}
+header p{margin:4px 0;max-width:72ch;color:var(--pg-muted)} header p b{color:var(--pg-fg)}
+.adj{letter-spacing:.06em;text-transform:uppercase;font-size:12px;color:var(--pg-muted)}
+h2{font:600 13px/1.3 system-ui;letter-spacing:.08em;text-transform:uppercase;color:var(--pg-muted);margin:0 0 12px}
+.panel{background:var(--pg-card);border:1px solid var(--pg-line);border-radius:12px;padding:18px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.t-light{--bg:#F6F5FB;--surface:#FFFFFF;--high:#ECEAF6;--on:#1C1B2A;--muted:#5A5873;--outline:#C9C6DC;--primary:#5B2FD6;--onp:#FFFFFF;--pc:#E6DEFF;--onpc:#24115F;--focus:#1C1B2A;--halo:#FFFFFF;--error:#B3261E;--accent:#5B2FD6} .t-dark{--bg:#0F0E17;--surface:#1A1927;--high:#25243A;--on:#ECEAF7;--muted:#A9A6C4;--outline:#4A4868;--primary:#B9A4FF;--onp:#1B0B4D;--pc:#3A2A78;--onpc:#E6DEFF;--focus:#FFFFFF;--halo:#0F0E17;--error:#F2B8B5;--accent:#B9A4FF}
+.pal{min-width:0} .pal h4{margin:0 0 8px;font-size:14px}
+.swatches{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:10px}
+.swatch{font-size:11px;min-width:0} .swatch i{display:block;height:34px;border-radius:6px;border:1px solid var(--pg-line)} .swatch b{display:block} .swatch code{color:var(--pg-muted)}
+table{border-collapse:collapse;font-size:13px;width:100%} td{padding:3px 6px;border-bottom:1px solid var(--pg-line)} .num{font-variant-numeric:tabular-nums;text-align:right}
+.spec{padding:16px;border-radius:16px;background:var(--surface);color:var(--on);font-family:'Lexend',sans-serif}
+.spec .d{font:700 32px/1.3 'Lexend',sans-serif} .spec .t{font:600 22px/28px 'Lexend',sans-serif} .spec .b{font-size:16px;line-height:24px} .spec .l{font-size:14px;font-weight:600} .spec .c{font-size:12px;color:var(--muted)}
+.comp{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:16px;border-radius:16px;background:var(--bg);color:var(--on);font-family:'Lexend',sans-serif}
+.btn{font:600 15px/1 'Lexend',sans-serif;min-height:48px;padding:0 20px;border-radius:999px;border:1px solid var(--outline);background:var(--surface);color:var(--on);cursor:pointer}
+.btn.primary{background:var(--primary);color:var(--onp);border-color:var(--primary)}
+.btn.tonal{background:var(--pc);color:var(--onpc);border-color:transparent}
+.btn.danger{color:var(--error);border-color:var(--error);background:transparent}
+.btn.sm{min-height:40px;padding:0 14px;font-size:14px}
+.btn:disabled{opacity:.55}
+.focused,.btn:focus-visible{outline:3px solid var(--focus);outline-offset:2px;box-shadow:0 0 0 7px var(--halo);transform:scale(1.04)}
+
+.phones{display:flex;flex-wrap:wrap;gap:20px;justify-content:center}
+.phone{width:300px;max-width:100%;border-radius:28px;background:var(--bg);color:var(--on);font-family:'Lexend',sans-serif;overflow:hidden;border:6px solid #111;display:flex;flex-direction:column;position:relative;padding-bottom:0}
+.sb{display:flex;justify-content:space-between;font-size:11px;padding:6px 14px;color:var(--muted)}
+.appbar{display:flex;justify-content:space-between;align-items:center;padding:6px 14px 2px}
+.h{font:700 22px/1.3 'Lexend',sans-serif;margin:0;}
+.sec{font:600 13px/1 'Lexend',sans-serif;padding:14px 14px 8px;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+.cards{display:flex;gap:12px;padding:4px 14px 10px;overflow:hidden}
+.card{flex:0 0 93px;position:relative;border-radius:16px;padding:0 0 6px;}
+.cov{aspect-ratio:3/4;border-radius:16px;display:grid;place-items:center;color:#fff;font:600 20px 'Lexend',sans-serif;outline:1px solid var(--outline);outline-offset:-1px}
+.star{position:absolute;top:6px;right:6px;width:30px;height:30px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:15px}
+.ct{font-size:13px;font-weight:600;margin-top:6px;padding:0 0;line-height:1.25} .cs{font-size:11px;color:var(--muted);padding:0 0}
+.list{margin:0 14px;border-radius:16px;background:var(--surface);overflow:hidden}
+.row{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 12px;border-bottom:1px solid var(--outline);font-size:14px} .row span:first-child{flex:1} .row:last-child{border:0}
+.chev{color:var(--muted);font-size:18px}
+.nav{display:flex;justify-content:space-around;margin-top:auto;padding:8px 4px 10px;background:var(--high);font-size:11px}
+.nav span{display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--muted)} .nav i{font-style:normal;font-size:16px;padding:2px 14px;border-radius:24px}
+.nav .on{color:var(--on);font-weight:600} .nav .on i{background:var(--pc);color:var(--onpc)}
+.group{margin:6px 14px 10px;background:var(--surface);border-radius:16px;padding:4px 0}
+.gt{font:600 12px/1 'Lexend',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--primary);padding:10px 12px 4px}
+.srow{display:flex;align-items:center;gap:10px;min-height:51px;padding:6px 12px;border-radius:12px} .srow>div{flex:1;min-width:0}
+.sl{font-size:14px;font-weight:500} .sd{font-size:12px;color:var(--muted);line-height:1.35}
+.sw{width:40px;height:24px;border-radius:12px;background:var(--high);border:2px solid var(--outline);position:relative;flex:none} .sw b{position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:var(--outline)}
+.sw.on{background:var(--primary);border-color:var(--primary)} .sw.on b{left:19px;background:var(--onp)}
+.seg{display:flex;margin:6px 12px 8px;border:1px solid var(--outline);border-radius:999px;overflow:hidden} .seg span{flex:1;text-align:center;font-size:13px;padding:10px 0} .seg .on{background:var(--pc);color:var(--onpc);font-weight:600}
+.err{font-size:12px;color:var(--error);padding:6px 12px 8px}
+.land{width:560px;border-radius:24px} .pause .game{position:absolute;inset:0;background:repeating-linear-gradient(90deg,#3b9cff 0 18px,#5cb3ff 18px 36px),#3b9cff;}
+.pause .game::after{content:"";position:absolute;left:0;right:0;bottom:0;height:35%;background:repeating-linear-gradient(90deg,#3a9d23 0 24px,#2f7f1c 24px 48px)}
+.scrim{position:relative;background:rgba(15,14,23,.9);padding:16px 18px 18px;min-height:300px;display:flex;flex-direction:column;gap:10px}
+.pt{display:flex;align-items:baseline;gap:10px}
+.pgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px} .pg{display:flex;flex-direction:column;gap:8px}
+.pe{width:100%;min-height:44px;padding:0 8px;font-size:13px}
+.note{font-size:13px;color:var(--pg-muted);margin:8px 0 0}
+@media (prefers-reduced-motion: no-preference){.btn,.card{transition:transform .12s ease-out}}
+@media (max-width:620px){.land{width:100%} .pgrid{grid-template-columns:repeat(2,1fr)} .swatches{grid-template-columns:repeat(3,1fr)}}
+</style>
+<div class="wrap">
+<header><div class="adj">Direction · bold · cover-forward · calm</div><h1>Console</h1>
+<p><b>Fits because</b> Players open the app to jump into a game: covers do the talking, and big cards with a strong focus ring read from a sofa or a handheld held at arm&#x27;s length.</p><p><b>Trade-offs</b> Biggest change from today; large cards show fewer games per screen on a phone; one font to bundle (Lexend, OFL).</p></header>
+<section><h2>Key screens — Home and Settings, light and dark (Automatic follows the phone)</h2><div class="phones"><div class="phone t-light"><div class="sb"><span>12:49</span><span>▾ ▮</span></div>
+<div class="appbar"><h3 class="h">Home</h3><button class="btn tonal sm">＋ Open ROM</button></div>
+<div class="sec">Recent</div><div class="cards"><div class="card" tabindex="-1"><div class="cov" style="background:linear-gradient(135deg,#2E7D32 0 55%,#F9A825 55% 100%)"><span></span></div><button class="star" aria-label="Favorite">★</button><div class="ct">Super Mario World</div><div class="cs">Super Nintendo</div></div><div class="card focused" tabindex="-1"><div class="cov" style="background:linear-gradient(135deg,#1565C0 0 55%,#E53935 55% 100%)"><span></span></div><button class="star" aria-label="Favorite">☆</button><div class="ct">Sonic 3</div><div class="cs">Mega Drive</div></div><div class="card" tabindex="-1"><div class="cov" style="background:linear-gradient(135deg,#F57C00 0 55%,#FFF176 55% 100%)"><span></span></div><button class="star" aria-label="Favorite">☆</button><div class="ct">Astro Boy</div><div class="cs">Game Boy Advance</div></div><div class="card" tabindex="-1"><div class="cov" style="background:linear-gradient(135deg,#6A1B9A 0 55%,#FFB300 55% 100%)"><span></span></div><button class="star" aria-label="Favorite">☆</button><div class="ct">Aladdin</div><div class="cs">Game Gear</div></div></div>
+<div class="sec">Systems</div><div class="list"><div class="row"><span>Game Boy Advance</span><span class="num">206</span><span class="chev">›</span></div><div class="row"><span>Mega Drive</span><span class="num">3</span><span class="chev">›</span></div><div class="row"><span>Super Nintendo</span><span class="num">4</span><span class="chev">›</span></div></div>
+<nav class="nav"><span class="on"><i>⌂</i>Home</span><span><i>☰</i>Systems</span><span><i>⌕</i>Search</span><span><i>⚙</i>Settings</span></nav></div><div class="phone t-dark"><div class="sb"><span>12:49</span><span>▾ ▮</span></div>
+<div class="appbar"><h3 class="h">Home</h3><button class="btn tonal sm">＋ Open ROM</button></div>
+<div class="sec">Recent</div><div class="cards"><div class="card" tabindex="-1"><div class="cov" style="background:linear-gradient(135deg,#2E7D32 0 55%,#F9A825 55% 100%)"><span></span></div><button class="star" aria-label="Favorite">★</button><div class="ct">Super Mario World</div><div class="cs">Super Nintendo</div></div><div class="card focused" tabindex="-1"><div class="cov" style="background:linear-gradient(135deg,#1565C0 0 55%,#E53935 55% 100%)"><span></span></div><button class="star" aria-label="Favorite">☆</button><div class="ct">Sonic 3</div><div class="cs">Mega Drive</div></div><div class="card" tabindex="-1"><div class="cov" style="background:linear-gradient(135deg,#F57C00 0 55%,#FFF176 55% 100%)"><span></span></div><button class="star" aria-label="Favorite">☆</button><div class="ct">Astro Boy</div><div class="cs">Game Boy Advance</div></div><div class="card" tabindex="-1"><div class="cov" style="background:linear-gradient(135deg,#6A1B9A 0 55%,#FFB300 55% 100%)"><span></span></div><button class="star" aria-label="Favorite">☆</button><div class="ct">Aladdin</div><div class="cs">Game Gear</div></div></div>
+<div class="sec">Systems</div><div class="list"><div class="row"><span>Game Boy Advance</span><span class="num">206</span><span class="chev">›</span></div><div class="row"><span>Mega Drive</span><span class="num">3</span><span class="chev">›</span></div><div class="row"><span>Super Nintendo</span><span class="num">4</span><span class="chev">›</span></div></div>
+<nav class="nav"><span class="on"><i>⌂</i>Home</span><span><i>☰</i>Systems</span><span><i>⌕</i>Search</span><span><i>⚙</i>Settings</span></nav></div><div class="phone t-light"><div class="sb"><span>12:50</span><span>▾ ▮</span></div>
+<div class="appbar"><h3 class="h">Settings</h3></div>
+<div class="group"><div class="gt">Playing</div>
+<div class="srow focused"><div><div class="sl">Resume where I left off</div><div class="sd">The game is kept as it was and picked up next time.</div></div><span class="sw on"><b></b></span></div>
+<div class="srow"><div><div class="sl">Rewind</div><div class="sd">Hold a gamepad button to play the last seconds backwards.</div></div><span class="sw"><b></b></span></div>
+<div class="srow"><div><div class="sl">Fast forward speed</div><div class="sd">×2</div></div><span class="chev">›</span></div></div>
+<div class="group"><div class="gt">Appearance</div>
+<div class="seg"><span>Light</span><span>Dark</span><span class="on">Automatic</span></div></div>
+<div class="group"><div class="gt">Folders</div>
+<div class="srow"><div><div class="sl">Save folder</div><div class="sd">Syncthing/saves</div></div><span class="chev">›</span></div>
+<div class="err">⚠ Cannot reach the config folder. Choose it again.</div></div>
+<nav class="nav"><span><i>⌂</i>Home</span><span><i>☰</i>Systems</span><span><i>⌕</i>Search</span><span class="on"><i>⚙</i>Settings</span></nav></div><div class="phone t-dark"><div class="sb"><span>12:50</span><span>▾ ▮</span></div>
+<div class="appbar"><h3 class="h">Settings</h3></div>
+<div class="group"><div class="gt">Playing</div>
+<div class="srow focused"><div><div class="sl">Resume where I left off</div><div class="sd">The game is kept as it was and picked up next time.</div></div><span class="sw on"><b></b></span></div>
+<div class="srow"><div><div class="sl">Rewind</div><div class="sd">Hold a gamepad button to play the last seconds backwards.</div></div><span class="sw"><b></b></span></div>
+<div class="srow"><div><div class="sl">Fast forward speed</div><div class="sd">×2</div></div><span class="chev">›</span></div></div>
+<div class="group"><div class="gt">Appearance</div>
+<div class="seg"><span>Light</span><span>Dark</span><span class="on">Automatic</span></div></div>
+<div class="group"><div class="gt">Folders</div>
+<div class="srow"><div><div class="sl">Save folder</div><div class="sd">Syncthing/saves</div></div><span class="chev">›</span></div>
+<div class="err">⚠ Cannot reach the config folder. Choose it again.</div></div>
+<nav class="nav"><span><i>⌂</i>Home</span><span><i>☰</i>Systems</span><span><i>⌕</i>Search</span><span class="on"><i>⚙</i>Settings</span></nav></div></div>
+<p class="note">The focused card and row show the gamepad focus ring. Covers are placeholders in their real 3:4 slot; a game with no cover gets its initials.</p></section>
+<section><h2>Pause menu — always dark, over the game picture (landscape)</h2><div class="phones"><div class="phone land t-dark pause"><div class="game"></div><div class="scrim"><div class="pt"><h3 class="h">Sonic 3</h3><span class="cs">Mega Drive · Paused</span></div><div class="pgrid"><div class="pg"><button class="btn primary pe focused">Resume</button></div><div class="pg"><button class="btn  pe">Quick save</button><button class="btn  pe">Quick load</button><button class="btn  pe">Save to slot</button><button class="btn  pe">Load slot</button></div><div class="pg"><button class="btn  pe">Display</button><button class="btn  pe">Game options</button><button class="btn  pe">Touch controls</button></div><div class="pg"><button class="btn danger pe">Restart</button><button class="btn danger pe">Quit</button></div></div></div></div></div>
+<p class="note">Resume is the only primary action; save/load, view and session entries are grouped; Restart and Quit are set apart in the error colour.</p></section>
+<section class="two"><div class="panel"><h2>Palette — light</h2><div class="pal"><h4>Light theme</h4><div class="swatches"><div class="swatch"><i style="background:#F6F5FB"></i><b>bg</b><code>#F6F5FB</code></div><div class="swatch"><i style="background:#FFFFFF"></i><b>surface</b><code>#FFFFFF</code></div><div class="swatch"><i style="background:#ECEAF6"></i><b>high</b><code>#ECEAF6</code></div><div class="swatch"><i style="background:#1C1B2A"></i><b>on</b><code>#1C1B2A</code></div><div class="swatch"><i style="background:#5A5873"></i><b>muted</b><code>#5A5873</code></div><div class="swatch"><i style="background:#C9C6DC"></i><b>outline</b><code>#C9C6DC</code></div><div class="swatch"><i style="background:#5B2FD6"></i><b>primary</b><code>#5B2FD6</code></div><div class="swatch"><i style="background:#E6DEFF"></i><b>pc</b><code>#E6DEFF</code></div><div class="swatch"><i style="background:#1C1B2A"></i><b>focus</b><code>#1C1B2A</code></div><div class="swatch"><i style="background:#B3261E"></i><b>error</b><code>#B3261E</code></div></div><table><tr><td>Text on surface</td><td class="num">16.9:1</td><td>AA</td></tr><tr><td>Muted on surface</td><td class="num">6.8:1</td><td>AA</td></tr><tr><td>On-primary on primary</td><td class="num">7.4:1</td><td>AA</td></tr><tr><td>Primary on background</td><td class="num">6.9:1</td><td>AA</td></tr><tr><td>Focus ring on surface</td><td class="num">16.9:1</td><td>AA</td></tr><tr><td>Error on surface</td><td class="num">6.5:1</td><td>AA</td></tr></table></div></div><div class="panel"><h2>Palette — dark</h2><div class="pal"><h4>Dark theme (also pause menu and touch editor)</h4><div class="swatches"><div class="swatch"><i style="background:#0F0E17"></i><b>bg</b><code>#0F0E17</code></div><div class="swatch"><i style="background:#1A1927"></i><b>surface</b><code>#1A1927</code></div><div class="swatch"><i style="background:#25243A"></i><b>high</b><code>#25243A</code></div><div class="swatch"><i style="background:#ECEAF7"></i><b>on</b><code>#ECEAF7</code></div><div class="swatch"><i style="background:#A9A6C4"></i><b>muted</b><code>#A9A6C4</code></div><div class="swatch"><i style="background:#4A4868"></i><b>outline</b><code>#4A4868</code></div><div class="swatch"><i style="background:#B9A4FF"></i><b>primary</b><code>#B9A4FF</code></div><div class="swatch"><i style="background:#3A2A78"></i><b>pc</b><code>#3A2A78</code></div><div class="swatch"><i style="background:#FFFFFF"></i><b>focus</b><code>#FFFFFF</code></div><div class="swatch"><i style="background:#F2B8B5"></i><b>error</b><code>#F2B8B5</code></div></div><table><tr><td>Text on surface</td><td class="num">14.6:1</td><td>AA</td></tr><tr><td>Muted on surface</td><td class="num">7.4:1</td><td>AA</td></tr><tr><td>On-primary on primary</td><td class="num">8.2:1</td><td>AA</td></tr><tr><td>Primary on background</td><td class="num">9.0:1</td><td>AA</td></tr><tr><td>Focus ring on surface</td><td class="num">17.3:1</td><td>AA</td></tr><tr><td>Error on surface</td><td class="num">10.1:1</td><td>AA</td></tr></table></div></div></section>
+<section class="two"><div class="panel"><h2>Type</h2><div class="spec t-light"><div class="d">Game library</div><div class="t">Super Mario World</div><div class="b">The game is kept as it was when you leave it, and picked up from there next time.</div><div class="l">Fast forward speed ×2</div><div class="c">Uses up to about 64 MB (Mega Drive) · 1 012 KiB per state</div></div><div style="height:10px"></div><div class="spec t-dark"><div class="d">Game library</div><div class="t">Super Mario World</div><div class="b">The game is kept as it was when you leave it, and picked up from there next time.</div><div class="l">Fast forward speed ×2</div><div class="c">Uses up to about 64 MB (Mega Drive) · 1 012 KiB per state</div></div></div>
+<div class="panel"><h2>Components</h2><div class="comp t-light"><button class="btn primary">Play</button><button class="btn">Choose folder</button><button class="btn danger">Delete state</button><button class="btn primary focused">Focused</button><button class="btn" disabled>Quick load</button><span class="sw on"><b></b></span><span class="sw"><b></b></span></div><div style="height:10px"></div><div class="comp t-dark"><button class="btn primary">Play</button><button class="btn">Choose folder</button><button class="btn danger">Delete state</button><button class="btn primary focused">Focused</button><button class="btn" disabled>Quick load</button><span class="sw on"><b></b></span><span class="sw"><b></b></span></div>
+<p class="note">Rows 64 dp · radii 12/16/24 dp · focus ring 3 dp + 2 dp offset + halo, scale 1.04 · motion 120 ms, none with reduced motion.</p></div></section>
+</div>

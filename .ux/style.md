@@ -1,0 +1,90 @@
+---
+status: adopted
+mode: propose
+date: 2026-12-08
+decision: 001
+previews: .ux/prototypes/style-console.html (https://claude.ai/artifact/EEafwWZfSCCoWRQvYgYqVR)
+---
+
+# Look and feel — OmniRetro
+
+> Written by `/ux:style`. This is the visual reference for `/ux:design`, `/ux:prototype`, `/ux:implement` and the review agents. Every value here is the one shown in the previews.
+
+## Intent
+
+OmniRetro should feel like the home screen of a modern console: the game covers do the talking, and what the gamepad has selected is always obvious. **Bold · cover-forward · calm.**
+**Not this:** a stock Material settings app (no identity, weak focus), a neon/CRT pastiche (glare, poor legibility, competes with the game picture), glassy blurred surfaces (contrast varies under covers).
+
+## Palette
+
+Light and dark both exist; the setting is Light / Dark / Automatic (Automatic follows the phone, default). The pause menu and the touch controls editor always use the **Dark** column, over the game picture on the scrim.
+
+| Token | Light | Dark | Usage | Contrast (on its usual background) |
+|---|---|---|---|---|
+| color.background | #F6F5FB | #0F0E17 | page behind lists and grids | — |
+| color.surface | #FFFFFF | #1A1927 | rows, groups, cards, dialogs | — |
+| color.surface-high | #ECEAF6 | #25243A | navigation bar/rail, raised panels | — |
+| color.text | #1C1B2A | #ECEAF7 | body text, titles | 17.0:1 / 14.0:1 on surface |
+| color.text-muted | #5A5873 | #A9A6C4 | descriptions, captions, counts | 6.9:1 / 7.1:1 on surface |
+| color.border | #C9C6DC | #4A4868 | dividers, outlines, 1 dp cover frame | UI part |
+| color.primary | #5B2FD6 | #B9A4FF | the one primary action, active switch | 7.3:1 / 7.6:1 on background |
+| color.on-primary | #FFFFFF | #1B0B4D | text on primary | 7.9:1 / 7.7:1 |
+| color.primary-container | #E6DEFF | #3A2A78 | selected state (tab, segment), tonal buttons | — |
+| color.on-primary-container | #24115F | #E6DEFF | text on primary-container | — |
+| color.focus | #1C1B2A | #FFFFFF | focus ring | 17.0:1 / 16.6:1 on surface |
+| color.focus-halo | #FFFFFF | #0F0E17 | 4 dp halo outside the ring so it holds on covers | — |
+| color.error | #B3261E | #F2B8B5 | destructive actions, errors (always with an icon or text) | 6.5:1 / 10.0:1 on surface |
+| color.success / warning / info | #1B6E3A / #8A5A00 / #1F5FA8 | #7DD99A / #F5C451 / #9CC5FF | status lines (BIOS found, update) with an icon | ≥ 4.5:1 |
+| color.scrim | rgba(15,14,23,0.90) | same | pause menu and touch editor over the game | text ≥ 4.5:1 at any picture |
+
+Contrast ratios computed with the WCAG formula by `scratchpad/gen_tiles.py` for text, muted, on-primary, primary, focus and error pairs: all ≥ 4.5:1 in both themes.
+
+## Typography
+
+- **Families:** Lexend (OFL, bundled, Latin-extended) for every role; fallback the system sans (Roboto). Game titles stay in Lexend, never in a display or pixel face.
+- **Scale (sp / line-height):** display 32/40 · title 22/28 · subtitle 18/24 · body 16/24 · label 14/20 · caption 12/16. Nothing below 12 sp; every size follows the system font scale (up to 200 %).
+- **Weights:** 700 display, 600 titles and labels, 500 row labels, 400 body.
+- **Figures:** tabular numerals for counts, sizes, times and slots.
+
+## Spacing & shape
+
+- **Base unit and scale:** 4 dp — 4 / 8 / 12 / 16 / 24 / 32 / 48. Screen gutters 16 dp on phones, 24 dp on tablet/TV.
+- **Radii:** 12 dp controls and rows, 16 dp cards, groups and covers, 24 dp sheets and dialogs, full for buttons, chips and the tab pill.
+- **Borders:** 1 dp `color.border` for dividers and around covers (so they keep their edges in light mode).
+- **Elevation / shadows:** tonal only: background → surface → surface-high. No shadows.
+
+## Density
+
+Comfortable to spacious: expert players open the app many times a day for short sessions, often with a gamepad and at arm's length (product.md Users), so targets and covers are large. Rows 64 dp; minimum touch target 48 dp; covers 3:4, 150 dp wide on a phone, more columns on wider windows (2 → 3–4 → 5+). Reading content is capped at 600 dp wide.
+
+## Motion
+
+- **Durations & easing:** 120 ms ease-out for state changes (focus, press, switch), 200 ms for panels and tab changes; nothing over 300 ms.
+- **What animates:** the focused card or button grows to 1.04; switches slide; panels fade. Nothing loops or flashes.
+- **Reduced motion:** with animations removed, every change is instant; the focus ring still appears.
+
+## Iconography
+
+Material Symbols Rounded, 24 dp, outlined; filled only for the selected tab and a favorite. An icon stands alone only with a content description and when its meaning is universal (back, search, favorite); "Open ROM" keeps its label.
+
+## Imagery
+
+Game covers only (libretro thumbnails) in a fixed 3:4 slot with a 1 dp frame; no cover → the initials on a hue placeholder in the same slot. No illustrations.
+
+## Component intent
+
+- **Buttons:** one filled primary per view (Play, Resume, Next); secondary = tonal (primary-container); destructive = outlined in `color.error` and grouped apart; all full-radius, 48 dp high.
+- **Focus:** one shared focus treatment on every focusable: 3 dp `color.focus` ring, 2 dp offset, 4 dp `color.focus-halo`, following the shape, plus scale 1.04 (none with reduced motion). Selected is shown by a primary-container fill, never by a ring.
+- **Inputs:** outlined field, label above, helper and error below; error in `color.error` with an icon.
+- **Surfaces:** screens on background; settings grouped in surface panels with a primary-coloured group title; dialogs and sheets on surface with 24 dp radius; pause menu and touch editor on the scrim, dark palette.
+- **Navigation:** bottom navigation bar in compact width, navigation rail in landscape, handheld, tablet and TV; the selected tab is a primary-container pill. Each screen has a title row (title + optional labelled action); sub-screens add a back arrow.
+- **Status & feedback:** inline status lines with an icon (error, success, warning); no Toast for an error that needs reading.
+- **Tables / lists:** 64 dp rows, 1 dp dividers inside a group, trailing value in muted tabular figures, chevron for rows that open a screen.
+
+## Tone of content
+
+Short and direct, from the player's side ("Resume", "Open ROM", "Cannot reach the config folder. Choose it again."); no jargon where a plain word exists.
+
+## Source of truth
+
+this file — until `/ux:implement` creates the tokens in the project

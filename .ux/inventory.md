@@ -79,3 +79,4 @@
 - No light theme and no follow-system setting (`ui/OmniRetroTheme.kt:12`).
 - Gamepad cannot reach the library tabs, Settings or the game menu; no focus indication (audit 2026-12-08 F1, F2, F4).
 - Systems and Search tabs show empty messages during the first scan (`home/Tabs.kt:106-110,140-146`, audit F16).
+- No design tokens yet — `.ux/style.md` is the reference until `/ux:implement` creates them.
