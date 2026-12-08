@@ -18,20 +18,21 @@ data class BiosSyncPlan(
 
 /**
  * The plan that makes the system directory hold the found BIOS files. [existing] maps each file name of the directory
- * to the CRC32 of its content. A copy is planned when a found BIOS is absent or differs; a catalog name whose entry is
+ * to the CRC32 of its content, [sourceCrcs] the CRC32 of the source of each found file name. A copy is planned when a found BIOS is absent or differs from its source; a catalog name whose entry is
  * missing or a wrong version is deleted, unless [sourcesReachable] is false (a source that could not be read proves nothing).
  * A name outside the catalog is never touched.
  */
 fun planBiosSync(
     statuses: Map<BiosEntry, BiosStatus>,
     existing: Map<String, Long>,
+    sourceCrcs: Map<String, Long>,
     sourcesReachable: Boolean,
 ): BiosSyncPlan {
     val copies = ArrayList<BiosCopy>()
     val deletions = ArrayList<String>()
     for ((entry, status) in statuses) {
         val current = existing[entry.fileName]
-        if (status is BiosStatus.Found && current != entry.crc) {
+        if (status is BiosStatus.Found && !entry.isCopiedAs(current, sourceCrcs[entry.fileName])) {
             copies += BiosCopy(entry, status.source)
         } else if (status !is BiosStatus.Found && current != null && sourcesReachable) {
             deletions += entry.fileName

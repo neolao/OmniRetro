@@ -10,7 +10,53 @@ val SYSTEM_OPTION_DEFAULTS: Map<String, Map<String, String>> =
         "md" to mapOf("genesis_plus_gx_bios" to "enabled"),
         "sms" to mapOf("genesis_plus_gx_bios" to "enabled"),
         "gg" to mapOf("genesis_plus_gx_bios" to "enabled"),
+        "nds" to
+            mapOf(
+                "melonds_render_mode" to "software",
+                "melonds_threaded_renderer" to "enabled",
+                "melonds_jit_enable" to "enabled",
+                "melonds_number_of_screen_layouts" to "1",
+                "melonds_screen_layout1" to "top-bottom",
+                "melonds_sysfile_mode" to "native",
+                "melonds_firmware_nds_path" to "firmware.bin",
+            ),
     )
+
+/**
+ * The key prefixes of the options a system does not show: the screen layout of the Nintendo DS is not chosen yet, its
+ * picture keeps the shape of two stacked screens. A hidden option is never listed, imported or read from a stored
+ * value: at start it gets its default, or nothing.
+ */
+private val HIDDEN_OPTION_PREFIXES: Map<String, List<String>> =
+    mapOf(
+        "nds" to
+            listOf(
+                "melonds_screen_layout",
+                "melonds_number_of_screen_layouts",
+                "melonds_hybrid_",
+                "melonds_screen_gap",
+            ),
+    )
+
+/** The options of [catalog] the screens list for [system]. */
+private fun shownOptions(
+    catalog: List<CoreOption>,
+    system: String,
+): List<CoreOption> = catalog.filter { option -> !isHidden(option.key, system) }
+
+/** The options of [catalog] the screens list for [system]: its defaults in place of the core's, without the hidden ones. */
+fun listedOptions(
+    catalog: List<CoreOption>,
+    system: String,
+): List<CoreOption> = shownOptions(withSystemDefaults(catalog, system), system)
+
+private fun isHidden(
+    key: String,
+    system: String,
+): Boolean {
+    val prefixes = HIDDEN_OPTION_PREFIXES[system].orEmpty()
+    return prefixes.any { key.startsWith(it) }
+}
 
 /**
  * The [catalog] with the app's default of [system] in place of the core default, for each option that allows it. The
@@ -39,7 +85,8 @@ private fun withDefault(
 
 /**
  * The values the core is told at start. A system default is sent even when the core has not declared its option yet
- * (the stored [catalog] is empty until the core ran once); a value of the system or the game replaces it.
+ * (the stored [catalog] is empty until the core ran once); a value of the system or the game replaces it, except for a
+ * hidden option, which keeps its default.
  */
 fun startOptionValues(
     catalog: List<CoreOption>,
@@ -48,10 +95,12 @@ fun startOptionValues(
     game: GameOverrides,
 ): Map<String, String> {
     val values =
-        LinkedHashMap(valuesToApply(catalog, effectiveOptions(withSystemDefaults(catalog, system), systemValues, game)))
+        LinkedHashMap(valuesToApply(catalog, effectiveOptions(listedOptions(catalog, system), systemValues, game)))
     val defaults = SYSTEM_OPTION_DEFAULTS[system].orEmpty()
     for ((key, default) in defaults) {
-        if (catalog.none { it.key == key }) {
+        if (isHidden(key, system)) {
+            values[key] = default
+        } else if (catalog.none { it.key == key }) {
             values[key] = layeredValue(key, game, systemValues, default)
         }
     }

@@ -18,6 +18,7 @@ enum class Core(
     SNES9X("snes9x", "libsnes9x_libretro_android.so"),
     GAMBATTE("gambatte", "libgambatte_libretro_android.so"),
     GENESIS_PLUS_GX("genesis_plus_gx", "libgenesis_plus_gx_libretro_android.so"),
+    MELONDS_DS("melondsds", "libmelondsds_libretro_android.so"),
 }
 
 /** The kind of screen a system was played on; it decides the picture filter chosen by Auto. */
@@ -95,6 +96,7 @@ private val PLATFORM_BY_EXTENSION =
                 "Sega_-_Master_System_-_Mark_III",
             ),
         "gg" to Platform("gg", Core.GENESIS_PLUS_GX, ScreenKind.Handheld, GameSize(160, 144, 4, 3), "Sega_-_Game_Gear"),
+        "nds" to Platform("nds", Core.MELONDS_DS, ScreenKind.Handheld, GameSize(256, 384), "Nintendo_-_Nintendo_DS"),
     )
 
 /** The system folder names of everything that can be played, each once. */

@@ -4,6 +4,7 @@ import dev.neolao.omniretro.library.FakeReadTree
 import dev.neolao.omniretro.library.FolderIndex
 import dev.neolao.omniretro.library.LibraryEntry
 import dev.neolao.omniretro.library.LibraryIndex
+import dev.neolao.omniretro.rom.crcOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -233,5 +234,51 @@ class BiosRefreshTest {
             ),
             result.folders,
         )
+    }
+
+    private val firmware = BiosEntry("nds", "firmware.bin", 4, null, required = false)
+
+    private fun refreshFirmware(
+        pass: BiosFolderPass?,
+        index: LibraryIndex = LibraryIndex(emptyMap()),
+    ) = refreshBios(listOf(firmware), index, pass, emptyMap(), system, biosOpener(biosTree) { null })
+
+    @Test
+    fun `a firmware replaced in the bios folder is copied again`() {
+        val old = byteArrayOf(1, 2, 3, 4)
+        val replaced = byteArrayOf(5, 6, 7, 8)
+        File(system, "firmware.bin").writeBytes(old)
+        biosTree.put("firmware.bin", replaced)
+        val candidate =
+            BiosCandidate(BiosSource.BiosFolder("firmware.bin"), "firmware.bin", 4, crcOf(replaced.inputStream()))
+
+        refreshFirmware(BiosFolderPass.Listed(listOf(candidate)))
+
+        assertTrue(replaced.contentEquals(File(system, "firmware.bin").readBytes()))
+    }
+
+    @Test
+    fun `an unreachable bios folder keeps found a firmware copy of the catalog size`() {
+        File(system, "firmware.bin").writeBytes(byteArrayOf(1, 2, 3, 4))
+
+        val outcome = refreshFirmware(BiosFolderPass.Unreachable)
+
+        assertEquals(mapOf(firmware to BiosStatus.Found(BiosSource.BiosFolder(null))), outcome.statuses)
+    }
+
+    @Test
+    fun `an unreachable bios folder does not keep found a firmware copy of another size`() {
+        File(system, "firmware.bin").writeBytes(byteArrayOf(1, 2, 3))
+
+        val outcome = refreshFirmware(BiosFolderPass.Unreachable)
+
+        assertEquals(mapOf(firmware to BiosStatus.Missing), outcome.statuses)
+    }
+
+    @Test
+    fun `a firmware without copy is missing when the bios folder is unreachable`() {
+        val outcome = refreshFirmware(BiosFolderPass.Unreachable)
+
+        assertEquals(mapOf(firmware to BiosStatus.Missing), outcome.statuses)
     }
 }

@@ -54,7 +54,7 @@ class LibraryScanTest {
     private fun foundPaths() = found.map { it.path to it.read }
 
     private fun titles(index: LibraryIndex) =
-        visibleGames(index, database, listOf("gba")) { _, _ -> false }.map {
+        visibleGames(index, database, listOf("gba")) { _, _, _ -> false }.map {
             it.title
         }
 
@@ -244,7 +244,7 @@ class LibraryScanTest {
         assertEquals(listOf("a", "Known Game (World)"), titles(both))
         assertEquals(
             2,
-            visibleGames(both, database, listOf("gba")) { _, _ -> false }.map { it.folderId }.distinct().size,
+            visibleGames(both, database, listOf("gba")) { _, _, _ -> false }.map { it.folderId }.distinct().size,
         )
 
         val onlyTwo = scan(both, "two" to two)
@@ -259,7 +259,7 @@ class LibraryScanTest {
 
         assertEquals(
             emptyList<String>(),
-            visibleGames(index, database, listOf("nes")) { _, _ -> false }.map { it.title },
+            visibleGames(index, database, listOf("nes")) { _, _, _ -> false }.map { it.title },
         )
     }
 
@@ -279,7 +279,7 @@ class LibraryScanTest {
     fun `a game carries what launching it needs`() {
         val index = scan(LibraryIndex(), "roms" to nominalTree())
         val game =
-            visibleGames(index, database, listOf("gba")) { _, _ -> false }.first {
+            visibleGames(index, database, listOf("gba")) { _, _, _ -> false }.first {
                 it.title ==
                     "Zipped Game (Europe)"
             }
@@ -423,7 +423,7 @@ class LibraryScanTest {
         val b = FakeReadTree().apply { put("a.gba", known) }
 
         val games =
-            visibleGames(scan(LibraryIndex(), "roms2" to b, "roms1" to a), database, listOf("gba")) { _, _ -> false }
+            visibleGames(scan(LibraryIndex(), "roms2" to b, "roms1" to a), database, listOf("gba")) { _, _, _ -> false }
 
         assertEquals(listOf("Known Game (World)").let { it + it + it }, games.map { it.title })
         assertEquals(
@@ -679,7 +679,7 @@ class LibraryScanTest {
                 "md/pack.zip",
                 "megadrive/Hacks/hack.bin",
             ),
-            visibleGames(index, emptyMap(), listOf("md")) { _, _ -> false }
+            visibleGames(index, emptyMap(), listOf("md")) { _, _, _ -> false }
                 .map {
                     it.path
                 }.sorted(),
@@ -729,7 +729,12 @@ class LibraryScanTest {
     fun `launching a listed zip with a bin prepares the same system the scan listed`() {
         val tree = binTree()
         val index = scan(LibraryIndex(), "roms" to tree)
-        val game = visibleGames(index, emptyMap(), listOf("md")) { _, _ -> false }.single { it.path == "md/pack.zip" }
+        val game =
+            visibleGames(
+                index,
+                emptyMap(),
+                listOf("md"),
+            ) { _, _, _ -> false }.single { it.path == "md/pack.zip" }
         val dir =
             java.nio.file.Files
                 .createTempDirectory("rom")

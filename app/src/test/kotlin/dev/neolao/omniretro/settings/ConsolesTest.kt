@@ -17,6 +17,7 @@ class ConsolesTest {
                 Console("md", R.string.system_md),
                 Console("sms", R.string.system_sms),
                 Console("gg", R.string.system_gg),
+                Console("nds", R.string.system_nds),
             ),
             consoles(),
         )

@@ -18,7 +18,7 @@ data class BiosOutcome(
 /**
  * Matches the BIOS files seen in the BIOS folder ([folderPass], null when no folder is set) and in the ROM folders of
  * [index], then makes [systemDir] hold the found ones. When the BIOS folder could not be read, an entry that was found
- * there ([previous]), or whose copy in [systemDir] has the catalog CRC, keeps being found there unless a ROM folder has it. Nothing is deleted from [systemDir] while a source
+ * there ([previous]), or whose copy in [systemDir] has the catalog size (and CRC when the entry has one), keeps being found there unless a ROM folder has it. Nothing is deleted from [systemDir] while a source
  * could not be read: a ROM folder that was not reachable only has its previous entries in [index].
  */
 fun refreshBios(
@@ -33,10 +33,10 @@ fun refreshBios(
     val copies = copyCrcs(catalog, systemDir)
     var statuses = matchBios(catalog, candidates)
     if (folderPass == BiosFolderPass.Unreachable) {
-        statuses = keepFoundInBiosFolder(statuses, previous, copies)
+        statuses = keepFoundInBiosFolder(statuses, previous, copies, systemDir)
     }
     val sourcesReachable = folderPass != BiosFolderPass.Unreachable && index.folders.values.all { it.reachable }
-    val plan = planBiosSync(statuses, copies, sourcesReachable)
+    val plan = planBiosSync(statuses, copies, sourceCrcs(statuses, candidates), sourcesReachable)
     val failed = applyBiosSync(plan, systemDir, open).filterIsInstance<BiosCopyResult.Failed>()
     return BiosOutcome(statuses, failed.map { it.entry }.toSet())
 }
@@ -52,6 +52,7 @@ private fun keepFoundInBiosFolder(
     statuses: Map<BiosEntry, BiosStatus>,
     previous: Map<BiosEntry, BiosStatus>,
     copies: Map<String, Long>,
+    systemDir: File,
 ): Map<BiosEntry, BiosStatus> {
     val kept = LinkedHashMap<BiosEntry, BiosStatus>()
     for ((entry, status) in statuses) {
@@ -60,13 +61,36 @@ private fun keepFoundInBiosFolder(
             kept[entry] = status
         } else if (before is BiosStatus.Found && before.source is BiosSource.BiosFolder) {
             kept[entry] = before
-        } else if (copies[entry.fileName] == entry.crc) {
+        } else if (hasRightCopy(entry, copies[entry.fileName], systemDir)) {
             kept[entry] = BiosStatus.Found(BiosSource.BiosFolder(null))
         } else {
             kept[entry] = status
         }
     }
     return kept
+}
+
+private fun hasRightCopy(
+    entry: BiosEntry,
+    copyCrc: Long?,
+    systemDir: File,
+): Boolean = entry.isCopiedAs(copyCrc, null) && File(systemDir, entry.fileName).length() == entry.size
+
+/** The CRC32 of the file each found entry is copied from, by catalog file name. */
+private fun sourceCrcs(
+    statuses: Map<BiosEntry, BiosStatus>,
+    candidates: List<BiosCandidate>,
+): Map<String, Long> {
+    val crcs = LinkedHashMap<String, Long>()
+    for ((entry, status) in statuses) {
+        if (status is BiosStatus.Found) {
+            val source = candidates.firstOrNull { it.source == status.source }
+            if (source != null) {
+                crcs[entry.fileName] = source.crc
+            }
+        }
+    }
+    return crcs
 }
 
 /** The CRC32 of each catalog file name present in [directory]; a file that cannot be read counts as absent. */

@@ -131,7 +131,7 @@ class BiosTest {
         assertEquals(setOf("dumps/x.bin"), entries.keys)
         assertEquals(goodCrc, entries.getValue("dumps/x.bin").crc)
         assertEquals(null, entries.getValue("dumps/x.bin").system)
-        assertEquals(emptyList<Any>(), visibleGames(index, emptyMap(), listOf("gba")) { _, _ -> false })
+        assertEquals(emptyList<Any>(), visibleGames(index, emptyMap(), listOf("gba")) { _, _, _ -> false })
     }
 
     @Test
@@ -227,7 +227,7 @@ class BiosTest {
 
     @Test
     fun `plans a copy of a found bios that is absent`() {
-        val plan = planBiosSync(found(), emptyMap(), sourcesReachable = true)
+        val plan = planBiosSync(found(), emptyMap(), emptyMap(), sourcesReachable = true)
 
         assertEquals(listOf(BiosCopy(entry, rom)), plan.copies)
         assertEquals(emptyList<String>(), plan.deletions)
@@ -235,14 +235,14 @@ class BiosTest {
 
     @Test
     fun `plans a copy when the existing copy differs`() {
-        val plan = planBiosSync(found(), mapOf(entry.fileName to oldCopyCrc), sourcesReachable = true)
+        val plan = planBiosSync(found(), mapOf(entry.fileName to oldCopyCrc), emptyMap(), sourcesReachable = true)
 
         assertEquals(listOf(BiosCopy(entry, rom)), plan.copies)
     }
 
     @Test
     fun `plans nothing when the existing copy is unchanged`() {
-        val plan = planBiosSync(found(), mapOf(entry.fileName to goodCrc), sourcesReachable = true)
+        val plan = planBiosSync(found(), mapOf(entry.fileName to goodCrc), emptyMap(), sourcesReachable = true)
 
         assertEquals(BiosSyncPlan(emptyList(), emptyList()), plan)
     }
@@ -250,7 +250,13 @@ class BiosTest {
     @Test
     fun `plans the deletion of a copy whose bios is missing or a wrong version`() {
         for (status in listOf(BiosStatus.Missing, BiosStatus.WrongVersion)) {
-            val plan = planBiosSync(mapOf(entry to status), mapOf(entry.fileName to goodCrc), sourcesReachable = true)
+            val plan =
+                planBiosSync(
+                    mapOf(entry to status),
+                    mapOf(entry.fileName to goodCrc),
+                    emptyMap(),
+                    sourcesReachable = true,
+                )
 
             assertEquals(listOf(entry.fileName), plan.deletions)
         }
@@ -259,7 +265,12 @@ class BiosTest {
     @Test
     fun `plans no deletion when a source was unreachable`() {
         val plan =
-            planBiosSync(mapOf(entry to BiosStatus.Missing), mapOf(entry.fileName to goodCrc), sourcesReachable = false)
+            planBiosSync(
+                mapOf(entry to BiosStatus.Missing),
+                mapOf(entry.fileName to goodCrc),
+                emptyMap(),
+                sourcesReachable = false,
+            )
 
         assertEquals(BiosSyncPlan(emptyList(), emptyList()), plan)
     }
@@ -267,7 +278,12 @@ class BiosTest {
     @Test
     fun `never deletes a name outside the catalog`() {
         val plan =
-            planBiosSync(mapOf(entry to BiosStatus.Missing), mapOf("custom.rom" to otherCrc), sourcesReachable = true)
+            planBiosSync(
+                mapOf(entry to BiosStatus.Missing),
+                mapOf("custom.rom" to otherCrc),
+                emptyMap(),
+                sourcesReachable = true,
+            )
 
         assertEquals(emptyList<String>(), plan.deletions)
     }
@@ -427,9 +443,9 @@ class BiosTest {
 
     @Test
     fun `a file is a bios when a catalog entry has its size and crc`() {
-        assertTrue(isBios(BIOS_CATALOG, 1024, 0x0EBEA9D4L))
-        assertEquals(false, isBios(BIOS_CATALOG, 1024, otherCrc))
-        assertEquals(false, isBios(BIOS_CATALOG, 1025, 0x0EBEA9D4L))
+        assertTrue(isBios(BIOS_CATALOG, "x.bin", 1024, 0x0EBEA9D4L))
+        assertEquals(false, isBios(BIOS_CATALOG, "x.bin", 1024, otherCrc))
+        assertEquals(false, isBios(BIOS_CATALOG, "x.bin", 1025, 0x0EBEA9D4L))
     }
 
     @Test
@@ -448,13 +464,119 @@ class BiosTest {
             }
 
         val index = scanLibrary(listOf(RomFolderSource("roms", tree) { "ROMs" }), LibraryIndex()) {}
-        val games = visibleGames(index, emptyMap(), listOf("gg")) { size, c -> isBios(catalog, size, c) }
+        val games = visibleGames(index, emptyMap(), listOf("gg")) { name, size, c -> isBios(catalog, name, size, c) }
 
         assertEquals(listOf("other"), games.map { it.title })
         val candidates = romFolderCandidates(index, catalog)
         assertEquals(
             BiosStatus.Found(BiosSource.RomFolder("roms", "gg/bios.gg")),
             matchBios(catalog, candidates).getValue(catalog.single()),
+        )
+    }
+
+    private val firmware = biosOf("nds", "firmware.bin")
+
+    private fun ndsStatuses(vararg candidates: BiosCandidate) = matchBios(BIOS_CATALOG, candidates.toList())
+
+    @Test
+    fun `the Nintendo DS bios files are optional`() {
+        val entries = BIOS_CATALOG.filter { it.system == "nds" }
+
+        assertEquals(listOf("bios7.bin", "bios9.bin", "firmware.bin"), entries.map { it.fileName })
+        assertEquals(listOf(16384L, 4096L, 262144L), entries.map { it.size })
+        assertEquals(listOf<Long?>(0x1280F0D5L, 0x2AB23573L, null), entries.map { it.crc })
+        assertEquals(listOf(false, false, false), entries.map { it.required })
+    }
+
+    @Test
+    fun `bios7 and bios9 are found by size and crc`() {
+        val statuses =
+            ndsStatuses(
+                BiosCandidate(rom, "arm7.bin", 16384, 0x1280F0D5L),
+                BiosCandidate(rom, "arm9.bin", 4096, 0x2AB23573L),
+            )
+
+        assertEquals(BiosStatus.Found(rom), statuses.getValue(biosOf("nds", "bios7.bin")))
+        assertEquals(BiosStatus.Found(rom), statuses.getValue(biosOf("nds", "bios9.bin")))
+    }
+
+    @Test
+    fun `bios7 and the gba bios of the same size stay apart`() {
+        val statuses = ndsStatuses(BiosCandidate(rom, "gba_bios.bin", 16384, 0x81977335L))
+
+        assertEquals(BiosStatus.Found(rom), statuses.getValue(biosOf("gba", "gba_bios.bin")))
+        assertEquals(BiosStatus.Missing, statuses.getValue(biosOf("nds", "bios7.bin")))
+    }
+
+    @Test
+    fun `bios7 and bios9 with other content are a wrong version`() {
+        val statuses =
+            ndsStatuses(
+                BiosCandidate(rom, "bios7.bin", 16384, otherCrc),
+                BiosCandidate(rom, "bios9.bin", 4096, otherCrc),
+            )
+
+        assertEquals(BiosStatus.WrongVersion, statuses.getValue(biosOf("nds", "bios7.bin")))
+        assertEquals(BiosStatus.WrongVersion, statuses.getValue(biosOf("nds", "bios9.bin")))
+    }
+
+    @Test
+    fun `a firmware of the right name and size is found whatever its content`() {
+        val statuses = ndsStatuses(BiosCandidate(rom, "Firmware.bin", 262144, otherCrc))
+
+        assertEquals(BiosStatus.Found(rom), statuses.getValue(firmware))
+    }
+
+    @Test
+    fun `a firmware of another size is a wrong version`() {
+        val statuses = ndsStatuses(BiosCandidate(rom, "firmware.bin", 131072, otherCrc))
+
+        assertEquals(BiosStatus.WrongVersion, statuses.getValue(firmware))
+    }
+
+    @Test
+    fun `a file of the firmware size under another name is not the firmware`() {
+        val statuses = ndsStatuses(BiosCandidate(rom, "dump.bin", 262144, otherCrc))
+
+        assertEquals(BiosStatus.Missing, statuses.getValue(firmware))
+    }
+
+    @Test
+    fun `a firmware file is not a game but another file of its size is`() {
+        assertTrue(isBios(BIOS_CATALOG, "firmware.bin", 262144, otherCrc))
+        assertEquals(false, isBios(BIOS_CATALOG, "game.bin", 262144, otherCrc))
+        assertEquals(false, isBios(BIOS_CATALOG, "firmware.bin", 131072, otherCrc))
+    }
+
+    @Test
+    fun `a firmware is a bios candidate by its name or size`() {
+        assertTrue(mayBeBios(BIOS_CATALOG, "FIRMWARE.BIN", 5))
+        assertTrue(mayBeBios(BIOS_CATALOG, "x.bin", 262144))
+    }
+
+    @Test
+    fun `a firmware copy already in the system directory is not copied again`() {
+        val statuses = mapOf(firmware to BiosStatus.Found(rom))
+
+        assertEquals(
+            emptyList<BiosCopy>(),
+            planBiosSync(statuses, mapOf("firmware.bin" to 7L), emptyMap(), true).copies,
+        )
+        assertEquals(listOf(BiosCopy(firmware, rom)), planBiosSync(statuses, emptyMap(), emptyMap(), true).copies)
+    }
+
+    @Test
+    fun `a firmware copy whose crc differs from its source is copied again`() {
+        val statuses = mapOf(firmware to BiosStatus.Found(rom))
+        val sourceCrcs = mapOf("firmware.bin" to 7L)
+
+        assertEquals(
+            listOf(BiosCopy(firmware, rom)),
+            planBiosSync(statuses, mapOf("firmware.bin" to 8L), sourceCrcs, true).copies,
+        )
+        assertEquals(
+            emptyList<BiosCopy>(),
+            planBiosSync(statuses, mapOf("firmware.bin" to 7L), sourceCrcs, true).copies,
         )
     }
 }

@@ -1,6 +1,6 @@
 # Bundled Libretro cores
 
-All cores are prebuilt binaries from LemuroidCores (`lemuroid_core_<name>`), vendored for `arm64-v8a` and `x86_64` only.
+The cores are prebuilt binaries, vendored for `arm64-v8a` and `x86_64` only: from LemuroidCores (`lemuroid_core_<name>`) except where the table says otherwise.
 
 | Core | File | Systems | Licence |
 |---|---|---|---|
@@ -9,5 +9,6 @@ All cores are prebuilt binaries from LemuroidCores (`lemuroid_core_<name>`), ven
 | Snes9x | `libsnes9x_libretro_android.so` | Super Nintendo | non-commercial Snes9x licence (not verified against the core sources) |
 | Gambatte | `libgambatte_libretro_android.so` | Game Boy, Game Boy Color | GPL-2.0 (not verified against the core sources) |
 | Genesis Plus GX | `libgenesis_plus_gx_libretro_android.so` | Mega Drive, Master System, Game Gear | not verified |
+| melonDS DS | `libmelondsds_libretro_android.so` | Nintendo DS | GPL-3.0 (not verified against the core sources); libretro buildbot nightly `melondsds_libretro_android.so` of 2026-12-08, not LemuroidCores |
 
 A core of a new system is added here and to `Core` in `rom/RomResolver.kt`; `KnownSystemsTest` fails when a known system has no core in both folders.

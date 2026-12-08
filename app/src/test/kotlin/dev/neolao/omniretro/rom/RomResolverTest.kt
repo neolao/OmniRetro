@@ -319,6 +319,35 @@ class RomResolverTest {
     }
 
     @Test
+    fun `a nds file plays on the Nintendo DS with the melonDS DS core`() {
+        assertPlatform(
+            "a.nds",
+            "nds",
+            Core.MELONDS_DS,
+            ScreenKind.Handheld,
+            GameSize(256, 384),
+            "Nintendo_-_Nintendo_DS",
+        )
+        assertEquals("melondsds", Core.MELONDS_DS.id)
+        assertEquals("libmelondsds_libretro_android.so", Core.MELONDS_DS.libraryFileName)
+    }
+
+    @Test
+    fun `a dsi or ids file is not a game`() {
+        assertNull(platformOf("a.dsi", emptyList()))
+        assertNull(platformOf("a.ids", emptyList()))
+    }
+
+    @Test
+    fun `a zip holding a nds game resolves to nds`() {
+        val prepared =
+            resolve("pack.zip", zipOf("readme.txt" to romBytes, "game.nds" to romBytes)) as RomResolution.Prepared
+
+        assertEquals("nds", prepared.system)
+        assertEquals(Core.MELONDS_DS, prepared.core)
+    }
+
+    @Test
     fun `a zip holding a sega game resolves to its system`() {
         for ((entry, system) in listOf(
             "a.md" to "md",
@@ -518,7 +547,7 @@ class RomResolverTest {
 
     @Test
     fun `known systems list each playable system once with gba first`() {
-        assertEquals(listOf("gba", "nes", "snes", "gb", "gbc", "md", "sms", "gg"), KNOWN_SYSTEMS)
+        assertEquals(listOf("gba", "nes", "snes", "gb", "gbc", "md", "sms", "gg", "nds"), KNOWN_SYSTEMS)
     }
 
     @Test

@@ -5,6 +5,7 @@ import dev.neolao.omniretro.display.Filter
 import dev.neolao.omniretro.options.CoreOption
 import dev.neolao.omniretro.options.DisplayOverrides
 import dev.neolao.omniretro.options.GameOverrides
+import dev.neolao.omniretro.options.listedOptions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -116,5 +117,16 @@ class ImportPlanTest {
     @Test
     fun `a config for the same game under another name warns nothing`() {
         assertNull(plan(config(name = "Renamed copy")).otherGame)
+    }
+
+    @Test
+    fun `a hidden Nintendo DS layout option is skipped when the catalog is the listed one`() {
+        val layout = CoreOption("melonds_screen_layout1", "Layout", listOf("top-bottom", "left-right"), "top-bottom")
+        val render = CoreOption("melonds_render_mode", "Render", listOf("opengl", "software"), "opengl")
+        val listed = listedOptions(listOf(layout, render), "nds")
+        val result =
+            plan(config(mapOf("melonds_screen_layout1" to "left-right", "melonds_render_mode" to "opengl")), listed)
+        assertEquals(mapOf("melonds_render_mode" to "opengl"), result.overrides.options)
+        assertEquals(listOf("melonds_screen_layout1"), result.skipped)
     }
 }

@@ -18,6 +18,7 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`
 | SNES9X | plays `.sfc`, `.smc`; `libsnes9x_libretro_android.so` |
 | GAMBATTE | plays `.gb`, `.gbc`; `libgambatte_libretro_android.so` |
 | GENESIS_PLUS_GX | plays `.md`, `.gen`, `.smd` (and a `.bin` placed by the folder hint), `.sms`, `.gg`; `libgenesis_plus_gx_libretro_android.so` |
+| MELONDS_DS | id `melondsds`, plays `.nds`; `libmelondsds_libretro_android.so` (libretro buildbot nightly, ADR 023) |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`
 
 ## SaveRead

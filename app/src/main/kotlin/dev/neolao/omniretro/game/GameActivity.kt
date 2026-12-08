@@ -71,10 +71,10 @@ import dev.neolao.omniretro.options.CoreOption
 import dev.neolao.omniretro.options.DisplayOverrides
 import dev.neolao.omniretro.options.GameOverrides
 import dev.neolao.omniretro.options.changedValues
+import dev.neolao.omniretro.options.listedOptions
 import dev.neolao.omniretro.options.optionRows
 import dev.neolao.omniretro.options.startOptionValues
 import dev.neolao.omniretro.options.withOption
-import dev.neolao.omniretro.options.withSystemDefaults
 import dev.neolao.omniretro.rom.Core
 import dev.neolao.omniretro.rom.GameSize
 import dev.neolao.omniretro.rom.RomResolution
@@ -711,12 +711,13 @@ class GameActivity : ComponentActivity() {
 
     /** Rewind takes the button it shares with fast forward. */
     private fun applyShortcutButtons(settings: Settings) {
+        val rewindOn = settings.rewindEnabled && rewinds(system)
         var rewindChoice = FastForwardButton.NONE
-        if (settings.rewindEnabled) {
+        if (rewindOn) {
             rewindChoice = settings.rewindButton
         }
         rewindButton = rewindChoice
-        fastForwardButton = fastForwardButtonFor(settings.fastForwardButton, settings.rewindEnabled, rewindChoice)
+        fastForwardButton = fastForwardButtonFor(settings.fastForwardButton, rewindOn, rewindChoice)
         shortcutAxes = fastForwardButton.axes + rewindButton.axes
     }
 
@@ -724,7 +725,7 @@ class GameActivity : ComponentActivity() {
     private fun updateRewind(settings: Settings) {
         val view = retroView
         val current = rewind
-        val wanted = settings.rewindEnabled && view != null
+        val wanted = settings.rewindEnabled && rewinds(system) && view != null
         if (current != null &&
             (!wanted || current.view !== view || current.windowSeconds != settings.rewindWindow.seconds)
         ) {
@@ -1267,7 +1268,7 @@ class GameActivity : ComponentActivity() {
     private fun loadOptionLists() {
         val core = coreOfIntent()
         if (core != null) {
-            optionCatalog = withSystemDefaults(coreOptions.catalog(core.id), system)
+            optionCatalog = listedOptions(coreOptions.catalog(core.id), system)
         }
         val store = configStore
         if (store == null || !configReached) {

@@ -430,6 +430,12 @@ class TouchPadTest {
         assertNull(decodeCustomLayout("v2;Dpad:0.2:0.8:1", emptyList()))
         assertEquals(CustomLayout(emptyMap()), decodeCustomLayout("v2", emptyList()))
     }
+
+    @Test
+    fun `the nintendo ds has the super nintendo pad`() {
+        assertEquals(names(pad("snes")), names(pad("nds")))
+        assertEquals(listOf("Dpad", "A", "B", "X", "Y", "L", "R", "Start", "Select"), names(pad("nds")))
+    }
 }
 
 private val AREA = Rect(0f, 0f, 360f, 640f)

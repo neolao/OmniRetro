@@ -13,7 +13,7 @@ data class Game(
 private fun playableEntries(
     index: LibraryIndex,
     playableSystems: Collection<String>,
-    isBios: (size: Long, crc: Long) -> Boolean,
+    isBios: (fileName: String, size: Long, crc: Long) -> Boolean,
 ): List<Triple<String, String, LibraryEntry>> {
     val playable = ArrayList<Triple<String, String, LibraryEntry>>()
     for ((folderId, folder) in index.folders) {
@@ -22,7 +22,7 @@ private fun playableEntries(
         }
         for ((path, entry) in folder.entries) {
             val system = entry.system
-            if (system != null && system in playableSystems && !isBios(entry.size, entry.crc)) {
+            if (system != null && system in playableSystems && !isBios(entry.fileName, entry.size, entry.crc)) {
                 playable += Triple(folderId, path, entry)
             }
         }
@@ -34,19 +34,19 @@ private fun playableEntries(
 fun countPlayable(
     index: LibraryIndex,
     playableSystems: Collection<String>,
-    isBios: (size: Long, crc: Long) -> Boolean,
+    isBios: (fileName: String, size: Long, crc: Long) -> Boolean,
 ): Int = playableEntries(index, playableSystems, isBios).size
 
 /**
  * The games of the reachable folders whose system is in [playableSystems], sorted by title ignoring case.
  * The title is the one of the system's database in [databases], else the file name without extension.
- * A file whose size and CRC [isBios] accepts is a BIOS, not a game: it stays in the index for BIOS detection.
+ * A file whose name, size and CRC [isBios] accepts is a BIOS, not a game: it stays in the index for BIOS detection.
  */
 fun visibleGames(
     index: LibraryIndex,
     databases: Map<String, GameDatabase>,
     playableSystems: Collection<String>,
-    isBios: (size: Long, crc: Long) -> Boolean,
+    isBios: (fileName: String, size: Long, crc: Long) -> Boolean,
 ): List<Game> {
     val keyed = ArrayList<Pair<String, Game>>()
     for ((folderId, path, entry) in playableEntries(index, playableSystems, isBios)) {

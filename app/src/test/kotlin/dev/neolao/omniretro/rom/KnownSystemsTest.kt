@@ -1,6 +1,7 @@
 package dev.neolao.omniretro.rom
 
 import dev.neolao.omniretro.game.REWIND_SNAPSHOT_BYTES
+import dev.neolao.omniretro.game.rewinds
 import dev.neolao.omniretro.touch.padOf
 import dev.neolao.omniretro.ui.SYSTEM_NAMES
 import org.junit.Assert.assertNotNull
@@ -36,8 +37,8 @@ class KnownSystemsTest {
     }
 
     @Test
-    fun `every known system has a rewind snapshot estimate`() {
-        for (system in KNOWN_SYSTEMS) {
+    fun `every known system that rewinds has a rewind snapshot estimate`() {
+        for (system in KNOWN_SYSTEMS.filter { rewinds(it) }) {
             assertTrue("no rewind estimate for $system", (REWIND_SNAPSHOT_BYTES[system] ?: 0) > 0)
         }
     }

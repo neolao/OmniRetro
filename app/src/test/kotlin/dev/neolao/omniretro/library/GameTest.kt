@@ -25,7 +25,7 @@ class GameTest {
                 index("b" to "gba", "A" to "gba", "c" to "gba", "B2" to "gba"),
                 emptyMap(),
                 listOf("gba"),
-            ) { _, _ -> false }
+            ) { _, _, _ -> false }
 
         assertEquals(listOf("A", "b", "B2", "c"), games.map { it.title })
     }
@@ -34,17 +34,17 @@ class GameTest {
     fun `counts the games visibleGames lists`() {
         val index = index("a" to "gba", "b" to "nes", "c" to null, "d" to "gba")
 
-        assertEquals(2, countPlayable(index, listOf("gba")) { _, _ -> false })
+        assertEquals(2, countPlayable(index, listOf("gba")) { _, _, _ -> false })
         assertEquals(
-            visibleGames(index, emptyMap(), listOf("gba")) { _, _ -> false }.size,
-            countPlayable(index, listOf("gba")) { _, _ -> false },
+            visibleGames(index, emptyMap(), listOf("gba")) { _, _, _ -> false }.size,
+            countPlayable(index, listOf("gba")) { _, _, _ -> false },
         )
     }
 
     @Test
     fun `counts zero for no folder or no playable system`() {
-        assertEquals(0, countPlayable(LibraryIndex(), listOf("gba")) { _, _ -> false })
-        assertEquals(0, countPlayable(index("a" to "gba"), emptyList()) { _, _ -> false })
+        assertEquals(0, countPlayable(LibraryIndex(), listOf("gba")) { _, _, _ -> false })
+        assertEquals(0, countPlayable(index("a" to "gba"), emptyList()) { _, _, _ -> false })
     }
 
     @Test
@@ -63,7 +63,7 @@ class GameTest {
                 ),
             )
 
-        val keys = visibleGames(index, emptyMap(), listOf("gba")) { _, _ -> false }.map { it.key }
+        val keys = visibleGames(index, emptyMap(), listOf("gba")) { _, _, _ -> false }.map { it.key }
 
         assertEquals(listOf(GameKey("gba", 111), GameKey("gba", 222)), keys)
     }
@@ -84,7 +84,7 @@ class GameTest {
                         ),
                 ),
             )
-        val isBios = { size: Long, crc: Long -> size == 1024L && crc == 0xAAL }
+        val isBios = { _: String, size: Long, crc: Long -> size == 1024L && crc == 0xAAL }
 
         assertEquals(
             listOf("same crc", "same size"),

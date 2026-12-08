@@ -83,9 +83,10 @@ class OmniRetroApplication :
     private fun romFolders() = Settings(this).romFolderUris.map { romFolderSource(contentResolver, it) }
 
     private fun isBiosFile(
+        fileName: String,
         size: Long,
         crc: Long,
-    ) = isBios(BIOS_CATALOG, size, crc)
+    ) = isBios(BIOS_CATALOG, fileName, size, crc)
 
     /** The games of the ROM folders. */
     val library: Library by lazy {

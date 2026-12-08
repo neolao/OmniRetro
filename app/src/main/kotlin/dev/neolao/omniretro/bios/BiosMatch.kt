@@ -34,7 +34,7 @@ sealed interface BiosStatus {
 }
 
 /**
- * The status of each entry of [catalog]. A file is the BIOS by its size and CRC, whatever its name; one in the BIOS
+ * The status of each entry of [catalog]. A file is the BIOS by its size and CRC, whatever its name (a firmware without CRC: by its name and size); one in the BIOS
  * folder wins over one in a ROM folder. Without such a file, a candidate named like the entry (ignoring case) is a wrong version.
  */
 fun matchBios(
@@ -52,7 +52,7 @@ private fun statusOf(
     entry: BiosEntry,
     candidates: List<BiosCandidate>,
 ): BiosStatus {
-    val correct = candidates.filter { it.size == entry.size && it.crc == entry.crc }
+    val correct = candidates.filter { entry.accepts(it.fileName, it.size, it.crc) }
     val best = correct.firstOrNull { it.source is BiosSource.BiosFolder } ?: correct.firstOrNull()
     if (best != null) {
         return BiosStatus.Found(best.source)

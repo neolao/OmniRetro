@@ -43,7 +43,7 @@ fun padOf(system: String): List<TouchControl.Default>? =
         "nes", "gb", "gbc" -> TWO_BUTTON_PAD
         "md" -> MEGA_DRIVE_PAD
         "sms", "gg" -> MASTER_SYSTEM_PAD
-        "snes" -> SNES_PAD
+        "snes", "nds" -> SNES_PAD
         else -> null
     }
 

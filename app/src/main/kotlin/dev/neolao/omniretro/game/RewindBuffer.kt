@@ -97,8 +97,14 @@ val REWIND_SNAPSHOT_BYTES: Map<String, Int> =
         "gg" to 1012 * 1024,
     )
 
+/** The systems that cannot be rewound: their core's state is too slow to snapshot ten times a second. */
+private val SYSTEMS_WITHOUT_REWIND = setOf("nds")
+
+/** True when [system] can be rewound; only these have a snapshot estimate. */
+fun rewinds(system: String): Boolean = system !in SYSTEMS_WITHOUT_REWIND
+
 /** The system whose snapshots are the largest, the first of the known systems on a tie. */
 fun largestRewindEstimate(): RewindEstimate {
-    val largest = KNOWN_SYSTEMS.maxBy { REWIND_SNAPSHOT_BYTES.getValue(it) }
+    val largest = KNOWN_SYSTEMS.filter { rewinds(it) }.maxBy { REWIND_SNAPSHOT_BYTES.getValue(it) }
     return RewindEstimate(largest, REWIND_SNAPSHOT_BYTES.getValue(largest))
 }

@@ -12,10 +12,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import dev.neolao.omniretro.R
 import dev.neolao.omniretro.options.OptionRow
+import dev.neolao.omniretro.options.listedOptions
 import dev.neolao.omniretro.options.systemChoices
 import dev.neolao.omniretro.options.systemRows
 import dev.neolao.omniretro.options.systemValueToStore
-import dev.neolao.omniretro.options.withSystemDefaults
 import dev.neolao.omniretro.rom.coreOf
 import dev.neolao.omniretro.ui.GroupNote
 import dev.neolao.omniretro.ui.ListRow
@@ -38,7 +38,7 @@ fun CoreOptionsSection(
     }
     val context = LocalContext.current
     val store = remember { CoreOptionsStore(settingsFile(context.applicationContext)) }
-    val catalog = remember { withSystemDefaults(store.catalog(core.id), system) }
+    val catalog = remember { listedOptions(store.catalog(core.id), system) }
     val scope = rememberCoroutineScope()
     var read by remember { mutableStateOf<ConfigResult<Map<String, String>>?>(null) }
     LaunchedEffect(config) { read = config?.systemValues(system) }

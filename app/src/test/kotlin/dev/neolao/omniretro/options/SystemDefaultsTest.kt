@@ -108,4 +108,80 @@ class SystemDefaultsTest {
             assertTrue("$system has no default row", system in SYSTEM_OPTION_DEFAULTS)
         }
     }
+
+    private val ndsDefaults =
+        mapOf(
+            "melonds_render_mode" to "software",
+            "melonds_threaded_renderer" to "enabled",
+            "melonds_jit_enable" to "enabled",
+            "melonds_number_of_screen_layouts" to "1",
+            "melonds_screen_layout1" to "top-bottom",
+            "melonds_sysfile_mode" to "native",
+            "melonds_firmware_nds_path" to "firmware.bin",
+        )
+
+    @Test
+    fun `the first launch of a Nintendo DS game sends the lightest settings`() {
+        assertEquals(ndsDefaults, started("nds", emptyList()))
+    }
+
+    @Test
+    fun `a stored value wins over a Nintendo DS default at start`() {
+        val stored = mapOf("melonds_render_mode" to "opengl")
+        assertEquals(ndsDefaults + stored, started("nds", emptyList(), stored))
+    }
+
+    @Test
+    fun `the screen layout options are hidden on the Nintendo DS only`() {
+        val keys =
+            listOf(
+                "melonds_screen_layout1",
+                "melonds_screen_layout8",
+                "melonds_number_of_screen_layouts",
+                "melonds_hybrid_ratio",
+                "melonds_hybrid_small_screen",
+                "melonds_screen_gap",
+                "melonds_render_mode",
+                "melonds_jit_enable",
+            )
+        val catalog = keys.map { CoreOption(it, it, listOf("a", "b"), "a") }
+
+        assertEquals(listOf("melonds_render_mode", "melonds_jit_enable"), listedOptions(catalog, "nds").map { it.key })
+        assertEquals(keys, listedOptions(catalog, "gba").map { it.key })
+    }
+
+    @Test
+    fun `a hidden layout option is still sent at its default`() {
+        val declared = CoreOption("melonds_number_of_screen_layouts", "Layouts", listOf("2", "1"), "2")
+        assertEquals("1", started("nds", listOf(declared)).getValue("melonds_number_of_screen_layouts"))
+        assertEquals(emptyList<CoreOption>(), listedOptions(listOf(declared), "nds"))
+    }
+
+    @Test
+    fun `a stored or game layout value is not sent on the Nintendo DS`() {
+        val declared = CoreOption("melonds_screen_layout1", "Layout", listOf("top-bottom", "left-right"), "top-bottom")
+        val stored = mapOf("melonds_screen_layout1" to "left-right", "melonds_screen_gap" to "64")
+        val game = GameOverrides(mapOf("melonds_number_of_screen_layouts" to "4"), DisplayOverrides.NONE)
+        assertEquals(ndsDefaults, started("nds", listOf(declared), stored, game))
+        assertEquals(ndsDefaults, started("nds", emptyList(), stored, game))
+    }
+
+    @Test
+    fun `a layout key stored for another system is still sent`() {
+        val gap = CoreOption("melonds_screen_gap", "Gap", listOf("0", "64"), "0")
+        val stored = mapOf("melonds_screen_gap" to "64")
+        assertEquals(stored, started("gb", listOf(gap), stored))
+    }
+
+    @Test
+    fun `the listed options of the Nintendo DS have its defaults and no layout option`() {
+        val catalog =
+            listOf(
+                CoreOption("melonds_screen_layout1", "Layout", listOf("top-bottom", "left-right"), "left-right"),
+                CoreOption("melonds_render_mode", "Render", listOf("opengl", "software"), "opengl"),
+            )
+        val listed = listedOptions(catalog, "nds")
+        assertEquals(listOf("melonds_render_mode"), listed.map { it.key })
+        assertEquals("software", listed.single().default)
+    }
 }

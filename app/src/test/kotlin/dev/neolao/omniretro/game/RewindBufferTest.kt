@@ -116,4 +116,17 @@ class RewindBufferTest {
     fun `the largest estimate is the mega drive one`() {
         assertEquals(RewindEstimate("md", 1012 * 1024), largestRewindEstimate())
     }
+
+    @Test
+    fun `the nintendo ds does not rewind while the other systems do`() {
+        assertEquals(false, rewinds("nds"))
+        for (system in listOf("gba", "nes", "snes", "gb", "gbc", "md", "sms", "gg")) {
+            assertEquals(system, true, rewinds(system))
+        }
+    }
+
+    @Test
+    fun `a system that does not rewind has no snapshot estimate`() {
+        assertEquals(null, REWIND_SNAPSHOT_BYTES["nds"])
+    }
 }
