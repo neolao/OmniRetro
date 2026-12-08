@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
 import dev.neolao.omniretro.display.AspectRatio
 import dev.neolao.omniretro.display.DisplaySettings
+import dev.neolao.omniretro.display.DsLayout
+import dev.neolao.omniretro.display.DsScreensSetting
 import dev.neolao.omniretro.display.Filter
 import dev.neolao.omniretro.display.HdQuality
 import dev.neolao.omniretro.display.autoFilter
@@ -107,6 +109,38 @@ fun DisplayControls(
         )
     }
 }
+
+/** The Nintendo DS screen layout and whether the two screens trade places. */
+@Composable
+fun DsScreensControls(
+    value: DsScreensSetting,
+    onChange: (DsScreensSetting) -> Unit,
+) {
+    Column {
+        GroupSubtitle(stringResource(R.string.ds_screens_title))
+        for (layout in DsLayout.entries) {
+            Choice(
+                label = dsLayoutLabel(layout),
+                selected = value.layout == layout,
+                onClick = { onChange(value.copy(layout = layout)) },
+            )
+        }
+        SwitchRow(
+            label = stringResource(R.string.ds_swap),
+            checked = value.swap,
+            onCheckedChange = { onChange(value.copy(swap = it)) },
+        )
+    }
+}
+
+@Composable
+internal fun dsLayoutLabel(layout: DsLayout): String =
+    when (layout) {
+        DsLayout.AUTOMATIC -> stringResource(R.string.ds_layout_automatic)
+        DsLayout.STACKED -> stringResource(R.string.ds_layout_stacked)
+        DsLayout.SIDE_BY_SIDE -> stringResource(R.string.ds_layout_side_by_side)
+        DsLayout.ONE_SCREEN -> stringResource(R.string.ds_layout_one_screen)
+    }
 
 @Composable
 internal fun Choice(

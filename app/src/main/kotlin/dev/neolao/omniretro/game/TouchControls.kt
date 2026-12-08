@@ -44,6 +44,8 @@ import dev.neolao.omniretro.touch.PadButton
 import dev.neolao.omniretro.touch.Point
 import dev.neolao.omniretro.touch.Rect
 import dev.neolao.omniretro.touch.Shape
+import dev.neolao.omniretro.touch.StylusEvent
+import dev.neolao.omniretro.touch.StylusTracker
 import dev.neolao.omniretro.touch.TouchAction
 import dev.neolao.omniretro.touch.TouchControl
 import dev.neolao.omniretro.touch.TouchPlacement
@@ -51,11 +53,13 @@ import dev.neolao.omniretro.touch.actionChange
 import dev.neolao.omniretro.touch.actionLabel
 import dev.neolao.omniretro.touch.buttonLabel
 import dev.neolao.omniretro.touch.comboLabel
+import dev.neolao.omniretro.touch.controlPoints
+import dev.neolao.omniretro.touch.isOnControl
 import dev.neolao.omniretro.touch.isPressedIn
+import dev.neolao.omniretro.touch.nextActions
 import dev.neolao.omniretro.touch.padChange
 import dev.neolao.omniretro.touch.padEvents
 import dev.neolao.omniretro.touch.pressedButtons
-import dev.neolao.omniretro.touch.touchedActions
 
 private val NEUTRAL_FILL = Color(0xFF3A3F5C)
 private val NEUTRAL_PRESSED_FILL = Color(0xFF5A6190)
@@ -102,7 +106,8 @@ fun rememberGestureInsets(): Insets {
  * The gamepad drawn over the whole game content, sending what the fingers press to [sink]. Every pressed
  * button is released when the controls leave the screen or [placement] changes. Action buttons go to [onActions]
  * instead, never to [sink]; the ones held are released the same way. [opacity] fades the drawing only:
- * the controls answer touches as much as ever.
+ * the controls answer touches as much as ever. A finger that goes down on the [lowerScreen] (in dp, null when there is
+ * none) and no control is the stylus: it goes to [onStylus] only.
  */
 @Composable
 fun TouchControls(
@@ -112,6 +117,8 @@ fun TouchControls(
     onActions: (ActionChange) -> Unit,
     vibrate: Boolean,
     opacity: Float,
+    lowerScreen: Rect?,
+    onStylus: (StylusEvent) -> Unit,
 ) {
     val view = LocalView.current
     val density = LocalDensity.current.density
@@ -119,6 +126,9 @@ fun TouchControls(
     val held = remember(placement, sink) { mutableStateOf(emptySet<PadButton>()) }
     val heldActions = remember(placement, sink) { mutableStateOf(emptySet<TouchAction>()) }
     val latestOnActions by rememberUpdatedState(onActions)
+    val latestLowerScreen by rememberUpdatedState(lowerScreen)
+    val latestOnStylus by rememberUpdatedState(onStylus)
+    val stylus = remember(placement, sink) { StylusTracker() }
 
     fun setPressed(next: Set<PadButton>) {
         val previous = held.value
@@ -143,10 +153,12 @@ fun TouchControls(
         }
     }
 
+    val onControl = { point: Point -> isOnControl(placement, point) }
     DisposableEffect(held) {
         onDispose {
             setPressed(emptySet())
             setActions(emptySet())
+            stylus.cancel()?.let { latestOnStylus(it) }
         }
     }
 
@@ -155,10 +167,11 @@ fun TouchControls(
             awaitPointerEventScope {
                 while (true) {
                     val event = awaitPointerEvent()
-                    val fingers = event.changes.filter { it.pressed && !it.isConsumed }
-                    val points = fingers.map { Point(it.position.x / density, it.position.y / density) }
-                    setPressed(pressedButtons(placement, points))
-                    setActions(touchedActions(placement, points))
+                    val fingers = event.changes.map { it.toFinger(density, onControl) }
+                    stylus.update(fingers, latestLowerScreen)?.let { latestOnStylus(it) }
+                    val controlFingers = fingers.filter { it.id !in stylus.excluded }
+                    setPressed(pressedButtons(placement, controlPoints(controlFingers)))
+                    setActions(nextActions(placement, controlFingers, heldActions.value))
                 }
             }
         },
@@ -201,6 +214,7 @@ internal fun descriptionOf(action: TouchAction): Int =
         TouchAction.QuickLoad -> R.string.touch_quick_load
         TouchAction.FastForward -> R.string.touch_fast_forward
         TouchAction.Rewind -> R.string.touch_rewind
+        TouchAction.Screen -> R.string.touch_screen
         TouchAction.Menu -> R.string.touch_menu
     }
 

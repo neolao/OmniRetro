@@ -1,6 +1,7 @@
 package dev.neolao.omniretro.share
 
 import dev.neolao.omniretro.display.AspectRatio
+import dev.neolao.omniretro.display.DsLayout
 import dev.neolao.omniretro.display.Filter
 import dev.neolao.omniretro.display.HdQuality
 import dev.neolao.omniretro.options.DisplayOverrides
@@ -70,6 +71,8 @@ private fun encodeDisplay(display: DisplayOverrides): JSONObject {
     display.hdQuality?.let { json.put("hdQuality", it.id) }
     display.aspect?.let { json.put("aspect", it.id) }
     display.integerScaling?.let { json.put("integer", it) }
+    display.dsLayout?.let { json.put("dsLayout", it.id) }
+    display.dsSwap?.let { json.put("dsSwap", it) }
     return json
 }
 
@@ -176,7 +179,12 @@ private fun decodeDisplay(json: JSONObject): DisplayOverrides? {
     val aspect = optionalText(json, "aspect")
     val hd = optionalFlag(json, "hd")
     val integer = optionalFlag(json, "integer")
+    val dsLayout = optionalText(json, "dsLayout")
+    val dsSwap = optionalFlag(json, "dsSwap")
     if (filter == null || quality == null || aspect == null || hd == null || integer == null) {
+        return null
+    }
+    if (dsLayout == null || dsSwap == null) {
         return null
     }
     return DisplayOverrides(
@@ -185,6 +193,8 @@ private fun decodeDisplay(json: JSONObject): DisplayOverrides? {
         hdQuality = HdQuality.fromId(quality.value),
         aspect = AspectRatio.fromId(aspect.value),
         integerScaling = integer.value,
+        dsLayout = DsLayout.fromId(dsLayout.value),
+        dsSwap = dsSwap.value,
     )
 }
 

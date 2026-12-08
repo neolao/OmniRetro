@@ -1,14 +1,19 @@
 package dev.neolao.omniretro.touch
 
-/** The actions a player can add as a button: the states ones need a core with states, rewind needs rewind on. */
+/**
+ * The actions a player can add as a button: the states ones need a core with states, rewind needs rewind on, the
+ * screen switch needs a Nintendo DS game drawing one screen ([oneScreen]).
+ */
 fun availableActions(
     statesSupported: Boolean,
     rewindEnabled: Boolean,
+    oneScreen: Boolean,
 ): List<TouchAction> =
     TouchAction.entries.filter {
         when (it) {
             TouchAction.QuickSave, TouchAction.QuickLoad -> statesSupported
             TouchAction.Rewind -> rewindEnabled
+            TouchAction.Screen -> oneScreen
             TouchAction.FastForward, TouchAction.Menu -> true
         }
     }
@@ -36,5 +41,6 @@ fun actionLabel(action: TouchAction): String =
         TouchAction.QuickLoad -> "QL"
         TouchAction.FastForward -> "▶▶"
         TouchAction.Rewind -> "◀◀"
+        TouchAction.Screen -> "▭"
         TouchAction.Menu -> "☰"
     }

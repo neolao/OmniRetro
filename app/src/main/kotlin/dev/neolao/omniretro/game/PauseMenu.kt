@@ -9,6 +9,7 @@ enum class PauseEntry {
     QuickLoad,
     SaveSlot,
     LoadSlot,
+    SwitchScreen,
     Display,
     GameOptions,
     TouchControls,
@@ -18,11 +19,18 @@ enum class PauseEntry {
 }
 
 /**
- * The menu entries in groups: Resume; fast forward and states; settings (the touch profile only when [hasProfiles]);
- * Restart and Quit.
+ * The menu entries in groups: Resume; fast forward and states; settings (the touch profile only when [hasProfiles],
+ * the screen switch only when [oneScreen]); Restart and Quit.
  */
-fun pauseGroups(hasProfiles: Boolean): List<List<PauseEntry>> {
-    val settings = mutableListOf(PauseEntry.Display, PauseEntry.GameOptions, PauseEntry.TouchControls)
+fun pauseGroups(
+    hasProfiles: Boolean,
+    oneScreen: Boolean,
+): List<List<PauseEntry>> {
+    val settings = mutableListOf<PauseEntry>()
+    if (oneScreen) {
+        settings.add(PauseEntry.SwitchScreen)
+    }
+    settings.addAll(listOf(PauseEntry.Display, PauseEntry.GameOptions, PauseEntry.TouchControls))
     if (hasProfiles) {
         settings.add(PauseEntry.TouchProfile)
     }

@@ -1,6 +1,6 @@
 ---
 date: 2026-12-08
-status: accepted
+status: superseded by 024 (screen layout only)
 ---
 # Nintendo DS: buildbot core, no rewind, firmware matched by name and size
 **Context:** Adding the Nintendo DS (item 054) with the melonDS DS core, whose save states are several MB and whose firmware dump differs on every console.

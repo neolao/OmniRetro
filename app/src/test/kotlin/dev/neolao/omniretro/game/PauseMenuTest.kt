@@ -1,6 +1,7 @@
 package dev.neolao.omniretro.game
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class PauseMenuTest {
@@ -19,15 +20,30 @@ class PauseMenuTest {
                 listOf(PauseEntry.Display, PauseEntry.GameOptions, PauseEntry.TouchControls, PauseEntry.TouchProfile),
                 listOf(PauseEntry.Restart, PauseEntry.Quit),
             )
-        assertEquals(expected, pauseGroups(hasProfiles = true))
+        assertEquals(expected, pauseGroups(hasProfiles = true, oneScreen = false))
     }
 
     @Test
     fun `groups leave out the touch profile when there are no profiles and keep the other entries`() {
-        val settings = pauseGroups(hasProfiles = false)[2]
+        val settings = pauseGroups(hasProfiles = false, oneScreen = false)[2]
         assertEquals(listOf(PauseEntry.Display, PauseEntry.GameOptions, PauseEntry.TouchControls), settings)
-        assertEquals(4, pauseGroups(hasProfiles = false).size)
-        assertEquals(listOf(PauseEntry.Restart, PauseEntry.Quit), pauseGroups(hasProfiles = false).last())
+        assertEquals(4, pauseGroups(hasProfiles = false, oneScreen = false).size)
+        assertEquals(
+            listOf(PauseEntry.Restart, PauseEntry.Quit),
+            pauseGroups(hasProfiles = false, oneScreen = false).last(),
+        )
+    }
+
+    @Test
+    fun `groups offer the screen switch first among the settings only on one screen`() {
+        val withSwitch = pauseGroups(hasProfiles = false, oneScreen = true)
+
+        assertEquals(
+            listOf(PauseEntry.SwitchScreen, PauseEntry.Display, PauseEntry.GameOptions, PauseEntry.TouchControls),
+            withSwitch[2],
+        )
+        assertEquals(4, withSwitch.size)
+        assertFalse(pauseGroups(hasProfiles = true, oneScreen = false).flatten().contains(PauseEntry.SwitchScreen))
     }
 
     @Test

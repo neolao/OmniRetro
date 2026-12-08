@@ -83,6 +83,9 @@ class PauseActions(
     val onResume: () -> Unit,
     val fastForward: FastForward,
     val onFastForward: () -> Unit,
+    /** Whether a Nintendo DS game draws one screen, so the other can be switched to. */
+    val oneScreen: Boolean,
+    val onSwitchScreen: () -> Unit,
     val onQuickSave: () -> Unit,
     val onQuickLoad: () -> Unit,
     val onSaveSlot: (Int) -> Unit,
@@ -170,6 +173,7 @@ fun PausePanel(actions: PauseActions) {
                         PauseEntry.QuickLoad -> actions.onQuickLoad()
                         PauseEntry.SaveSlot -> screen = PauseScreen.Grid(SlotMode.Save)
                         PauseEntry.LoadSlot -> screen = PauseScreen.Grid(SlotMode.Load)
+                        PauseEntry.SwitchScreen -> actions.onSwitchScreen()
                         PauseEntry.Display -> screen = PauseScreen.Display
                         PauseEntry.GameOptions -> screen = PauseScreen.GameOptions
                         PauseEntry.TouchControls -> {
@@ -271,7 +275,7 @@ private fun Menu(
 ) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { first.requestFocus() }
-    val groups = pauseGroups(hasProfiles = actions.profiles != null)
+    val groups = pauseGroups(hasProfiles = actions.profiles != null, oneScreen = actions.oneScreen)
     val columns = windowColumns(groups.size)
     MenuTitle(actions.gameTitle, actions.system)
     if (columns == 1) {
@@ -372,6 +376,7 @@ private fun entryLabel(
         PauseEntry.QuickLoad -> stringResource(R.string.pause_quick_load)
         PauseEntry.SaveSlot -> stringResource(R.string.pause_save_slot)
         PauseEntry.LoadSlot -> stringResource(R.string.pause_load_slot)
+        PauseEntry.SwitchScreen -> stringResource(R.string.pause_switch_screen)
         PauseEntry.Display -> stringResource(R.string.pause_display)
         PauseEntry.GameOptions -> stringResource(R.string.pause_game_options)
         PauseEntry.TouchControls -> stringResource(R.string.pause_touch_controls)

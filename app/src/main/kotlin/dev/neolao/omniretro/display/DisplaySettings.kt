@@ -50,7 +50,7 @@ enum class AspectRatio(
 
 /**
  * How a system's picture is drawn. HD mode, when on, replaces [filter]. [integerScaling] makes the picture a whole
- * multiple of the game's size.
+ * multiple of the game's size. [dsScreens] only matters to the Nintendo DS.
  */
 data class DisplaySettings(
     val filter: Filter,
@@ -58,9 +58,11 @@ data class DisplaySettings(
     val hdQuality: HdQuality,
     val aspect: AspectRatio,
     val integerScaling: Boolean,
+    val dsScreens: DsScreensSetting,
 ) {
     companion object {
-        val DEFAULT = DisplaySettings(Filter.Auto, false, HdQuality.Medium, AspectRatio.Original, false)
+        val DEFAULT =
+            DisplaySettings(Filter.Auto, false, HdQuality.Medium, AspectRatio.Original, false, DsScreensSetting.DEFAULT)
     }
 }
 
@@ -80,6 +82,8 @@ fun displaySettingsOf(
     qualityId: String?,
     aspectId: String?,
     integerScaling: Boolean,
+    dsLayoutId: String?,
+    dsSwap: Boolean,
 ): DisplaySettings {
     val default = defaultDisplayOf(system)
     return DisplaySettings(
@@ -88,5 +92,6 @@ fun displaySettingsOf(
         hdQuality = HdQuality.fromId(qualityId) ?: default.hdQuality,
         aspect = AspectRatio.fromId(aspectId) ?: default.aspect,
         integerScaling = integerScaling,
+        dsScreens = DsScreensSetting(DsLayout.fromId(dsLayoutId) ?: DsLayout.AUTOMATIC, dsSwap),
     )
 }

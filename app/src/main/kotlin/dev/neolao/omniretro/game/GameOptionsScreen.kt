@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
 import dev.neolao.omniretro.display.AspectRatio
 import dev.neolao.omniretro.display.DisplaySettings
+import dev.neolao.omniretro.display.DsLayout
 import dev.neolao.omniretro.display.Filter
 import dev.neolao.omniretro.options.CoreOption
 import dev.neolao.omniretro.options.DisplayOverrides
@@ -27,6 +28,7 @@ import dev.neolao.omniretro.rom.GameSize
 import dev.neolao.omniretro.rom.ScreenKind
 import dev.neolao.omniretro.settings.ChoiceDialog
 import dev.neolao.omniretro.settings.aspectLabel
+import dev.neolao.omniretro.settings.dsLayoutLabel
 import dev.neolao.omniretro.settings.filterLabel
 import dev.neolao.omniretro.settings.valueChoiceText
 import dev.neolao.omniretro.ui.AppButton
@@ -46,11 +48,14 @@ class GameOptionsActions(
     val systemDisplay: DisplaySettings,
     val screen: ScreenKind,
     val gameSize: GameSize,
+    val hasDsScreens: Boolean,
     val onOption: (CoreOption, String?) -> Unit,
     val onDisplay: (DisplayOverrides) -> Unit,
 )
 
-private enum class DisplayField { Filter, Hd, Aspect, Integer }
+private enum class DisplayField { Filter, Hd, Aspect, Integer, DsLayout, DsSwap }
+
+private val DS_FIELDS = setOf(DisplayField.DsLayout, DisplayField.DsSwap)
 
 /** The options of this game only; [onReset] opens the reset confirmation and [onBack] leaves the screen. */
 @Composable
@@ -89,6 +94,9 @@ fun GameOptionsScreen(
         }
         GroupSubtitle(stringResource(R.string.game_options_display))
         for (field in DisplayField.entries) {
+            if (field in DS_FIELDS && !actions.hasDsScreens) {
+                continue
+            }
             ListRow(fieldTitle(field), onClick = { editingField = field }, supporting = fieldValueText(field, actions))
         }
         AppButton(ButtonKind.Secondary, onReset, Modifier.padding(top = 12.dp)) {
@@ -147,6 +155,8 @@ private fun fieldTitle(field: DisplayField): String =
         DisplayField.Hd -> stringResource(R.string.display_hd_mode)
         DisplayField.Aspect -> stringResource(R.string.display_aspect)
         DisplayField.Integer -> stringResource(R.string.display_integer_scaling)
+        DisplayField.DsLayout -> stringResource(R.string.ds_screens_title)
+        DisplayField.DsSwap -> stringResource(R.string.ds_swap)
     }
 
 @Composable
@@ -198,6 +208,22 @@ private fun fieldValueText(
                 onOff(integer)
             }
         }
+        DisplayField.DsLayout -> {
+            val layout = own.dsLayout
+            if (layout == null) {
+                stringResource(R.string.display_override_system, dsLayoutLabel(system.dsScreens.layout))
+            } else {
+                dsLayoutLabel(layout)
+            }
+        }
+        DisplayField.DsSwap -> {
+            val swap = own.dsSwap
+            if (swap == null) {
+                stringResource(R.string.display_override_system, onOff(system.dsScreens.swap))
+            } else {
+                onOff(swap)
+            }
+        }
     }
 }
 
@@ -244,6 +270,24 @@ private fun FieldDialog(
                 text = { onOff(it) },
                 systemText = { onOff(system.integerScaling) },
                 onPick = { actions.onDisplay(own.copy(integerScaling = it)) },
+                onDone = onDone,
+            )
+        DisplayField.DsLayout ->
+            FieldChoices(
+                field,
+                overrideChoices(DsLayout.entries, own.dsLayout),
+                text = { dsLayoutLabel(it) },
+                systemText = { dsLayoutLabel(system.dsScreens.layout) },
+                onPick = { actions.onDisplay(own.copy(dsLayout = it)) },
+                onDone = onDone,
+            )
+        DisplayField.DsSwap ->
+            FieldChoices(
+                field,
+                overrideChoices(listOf(true, false), own.dsSwap),
+                text = { onOff(it) },
+                systemText = { onOff(system.dsScreens.swap) },
+                onPick = { actions.onDisplay(own.copy(dsSwap = it)) },
                 onDone = onDone,
             )
     }

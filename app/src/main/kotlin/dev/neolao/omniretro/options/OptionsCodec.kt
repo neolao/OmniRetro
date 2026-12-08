@@ -1,6 +1,7 @@
 package dev.neolao.omniretro.options
 
 import dev.neolao.omniretro.display.AspectRatio
+import dev.neolao.omniretro.display.DsLayout
 import dev.neolao.omniretro.display.Filter
 import dev.neolao.omniretro.display.HdQuality
 
@@ -68,6 +69,8 @@ fun encodeGameOverrides(game: GameOverrides): String {
     display.hdQuality?.let { lines.add("d${SEPARATOR}quality$SEPARATOR${it.id}") }
     display.aspect?.let { lines.add("d${SEPARATOR}aspect$SEPARATOR${it.id}") }
     display.integerScaling?.let { lines.add("d${SEPARATOR}integer$SEPARATOR$it") }
+    display.dsLayout?.let { lines.add("d${SEPARATOR}dsLayout$SEPARATOR${it.id}") }
+    display.dsSwap?.let { lines.add("d${SEPARATOR}dsSwap$SEPARATOR$it") }
     return lines.joinToString("\n")
 }
 
@@ -101,6 +104,8 @@ private fun withDisplayField(
         "quality" -> display.copy(hdQuality = HdQuality.fromId(id))
         "aspect" -> display.copy(aspect = AspectRatio.fromId(id))
         "integer" -> display.copy(integerScaling = id.toBooleanStrictOrNull())
+        "dsLayout" -> display.copy(dsLayout = DsLayout.fromId(id))
+        "dsSwap" -> display.copy(dsSwap = id.toBooleanStrictOrNull())
         else -> display
     }
 

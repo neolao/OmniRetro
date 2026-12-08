@@ -245,4 +245,50 @@ class ScreenSplitTest {
             }
         }
     }
+
+    private val dsPad = padOf("nds")!!
+    private val stacked = 2f / 3f
+    private val sideBySide = 512f / 192f
+
+    private fun TouchPlacement.touchesPicture() =
+        controls.values.any { shape ->
+            val box = shape.bounds
+            box.left < picture.right && box.right > picture.left && box.top < picture.bottom && box.bottom > picture.top
+        }
+
+    @Test
+    fun `a Nintendo DS picture kept clear shrinks above the controls in a small portrait window`() {
+        val placement = splitScreen(ContentSize(360f, 640f), NO_INSETS, TouchLayout(stacked, keepClear = true), dsPad)
+
+        // 640 - 16 margin - 0.75 * 263.48 stack height = 426.4 high, 2 to 3 so 284.3 wide, centred.
+        assertRect(37.87f, 0f, 322.13f, 426.39f, placement.picture)
+        assertFalse(placement.overlapsPicture)
+        assertFalse(placement.touchesPicture())
+    }
+
+    @Test
+    fun `without keep clear the same Nintendo DS picture is overlapped by the controls`() {
+        val placement = splitScreen(ContentSize(360f, 640f), NO_INSETS, TouchLayout(stacked, keepClear = false), dsPad)
+
+        assertTrue(placement.overlapsPicture)
+        assertTrue(placement.touchesPicture())
+    }
+
+    @Test
+    fun `a roomy portrait window keeps a Nintendo DS picture at full width`() {
+        val placement = splitScreen(ContentSize(360f, 1000f), NO_INSETS, TouchLayout(stacked, keepClear = true), dsPad)
+
+        assertRect(0f, 0f, 360f, 540f, placement.picture)
+        assertFalse(placement.touchesPicture())
+    }
+
+    @Test
+    fun `a side by side Nintendo DS picture in landscape leaves both control columns beside it`() {
+        val placement =
+            splitScreen(ContentSize(640f, 360f), NO_INSETS, TouchLayout(sideBySide, keepClear = true), dsPad)
+
+        assertFalse(placement.overlapsPicture)
+        assertFalse(placement.touchesPicture())
+        assertEquals(sideBySide, placement.picture.width / placement.picture.height, DELTA)
+    }
 }

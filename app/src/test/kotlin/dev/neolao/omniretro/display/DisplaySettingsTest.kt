@@ -8,7 +8,14 @@ class DisplaySettingsTest {
     @Test
     fun `default is the auto filter, HD off at medium quality, original aspect, integer scaling off`() {
         assertEquals(
-            DisplaySettings(Filter.Auto, false, HdQuality.Medium, AspectRatio.Original, false),
+            DisplaySettings(
+                Filter.Auto,
+                false,
+                HdQuality.Medium,
+                AspectRatio.Original,
+                false,
+                DsScreensSetting.DEFAULT,
+            ),
             DisplaySettings.DEFAULT,
         )
     }
@@ -39,20 +46,37 @@ class DisplaySettingsTest {
 
     @Test
     fun `stored ids give back the settings`() {
-        val decoded = displaySettingsOf("gba", "sharp", true, "high", "16:9", true)
+        val decoded = displaySettingsOf("gba", "sharp", true, "high", "16:9", true, "stacked", true)
 
-        assertEquals(DisplaySettings(Filter.Sharp, true, HdQuality.High, AspectRatio.SixteenNine, true), decoded)
+        assertEquals(
+            DisplaySettings(
+                Filter.Sharp,
+                true,
+                HdQuality.High,
+                AspectRatio.SixteenNine,
+                true,
+                DsScreensSetting(DsLayout.STACKED, true),
+            ),
+            decoded,
+        )
     }
 
     @Test
     fun `an unknown or missing id falls back to the default of its field`() {
         assertEquals(
-            DisplaySettings(Filter.Auto, true, HdQuality.Medium, AspectRatio.Original, false),
-            displaySettingsOf("gba", "blurry", true, null, null, false),
+            DisplaySettings(Filter.Auto, true, HdQuality.Medium, AspectRatio.Original, false, DsScreensSetting.DEFAULT),
+            displaySettingsOf("gba", "blurry", true, null, null, false, null, false),
         )
         assertEquals(
-            DisplaySettings(Filter.Smooth, false, HdQuality.Medium, AspectRatio.Original, true),
-            displaySettingsOf("gba", "smooth", false, "ultra", "5:4", true),
+            DisplaySettings(
+                Filter.Smooth,
+                false,
+                HdQuality.Medium,
+                AspectRatio.Original,
+                true,
+                DsScreensSetting.DEFAULT,
+            ),
+            displaySettingsOf("gba", "smooth", false, "ultra", "5:4", true, "grid", false),
         )
     }
 
@@ -91,9 +115,18 @@ class DisplaySettingsTest {
 
     @Test
     fun `a missing aspect id falls back to the system default and a stored one wins`() {
-        assertEquals(AspectRatio.FourThree, displaySettingsOf("snes", null, false, null, null, false).aspect)
-        assertEquals(AspectRatio.FourThree, displaySettingsOf("nes", null, false, null, "5:4", false).aspect)
-        assertEquals(AspectRatio.Original, displaySettingsOf("snes", null, false, null, "original", false).aspect)
-        assertEquals(AspectRatio.Original, displaySettingsOf("gb", null, false, null, null, false).aspect)
+        assertEquals(
+            AspectRatio.FourThree,
+            displaySettingsOf("snes", null, false, null, null, false, null, false).aspect,
+        )
+        assertEquals(
+            AspectRatio.FourThree,
+            displaySettingsOf("nes", null, false, null, "5:4", false, null, false).aspect,
+        )
+        assertEquals(
+            AspectRatio.Original,
+            displaySettingsOf("snes", null, false, null, "original", false, null, false).aspect,
+        )
+        assertEquals(AspectRatio.Original, displaySettingsOf("gb", null, false, null, null, false, null, false).aspect)
     }
 }

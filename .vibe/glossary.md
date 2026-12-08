@@ -146,3 +146,13 @@ _Sources: `app/src/main/kotlin/dev/neolao/omniretro/settings/ThemeChoice.kt`, `a
 The visible selection drawn around the element a gamepad or a remote has selected: a ring with a halo outside it, following the element's shape, the element growing slightly unless the phone's animations are off. Every button, row, card and tab draws the same ring.
 **Do not confuse with:** the selected tab or chosen option (a state that stays while the selection moves elsewhere).
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/ui/FocusRing.kt`, `app/src/main/kotlin/dev/neolao/omniretro/ui/AppButton.kt`, `app/src/main/kotlin/dev/neolao/omniretro/ui/Rows.kt`_
+
+## Screen layout
+How the two Nintendo DS screens are shown: Automatic (stacked when upright, side by side when turned), Stacked, Side by side or One large screen, plus Swap screens. It is set for the console and can be overridden per game; in One large screen the player switches between the top and bottom screen, and each game reopens on the screen it showed last. The app tells the core which layout to draw and sizes the picture to match.
+**Do not confuse with:** the aspect ratio (the shape the picture is stretched to).
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/display/DsScreens.kt`, `app/src/main/kotlin/dev/neolao/omniretro/settings/DsLastScreens.kt`_
+
+## Stylus
+A finger used on the Nintendo DS lower (touch) screen: a touch that starts there, away from any touch control, is sent to the game at that spot until it lifts; it never presses a touch control, even after sliding off the screen.
+**Do not confuse with:** touch controls (the on-screen gamepad buttons).
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/touch/Stylus.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/TouchControls.kt`_

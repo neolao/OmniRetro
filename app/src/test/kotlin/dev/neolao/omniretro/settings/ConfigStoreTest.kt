@@ -2,6 +2,8 @@ package dev.neolao.omniretro.settings
 
 import dev.neolao.omniretro.display.AspectRatio
 import dev.neolao.omniretro.display.DisplaySettings
+import dev.neolao.omniretro.display.DsLayout
+import dev.neolao.omniretro.display.DsScreensSetting
 import dev.neolao.omniretro.display.Filter
 import dev.neolao.omniretro.folder.Entry
 import dev.neolao.omniretro.folder.FileFolder
@@ -26,7 +28,8 @@ import java.io.IOException
 
 private val DEVICE = MadeOn("Pixel 7", "Google", "14", "0.1.0")
 private val GAME = GameId("gba", "gba:0badc0de", "Super Game (EU).gba", "Super Game", "mgba")
-private val OVERRIDES = GameOverrides(mapOf("color" to "GBC"), DisplayOverrides(Filter.Lcd, null, null, null, true))
+private val OVERRIDES =
+    GameOverrides(mapOf("color" to "GBC"), DisplayOverrides(Filter.Lcd, null, null, null, true, null, null))
 private val DISPLAY = DisplaySettings.DEFAULT.copy(filter = Filter.Crt, aspect = AspectRatio.FourThree)
 
 private class BrokenFolder : Folder {
@@ -278,5 +281,58 @@ class ConfigStoreTest {
             val original = DisplaySettings.DEFAULT.copy(aspect = AspectRatio.Original)
             ready(store.setSystemDisplay("snes", original))
             assertEquals(original, ready(store.systemDisplay("snes")))
+        }
+
+    @Test
+    fun `the Nintendo DS screens of a system survive its file`() =
+        runBlocking {
+            val store = store()
+            val screens = DISPLAY.copy(dsScreens = DsScreensSetting(DsLayout.SIDE_BY_SIDE, true))
+            ready(store.setSystemDisplay("nds", screens))
+            assertEquals(screens, ready(store.systemDisplay("nds")))
+            val json = JSONObject(text("systems/nds.json")).getJSONObject("display")
+            assertEquals("side-by-side", json.getString("dsLayout"))
+            assertTrue(json.getBoolean("dsSwap"))
+        }
+
+    @Test
+    fun `an unknown Nintendo DS layout in a system file reads as automatic`() =
+        runBlocking {
+            val store = store()
+            ready(store.setSystemDisplay("nds", DISPLAY))
+            val file = tmp.root.resolve("systems/nds.json")
+            val json = JSONObject(file.readText())
+            json.getJSONObject("display").put("dsLayout", "grid").put("dsSwap", true)
+            file.writeText(json.toString())
+            assertEquals(DsScreensSetting(DsLayout.AUTOMATIC, true), ready(store.systemDisplay("nds")).dsScreens)
+        }
+
+    @Test
+    fun `a system file written before the Nintendo DS screens reads them as automatic`() =
+        runBlocking {
+            val store = store()
+            ready(store.setSystemDisplay("nds", DISPLAY.copy(aspect = AspectRatio.Stretch)))
+            val file = tmp.root.resolve("systems/nds.json")
+            val json = JSONObject(file.readText())
+            json.getJSONObject("display").apply {
+                remove("dsLayout")
+                remove("dsSwap")
+            }
+            file.writeText(json.toString())
+            val display = ready(store.systemDisplay("nds"))
+            assertEquals(AspectRatio.Stretch, display.aspect)
+            assertEquals(DsScreensSetting(DsLayout.AUTOMATIC, false), display.dsScreens)
+        }
+
+    @Test
+    fun `a system file whose screen swap is not a flag reads as the default display`() =
+        runBlocking {
+            val store = store()
+            ready(store.setSystemDisplay("nds", DISPLAY.copy(aspect = AspectRatio.Stretch)))
+            val file = tmp.root.resolve("systems/nds.json")
+            val json = JSONObject(file.readText())
+            json.getJSONObject("display").put("dsSwap", "yes")
+            file.writeText(json.toString())
+            assertEquals(AspectRatio.Original, ready(store.systemDisplay("nds")).aspect)
         }
 }

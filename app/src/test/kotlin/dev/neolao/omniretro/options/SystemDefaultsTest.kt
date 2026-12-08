@@ -1,5 +1,7 @@
 package dev.neolao.omniretro.options
 
+import dev.neolao.omniretro.display.DsView
+import dev.neolao.omniretro.display.coreOptions
 import dev.neolao.omniretro.rom.Core
 import dev.neolao.omniretro.rom.KNOWN_SYSTEMS
 import dev.neolao.omniretro.rom.coreOf
@@ -58,7 +60,8 @@ class SystemDefaultsTest {
         catalog: List<CoreOption>,
         stored: Map<String, String> = emptyMap(),
         game: GameOverrides = GameOverrides.NONE,
-    ) = startOptionValues(catalog, system, stored, game)
+        appValues: Map<String, String> = emptyMap(),
+    ) = startOptionValues(catalog, system, stored, game, appValues)
 
     @Test
     fun `the first launch of a Mega Drive game sends the boot ROM before the core declared any option`() {
@@ -114,8 +117,6 @@ class SystemDefaultsTest {
             "melonds_render_mode" to "software",
             "melonds_threaded_renderer" to "enabled",
             "melonds_jit_enable" to "enabled",
-            "melonds_number_of_screen_layouts" to "1",
-            "melonds_screen_layout1" to "top-bottom",
             "melonds_sysfile_mode" to "native",
             "melonds_firmware_nds_path" to "firmware.bin",
         )
@@ -151,9 +152,9 @@ class SystemDefaultsTest {
     }
 
     @Test
-    fun `a hidden layout option is still sent at its default`() {
+    fun `a hidden layout option is never listed nor sent from the catalog`() {
         val declared = CoreOption("melonds_number_of_screen_layouts", "Layouts", listOf("2", "1"), "2")
-        assertEquals("1", started("nds", listOf(declared)).getValue("melonds_number_of_screen_layouts"))
+        assertEquals(ndsDefaults, started("nds", listOf(declared)))
         assertEquals(emptyList<CoreOption>(), listedOptions(listOf(declared), "nds"))
     }
 
@@ -183,5 +184,27 @@ class SystemDefaultsTest {
         val listed = listedOptions(catalog, "nds")
         assertEquals(listOf("melonds_render_mode"), listed.map { it.key })
         assertEquals("software", listed.single().default)
+    }
+
+    @Test
+    fun `the Nintendo DS layout options come from the view asked for`() {
+        val view = DsView.SideBySide(true)
+        val values = startOptionValues(emptyList(), "nds", emptyMap(), GameOverrides.NONE, coreOptions(view))
+        assertEquals("right-left", values.getValue("melonds_screen_layout1"))
+        assertEquals("1", values.getValue("melonds_number_of_screen_layouts"))
+        assertEquals("software", values.getValue("melonds_render_mode"))
+    }
+
+    @Test
+    fun `a stored layout value still loses to the view on the Nintendo DS`() {
+        val stored = mapOf("melonds_screen_layout1" to "left-right")
+        val values =
+            startOptionValues(emptyList(), "nds", stored, GameOverrides.NONE, coreOptions(DsView.Stacked(false)))
+        assertEquals("top-bottom", values.getValue("melonds_screen_layout1"))
+    }
+
+    @Test
+    fun `a system without a view sends no layout option`() {
+        assertEquals(null, started("gb", emptyList())["melonds_screen_layout1"])
     }
 }

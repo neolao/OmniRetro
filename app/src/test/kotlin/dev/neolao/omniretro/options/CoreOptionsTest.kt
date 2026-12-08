@@ -2,6 +2,7 @@ package dev.neolao.omniretro.options
 
 import dev.neolao.omniretro.display.AspectRatio
 import dev.neolao.omniretro.display.DisplaySettings
+import dev.neolao.omniretro.display.DsLayout
 import dev.neolao.omniretro.display.Filter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -131,7 +132,7 @@ class CoreOptionsTest {
         val game =
             GameOverrides(
                 mapOf("region" to "pal"),
-                DisplayOverrides(Filter.Sharp, true, null, AspectRatio.FourThree, false),
+                DisplayOverrides(Filter.Sharp, true, null, AspectRatio.FourThree, false, null, null),
             )
         assertEquals(game, decodeGameOverrides(encodeGameOverrides(game)))
     }
@@ -147,5 +148,17 @@ class CoreOptionsTest {
     fun `an unknown display id in game overrides is ignored`() {
         val decoded = decodeGameOverrides("v1\nd\tfilter\tnope\nd\taspect\tstretch")
         assertEquals(DisplayOverrides.NONE.copy(aspect = AspectRatio.Stretch), decoded.display)
+    }
+
+    @Test
+    fun `game overrides keep their Nintendo DS screens through the codec`() {
+        val game = GameOverrides(emptyMap(), DisplayOverrides.NONE.copy(dsLayout = DsLayout.ONE_SCREEN, dsSwap = false))
+        assertEquals(game, decodeGameOverrides(encodeGameOverrides(game)))
+    }
+
+    @Test
+    fun `an unknown Nintendo DS layout in game overrides follows the console`() {
+        val decoded = decodeGameOverrides("v1\nd\tdsLayout\tgrid\nd\tdsSwap\ttrue")
+        assertEquals(DisplayOverrides.NONE.copy(dsSwap = true), decoded.display)
     }
 }

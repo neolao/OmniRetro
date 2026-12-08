@@ -103,6 +103,7 @@
     <string name="touch_quick_load">Quick load</string>
     <string name="touch_fast_forward">Fast forward</string>
     <string name="touch_rewind">Rewind</string>
+    <string name="touch_screen">Switch screen</string>
     <string name="touch_menu">Menu</string>
     <string name="settings_credits">Game titles from libretro-database, CC BY-SA 4.0</string>
     <string name="settings_set_up_again">Set up again</string>
@@ -134,6 +135,7 @@
     <string name="settings_fast_forward_speed">Fast forward speed</string>
     <string name="settings_fast_forward_speed_value">×%1$d</string>
     <string name="settings_fast_forward_button">Fast forward button</string>
+    <string name="settings_fast_forward_button_taken">This button is already used for the Nintendo DS screen switch.</string>
     <string name="settings_fast_forward_button_explanation">A gamepad button that turns fast forward on and off while you play.</string>
     <string name="settings_fast_forward_button_none">None</string>
     <string name="settings_fast_forward_button_r2">R2 (right trigger)</string>
@@ -145,6 +147,9 @@
     <string name="settings_rewind_memory_last">Uses up to about %1$d MB with the last game.</string>
     <string name="settings_rewind_memory_estimate">Uses up to about %1$d MB (%2$s).</string>
     <string name="settings_consoles">Consoles</string>
+    <string name="settings_ds_screen_button">Nintendo DS screen button</string>
+    <string name="settings_ds_screen_button_explanation">A gamepad button that switches between the two screens when a Nintendo DS game draws one screen.</string>
+    <string name="settings_ds_screen_button_taken">This button is already used for fast forward.</string>
     <string name="settings_rewind_button">Rewind button</string>
     <string name="settings_rewind_button_explanation">Hold it to rewind. If it is also the fast forward button, it rewinds.</string>
     <string name="rewind_indicator">◀◀</string>
@@ -198,6 +203,12 @@
     <string name="display_aspect_stretch">Stretch</string>
     <string name="display_integer_scaling">Integer scaling</string>
     <string name="display_integer_scaling_hint">Sharp pixels; the picture may be smaller</string>
+    <string name="ds_screens_title">Screen layout</string>
+    <string name="ds_layout_automatic">Automatic: stacked when upright, side by side when turned</string>
+    <string name="ds_layout_stacked">Stacked: one screen above the other</string>
+    <string name="ds_layout_side_by_side">Side by side</string>
+    <string name="ds_layout_one_screen">One large screen</string>
+    <string name="ds_swap">Swap screens</string>
     <string name="settings_core_options">Core options — %1$s</string>
     <string name="core_options_none">Start a game of this system once to see its options.</string>
     <string name="core_options_empty">This core lists no option to set.</string>
@@ -254,6 +265,7 @@
     <string name="pause_restart_failed">The game could not be restarted.</string>
     <string name="pause_restart_title">Restart from the beginning?</string>
     <string name="pause_restart_message">Unsaved progress will be lost. Your in-game save is kept.</string>
+    <string name="pause_switch_screen">Switch screen</string>
     <string name="pause_fast_forward_off">Fast forward: Off</string>
     <string name="pause_fast_forward_on">Fast forward: On (×%1$d)</string>
     <string name="fast_forward_indicator">▶▶ ×%1$d</string>

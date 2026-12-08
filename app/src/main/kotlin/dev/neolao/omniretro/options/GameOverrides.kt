@@ -2,6 +2,8 @@ package dev.neolao.omniretro.options
 
 import dev.neolao.omniretro.display.AspectRatio
 import dev.neolao.omniretro.display.DisplaySettings
+import dev.neolao.omniretro.display.DsLayout
+import dev.neolao.omniretro.display.DsScreensSetting
 import dev.neolao.omniretro.display.Filter
 import dev.neolao.omniretro.display.HdQuality
 
@@ -12,6 +14,8 @@ data class DisplayOverrides(
     val hdQuality: HdQuality?,
     val aspect: AspectRatio?,
     val integerScaling: Boolean?,
+    val dsLayout: DsLayout?,
+    val dsSwap: Boolean?,
 ) {
     /** The [system] display with this game's own fields on top. */
     fun over(system: DisplaySettings): DisplaySettings {
@@ -20,11 +24,12 @@ data class DisplayOverrides(
         val chosenQuality = hdQuality ?: system.hdQuality
         val chosenAspect = aspect ?: system.aspect
         val chosenInteger = integerScaling ?: system.integerScaling
-        return DisplaySettings(chosenFilter, chosenHdMode, chosenQuality, chosenAspect, chosenInteger)
+        val chosenScreens = DsScreensSetting(dsLayout ?: system.dsScreens.layout, dsSwap ?: system.dsScreens.swap)
+        return DisplaySettings(chosenFilter, chosenHdMode, chosenQuality, chosenAspect, chosenInteger, chosenScreens)
     }
 
     companion object {
-        val NONE = DisplayOverrides(null, null, null, null, null)
+        val NONE = DisplayOverrides(null, null, null, null, null, null, null)
     }
 }
 

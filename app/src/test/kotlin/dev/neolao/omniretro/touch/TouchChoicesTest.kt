@@ -8,12 +8,12 @@ import org.junit.Test
 class TouchChoicesTest {
     @Test
     fun `fast forward and menu are always available`() {
-        assertEquals(listOf(TouchAction.FastForward, TouchAction.Menu), availableActions(false, false))
+        assertEquals(listOf(TouchAction.FastForward, TouchAction.Menu), availableActions(false, false, false))
     }
 
     @Test
     fun `quick save and load need states`() {
-        val actions = availableActions(statesSupported = true, rewindEnabled = false)
+        val actions = availableActions(statesSupported = true, rewindEnabled = false, oneScreen = false)
 
         assertEquals(
             listOf(TouchAction.QuickSave, TouchAction.QuickLoad, TouchAction.FastForward, TouchAction.Menu),
@@ -23,9 +23,17 @@ class TouchChoicesTest {
 
     @Test
     fun `rewind needs rewind on`() {
-        val actions = availableActions(statesSupported = false, rewindEnabled = true)
+        val actions = availableActions(statesSupported = false, rewindEnabled = true, oneScreen = false)
 
         assertEquals(listOf(TouchAction.FastForward, TouchAction.Rewind, TouchAction.Menu), actions)
+    }
+
+    @Test
+    fun `screen switch needs a game drawing one screen`() {
+        val actions = availableActions(statesSupported = false, rewindEnabled = false, oneScreen = true)
+
+        assertEquals(listOf(TouchAction.FastForward, TouchAction.Screen, TouchAction.Menu), actions)
+        assertFalse(TouchAction.Screen in availableActions(true, true, oneScreen = false))
     }
 
     @Test

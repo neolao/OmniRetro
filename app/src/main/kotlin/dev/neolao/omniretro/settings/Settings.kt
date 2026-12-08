@@ -24,6 +24,7 @@ private const val SAVE_WRITE_KEY = "save_write"
 private const val SAVE_INTERVAL_KEY = "save_interval_minutes"
 private const val FAST_FORWARD_SPEED_KEY = "fast_forward_speed"
 private const val FAST_FORWARD_BUTTON_KEY = "fast_forward_button"
+private const val DS_SCREEN_BUTTON_KEY = "ds_screen_button"
 private const val REWIND_ENABLED_KEY = "rewind_enabled"
 private const val REWIND_WINDOW_KEY = "rewind_window"
 private const val REWIND_BUTTON_KEY = "rewind_button"
@@ -33,6 +34,8 @@ private const val DISPLAY_HD_KEY = "display_hd_"
 private const val DISPLAY_HD_QUALITY_KEY = "display_hd_quality_"
 private const val DISPLAY_ASPECT_KEY = "display_aspect_"
 private const val DISPLAY_INTEGER_KEY = "display_integer_"
+private const val DISPLAY_DS_LAYOUT_KEY = "display_ds_layout_"
+private const val DISPLAY_DS_SWAP_KEY = "display_ds_swap_"
 private const val TOUCH_OPACITY_KEY = "touch_opacity"
 private const val ROM_FOLDERS_SEPARATOR = '\n'
 
@@ -140,6 +143,11 @@ class Settings(
         get() = fastForwardButtonOf(string(FAST_FORWARD_BUTTON_KEY))
         set(value) = store.set(FAST_FORWARD_BUTTON_KEY, value.id)
 
+    /** The gamepad button that switches the screen of a one screen Nintendo DS layout; none when never chosen or unreadable. */
+    var dsScreenButton: FastForwardButton
+        get() = dsScreenButtonOf(string(DS_SCREEN_BUTTON_KEY))
+        set(value) = store.set(DS_SCREEN_BUTTON_KEY, value.id)
+
     /** Whether a game keeps its last seconds so they can be rewound; off when never chosen. */
     var rewindEnabled: Boolean
         get() = boolean(REWIND_ENABLED_KEY, false)
@@ -177,6 +185,8 @@ class Settings(
             aspectId = string(DISPLAY_ASPECT_KEY + system),
             integerScaling =
                 boolean(DISPLAY_INTEGER_KEY + system, defaultDisplayOf(system).integerScaling),
+            dsLayoutId = string(DISPLAY_DS_LAYOUT_KEY + system),
+            dsSwap = boolean(DISPLAY_DS_SWAP_KEY + system, defaultDisplayOf(system).dsScreens.swap),
         )
 
     fun setDisplay(
@@ -190,6 +200,8 @@ class Settings(
                 DISPLAY_HD_QUALITY_KEY + system to value.hdQuality.id,
                 DISPLAY_ASPECT_KEY + system to value.aspect.id,
                 DISPLAY_INTEGER_KEY + system to value.integerScaling.toString(),
+                DISPLAY_DS_LAYOUT_KEY + system to value.dsScreens.layout.id,
+                DISPLAY_DS_SWAP_KEY + system to value.dsScreens.swap.toString(),
             ),
         )
     }

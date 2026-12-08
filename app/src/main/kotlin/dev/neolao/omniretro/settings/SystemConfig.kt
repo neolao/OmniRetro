@@ -48,7 +48,9 @@ fun encodeSystemConfig(
                 .put("hd", display.hdMode)
                 .put("hdQuality", display.hdQuality.id)
                 .put("aspect", display.aspect.id)
-                .put("integer", display.integerScaling),
+                .put("integer", display.integerScaling)
+                .put("dsLayout", display.dsScreens.layout.id)
+                .put("dsSwap", display.dsScreens.swap),
         )
     }
     return root.toString(2)
@@ -98,7 +100,8 @@ private fun decodeDisplay(
     val default = defaultDisplayOf(system)
     val hd = json.opt("hd") ?: default.hdMode
     val integer = json.opt("integer") ?: default.integerScaling
-    if (hd !is Boolean || integer !is Boolean) {
+    val dsSwap = json.opt("dsSwap") ?: default.dsScreens.swap
+    if (hd !is Boolean || integer !is Boolean || dsSwap !is Boolean) {
         return null
     }
     return displaySettingsOf(
@@ -108,6 +111,8 @@ private fun decodeDisplay(
         qualityId = json.opt("hdQuality") as? String,
         aspectId = json.opt("aspect") as? String,
         integerScaling = integer,
+        dsLayoutId = json.opt("dsLayout") as? String,
+        dsSwap = dsSwap,
     )
 }
 

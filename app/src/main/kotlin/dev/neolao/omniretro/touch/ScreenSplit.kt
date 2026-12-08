@@ -18,13 +18,18 @@ private const val PILL_GAP = 8f
 const val MAX_SCALE = 1f
 const val MIN_SCALE = 0.75f
 
-/** What a system's touch controls need to know about its picture: its aspect, or null to fill the room left. */
+/**
+ * What a system's touch controls need to know about its picture: its aspect, or null to fill the room left; and
+ * whether the picture holds a touch area ([keepClear]) that the default controls avoid when there is room (in
+ * landscape, with no room left, they overlap it).
+ */
 data class TouchLayout(
     val pictureAspect: Float?,
+    val keepClear: Boolean = false,
 ) {
     companion object {
-        val GBA = TouchLayout(pictureAspect = 3f / 2f)
-        val FILL = TouchLayout(pictureAspect = null)
+        val GBA = TouchLayout(pictureAspect = 3f / 2f, keepClear = false)
+        val FILL = TouchLayout(pictureAspect = null, keepClear = false)
     }
 }
 
@@ -177,7 +182,13 @@ private fun splitPortrait(
         val picture = Rect(0f, 0f, content.width, bottom - stackHeight(pad) * MIN_SCALE)
         return portraitControls(picture, MIN_SCALE, content, insets, bottom, pad)
     }
-    val picture = Rect(0f, 0f, content.width, content.width / aspect)
+    var pictureHeight = content.width / aspect
+    if (layout.keepClear) {
+        pictureHeight = minOf(pictureHeight, bottom - stackHeight(pad) * MIN_SCALE)
+    }
+    val pictureWidth = pictureHeight * aspect
+    val pictureLeft = (content.width - pictureWidth) / 2
+    val picture = Rect(pictureLeft, 0f, pictureLeft + pictureWidth, pictureHeight)
     return portraitControls(picture, (bottom - picture.bottom) / stackHeight(pad), content, insets, bottom, pad)
 }
 
@@ -231,8 +242,8 @@ private fun splitLandscape(
         return landscapeControls(picture, minOf(MIN_SCALE, heightScale), left, right, top, bottom, pad)
     }
     var pictureWidth = minOf(content.width, content.height * aspect)
-    if (hasFaceButtonRow(pad)) {
-        // shortcut: only the row pad narrows the picture, the others keep overlapping it; upgrade if they should too.
+    if (hasFaceButtonRow(pad) || layout.keepClear) {
+        // shortcut: only the row pad and a picture kept clear narrow it, the others keep overlapping it; upgrade if they should too.
         // Without room the picture keeps its size and the controls overlap it, like the other pads.
         val room = minOf(content.width / 2 - left, right - content.width / 2) - faceExtent(pad) * MIN_SCALE - COLUMN_GAP
         if (room > 0f) {

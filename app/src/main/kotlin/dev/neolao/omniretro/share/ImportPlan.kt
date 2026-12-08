@@ -20,7 +20,7 @@ data class OptionChange(
     val new: String?,
 )
 
-enum class DisplayField { Filter, HdMode, HdQuality, Aspect, IntegerScaling }
+enum class DisplayField { Filter, HdMode, HdQuality, Aspect, IntegerScaling, DsLayout, DsSwap }
 
 /** One display field whose override changes; a null value follows the system. */
 data class DisplayChange(
@@ -142,6 +142,8 @@ private fun displayChanges(
             Triple(DisplayField.HdQuality, before.hdQuality?.id, after.hdQuality?.id),
             Triple(DisplayField.Aspect, before.aspect?.id, after.aspect?.id),
             Triple(DisplayField.IntegerScaling, before.integerScaling?.toString(), after.integerScaling?.toString()),
+            Triple(DisplayField.DsLayout, before.dsLayout?.id, after.dsLayout?.id),
+            Triple(DisplayField.DsSwap, before.dsSwap?.toString(), after.dsSwap?.toString()),
         )
     return pairs.filter { it.second != it.third }.map { DisplayChange(it.first, it.second, it.third) }
 }

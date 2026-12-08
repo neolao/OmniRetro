@@ -1,6 +1,7 @@
 package dev.neolao.omniretro.share
 
 import dev.neolao.omniretro.display.AspectRatio
+import dev.neolao.omniretro.display.DsLayout
 import dev.neolao.omniretro.display.Filter
 import dev.neolao.omniretro.options.CoreOption
 import dev.neolao.omniretro.options.DisplayOverrides
@@ -82,8 +83,8 @@ class ImportPlanTest {
 
     @Test
     fun `display fields replace the current ones and each difference is listed`() {
-        val current = GameOverrides(emptyMap(), DisplayOverrides(Filter.Crt, true, null, null, null))
-        val display = DisplayOverrides(Filter.Lcd, null, null, AspectRatio.FourThree, null)
+        val current = GameOverrides(emptyMap(), DisplayOverrides(Filter.Crt, true, null, null, null, null, null))
+        val display = DisplayOverrides(Filter.Lcd, null, null, AspectRatio.FourThree, null, null, null)
         val result = plan(config(display = display), current = current)
         assertEquals(display, result.overrides.display)
         assertEquals(
@@ -128,5 +129,19 @@ class ImportPlanTest {
             plan(config(mapOf("melonds_screen_layout1" to "left-right", "melonds_render_mode" to "opengl")), listed)
         assertEquals(mapOf("melonds_render_mode" to "opengl"), result.overrides.options)
         assertEquals(listOf("melonds_screen_layout1"), result.skipped)
+    }
+
+    @Test
+    fun `a Nintendo DS screens difference is listed by field`() {
+        val current = GameOverrides(emptyMap(), DisplayOverrides.NONE.copy(dsLayout = DsLayout.STACKED))
+        val display = DisplayOverrides.NONE.copy(dsLayout = DsLayout.ONE_SCREEN, dsSwap = true)
+        val result = plan(config(display = display), current = current)
+        assertEquals(
+            listOf(
+                DisplayChange(DisplayField.DsLayout, "stacked", "one-screen"),
+                DisplayChange(DisplayField.DsSwap, null, "true"),
+            ),
+            result.display,
+        )
     }
 }

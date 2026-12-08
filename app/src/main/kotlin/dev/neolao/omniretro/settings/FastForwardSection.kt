@@ -18,6 +18,7 @@ fun FastForwardSection() {
     val settings = Settings(LocalContext.current)
     var speed by remember { mutableStateOf(settings.fastForwardSpeed) }
     var button by remember { mutableStateOf(settings.fastForwardButton) }
+    var refused by remember { mutableStateOf(false) }
     Column {
         GroupSubtitle(stringResource(R.string.settings_fast_forward_speed))
         for (choice in FastForwardSpeed.entries) {
@@ -37,10 +38,16 @@ fun FastForwardSection() {
                 label = stringResource(buttonLabel(choice)),
                 selected = choice == button,
                 onClick = {
-                    button = choice
-                    settings.fastForwardButton = choice
+                    refused = buttonsClash(settings.dsScreenButton, choice)
+                    if (!refused) {
+                        button = choice
+                        settings.fastForwardButton = choice
+                    }
                 },
             )
+        }
+        if (refused) {
+            GroupNote(stringResource(R.string.settings_fast_forward_button_taken))
         }
     }
 }

@@ -11,7 +11,11 @@ class ShaderTest {
         quality: HdQuality = HdQuality.Medium,
         screen: ScreenKind = ScreenKind.Handheld,
         capable: Boolean = true,
-    ) = shaderFor(DisplaySettings(filter, hd, quality, AspectRatio.Original, false), screen, capable)
+    ) = shaderFor(
+        DisplaySettings(filter, hd, quality, AspectRatio.Original, false, DsScreensSetting.DEFAULT),
+        screen,
+        capable,
+    )
 
     @Test
     fun `auto is LCD on a handheld and CRT on a television`() {
@@ -41,7 +45,8 @@ class ShaderTest {
 
     @Test
     fun `a device without GLES 3 plays HD at low quality and keeps the stored choice`() {
-        val stored = DisplaySettings(Filter.Auto, true, HdQuality.High, AspectRatio.Original, false)
+        val stored =
+            DisplaySettings(Filter.Auto, true, HdQuality.High, AspectRatio.Original, false, DsScreensSetting.DEFAULT)
 
         assertEquals(Shader.HdLow, shaderFor(stored, ScreenKind.Handheld, hdCapable = false))
         assertEquals(HdQuality.Low, effectiveQuality(stored, hdCapable = false))
@@ -53,7 +58,14 @@ class ShaderTest {
         assertEquals(
             HdQuality.High,
             effectiveQuality(
-                DisplaySettings(Filter.Auto, true, HdQuality.High, AspectRatio.Original, false),
+                DisplaySettings(
+                    Filter.Auto,
+                    true,
+                    HdQuality.High,
+                    AspectRatio.Original,
+                    false,
+                    DsScreensSetting.DEFAULT,
+                ),
                 hdCapable = true,
             ),
         )

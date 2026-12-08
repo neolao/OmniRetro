@@ -1,6 +1,7 @@
 package dev.neolao.omniretro.share
 
 import dev.neolao.omniretro.display.AspectRatio
+import dev.neolao.omniretro.display.DsLayout
 import dev.neolao.omniretro.display.Filter
 import dev.neolao.omniretro.options.DisplayOverrides
 import dev.neolao.omniretro.options.GameOverrides
@@ -16,7 +17,7 @@ private val DEVICE = MadeOn("Pixel 7", "Google", "14", "0.1.0")
 private val OVERRIDES =
     GameOverrides(
         mapOf("color" to "GBC", "bios" to "ON"),
-        DisplayOverrides(Filter.Lcd, null, null, AspectRatio.FourThree, true),
+        DisplayOverrides(Filter.Lcd, null, null, AspectRatio.FourThree, true, null, null),
     )
 private val CONFIG = GameConfig("gba", "mgba", "Super Game", "gba:0badc0de", DEVICE, OVERRIDES)
 
@@ -99,7 +100,7 @@ class GameConfigTest {
         val config =
             decodeConfig(changed { it.put("display", JSONObject().put("filter", "plasma").put("integer", true)) })
         assertNotNull(config)
-        assertEquals(DisplayOverrides(null, null, null, null, true), config?.overrides?.display)
+        assertEquals(DisplayOverrides(null, null, null, null, true, null, null), config?.overrides?.display)
     }
 
     @Test
@@ -138,5 +139,24 @@ class GameConfigTest {
         val json = JSONObject(encodeConfig(CONFIG))
         edit(json)
         return json.toString()
+    }
+
+    @Test
+    fun `the Nintendo DS screens of a game are written only when overridden and read back`() {
+        val screens = DisplayOverrides.NONE.copy(dsLayout = DsLayout.SIDE_BY_SIDE, dsSwap = true)
+        val config = CONFIG.copy(overrides = GameOverrides(emptyMap(), screens))
+        val display = JSONObject(encodeConfig(config)).getJSONObject("display")
+        assertEquals("side-by-side", display.getString("dsLayout"))
+        assertTrue(display.getBoolean("dsSwap"))
+        assertEquals(config, decodeConfig(encodeConfig(config)))
+        assertFalse(JSONObject(encodeConfig(CONFIG)).getJSONObject("display").has("dsLayout"))
+    }
+
+    @Test
+    fun `an unknown Nintendo DS layout is ignored and a swap of the wrong type is refused`() {
+        val unknown =
+            decodeConfig(changed { it.put("display", JSONObject().put("dsLayout", "grid").put("dsSwap", true)) })
+        assertEquals(DisplayOverrides.NONE.copy(dsSwap = true), unknown?.overrides?.display)
+        assertNull(decodeConfig(changed { it.put("display", JSONObject().put("dsSwap", "yes")) }))
     }
 }

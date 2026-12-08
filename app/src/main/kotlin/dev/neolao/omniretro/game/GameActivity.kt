@@ -4,6 +4,7 @@ import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.hardware.input.InputManager
 import android.net.Uri
@@ -13,6 +14,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import android.os.SystemClock
 import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -37,6 +39,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,12 +62,18 @@ import com.swordfish.libretrodroid.GLRetroViewData
 import com.swordfish.libretrodroid.ShaderConfig
 import dev.neolao.omniretro.R
 import dev.neolao.omniretro.bios.systemDirectory
+import dev.neolao.omniretro.display.DS_SYSTEM
 import dev.neolao.omniretro.display.DisplaySettings
+import dev.neolao.omniretro.display.DsScreen
+import dev.neolao.omniretro.display.DsView
 import dev.neolao.omniretro.display.PictureRect
 import dev.neolao.omniretro.display.PixelSize
 import dev.neolao.omniretro.display.SlotDp
+import dev.neolao.omniretro.display.dsOptionChanges
+import dev.neolao.omniretro.display.other
 import dev.neolao.omniretro.display.pictureAspect
 import dev.neolao.omniretro.display.pictureLayout
+import dev.neolao.omniretro.display.resolve
 import dev.neolao.omniretro.display.shaderFor
 import dev.neolao.omniretro.folder.Folder
 import dev.neolao.omniretro.options.CoreOption
@@ -92,6 +101,7 @@ import dev.neolao.omniretro.save.setAsideFolder
 import dev.neolao.omniretro.settings.ConfigResult
 import dev.neolao.omniretro.settings.ConfigStore
 import dev.neolao.omniretro.settings.CoreOptionsStore
+import dev.neolao.omniretro.settings.DsLastScreens
 import dev.neolao.omniretro.settings.FastForwardButton
 import dev.neolao.omniretro.settings.FastForwardSpeed
 import dev.neolao.omniretro.settings.GameId
@@ -100,6 +110,7 @@ import dev.neolao.omniretro.settings.SaveWrite
 import dev.neolao.omniretro.settings.Settings
 import dev.neolao.omniretro.settings.TouchProfiles
 import dev.neolao.omniretro.settings.activeConfigStore
+import dev.neolao.omniretro.settings.buttonsClash
 import dev.neolao.omniretro.settings.chooseSaveFolder
 import dev.neolao.omniretro.settings.fastForwardButtonFor
 import dev.neolao.omniretro.settings.isHdCapable
@@ -118,6 +129,9 @@ import dev.neolao.omniretro.touch.ContentSize
 import dev.neolao.omniretro.touch.CustomLayout
 import dev.neolao.omniretro.touch.InputDeviceInfo
 import dev.neolao.omniretro.touch.Rect
+import dev.neolao.omniretro.touch.StylusAction
+import dev.neolao.omniretro.touch.StylusEvent
+import dev.neolao.omniretro.touch.StylusMotion
 import dev.neolao.omniretro.touch.TouchAction
 import dev.neolao.omniretro.touch.TouchLayout
 import dev.neolao.omniretro.touch.TouchPlacement
@@ -125,6 +139,7 @@ import dev.neolao.omniretro.touch.TouchProfile
 import dev.neolao.omniretro.touch.availableActions
 import dev.neolao.omniretro.touch.hasGamepad
 import dev.neolao.omniretro.touch.isGamepad
+import dev.neolao.omniretro.touch.lowerScreenRect
 import dev.neolao.omniretro.touch.newProfileName
 import dev.neolao.omniretro.touch.padOf
 import dev.neolao.omniretro.touch.playedLayout
@@ -155,6 +170,8 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
 import kotlin.math.max
 import kotlin.math.min
+import dev.neolao.omniretro.display.coreOptions as dsCoreOptions
+import dev.neolao.omniretro.display.gameSize as dsGameSize
 
 private const val LOG_TAG = "OmniRetro"
 
@@ -236,15 +253,23 @@ class GameActivity : ComponentActivity() {
     private var vibrateOnTouch by mutableStateOf(true)
     private var touchOpacity by mutableStateOf(1f)
     private var touchLayoutVersion by mutableStateOf(0)
+    private var areaLandscape = false
+    private var shownDsScreen by mutableStateOf(DsScreen.TOP)
+    private var appliedDsView: DsView? = null
     private var orientationBeforeEdit = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     private var fastForward by mutableStateOf(FastForward(FastForwardSpeed.X2))
     private val fastForwardTrigger = FastForwardTrigger()
     private val rewindTrigger = FastForwardTrigger()
+    private val screenTrigger = FastForwardTrigger()
+    private val dsLastScreens by lazy { DsLastScreens(settingsFile(applicationContext)) }
+    private var stylusDownTime: Long? = null
+    private val stylusMotion = StylusMotion()
     private var rewind by mutableStateOf<RewindDriver?>(null)
 
     // Read when the screen resumes: the input handlers run for every gamepad event.
     private var fastForwardButton = FastForwardButton.R2
     private var rewindButton = FastForwardButton.NONE
+    private var screenButton = FastForwardButton.NONE
     private var shortcutAxes = emptyList<Int>()
     private val inputDeviceListener =
         object : InputManager.InputDeviceListener {
@@ -291,6 +316,9 @@ class GameActivity : ComponentActivity() {
         )
         system = intent.getStringExtra(EXTRA_SYSTEM).orEmpty()
         gameKey = launchKey(intent.getStringExtra(EXTRA_GAME_KEY), intent.getStringExtra(EXTRA_ROM_PATH).orEmpty())
+        if (system == DS_SYSTEM) {
+            shownDsScreen = dsLastScreens.get(gameKey)
+        }
         touchOpacity = Settings(this).touchOpacity
         requestedOrientation = Settings(this).gameOrientation.requested
         val aside = openAppFolder("set-aside") { setAsideFolder(filesDir, system) }
@@ -718,7 +746,23 @@ class GameActivity : ComponentActivity() {
         }
         rewindButton = rewindChoice
         fastForwardButton = fastForwardButtonFor(settings.fastForwardButton, rewindOn, rewindChoice)
-        shortcutAxes = fastForwardButton.axes + rewindButton.axes
+        screenButton = screenButtonFor(settings, fastForwardButton)
+        shortcutAxes = fastForwardButton.axes + rewindButton.axes + screenButton.axes
+    }
+
+    /** The screen switch button, none when the game is no Nintendo DS one or fast forward holds the button. */
+    private fun screenButtonFor(
+        settings: Settings,
+        fastForward: FastForwardButton,
+    ): FastForwardButton {
+        if (system != DS_SYSTEM) {
+            return FastForwardButton.NONE
+        }
+        val choice = settings.dsScreenButton
+        if (buttonsClash(choice, fastForward)) {
+            return FastForwardButton.NONE
+        }
+        return choice
     }
 
     /** Rewind exists only while it is on, for the current view and window; off, nothing of it is left. */
@@ -783,7 +827,11 @@ class GameActivity : ComponentActivity() {
         data.saveRAMState = saveRam
         data.shader = currentShaderConfig()
         val catalog = coreOptions.catalog(core.id)
-        data.variables = startVariables(startOptionValues(catalog, system, systemOptionValues, overrides))
+        areaLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val startView = dsView(areaLandscape)
+        appliedDsView = startView
+        data.variables =
+            startVariables(startOptionValues(catalog, system, systemOptionValues, overrides, appOptions(startView)))
         data.savesDirectory = File(filesDir, "core-saves").apply { mkdirs() }.absolutePath
         val view = GLRetroView(this, data)
         lifecycle.addObserver(view)
@@ -921,8 +969,12 @@ class GameActivity : ComponentActivity() {
             val view = retroView
             val gestureInsets = rememberGestureInsets()
             val content = ContentSize(maxWidth.value, maxHeight.value)
-            val size = gameSize()
-            val touchLayout = TouchLayout(pictureAspect(display.aspect, size))
+            val landscape = content.width > content.height
+            SideEffect { areaLandscape = landscape }
+            val ds = dsView(landscape)
+            val size = gameSize(landscape)
+            // A DS keeps its lower screen clear in every layout, so a screen switch never moves the controls.
+            val touchLayout = TouchLayout(pictureAspect(display.aspect, size), keepClear = ds != null)
             // A system with no known pad has no touch controls: an empty pad draws and hits nothing.
             val pad = remember(system) { padOf(system).orEmpty() }
             val defaultPlacement =
@@ -942,14 +994,37 @@ class GameActivity : ComponentActivity() {
             val layout = pictureLayout(slot, LocalDensity.current.density, placement.landscape, size, display)
             if (view != null && state != GameState.Error) {
                 AndroidView(factory = { view }, modifier = pictureModifier(layout.rect))
+                val started = state == GameState.Running || state == GameState.Paused
+                LaunchedEffect(view, ds, started) {
+                    if (started) {
+                        pushDsView(view, ds)
+                    }
+                }
                 LaunchedEffect(view, display, layout.buffer) {
                     view.holder.setFixedSize(layout.buffer.width, layout.buffer.height)
                     appliedPicture = AppliedPicture(display, layout.buffer)
                 }
             }
+            val picture = layout.rect
+            var lowerScreen: Rect? = null
+            if (ds != null) {
+                lowerScreen = lowerScreenRect(picture.inDp(LocalDensity.current.density), ds)
+            }
+            val onStylus = { event: StylusEvent -> sendStylus(view, picture, event) }
             if (touch && (state == GameState.Loading || state == GameState.Running)) {
                 val sink = if (view != null) libretroSink(view) else noSink
-                TouchControls(placement, system, sink, ::onTouchActions, vibrateOnTouch, touchOpacity)
+                TouchControls(
+                    placement,
+                    system,
+                    sink,
+                    ::onTouchActions,
+                    vibrateOnTouch,
+                    touchOpacity,
+                    lowerScreen,
+                    onStylus,
+                )
+            } else if (ds != null && state == GameState.Running) {
+                StylusPad(lowerScreen, onStylus)
             }
             if (rewind?.rewinding == true) {
                 Chip(stringResource(R.string.rewind_indicator), Modifier.align(Alignment.TopEnd))
@@ -1040,6 +1115,54 @@ class GameActivity : ComponentActivity() {
                 sendDpad = { x, y -> view.sendMotionEvent(GLRetroView.MOTION_SOURCE_DPAD, x, y) },
             )
         }
+
+    private fun PictureRect.inDp(density: Float): Rect =
+        Rect(left / density, top / density, (left + width) / density, (top + height) / density)
+
+    /** Hands the stylus to the core as a touch on the game view, which maps it into the picture itself. */
+    private fun sendStylus(
+        view: GLRetroView?,
+        picture: PictureRect,
+        event: StylusEvent,
+    ) {
+        if (view == null) {
+            return
+        }
+        val density = resources.displayMetrics.density
+        val step = stylusMotion.map(event, picture.inDp(density), density)
+        if (step == null) {
+            return
+        }
+        val now = SystemClock.uptimeMillis()
+        if (step.action == StylusAction.DOWN) {
+            stylusDownTime = now
+        }
+        val downTime = stylusDownTime ?: now
+        dispatchStylus(view, downTime, now, step.action.toMotionAction(), step.x, step.y)
+        if (step.action == StylusAction.UP) {
+            stylusDownTime = null
+        }
+    }
+
+    private fun StylusAction.toMotionAction(): Int =
+        when (this) {
+            StylusAction.DOWN -> MotionEvent.ACTION_DOWN
+            StylusAction.MOVE -> MotionEvent.ACTION_MOVE
+            StylusAction.UP -> MotionEvent.ACTION_UP
+        }
+
+    private fun dispatchStylus(
+        view: GLRetroView,
+        downTime: Long,
+        eventTime: Long,
+        action: Int,
+        x: Float,
+        y: Float,
+    ) {
+        val touch = MotionEvent.obtain(downTime, eventTime, action, x, y, 0)
+        view.onTouchEvent(touch)
+        touch.recycle()
+    }
 
     private fun Rect.asSlot(): SlotDp = SlotDp(left, top, width, height)
 
@@ -1183,7 +1306,25 @@ class GameActivity : ComponentActivity() {
             TouchAction.QuickLoad -> stoppingRewind(::quickLoad)
             TouchAction.FastForward -> toggleFastForward()
             TouchAction.Rewind -> rewind?.start()
+            TouchAction.Screen -> switchDsScreen()
             TouchAction.Menu -> openPause()
+        }
+    }
+
+    private fun isOneScreen(): Boolean = dsView(areaLandscape) is DsView.OneScreen
+
+    /** Shows the other screen of a one screen layout and keeps it for the next launch of the game. */
+    private fun switchDsScreen() {
+        if (!isOneScreen()) {
+            return
+        }
+        shownDsScreen = shownDsScreen.other()
+        val screen = shownDsScreen
+        lifecycleScope.launch {
+            val saved = withContext(Dispatchers.IO) { dsLastScreens.set(gameKey, screen) }
+            if (!saved) {
+                Log.w(LOG_TAG, "Cannot keep the shown screen of $gameKey")
+            }
         }
     }
 
@@ -1247,8 +1388,43 @@ class GameActivity : ComponentActivity() {
     // Only a launch without a known system has no screen kind; it is shown as a handheld.
     private fun screenKind(): ScreenKind = screenOf(system) ?: ScreenKind.Handheld
 
-    // Likewise the size is that of a Game Boy Advance picture.
-    private fun gameSize(): GameSize = gameSizeOf(system) ?: GameSize(240, 160)
+    private fun gameSize(landscape: Boolean): GameSize {
+        val ds = dsView(landscape)
+        if (ds != null) {
+            return dsGameSize(ds)
+        }
+        // Unknown system: Game Boy Advance size.
+        return gameSizeOf(system) ?: GameSize(240, 160)
+    }
+
+    /** The layout of the two screens of a Nintendo DS game in force; null for any other system. */
+    private fun dsView(landscape: Boolean): DsView? {
+        if (system != DS_SYSTEM) {
+            return null
+        }
+        return resolve(display.dsScreens, landscape, shownDsScreen)
+    }
+
+    private fun appOptions(view: DsView?): Map<String, String> {
+        if (view == null) {
+            return emptyMap()
+        }
+        return dsCoreOptions(view)
+    }
+
+    /** Tells the running core the layout options that differ from the ones it has. */
+    private fun pushDsView(
+        view: GLRetroView,
+        ds: DsView?,
+    ) {
+        if (ds == null) {
+            return
+        }
+        for ((key, value) in dsOptionChanges(appliedDsView, ds)) {
+            changeOption(view, key, value)
+        }
+        appliedDsView = ds
+    }
 
     private fun currentShaderConfig(): ShaderConfig = shaderConfigOf(shaderFor(display, screenKind(), hdCapable))
 
@@ -1347,7 +1523,8 @@ class GameActivity : ComponentActivity() {
             saved = configReached,
             systemDisplay = systemDisplay,
             screen = screenKind(),
-            gameSize = gameSize(),
+            gameSize = gameSize(areaLandscape),
+            hasDsScreens = system == DS_SYSTEM,
             onOption = { option, value -> changeGameOption(option, value) },
             onDisplay = { changeGameDisplay(it) },
         )
@@ -1431,7 +1608,7 @@ class GameActivity : ComponentActivity() {
         profileId,
         area,
         touchOpacity,
-        availableActions(statesAvailable, rewind != null),
+        availableActions(statesAvailable, rewind != null, isOneScreen()),
         vibrateOnTouch,
         system,
         ::saveTouchLayout,
@@ -1534,6 +1711,8 @@ class GameActivity : ComponentActivity() {
         onResume = { resumeWhenIdle() },
         fastForward = fastForward,
         onFastForward = { fastForwardAndResume() },
+        oneScreen = isOneScreen(),
+        onSwitchScreen = { switchDsScreen() },
         onQuickSave = { saveState(StateKind.Quick, getString(R.string.pause_quick_saved)) },
         onQuickLoad = { loadState(StateKind.Quick, getString(R.string.pause_quick_loaded)) },
         onSaveSlot = { saveState(StateKind.Slot(it), getString(R.string.pause_slot_saved, it)) },
@@ -1541,7 +1720,7 @@ class GameActivity : ComponentActivity() {
         display = systemDisplay,
         hdCapable = hdCapable,
         screen = screenKind(),
-        gameSize = gameSize(),
+        gameSize = gameSize(areaLandscape),
         onDisplayChange = { changeDisplay(it) },
         gameOptions = gameOptionsActions(),
         onResetGameOptions = { resetGameOptions() },
@@ -1733,10 +1912,22 @@ class GameActivity : ComponentActivity() {
         event: KeyEvent,
     ): Boolean = isGamepad(event.source) && rewindButton.matches(keyCode)
 
+    /** The screen switch button belongs to the app too: the core never sees it. */
+    private fun isScreenKey(
+        keyCode: Int,
+        event: KeyEvent,
+    ): Boolean = isGamepad(event.source) && screenButton.matches(keyCode)
+
     override fun onKeyDown(
         keyCode: Int,
         event: KeyEvent,
     ): Boolean {
+        if (isScreenKey(keyCode, event)) {
+            if (screenTrigger.onKeyDown(event.repeatCount) && state == GameState.Running) {
+                switchDsScreen()
+            }
+            return true
+        }
         if (isRewindKey(keyCode, event)) {
             if (rewindTrigger.onKeyDown(event.repeatCount)) {
                 rewind?.start()
@@ -1766,6 +1957,9 @@ class GameActivity : ComponentActivity() {
         keyCode: Int,
         event: KeyEvent,
     ): Boolean {
+        if (isScreenKey(keyCode, event)) {
+            return true
+        }
         if (isRewindKey(keyCode, event)) {
             rewind?.stop()
             return true
@@ -1814,12 +2008,24 @@ class GameActivity : ComponentActivity() {
         }
     }
 
+    private fun readScreenAxes(event: MotionEvent) {
+        val axes = screenButton.axes
+        if (axes.isEmpty()) {
+            return
+        }
+        val value = axes.maxOf { event.getAxisValue(it) }
+        if (screenTrigger.onAxis(value) && state == GameState.Running) {
+            switchDsScreen()
+        }
+    }
+
     private fun readShortcutAxes(event: MotionEvent) {
         if (shortcutAxes.isEmpty()) {
             return
         }
         readFastForwardAxes(event)
         readRewindAxes(event)
+        readScreenAxes(event)
     }
 
     /** Returns what the core may see of [event]: the shortcut axes are zeroed. */
