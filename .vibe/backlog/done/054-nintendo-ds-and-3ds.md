@@ -1,14 +1,14 @@
 ---
-status: in_progress
+status: done
 depends_on: [047]
 ---
-# Nintendo DS And 3DS
+# Nintendo DS
 
 ## Description
-OmniRetro plays Nintendo DS and 3DS games with bundled cores, using their BIOS or system files when needed.
+OmniRetro plays Nintendo DS games with a bundled core, using their BIOS or system files when needed. The 3DS moved to item 066 (PO, 2026-12-08).
 
 ## Acceptance Criteria
-- [ ] A DS and a 3DS test game start with sound, saves and save states
+- [ ] A DS test game starts with sound, saves and save states
 - [ ] Settings shows the BIOS lines of these systems; a game whose required file is missing does not start and says which file is missing
 
 ## Notes
