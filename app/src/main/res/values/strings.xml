@@ -94,6 +94,7 @@
     <string name="touch_b">B button</string>
     <string name="touch_x">X button</string>
     <string name="touch_y">Y button</string>
+    <string name="touch_button">%1$s button</string>
     <string name="touch_l">L button</string>
     <string name="touch_r">R button</string>
     <string name="touch_start">Start</string>
@@ -164,6 +165,9 @@
     <string name="system_snes">Super Nintendo</string>
     <string name="system_gb">Game Boy</string>
     <string name="system_gbc">Game Boy Color</string>
+    <string name="system_md">Mega Drive</string>
+    <string name="system_sms">Master System</string>
+    <string name="system_gg">Game Gear</string>
     <string name="settings_display">Display — %1$s</string>
     <string name="display_filter">Picture filter</string>
     <string name="display_filter_auto">Auto</string>

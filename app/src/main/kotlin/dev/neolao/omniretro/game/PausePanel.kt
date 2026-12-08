@@ -112,6 +112,7 @@ fun PausePanel(actions: PauseActions) {
         }
         TouchEditScreen(
             editor,
+            actions.touchEdit.system,
             actions.touchEdit.actions,
             actions.touchEdit.vibrate,
             onChange = { editor = it },

@@ -3,19 +3,25 @@ package dev.neolao.omniretro.library
 import dev.neolao.omniretro.folder.CONFLICT_MARK
 import dev.neolao.omniretro.folder.ReadTree
 import dev.neolao.omniretro.folder.TreeNode
+import dev.neolao.omniretro.rom.SNES
 import dev.neolao.omniretro.rom.ZipGame
+import dev.neolao.omniretro.rom.contentCrc
+import dev.neolao.omniretro.rom.folderNamesOf
 import dev.neolao.omniretro.rom.isZip
 import dev.neolao.omniretro.rom.platformOf
 import dev.neolao.omniretro.rom.readZipGame
 import java.io.IOException
 import java.io.InputStream
-import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 
-/** A ROM folder to scan: its [id] and its [tree], null when it cannot be reached. */
+/**
+ * A ROM folder to scan: its [id], its [tree] (null when it cannot be reached) and the [rootName] it is called by,
+ * asked only when a scan needs it.
+ */
 class RomFolderSource(
     val id: String,
     val tree: ReadTree?,
+    val rootName: () -> String,
 )
 
 /** A file of the pass that is a known entry: [read] is true when the scan read it, false when it reused [entry]. */
@@ -26,7 +32,6 @@ class FoundEntry(
     val read: Boolean,
 )
 
-private const val BUFFER_SIZE = 64 * 1024
 private const val NO_CRC = -1L
 
 /**
@@ -68,7 +73,7 @@ private fun scanFolder(
         } catch (e: IOException) {
             return FolderIndex(false, before)
         }
-    val scan = FolderScan(tree, folder.id, before, alsoRead, onEntry)
+    val scan = FolderScan(tree, folder.id, folder.rootName, before, alsoRead, onEntry)
     scan.scanChildren(rootChildren, "")
     return FolderIndex(true, scan.entries)
 }
@@ -77,10 +82,12 @@ private fun scanFolder(
 private class FolderScan(
     private val tree: ReadTree,
     private val folderId: String,
+    rootNameOf: () -> String,
     private val before: Map<String, LibraryEntry>,
     private val alsoRead: (String, Long) -> Boolean,
     private val onEntry: (FoundEntry) -> Unit,
 ) {
+    private val rootName by lazy(rootNameOf)
     val entries = LinkedHashMap<String, LibraryEntry>()
 
     fun scanChildren(
@@ -94,7 +101,7 @@ private class FolderScan(
             val path = prefix + node.name
             if (node.isFolder) {
                 scanSubfolder(node, path)
-            } else if (isCandidate(node.name) || alsoRead(node.name, node.size)) {
+            } else if (isCandidate(node.name, path) || alsoRead(node.name, node.size)) {
                 scanFile(node, path)
             }
         }
@@ -126,7 +133,7 @@ private class FolderScan(
             return
         }
         try {
-            found(path, readEntry(tree, node), read = true)
+            found(path, readEntry(tree, node, folderNamesOf(rootName, path)), read = true)
         } catch (e: IOException) {
             // The previous entry stays: its size or date differ, so the next scan tries this file again.
             if (known != null) {
@@ -134,6 +141,11 @@ private class FolderScan(
             }
         }
     }
+
+    private fun isCandidate(
+        name: String,
+        path: String,
+    ): Boolean = isZip(name) || platformOf(name, folderNamesOf(rootName, path)) != null
 
     private fun found(
         path: String,
@@ -148,11 +160,12 @@ private class FolderScan(
 private fun readEntry(
     tree: ReadTree,
     node: TreeNode,
+    folderNames: List<String>,
 ): LibraryEntry {
     if (isZip(node.name)) {
-        return tree.open(node.id).use { readZip(it, node) }
+        return tree.open(node.id).use { readZip(it, node, folderNames) }
     }
-    val platform = platformOf(node.name)
+    val platform = platformOf(node.name, folderNames)
     val crc = tree.open(node.id).use { contentCrc(it, platform?.system) }
     return LibraryEntry(node.size, node.lastModified, crc, platform?.system, node.name)
 }
@@ -161,9 +174,10 @@ private fun readEntry(
 private fun readZip(
     input: InputStream,
     node: TreeNode,
+    folderNames: List<String>,
 ): LibraryEntry {
     val outcome =
-        readZipGame(input) { entry, platform, zip ->
+        readZipGame(input, { platformOf(it.name, folderNames) }) { entry, platform, zip ->
             val crc = zipEntryCrc(entry, platform.system, zip)
             LibraryEntry(node.size, node.lastModified, crc, platform.system, node.name)
         }
@@ -171,21 +185,6 @@ private fun readZip(
         return outcome.value
     }
     return LibraryEntry(node.size, node.lastModified, 0, null, node.name)
-}
-
-private const val SNES = "snes"
-private const val COPIER_HEADER_SIZE = 512
-private const val COPIER_BLOCK = 1024
-
-/** The bytes to leave out of the content CRC: the 512-byte copier header of a SNES dump, whose size is 512 plus whole kilobytes. */
-internal fun copierHeaderSize(
-    system: String?,
-    size: Long,
-): Int {
-    if (system == SNES && size % COPIER_BLOCK == COPIER_HEADER_SIZE.toLong()) {
-        return COPIER_HEADER_SIZE
-    }
-    return 0
 }
 
 /** The stored CRC of a zip entry, usable only for a system that never has a copier header; otherwise streamed. */
@@ -200,39 +199,4 @@ private fun zipEntryCrc(
     return contentCrc(zip, system)
 }
 
-/** The unsigned CRC32 of everything [input] holds; the caller closes it. */
-internal fun crcOf(input: InputStream): Long = contentCrc(input, null)
-
-/**
- * The CRC32 database CRCs are made of: the whole content, or for a [system] with a copier header the content after it.
- * Streams once and decides from the number of bytes actually read, whatever size a provider reports; the caller closes it.
- */
-internal fun contentCrc(
-    input: InputStream,
-    system: String?,
-): Long {
-    val whole = CRC32()
-    val afterHeader = CRC32()
-    val buffer = ByteArray(BUFFER_SIZE)
-    var total = 0L
-    var toSkip = COPIER_HEADER_SIZE
-    while (true) {
-        val count = input.read(buffer)
-        if (count < 0) {
-            break
-        }
-        whole.update(buffer, 0, count)
-        val skip = minOf(toSkip, count)
-        afterHeader.update(buffer, skip, count - skip)
-        toSkip -= skip
-        total += count
-    }
-    if (copierHeaderSize(system, total) > 0) {
-        return afterHeader.value
-    }
-    return whole.value
-}
-
 private fun isIgnored(name: String): Boolean = name.startsWith(".") || name == "@eaDir" || name.contains(CONFLICT_MARK)
-
-private fun isCandidate(name: String): Boolean = isZip(name) || platformOf(name) != null

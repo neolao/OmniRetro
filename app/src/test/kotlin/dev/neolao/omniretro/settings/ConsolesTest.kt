@@ -14,6 +14,9 @@ class ConsolesTest {
                 Console("snes", R.string.system_snes),
                 Console("gb", R.string.system_gb),
                 Console("gbc", R.string.system_gbc),
+                Console("md", R.string.system_md),
+                Console("sms", R.string.system_sms),
+                Console("gg", R.string.system_gg),
             ),
             consoles(),
         )

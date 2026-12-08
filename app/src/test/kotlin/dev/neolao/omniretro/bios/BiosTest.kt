@@ -124,20 +124,21 @@ class BiosTest {
                 put("notes.txt", other)
             }
 
-        val index = scanLibrary(listOf(RomFolderSource("roms", tree)), LibraryIndex(), { _, size -> size == 9L }) {}
+        val index =
+            scanLibrary(listOf(RomFolderSource("roms", tree) { "ROMs" }), LibraryIndex(), { _, size -> size == 9L }) {}
 
         val entries = index.folders.getValue("roms").entries
         assertEquals(setOf("dumps/x.bin"), entries.keys)
         assertEquals(goodCrc, entries.getValue("dumps/x.bin").crc)
         assertEquals(null, entries.getValue("dumps/x.bin").system)
-        assertEquals(emptyList<Any>(), visibleGames(index, emptyMap(), listOf("gba")))
+        assertEquals(emptyList<Any>(), visibleGames(index, emptyMap(), listOf("gba")) { _, _ -> false })
     }
 
     @Test
     fun `scan reads no extra file by default`() {
         val tree = FakeReadTree().apply { put("dumps/x.bin", good) }
 
-        val index = scanLibrary(listOf(RomFolderSource("roms", tree)), LibraryIndex()) {}
+        val index = scanLibrary(listOf(RomFolderSource("roms", tree) { "ROMs" }), LibraryIndex()) {}
 
         assertEquals(emptyMap<String, LibraryEntry>(), index.folders.getValue("roms").entries)
         assertEquals(emptyList<String>(), tree.opened)
@@ -176,7 +177,7 @@ class BiosTest {
         val tree = FakeReadTree().apply { put("sub/test_bios.bin", ByteArray(4)) }
         val index =
             scanLibrary(
-                listOf(RomFolderSource("roms", tree)),
+                listOf(RomFolderSource("roms", tree) { "ROMs" }),
                 LibraryIndex(),
                 { name, size -> mayBeBios(catalog, name, size) },
             ) {}
@@ -353,7 +354,7 @@ class BiosTest {
     @Test
     fun `refresh keeps the copy of a rom folder bios whose re-read fails`() {
         val tree = FakeReadTree().apply { put("dumps/x.bin", good) }
-        val sources = listOf(RomFolderSource("roms", tree))
+        val sources = listOf(RomFolderSource("roms", tree) { "ROMs" })
         val first = scanLibrary(sources, LibraryIndex(), { _, size -> size == 9L }) {}
         val dir = temp.newFolder("system")
         dir.resolve(entry.fileName).writeBytes(good)
@@ -392,5 +393,68 @@ class BiosTest {
         val status = matchBios(BIOS_CATALOG, listOf(BiosCandidate(rom, "gb_bios.bin", 256, otherCrc))).getValue(gb)
 
         assertEquals(BiosStatus.WrongVersion, status)
+    }
+
+    private fun biosOf(
+        system: String,
+        fileName: String,
+    ) = BIOS_CATALOG.single { it.system == system && it.fileName == fileName }
+
+    @Test
+    fun `catalog holds the optional Sega bios`() {
+        assertEquals(BiosEntry("md", "bios_MD.bin", 2048, 0x3F888CF4L, required = false), biosOf("md", "bios_MD.bin"))
+        assertEquals(BiosEntry("sms", "bios_E.sms", 8192, 0x0072ED54L, required = false), biosOf("sms", "bios_E.sms"))
+        assertEquals(BiosEntry("sms", "bios_U.sms", 8192, 0x0072ED54L, required = false), biosOf("sms", "bios_U.sms"))
+        assertEquals(BiosEntry("sms", "bios_J.sms", 8192, 0x48D44A13L, required = false), biosOf("sms", "bios_J.sms"))
+        assertEquals(BiosEntry("gg", "bios.gg", 1024, 0x0EBEA9D4L, required = false), biosOf("gg", "bios.gg"))
+    }
+
+    @Test
+    fun `one master system bios file fills both the europe and the usa entries`() {
+        val statuses = matchBios(BIOS_CATALOG, listOf(BiosCandidate(rom, "sms.bin", 8192, 0x0072ED54L)))
+
+        assertEquals(BiosStatus.Found(rom), statuses.getValue(biosOf("sms", "bios_E.sms")))
+        assertEquals(BiosStatus.Found(rom), statuses.getValue(biosOf("sms", "bios_U.sms")))
+        assertEquals(BiosStatus.Missing, statuses.getValue(biosOf("sms", "bios_J.sms")))
+    }
+
+    @Test
+    fun `a mega drive bios file with other content is a wrong version`() {
+        val statuses = matchBios(BIOS_CATALOG, listOf(BiosCandidate(rom, "bios_MD.bin", 2048, otherCrc)))
+
+        assertEquals(BiosStatus.WrongVersion, statuses.getValue(biosOf("md", "bios_MD.bin")))
+    }
+
+    @Test
+    fun `a file is a bios when a catalog entry has its size and crc`() {
+        assertTrue(isBios(BIOS_CATALOG, 1024, 0x0EBEA9D4L))
+        assertEquals(false, isBios(BIOS_CATALOG, 1024, otherCrc))
+        assertEquals(false, isBios(BIOS_CATALOG, 1025, 0x0EBEA9D4L))
+    }
+
+    @Test
+    fun `a bios under a game extension is kept in the index for detection but is not a game`() {
+        val bios = ByteArray(1024) { it.toByte() }
+        val crc =
+            java.util.zip
+                .CRC32()
+                .also { it.update(bios) }
+                .value
+        val catalog = listOf(BiosEntry("gg", "bios.gg", 1024, crc, required = false))
+        val tree =
+            FakeReadTree().apply {
+                put("gg/bios.gg", bios)
+                put("gg/other.gg", ByteArray(10) { 7 })
+            }
+
+        val index = scanLibrary(listOf(RomFolderSource("roms", tree) { "ROMs" }), LibraryIndex()) {}
+        val games = visibleGames(index, emptyMap(), listOf("gg")) { size, c -> isBios(catalog, size, c) }
+
+        assertEquals(listOf("other"), games.map { it.title })
+        val candidates = romFolderCandidates(index, catalog)
+        assertEquals(
+            BiosStatus.Found(BiosSource.RomFolder("roms", "gg/bios.gg")),
+            matchBios(catalog, candidates).getValue(catalog.single()),
+        )
     }
 }

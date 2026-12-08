@@ -4,7 +4,7 @@ import dev.neolao.omniretro.folder.ReadTree
 import dev.neolao.omniretro.folder.TreeNode
 import dev.neolao.omniretro.library.FolderIndex
 import dev.neolao.omniretro.library.LibraryIndex
-import dev.neolao.omniretro.library.crcOf
+import dev.neolao.omniretro.rom.crcOf
 import java.io.File
 import java.io.IOException
 import java.io.InputStream

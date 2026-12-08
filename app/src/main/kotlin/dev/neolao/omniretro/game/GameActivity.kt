@@ -75,10 +75,10 @@ import dev.neolao.omniretro.options.CoreOption
 import dev.neolao.omniretro.options.DisplayOverrides
 import dev.neolao.omniretro.options.GameOverrides
 import dev.neolao.omniretro.options.changedValues
-import dev.neolao.omniretro.options.effectiveOptions
 import dev.neolao.omniretro.options.optionRows
-import dev.neolao.omniretro.options.valuesToApply
+import dev.neolao.omniretro.options.startOptionValues
 import dev.neolao.omniretro.options.withOption
+import dev.neolao.omniretro.options.withSystemDefaults
 import dev.neolao.omniretro.rom.Core
 import dev.neolao.omniretro.rom.GameSize
 import dev.neolao.omniretro.rom.RomResolution
@@ -806,8 +806,7 @@ class GameActivity : ComponentActivity() {
         data.saveRAMState = saveRam
         data.shader = currentShaderConfig()
         val catalog = coreOptions.catalog(core.id)
-        val effective = effectiveOptions(catalog, systemOptionValues, overrides)
-        data.variables = startVariables(valuesToApply(catalog, effective))
+        data.variables = startVariables(startOptionValues(catalog, system, systemOptionValues, overrides))
         data.savesDirectory = File(filesDir, "core-saves").apply { mkdirs() }.absolutePath
         val view = GLRetroView(this, data)
         lifecycle.addObserver(view)
@@ -819,6 +818,7 @@ class GameActivity : ComponentActivity() {
         lifecycleScope.launch {
             view.getGLRetroEvents().first { it is GLRetroView.GLRetroEvents.FrameRendered }
             rememberDeclaredOptions(view, core.id)
+            chooseController(view)
             val refused = saveRam != null && coreRefusedSave(view, saveRam)
             if (resume != null && !unserialize(view, resume)) {
                 toast(R.string.resume_failed)
@@ -833,6 +833,22 @@ class GameActivity : ComponentActivity() {
             }
         }
         return view
+    }
+
+    /**
+     * Plays port 0 with the controller [controllerIdOf] picks for the system, when the core offers it.
+     * Must run before a state is restored (ADR 021).
+     */
+    private fun chooseController(view: GLRetroView) {
+        val ports = view.getControllers()
+        if (ports.isEmpty()) {
+            return
+        }
+        val offered = ports[0].mapNotNull { controller -> controller.description?.let { controller.id to it } }
+        val id = controllerIdOf(system, offered)
+        if (id != null) {
+            view.setControllerType(0, id)
+        }
     }
 
     /** Stores the options the core declares, so the settings can list them; a core that declares none keeps the last list. */
@@ -956,7 +972,7 @@ class GameActivity : ComponentActivity() {
             }
             if (touch && (state == GameState.Loading || state == GameState.Running)) {
                 val sink = if (view != null) libretroSink(view) else noSink
-                TouchControls(placement, sink, ::onTouchActions, vibrateOnTouch, touchOpacity)
+                TouchControls(placement, system, sink, ::onTouchActions, vibrateOnTouch, touchOpacity)
             }
             if (rewind?.rewinding == true) {
                 Chip(stringResource(R.string.rewind_indicator), Modifier.align(Alignment.TopEnd))
@@ -1265,7 +1281,7 @@ class GameActivity : ComponentActivity() {
     private fun loadOptionLists() {
         val core = coreOfIntent()
         if (core != null) {
-            optionCatalog = coreOptions.catalog(core.id)
+            optionCatalog = withSystemDefaults(coreOptions.catalog(core.id), system)
         }
         val store = configStore
         if (store == null || !configReached) {
@@ -1430,6 +1446,7 @@ class GameActivity : ComponentActivity() {
         touchOpacity,
         availableActions(statesAvailable, rewind != null),
         vibrateOnTouch,
+        system,
         ::saveTouchLayout,
     )
 

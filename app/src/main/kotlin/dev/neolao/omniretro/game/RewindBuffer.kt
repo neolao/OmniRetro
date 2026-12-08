@@ -83,6 +83,7 @@ data class RewindEstimate(
 /**
  * The snapshot size of each system's core.
  * nes, snes, gb and gbc: state sizes measured on the emulator (fceumm 13726, snes9x 823407, gambatte 35050 and 84202 bytes).
+ * md, sms and gg: 1036288 bytes measured on the emulator, the same state size for the three (Genesis Plus GX).
  */
 val REWIND_SNAPSHOT_BYTES: Map<String, Int> =
     mapOf(
@@ -91,6 +92,9 @@ val REWIND_SNAPSHOT_BYTES: Map<String, Int> =
         "snes" to 805 * 1024,
         "gb" to 35 * 1024,
         "gbc" to 83 * 1024,
+        "md" to 1012 * 1024,
+        "sms" to 1012 * 1024,
+        "gg" to 1012 * 1024,
     )
 
 /** The system whose snapshots are the largest, the first of the known systems on a tie. */

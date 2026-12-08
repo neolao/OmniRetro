@@ -1,6 +1,7 @@
 package dev.neolao.omniretro.display
 
 import dev.neolao.omniretro.rom.GameSize
+import dev.neolao.omniretro.rom.gameSizeOf
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -121,5 +122,31 @@ class PictureRectTest {
 
         assertEquals(PictureRect(80, 20, 480, 320), layout.rect)
         assertEquals(PixelSize(480, 320), layout.buffer)
+    }
+
+    @Test
+    fun `original is 4 by 3 for the Game Gear, whose core draws wide pixels`() {
+        assertEquals(4f / 3f, pictureAspect(AspectRatio.Original, gameSizeOf("gg")!!))
+    }
+
+    @Test
+    fun `original keeps the size ratio for the Game Boy, Mega Drive and Master System`() {
+        assertEquals(160f / 144f, pictureAspect(AspectRatio.Original, gameSizeOf("gb")!!))
+        assertEquals(320f / 224f, pictureAspect(AspectRatio.Original, gameSizeOf("md")!!))
+        assertEquals(256f / 192f, pictureAspect(AspectRatio.Original, gameSizeOf("sms")!!))
+    }
+
+    @Test
+    fun `the Game Gear picture fills a 4 by 3 slot without a margin`() {
+        val rect = pictureRect(800, 600, false, gameSizeOf("gg")!!, settings(AspectRatio.Original, false))
+
+        assertEquals(PictureRect(0, 0, 800, 600), rect)
+    }
+
+    @Test
+    fun `the Game Gear integer scale is a multiple of its height with a 4 by 3 width`() {
+        val rect = pictureRect(1000, 600, true, gameSizeOf("gg")!!, settings(AspectRatio.Original, true))
+
+        assertEquals(PictureRect(116, 12, 768, 576), rect)
     }
 }

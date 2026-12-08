@@ -82,17 +82,23 @@ private fun hasShoulders(pad: List<TouchControl.Default>): Boolean = TouchContro
 /** Whether the face buttons are the four of a diamond (X top, Y left, A right, B bottom) rather than A and B. */
 private fun hasDiamond(pad: List<TouchControl.Default>): Boolean = TouchControl.X in pad
 
-/** The width of the column and the height of the row the D-pad and the face buttons need at scale 1. */
-private fun faceExtent(pad: List<TouchControl.Default>): Float {
+/** Whether the face buttons are the three of the Mega Drive in a row (Y, B, A from the left). */
+private fun hasFaceButtonRow(pad: List<TouchControl.Default>): Boolean = TouchControl.Y in pad && !hasDiamond(pad)
+
+/** The height of the row the D-pad and the face buttons need at scale 1. */
+private fun faceHeight(pad: List<TouchControl.Default>): Float {
     if (hasDiamond(pad)) {
         return diamondSide(1f)
     }
     return DPAD_SIZE
 }
 
+/** The width of the column the D-pad and the face buttons need at scale 1. */
+private fun faceExtent(pad: List<TouchControl.Default>): Float = maxOf(faceHeight(pad), faceSide(1f, pad))
+
 /** The height of the stack at scale 1: shoulders (if any), D-pad and face buttons, then Start and Select. */
 private fun stackHeight(pad: List<TouchControl.Default>): Float {
-    var height = faceExtent(pad) + ROW_GAP + PILL_HEIGHT
+    var height = faceHeight(pad) + ROW_GAP + PILL_HEIGHT
     if (hasShoulders(pad)) {
         height += SHOULDER_HEIGHT + ROW_GAP
     }
@@ -106,6 +112,9 @@ private fun faceSide(
 ): Float {
     if (hasDiamond(pad)) {
         return diamondSide(scale)
+    }
+    if (hasFaceButtonRow(pad)) {
+        return rowSide(scale)
     }
     return abSide(scale)
 }
@@ -138,7 +147,7 @@ private class Columns(
  *
  * Only the controls of [pad] are placed. A pad without L and R has no top row in the stack, so the controls can be
  * larger; with X and Y the face buttons form a diamond (X top, Y left, A right, B bottom) in a wider column, which
- * keeps A and B adjacent, so they keep their shared spot. The scale also stops shrinking the D-pad and the face
+ * keeps A and B adjacent, so they keep their shared spot; with Y but no X they form a row of three (Y, B, A) level with the D-pad. The scale also stops shrinking the D-pad and the face
  * buttons apart in a narrow portrait screen.
  *
  * Whenever the unclamped scale is under 0.75 the controls stop shrinking at 0.75 and [TouchPlacement.overlapsPicture]
@@ -183,7 +192,12 @@ private fun portraitControls(
     val left = MARGIN + insets.left
     val right = content.width - MARGIN - insets.right
     // The D-pad and the face buttons share the width: shrink them before they would touch.
-    val widthScale = (right - left) / (DPAD_SIZE + faceSide(1f, pad))
+    var gap = 0f
+    if (hasFaceButtonRow(pad)) {
+        // The row is level with the D-pad: they would touch without a gap.
+        gap = COLUMN_GAP
+    }
+    val widthScale = (right - left - gap) / (DPAD_SIZE + faceSide(1f, pad))
     val scale = minOf(wanted, widthScale).coerceIn(MIN_SCALE, MAX_SCALE)
     val pillOffset = (PILL_GAP / 2 + PILL_WIDTH / 2) * scale
     val columns =
@@ -216,7 +230,15 @@ private fun splitLandscape(
         val picture = Rect(left + side, 0f, right - side, content.height)
         return landscapeControls(picture, minOf(MIN_SCALE, heightScale), left, right, top, bottom, pad)
     }
-    val pictureWidth = minOf(content.width, content.height * aspect)
+    var pictureWidth = minOf(content.width, content.height * aspect)
+    if (hasFaceButtonRow(pad)) {
+        // shortcut: only the row pad narrows the picture, the others keep overlapping it; upgrade if they should too.
+        // Without room the picture keeps its size and the controls overlap it, like the other pads.
+        val room = minOf(content.width / 2 - left, right - content.width / 2) - faceExtent(pad) * MIN_SCALE - COLUMN_GAP
+        if (room > 0f) {
+            pictureWidth = minOf(pictureWidth, 2 * room)
+        }
+    }
     val pictureHeight = pictureWidth / aspect
     val pictureLeft = (content.width - pictureWidth) / 2
     val pictureTop = (content.height - pictureHeight) / 2
@@ -249,6 +271,9 @@ private fun abOffset(scale: Float): Float = (AB_DIAMETER + AB_EDGE_GAP) * scale 
 /** The diamond's bounding square: its buttons' centres are [abOffset] from the middle, [AB_EDGE_GAP] between edges. */
 private fun diamondSide(scale: Float): Float = 2 * abOffset(scale) + AB_DIAMETER * scale
 
+/** The width of the three Mega Drive buttons in a row, [AB_EDGE_GAP] between their edges. */
+private fun rowSide(scale: Float): Float = (3 * AB_DIAMETER + 2 * AB_EDGE_GAP) * scale
+
 /** Where each face button sits from the middle of the face buttons' square. */
 private fun faceOffsets(
     scale: Float,
@@ -261,6 +286,16 @@ private fun faceOffsets(
             TouchControl.B to Point(0f, offset),
             TouchControl.X to Point(0f, -offset),
             TouchControl.Y to Point(-offset, 0f),
+        )
+    }
+    if (hasFaceButtonRow(pad)) {
+        val step = (AB_DIAMETER + AB_EDGE_GAP) * scale
+        // The row is level with the D-pad, not centred in the (wider) square it is measured by.
+        val down = rowSide(scale) / 2 - DPAD_SIZE / 2 * scale
+        return mapOf(
+            TouchControl.Y to Point(-step, down),
+            TouchControl.B to Point(0f, down),
+            TouchControl.A to Point(step, down),
         )
     }
     val half = offset / 2

@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Mega Drive (Genesis), Master System and Game Gear games now play in the app, with an emulator included (nothing to download): each console has its own list in the Systems tab (`.md`, `.gen` and `.smd` go under Mega Drive, `.sms` under Master System, `.gg` under Game Gear, zipped games too), games are recognized by name with their box art, and saves, save states, fast forward and rewind work as for the other consoles. A `.bin` file is listed as a Mega Drive game when a folder above it, or the ROM folder itself, is named like one (Mega Drive, Megadrive, Genesis, Sega Genesis, MD, …); elsewhere, or opened from the file picker, it is refused. Without a gamepad, the Mega Drive shows A, B and C plus Start, and the Master System and Game Gear show 1 and 2 plus Start; a connected gamepad gets the 6-button Mega Drive pad. Settings > Consoles gets a screen for each of the three; the Mega Drive and the Master System default to 4:3, as on a TV, and the Game Gear to its own 4:3 screen. Their optional BIOS files are listed in Settings and used from the first launch when found, and a BIOS file in a ROM folder is never shown as a game. Known limits: any `.md` file counts as a Mega Drive game, so a `README.md` may show up as a game that does not start, and `.smd` games may show under their file name, without title or box art. After this update the game library is scanned again once.
+
 ## [0.3.0] - 2026-12-07
 
 ### Added

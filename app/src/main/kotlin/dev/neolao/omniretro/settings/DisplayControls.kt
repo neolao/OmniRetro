@@ -184,10 +184,10 @@ internal fun aspectLabel(
         AspectRatio.Stretch -> stringResource(R.string.display_aspect_stretch)
     }
 
-/** The reduced width:height of a game's picture, "3:2" for 240 by 160. */
+/** The reduced width:height of a game's picture, "3:2" for 240 by 160, "4:3" for the Game Gear. */
 private fun ratioText(gameSize: GameSize): String {
-    val divisor = gcd(gameSize.width, gameSize.height)
-    return "${gameSize.width / divisor}:${gameSize.height / divisor}"
+    val divisor = gcd(gameSize.ratioWidth, gameSize.ratioHeight)
+    return "${gameSize.ratioWidth / divisor}:${gameSize.ratioHeight / divisor}"
 }
 
 private tailrec fun gcd(

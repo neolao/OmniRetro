@@ -12,6 +12,9 @@ val SYSTEM_NAMES: Map<String, Int> =
         "snes" to R.string.system_snes,
         "gb" to R.string.system_gb,
         "gbc" to R.string.system_gbc,
+        "md" to R.string.system_md,
+        "sms" to R.string.system_sms,
+        "gg" to R.string.system_gg,
     )
 
 /** The name of a system folder as the user knows it; a folder of no known system shows its own name. */

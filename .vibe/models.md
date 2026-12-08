@@ -4,7 +4,7 @@
 | Variant | Fields | Notes |
 |---|---|---|
 | Prepared | file: File, core: Core, system: String | ROM written in the target folder under its base name; system = save subfolder (`gba`) |
-| Failure.Unsupported | fileName | no bundled core for the extension, or zip without a supported entry |
+| Failure.Unsupported | fileName | no bundled core for the extension, a picked `.bin`, a file whose platform is not the system the library listed, or zip without a supported entry |
 | Failure.CorruptZip | fileName | unreadable or truncated zip |
 | Failure.Empty | fileName | zero-byte file or entry |
 | Failure.Unreadable | fileName | the picked document could not be opened or read |
@@ -17,6 +17,7 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`
 | FCEUMM | plays `.nes`; `libfceumm_libretro_android.so` |
 | SNES9X | plays `.sfc`, `.smc`; `libsnes9x_libretro_android.so` |
 | GAMBATTE | plays `.gb`, `.gbc`; `libgambatte_libretro_android.so` |
+| GENESIS_PLUS_GX | plays `.md`, `.gen`, `.smd` (and a `.bin` placed by the folder hint), `.sms`, `.gg`; `libgenesis_plus_gx_libretro_android.so` |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`
 
 ## SaveRead
@@ -72,7 +73,7 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/game/GameSaves.kt`
 | Field | Type | Notes |
 |---|---|---|
 | folders | Map<String, FolderIndex> | by ROM folder id (`authority|treeDocumentId`) |
-Stored with the header `omniretro-library\t2`; another version reads as an empty index (full rescan).
+Stored with the header `omniretro-library\t3`; another version reads as an empty index (full rescan).
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryIndex.kt`
 
 ## FolderIndex
@@ -88,7 +89,7 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryIndex.kt`
 | size | Long | bytes, as the provider reports it |
 | lastModified | Long | ms; with size, decides whether the file is read again |
 | crc | Long | unsigned CRC32 of the ROM content (of the game entry for a zip), after the 512-byte copier header of a SNES dump |
-| system | String? | null for a zip without game or a corrupt zip |
+| system | String? | null for a zip without game, a corrupt zip, or a non-ROM file indexed for BIOS detection; a `.bin` is `md` only under a Mega Drive folder name (folder hint) |
 | fileName | String | the file's name, used for the save name |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryIndex.kt`
 
@@ -100,7 +101,7 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryIndex.kt`
 | path | String | relative to the ROM folder |
 | fileName | String | names the save |
 | system | String | e.g. `gba` |
-| crc | Long | content CRC32 from the index; with system, makes the game's `GameKey` |
+| crc | Long | content CRC32 from the index; with system, makes the game's `GameKey`; the launch keeps the zip entry of this CRC |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/Game.kt`
 
 ## GameKey
@@ -155,13 +156,21 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryScan.kt`
 | screen | ScreenKind | Handheld or Television |
 | size | GameSize | native picture size |
 | thumbnails | String | libretro-thumbnails repository of its box art (`Nintendo_-_Game_Boy_Advance`) |
-One row per file extension in the single platform table (gba, nes, sfc and smc for snes, gb, gbc).
+One row per file extension in the single platform table (gba, nes, sfc and smc for snes, gb, gbc, md, gen and smd for md, sms, gg); `.bin` has no row and is resolved to md by the folder hint or the listed system.
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`
+
+## RomFolderSource
+| Field | Type | Notes |
+|---|---|---|
+| id | String | ROM folder id |
+| tree | ReadTree? | null when the folder cannot be reached |
+| rootName | () -> String | the folder's own name, asked lazily by the scan for the folder hint |
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryScan.kt`
 
 ## ZipGame
 | Variant | Notes |
 |---|---|
-| Found(value) | what the caller's `read` returned for the first playable entry |
+| Found(value) | what the caller's `read` returned for the first playable entry it did not refuse (null) |
 | NoPlayableEntry | a valid zip without game |
 | Corrupt | not a zip, truncated, or an entry name that is not valid UTF-8 |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`
@@ -293,7 +302,9 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/display/PictureRect.kt`
 |---|---|---|
 | width | Int | native picture width (GBA 240) |
 | height | Int | native picture height (GBA 160) |
-`aspect` = width / height. Written in the platform table, since LibretroDroid does not expose the core geometry.
+| ratioWidth | Int | shape the core shows the picture in; defaults to width (Game Gear 4) |
+| ratioHeight | Int | defaults to height (Game Gear 3) |
+`aspect` = ratioWidth / ratioHeight. Written in the platform table, since LibretroDroid does not expose the core geometry.
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`
 
 ## PausedRedraw

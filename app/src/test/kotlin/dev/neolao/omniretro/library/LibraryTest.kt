@@ -57,12 +57,12 @@ class LibraryTest {
                 onSave()
                 saveFailure?.let { failure -> throw failure }
             },
-            romFolders = { folders.map { RomFolderSource(it, null) } },
+            romFolders = { folders.map { RomFolderSource(it, null) { "ROMs" } } },
             gamesOf = {
                 gamesOfFailure?.let { failure -> throw failure }
-                visibleGames(it, emptyMap(), listOf("gba"))
+                visibleGames(it, emptyMap(), listOf("gba")) { _, _ -> false }
             },
-            countOf = { countPlayable(it, listOf("gba")) },
+            countOf = { countPlayable(it, listOf("gba")) { _, _ -> false } },
             scan = { _, previous, onEntry ->
                 scanned += previous
                 scanStarted.countDown()

@@ -211,4 +211,38 @@ class ScreenSplitTest {
         assertFalse(splitScreen(ContentSize(360f, 800f), NO_INSETS, TouchLayout.GBA, GBA_PAD).landscape)
         assertFalse(splitScreen(ContentSize(500f, 500f), NO_INSETS, TouchLayout.GBA, GBA_PAD).landscape)
     }
+
+    @Test
+    fun `landscape Mega Drive controls stay outside the picture`() {
+        val pad = padOf("md")!!
+        val fourThree = TouchLayout(pictureAspect = 4f / 3f)
+        for (content in listOf(ContentSize(873f, 393f), ContentSize(700f, 360f))) {
+            val placement = splitScreen(content, NO_INSETS, fourThree, pad)
+
+            for ((control, shape) in placement.controls) {
+                val apart = shape.bounds.right <= placement.picture.left || shape.bounds.left >= placement.picture.right
+                assertTrue("$control in $content", apart)
+            }
+            assertFalse(placement.overlapsPicture)
+            assertEquals(4f / 3f, placement.picture.width / placement.picture.height, 0.001f)
+        }
+    }
+
+    @Test
+    fun `landscape Mega Drive in a narrow window keeps a visible picture and every control on screen`() {
+        val pad = padOf("md")!!
+        val fourThree = TouchLayout(pictureAspect = 4f / 3f)
+        for (content in listOf(ContentSize(380f, 340f), ContentSize(360f, 300f))) {
+            val placement = splitScreen(content, NO_INSETS, fourThree, pad)
+
+            assertTrue("width in $content", placement.picture.width > 0f)
+            assertTrue("height in $content", placement.picture.height > 0f)
+            for ((control, shape) in placement.controls) {
+                val bounds = shape.bounds
+                assertTrue("$control left in $content", bounds.left >= 0f && bounds.top >= 0f)
+                assertTrue("$control right in $content", bounds.right <= content.width)
+                assertTrue("$control bottom in $content", bounds.bottom <= content.height)
+            }
+        }
+    }
 }

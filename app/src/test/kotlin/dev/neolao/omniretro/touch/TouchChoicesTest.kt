@@ -36,10 +36,16 @@ class TouchChoicesTest {
     }
 
     @Test
-    fun `a combination label lists its buttons in pad order`() {
-        assertEquals("A+B", comboLabel(setOf(PadButton.B, PadButton.A)))
-        assertEquals("L+R+ST", comboLabel(setOf(PadButton.Start, PadButton.R, PadButton.L)))
-        assertEquals("A+SE", comboLabel(setOf(PadButton.Select, PadButton.A)))
+    fun `a combination label lists its buttons in PadButton order`() {
+        assertEquals("A+B", comboLabel(setOf(PadButton.B, PadButton.A), "gba"))
+        assertEquals("L+R+ST", comboLabel(setOf(PadButton.Start, PadButton.R, PadButton.L), "gba"))
+        assertEquals("A+SE", comboLabel(setOf(PadButton.Select, PadButton.A), "gba"))
+    }
+
+    @Test
+    fun `a combination label uses the labels of the system`() {
+        assertEquals("C+A", comboLabel(setOf(PadButton.Y, PadButton.A), "md"))
+        assertEquals("2+1", comboLabel(setOf(PadButton.B, PadButton.A), "sms"))
     }
 
     @Test

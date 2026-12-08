@@ -5,7 +5,7 @@
 
 Regenerate: `python3 -I tools/gamedb/generate.py "metadat/no-intro/Nintendo - Game Boy Advance.dat" app/src/main/assets/gamedb/gba.tsv "libretro/libretro-database@ede7f0e392cc58af98e9755363bafa3e0bc6bc01 metadat/no-intro/Nintendo - Game Boy Advance.dat" CC-BY-SA-4.0`
 
-The other systems use the same command with their dat (`Nintendo - Nintendo Entertainment System`, `Nintendo - Super Nintendo Entertainment System`, `Nintendo - Game Boy`, `Nintendo - Game Boy Color`) and output `nes`, `snes`, `gb`, `gbc`.
+The other systems use the same command with their dat (`Nintendo - Nintendo Entertainment System`, `Nintendo - Super Nintendo Entertainment System`, `Nintendo - Game Boy`, `Nintendo - Game Boy Color`, `Sega - Mega Drive - Genesis`, `Sega - Master System - Mark III`, `Sega - Game Gear`) and output `nes`, `snes`, `gb`, `gbc`, `md`, `sms`, `gg`.
 The NES dat lists each game headered (`.nes`, the CRC of the whole file, as the library computes it) and headerless (`.unh`).
 
 ## Format

@@ -1,5 +1,7 @@
 package dev.neolao.omniretro.library
 
+import dev.neolao.omniretro.rom.RomResolution
+import dev.neolao.omniretro.rom.prepareRom
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -44,11 +46,17 @@ class LibraryScanTest {
     private fun scan(
         previous: LibraryIndex,
         vararg trees: Pair<String, FakeReadTree?>,
-    ): LibraryIndex = scanLibrary(trees.map { RomFolderSource(it.first, it.second) }, previous) { found += it }
+    ): LibraryIndex {
+        val sources = trees.map { RomFolderSource(it.first, it.second) { "ROMs" } }
+        return scanLibrary(sources, previous) { found += it }
+    }
 
     private fun foundPaths() = found.map { it.path to it.read }
 
-    private fun titles(index: LibraryIndex) = visibleGames(index, database, listOf("gba")).map { it.title }
+    private fun titles(index: LibraryIndex) =
+        visibleGames(index, database, listOf("gba")) { _, _ -> false }.map {
+            it.title
+        }
 
     private fun nominalTree() =
         FakeReadTree().apply {
@@ -234,7 +242,10 @@ class LibraryScanTest {
         val two = FakeReadTree().apply { put("a.gba", unknown) }
         val both = scan(LibraryIndex(), "one" to one, "two" to two)
         assertEquals(listOf("a", "Known Game (World)"), titles(both))
-        assertEquals(2, visibleGames(both, database, listOf("gba")).map { it.folderId }.distinct().size)
+        assertEquals(
+            2,
+            visibleGames(both, database, listOf("gba")) { _, _ -> false }.map { it.folderId }.distinct().size,
+        )
 
         val onlyTwo = scan(both, "two" to two)
 
@@ -246,7 +257,10 @@ class LibraryScanTest {
     fun `lists no game of a system that cannot be played`() {
         val index = scan(LibraryIndex(), "roms" to nominalTree())
 
-        assertEquals(emptyList<String>(), visibleGames(index, database, listOf("nes")).map { it.title })
+        assertEquals(
+            emptyList<String>(),
+            visibleGames(index, database, listOf("nes")) { _, _ -> false }.map { it.title },
+        )
     }
 
     @Test
@@ -264,7 +278,11 @@ class LibraryScanTest {
     @Test
     fun `a game carries what launching it needs`() {
         val index = scan(LibraryIndex(), "roms" to nominalTree())
-        val game = visibleGames(index, database, listOf("gba")).first { it.title == "Zipped Game (Europe)" }
+        val game =
+            visibleGames(index, database, listOf("gba")) { _, _ -> false }.first {
+                it.title ==
+                    "Zipped Game (Europe)"
+            }
 
         assertEquals("roms", game.folderId)
         assertEquals("zipped.zip", game.path)
@@ -404,7 +422,8 @@ class LibraryScanTest {
             }
         val b = FakeReadTree().apply { put("a.gba", known) }
 
-        val games = visibleGames(scan(LibraryIndex(), "roms2" to b, "roms1" to a), database, listOf("gba"))
+        val games =
+            visibleGames(scan(LibraryIndex(), "roms2" to b, "roms1" to a), database, listOf("gba")) { _, _ -> false }
 
         assertEquals(listOf("Known Game (World)").let { it + it + it }, games.map { it.title })
         assertEquals(
@@ -624,5 +643,102 @@ class LibraryScanTest {
         tree.chunkSizes["game.zip"] = 100
 
         assertEquals(payloadCrc, scannedCrcIn(tree, "game.zip"))
+    }
+
+    private val binBytes = "mega drive dump".toByteArray()
+
+    private fun binTree() =
+        FakeReadTree().apply {
+            put("megadrive/Hacks/hack.bin", binBytes)
+            put("Games/other.bin", binBytes)
+            put("loose.bin", binBytes)
+            put("md/pack.zip", zipOf("inside.bin" to binBytes))
+            put("Games/pack.zip", zipOf("inside.bin" to binBytes))
+        }
+
+    private fun systemsOf(index: LibraryIndex) =
+        index.folders
+            .getValue("roms")
+            .entries
+            .mapValues { it.value.system }
+
+    @Test
+    fun `a bin is a mega drive game only under a mega drive folder name, loose or zipped`() {
+        val index = scan(LibraryIndex(), "roms" to binTree())
+
+        assertEquals(
+            mapOf(
+                "megadrive/Hacks/hack.bin" to "md",
+                "md/pack.zip" to "md",
+                "Games/pack.zip" to null,
+            ),
+            systemsOf(index),
+        )
+        assertEquals(
+            listOf(
+                "md/pack.zip",
+                "megadrive/Hacks/hack.bin",
+            ),
+            visibleGames(index, emptyMap(), listOf("md")) { _, _ -> false }
+                .map {
+                    it.path
+                }.sorted(),
+        )
+    }
+
+    @Test
+    fun `a bin at the root of a rom folder named Genesis is a mega drive game`() {
+        val tree = FakeReadTree().apply { put("loose.bin", binBytes) }
+
+        val index = scanLibrary(listOf(RomFolderSource("roms", tree) { "Genesis" }), LibraryIndex()) {}
+
+        assertEquals(mapOf("loose.bin" to "md"), systemsOf(index))
+    }
+
+    @Test
+    fun `a scan asks each folder for its root name once however many files it reads`() {
+        val tree = FakeReadTree().apply { put("a.bin", binBytes) }
+        tree.put("b.bin", binBytes)
+        tree.put("c.bin", binBytes)
+        var asked = 0
+
+        scanLibrary(listOf(RomFolderSource("roms", tree) { asked++.let { "Genesis" } }), LibraryIndex()) {}
+
+        assertEquals(1, asked)
+    }
+
+    @Test
+    fun `a scan never asks the root name of a folder it cannot reach`() {
+        var asked = 0
+
+        scanLibrary(listOf(RomFolderSource("roms", null) { asked++.let { "Genesis" } }), LibraryIndex()) {}
+
+        assertEquals(0, asked)
+    }
+
+    @Test
+    fun `a source that is not scanned never asks its root name`() {
+        var asked = 0
+
+        RomFolderSource("roms", FakeReadTree()) { asked++.let { "Genesis" } }
+
+        assertEquals(0, asked)
+    }
+
+    @Test
+    fun `launching a listed zip with a bin prepares the same system the scan listed`() {
+        val tree = binTree()
+        val index = scan(LibraryIndex(), "roms" to tree)
+        val game = visibleGames(index, emptyMap(), listOf("md")) { _, _ -> false }.single { it.path == "md/pack.zip" }
+        val dir =
+            java.nio.file.Files
+                .createTempDirectory("rom")
+                .toFile()
+
+        val resolution =
+            prepareRom(game.fileName, { tree.open(game.path) }, dir, game.system, game.crc) { throw it }
+
+        assertEquals(game.system, (resolution as RomResolution.Prepared).system)
+        dir.deleteRecursively()
     }
 }

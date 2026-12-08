@@ -17,17 +17,23 @@ enum class Core(
     FCEUMM("fceumm", "libfceumm_libretro_android.so"),
     SNES9X("snes9x", "libsnes9x_libretro_android.so"),
     GAMBATTE("gambatte", "libgambatte_libretro_android.so"),
+    GENESIS_PLUS_GX("genesis_plus_gx", "libgenesis_plus_gx_libretro_android.so"),
 }
 
 /** The kind of screen a system was played on; it decides the picture filter chosen by Auto. */
 enum class ScreenKind { Handheld, Television }
 
-/** The native size of a game's picture, in pixels. */
+/**
+ * The native size of a game's picture, in pixels, and the [ratioWidth] by [ratioHeight] shape the core shows it in
+ * (the size's own shape unless the core draws wide pixels).
+ */
 data class GameSize(
     val width: Int,
     val height: Int,
+    val ratioWidth: Int = width,
+    val ratioHeight: Int = height,
 ) {
-    val aspect: Float get() = width.toFloat() / height
+    val aspect: Float get() = ratioWidth.toFloat() / ratioHeight
 }
 
 /**
@@ -51,6 +57,15 @@ private val snes =
         "Nintendo_-_Super_Nintendo_Entertainment_System",
     )
 
+private val megaDrive =
+    Platform(
+        "md",
+        Core.GENESIS_PLUS_GX,
+        ScreenKind.Television,
+        GameSize(320, 224),
+        "Sega_-_Mega_Drive_-_Genesis",
+    )
+
 /** Single table of what can be played: file extension (lowercase) to its platform. */
 private val PLATFORM_BY_EXTENSION =
     mapOf(
@@ -68,6 +83,18 @@ private val PLATFORM_BY_EXTENSION =
         "smc" to snes,
         "gb" to Platform("gb", Core.GAMBATTE, ScreenKind.Handheld, GameSize(160, 144), "Nintendo_-_Game_Boy"),
         "gbc" to Platform("gbc", Core.GAMBATTE, ScreenKind.Handheld, GameSize(160, 144), "Nintendo_-_Game_Boy_Color"),
+        "md" to megaDrive,
+        "gen" to megaDrive,
+        "smd" to megaDrive,
+        "sms" to
+            Platform(
+                "sms",
+                Core.GENESIS_PLUS_GX,
+                ScreenKind.Television,
+                GameSize(256, 192),
+                "Sega_-_Master_System_-_Mark_III",
+            ),
+        "gg" to Platform("gg", Core.GENESIS_PLUS_GX, ScreenKind.Handheld, GameSize(160, 144, 4, 3), "Sega_-_Game_Gear"),
     )
 
 /** The system folder names of everything that can be played, each once. */
@@ -84,17 +111,52 @@ fun thumbnailsOf(system: String): String? = PLATFORM_BY_EXTENSION.values.firstOr
 
 private const val ZIP_EXTENSION = "zip"
 
-/** The platform a file name plays on, from its extension; null when it cannot be played. */
-fun platformOf(fileName: String): Platform? = PLATFORM_BY_EXTENSION[extensionOf(fileName)]
+private const val BIN_EXTENSION = "bin"
+
+/**
+ * The platform a file name plays on, from its extension; null when it cannot be played.
+ * A `.bin` plays on the Mega Drive when [folderNames] (see [folderNamesOf]) hold a Mega Drive folder name.
+ */
+fun platformOf(
+    fileName: String,
+    folderNames: List<String>,
+): Platform? {
+    val extension = extensionOf(fileName)
+    if (extension == BIN_EXTENSION && hasMegaDriveName(folderNames)) {
+        return megaDrive
+    }
+    return PLATFORM_BY_EXTENSION[extension]
+}
 
 fun isZip(fileName: String): Boolean = extensionOf(fileName) == ZIP_EXTENSION
 
-/** The platform of a zip entry if it is the playable kind of file; the first such entry is the game. */
-fun platformOfZipEntry(entry: ZipEntry): Platform? {
-    if (entry.isDirectory || baseName(entry.name).isEmpty()) {
-        return null
+/**
+ * The platform of a file the launch resolves: the one of the system the library [listedSystem] it under
+ * (a `.bin` counts as Mega Drive then); any platform for a file the user picked, where a `.bin` is refused.
+ */
+private fun platformListedAs(
+    fileName: String,
+    listedSystem: String?,
+): Platform? {
+    val platform = platformPlayedAs(fileName, listedSystem)
+    if (listedSystem == null || platform?.system == listedSystem) {
+        return platform
     }
-    return platformOf(entry.name)
+    return null
+}
+
+private fun platformPlayedAs(
+    fileName: String,
+    listedSystem: String?,
+): Platform? {
+    val extension = extensionOf(fileName)
+    if (extension != BIN_EXTENSION) {
+        return PLATFORM_BY_EXTENSION[extension]
+    }
+    if (listedSystem == megaDrive.system) {
+        return megaDrive
+    }
+    return null
 }
 
 private fun extensionOf(fileName: String): String = fileName.substringAfterLast('.', "").lowercase()
@@ -130,17 +192,24 @@ sealed interface RomResolution {
 /**
  * Writes the game behind [displayName] into [targetDir] and says which core plays it.
  * Only the base name of a file or zip entry is used, so nothing is written outside [targetDir].
+ * [listedSystem] is the system the library listed the game under, null for a file the user picked: it places a `.bin`.
+ * When [expectedCrc] is set, a zip gives only an entry whose written content has that CRC (see [contentCrc]; a SNES
+ * copier header is left out), a refused entry's file is deleted, and Unsupported is returned when none matches.
  * An [java.io.IOException] other than a corrupt zip is left to the caller.
  */
 fun resolveRom(
     displayName: String,
     input: InputStream,
     targetDir: File,
+    listedSystem: String?,
+    expectedCrc: Long?,
 ): RomResolution {
     if (isZip(displayName)) {
-        return resolveZip(displayName, input, targetDir)
+        return resolveZip(displayName, input, targetDir, expectedCrc) { entry ->
+            platformListedAs(entry.name, listedSystem)
+        }
     }
-    val platform = platformOf(displayName)
+    val platform = platformListedAs(displayName, listedSystem)
     if (platform == null) {
         return RomResolution.Failure.Unsupported(displayName)
     }
@@ -148,22 +217,25 @@ fun resolveRom(
 }
 
 /**
- * Opens the game with [openStream] and resolves it; a missing stream or a provider failure
- * (IOException, SecurityException, IllegalArgumentException) gives [RomResolution.Failure.Unreadable]
- * and is passed to [onError] for logging.
+ * Opens the game with [openStream] and resolves it; when [expectedCrc] matches no entry of a zip (the game changed
+ * since it was indexed), it resolves again without it so the zip's first playable entry still launches.
+ * A missing stream or a provider failure (IOException, SecurityException, IllegalArgumentException) gives
+ * [RomResolution.Failure.Unreadable] and is passed to [onError] for logging.
  */
 fun prepareRom(
     displayName: String,
     openStream: () -> InputStream?,
     targetDir: File,
+    listedSystem: String?,
+    expectedCrc: Long?,
     onError: (Exception) -> Unit,
 ): RomResolution {
     try {
-        val input = openStream()
-        if (input == null) {
-            return RomResolution.Failure.Unreadable(displayName)
+        val resolution = resolveOpened(displayName, openStream, targetDir, listedSystem, expectedCrc)
+        if (resolution is RomResolution.Failure.Unsupported && expectedCrc != null && isZip(displayName)) {
+            return resolveOpened(displayName, openStream, targetDir, listedSystem, null)
         }
-        return input.use { resolveRom(displayName, it, targetDir) }
+        return resolution
     } catch (e: IOException) {
         onError(e)
         return RomResolution.Failure.Unreadable(displayName)
@@ -176,14 +248,45 @@ fun prepareRom(
     }
 }
 
+private fun resolveOpened(
+    displayName: String,
+    openStream: () -> InputStream?,
+    targetDir: File,
+    listedSystem: String?,
+    expectedCrc: Long?,
+): RomResolution {
+    val input = openStream()
+    if (input == null) {
+        return RomResolution.Failure.Unreadable(displayName)
+    }
+    return input.use { resolveRom(displayName, it, targetDir, listedSystem, expectedCrc) }
+}
+
+/** The written game, or null (file deleted) when it is not the one of [expectedCrc]; any expectation is met when null. */
+private fun keepIfExpected(
+    resolution: RomResolution,
+    expectedCrc: Long?,
+): RomResolution? {
+    if (expectedCrc == null || resolution !is RomResolution.Prepared) {
+        return resolution
+    }
+    if (resolution.file.inputStream().use { contentCrc(it, resolution.system) } == expectedCrc) {
+        return resolution
+    }
+    resolution.file.delete()
+    return null
+}
+
 private fun resolveZip(
     zipName: String,
     input: InputStream,
     targetDir: File,
+    expectedCrc: Long?,
+    platformOfEntry: (ZipEntry) -> Platform?,
 ): RomResolution {
     val outcome =
-        readZipGame(input) { entry, platform, zip ->
-            writeRom(zipName, baseName(entry.name), platform, zip, targetDir)
+        readZipGame(input, platformOfEntry) { entry, platform, zip ->
+            keepIfExpected(writeRom(zipName, baseName(entry.name), platform, zip, targetDir), expectedCrc)
         }
     return when (outcome) {
         is ZipGame.Found -> outcome.value
@@ -204,13 +307,14 @@ sealed interface ZipGame<out T> {
 }
 
 /**
- * Walks the zip to its game, the first playable entry, and gives [read] that entry, its platform and
+ * Walks the zip to its game, the first playable entry [read] accepts (it returns null to refuse one), and gives [read] that entry, its platform and
  * the stream positioned on its data. The launch and the library scan both go through here, so they
  * pick the same entry and agree on what a corrupt zip is. An [IOException] other than a corrupt zip is left to the caller.
  */
-fun <T> readZipGame(
+fun <T : Any> readZipGame(
     input: InputStream,
-    read: (ZipEntry, Platform, ZipInputStream) -> T,
+    platformOfEntry: (ZipEntry) -> Platform?,
+    read: (ZipEntry, Platform, ZipInputStream) -> T?,
 ): ZipGame<T> {
     try {
         val zip = ZipInputStream(input)
@@ -221,9 +325,12 @@ fun <T> readZipGame(
                 break
             }
             sawEntry = true
-            val platform = platformOfZipEntry(entry)
+            val platform = platformOfZipEntry(entry, platformOfEntry)
             if (platform != null) {
-                return ZipGame.Found(read(entry, platform, zip))
+                val value = read(entry, platform, zip)
+                if (value != null) {
+                    return ZipGame.Found(value)
+                }
             }
         }
         if (sawEntry) {
@@ -238,6 +345,16 @@ fun <T> readZipGame(
         // ZipInputStream throws it for an entry name that is not valid UTF-8.
         return ZipGame.Corrupt
     }
+}
+
+private fun platformOfZipEntry(
+    entry: ZipEntry,
+    platformOfEntry: (ZipEntry) -> Platform?,
+): Platform? {
+    if (entry.isDirectory || baseName(entry.name).isEmpty()) {
+        return null
+    }
+    return platformOfEntry(entry)
 }
 
 private fun writeRom(

@@ -4,7 +4,7 @@ import dev.neolao.omniretro.folder.ReadTree
 import dev.neolao.omniretro.folder.SCRATCH_PREFIX
 import dev.neolao.omniretro.folder.TreeNode
 import dev.neolao.omniretro.library.LibraryIndex
-import dev.neolao.omniretro.library.crcOf
+import dev.neolao.omniretro.rom.crcOf
 import java.io.IOException
 
 /** The candidates among the files the scan indexed in the ROM folders, that may be a BIOS; an unreachable folder keeps its previous entries. */

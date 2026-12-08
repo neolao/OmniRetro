@@ -21,6 +21,7 @@ import androidx.core.content.FileProvider
 import dev.neolao.omniretro.R
 import dev.neolao.omniretro.library.Game
 import dev.neolao.omniretro.library.key
+import dev.neolao.omniretro.options.withSystemDefaults
 import dev.neolao.omniretro.rom.coreOf
 import dev.neolao.omniretro.settings.ConfigResult
 import dev.neolao.omniretro.settings.ConfigStore
@@ -169,7 +170,7 @@ private suspend fun planFor(
     if (values !is ConfigResult.Ready || overrides !is ConfigResult.Ready) {
         return null
     }
-    val catalog = withContext(Dispatchers.IO) { catalogs.catalog(target.core) }
+    val catalog = withContext(Dispatchers.IO) { withSystemDefaults(catalogs.catalog(target.core), game.system) }
     return planImport(config, target, catalog, values.value, overrides.value)
 }
 

@@ -27,10 +27,12 @@ fun romFolderId(uri: String): String {
     return "${tree.authority}|${DocumentsContract.getTreeDocumentId(tree)}"
 }
 
+/** The ROM folder as the library reads it, its name asked only when scanned; blocking, call off the main thread. */
 fun romFolderSource(
     resolver: ContentResolver,
     uri: String,
-): RomFolderSource = RomFolderSource(romFolderId(uri), StoreReadTree.root(resolver, Uri.parse(uri)))
+): RomFolderSource =
+    RomFolderSource(romFolderId(uri), StoreReadTree.root(resolver, Uri.parse(uri))) { romFolderName(resolver, uri) }
 
 /** The name to show for a ROM folder; blocking, call off the main thread. */
 fun romFolderName(
@@ -40,7 +42,7 @@ fun romFolderName(
     try {
         return TreeFolder.root(resolver, Uri.parse(uri)).displayName()
     } catch (e: IOException) {
-        return DocumentsContract.getTreeDocumentId(Uri.parse(uri))
+        return lastSegmentOf(DocumentsContract.getTreeDocumentId(Uri.parse(uri)))
     }
 }
 

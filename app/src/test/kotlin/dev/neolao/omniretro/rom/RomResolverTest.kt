@@ -11,6 +11,7 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileNotFoundException
+import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -35,8 +36,9 @@ class RomResolverTest {
     private fun resolve(
         name: String,
         bytes: ByteArray,
-        dir: File = tmp.newFolder("rom"),
-    ): RomResolution = resolveRom(name, ByteArrayInputStream(bytes), dir)
+        dir: File = tmp.newFolder(),
+        listedSystem: String? = null,
+    ): RomResolution = resolveRom(name, ByteArrayInputStream(bytes), dir, listedSystem, null)
 
     @Test
     fun `a gba game is on a handheld screen and an unknown system has none`() {
@@ -201,7 +203,7 @@ class RomResolverTest {
     fun `prepares a game from an opened stream`() {
         val dir = tmp.newFolder("rom")
 
-        val result = prepareRom("game.gba", { ByteArrayInputStream(romBytes) }, dir, {})
+        val result = prepareRom("game.gba", { ByteArrayInputStream(romBytes) }, dir, null, null, {})
 
         val prepared = result as RomResolution.Prepared
         assertArrayEquals(romBytes, prepared.file.readBytes())
@@ -209,7 +211,7 @@ class RomResolverTest {
 
     @Test
     fun `reports unreadable when the provider gives no stream`() {
-        val result = prepareRom("game.gba", { null }, tmp.newFolder("rom"), {})
+        val result = prepareRom("game.gba", { null }, tmp.newFolder("rom"), null, null, {})
 
         assertEquals(RomResolution.Failure.Unreadable("game.gba"), result)
     }
@@ -219,7 +221,7 @@ class RomResolverTest {
         val errors = mutableListOf<Exception>()
         val failure = FileNotFoundException("offline")
 
-        val result = prepareRom("game.gba", { throw failure }, tmp.newFolder("rom"), { errors.add(it) })
+        val result = prepareRom("game.gba", { throw failure }, tmp.newFolder("rom"), null, null, { errors.add(it) })
 
         assertEquals(RomResolution.Failure.Unreadable("game.gba"), result)
         assertEquals(listOf<Exception>(failure), errors)
@@ -227,14 +229,16 @@ class RomResolverTest {
 
     @Test
     fun `reports unreadable when opening throws SecurityException`() {
-        val result = prepareRom("game.gba", { throw SecurityException("revoked") }, tmp.newFolder("rom"), {})
+        val result =
+            prepareRom("game.gba", { throw SecurityException("revoked") }, tmp.newFolder("rom"), null, null, {})
 
         assertEquals(RomResolution.Failure.Unreadable("game.gba"), result)
     }
 
     @Test
     fun `reports unreadable when opening throws IllegalArgumentException`() {
-        val result = prepareRom("game.gba", { throw IllegalArgumentException("bad uri") }, tmp.newFolder("rom"), {})
+        val result =
+            prepareRom("game.gba", { throw IllegalArgumentException("bad uri") }, tmp.newFolder("rom"), null, null, {})
 
         assertEquals(RomResolution.Failure.Unreadable("game.gba"), result)
     }
@@ -269,7 +273,7 @@ class RomResolverTest {
         size: GameSize,
         thumbnails: String,
     ) {
-        val platform = platformOf(fileName)!!
+        val platform = platformOf(fileName, emptyList())!!
         assertEquals(system, platform.system)
         assertEquals(core, platform.core)
         assertEquals(screen, platform.screen)
@@ -297,8 +301,207 @@ class RomResolverTest {
     }
 
     @Test
+    fun `each sega extension plays on its own system and core`() {
+        val tv = ScreenKind.Television
+        val md = "Sega_-_Mega_Drive_-_Genesis"
+        assertPlatform("a.md", "md", Core.GENESIS_PLUS_GX, tv, GameSize(320, 224), md)
+        assertPlatform("a.gen", "md", Core.GENESIS_PLUS_GX, tv, GameSize(320, 224), md)
+        assertPlatform("a.smd", "md", Core.GENESIS_PLUS_GX, tv, GameSize(320, 224), md)
+        assertPlatform("a.sms", "sms", Core.GENESIS_PLUS_GX, tv, GameSize(256, 192), "Sega_-_Master_System_-_Mark_III")
+        assertPlatform(
+            "a.gg",
+            "gg",
+            Core.GENESIS_PLUS_GX,
+            ScreenKind.Handheld,
+            GameSize(160, 144, 4, 3),
+            "Sega_-_Game_Gear",
+        )
+    }
+
+    @Test
+    fun `a zip holding a sega game resolves to its system`() {
+        for ((entry, system) in listOf(
+            "a.md" to "md",
+            "a.gen" to "md",
+            "a.smd" to "md",
+            "a.sms" to "sms",
+            "a.gg" to "gg",
+        )) {
+            val prepared =
+                resolve(
+                    "pack.zip",
+                    zipOf("readme.txt" to romBytes, entry to romBytes),
+                ) as RomResolution.Prepared
+
+            assertEquals(entry, system, prepared.system)
+            assertEquals(Core.GENESIS_PLUS_GX, prepared.core)
+        }
+    }
+
+    @Test
+    fun `a bin file plays on the mega drive when a folder above it is named like one`() {
+        for (folder in listOf(
+            "Mega Drive",
+            "MD",
+            "Sega - Mega Drive - Genesis",
+            "genesis",
+            "SEGA GENESIS",
+            "megadrive",
+            "Sega Mega Drive",
+            "Sega Megadrive",
+        )) {
+            assertEquals(folder, "md", platformOf("x.bin", listOf("Games", folder, "Hacks"))?.system)
+        }
+    }
+
+    @Test
+    fun `a bin file plays on the mega drive when the rom folder root is named like one`() {
+        assertEquals("md", platformOf("x.BIN", listOf("Genesis"))?.system)
+    }
+
+    @Test
+    fun `a bin file with no mega drive folder name is not a game`() {
+        assertNull(platformOf("x.bin", listOf("ROMs", "Games")))
+        assertNull(platformOf("x.bin", listOf("Mega Drive Hacks", "Master System", "psx")))
+        assertNull(platformOf("x.bin", emptyList()))
+    }
+
+    @Test
+    fun `a folder name never changes what another extension plays on`() {
+        assertEquals("gba", platformOf("x.gba", listOf("megadrive"))?.system)
+    }
+
+    @Test
+    fun `folder names are the root name then the folders above the file`() {
+        assertEquals(listOf("ROMs", "megadrive", "Hacks"), folderNamesOf("ROMs", "megadrive/Hacks/x.bin"))
+        assertEquals(listOf("ROMs"), folderNamesOf("ROMs", "x.bin"))
+    }
+
+    @Test
+    fun `a bin listed as mega drive resolves whatever folders hold it now and a picked bin is refused`() {
+        val listed = resolve("x.bin", romBytes, listedSystem = "md") as RomResolution.Prepared
+        assertEquals("md", listed.system)
+        assertEquals(Core.GENESIS_PLUS_GX, listed.core)
+        assertEquals(RomResolution.Failure.Unsupported("x.bin"), resolve("x.bin", romBytes))
+        assertEquals(RomResolution.Failure.Unsupported("x.bin"), resolve("x.bin", romBytes, listedSystem = "gba"))
+    }
+
+    @Test
+    fun `a file of another system than the listed one is refused`() {
+        assertEquals(RomResolution.Failure.Unsupported("x.gba"), resolve("x.gba", romBytes, listedSystem = "md"))
+    }
+
+    @Test
+    fun `a zip listed as mega drive launches its mega drive entry past another system entry`() {
+        val zip = zipOf("a.gba" to romBytes, "b.md" to romBytes)
+
+        val prepared = resolve("pack.zip", zip, listedSystem = "md") as RomResolution.Prepared
+
+        assertEquals("md", prepared.system)
+        assertEquals("b.md", prepared.file.name)
+    }
+
+    @Test
+    fun `a zip holding a bin listed as mega drive picks that entry and a picked zip is refused`() {
+        val zip = zipOf("readme.txt" to romBytes, "x.bin" to romBytes)
+
+        val prepared = resolve("pack.zip", zip, listedSystem = "md") as RomResolution.Prepared
+        assertEquals("md", prepared.system)
+        assertEquals("x.bin", prepared.file.name)
+        assertEquals(RomResolution.Failure.Unsupported("pack.zip"), resolve("pack.zip", zip))
+    }
+
+    private fun launchZip(
+        zip: ByteArray,
+        expectedCrc: Long,
+    ): RomResolution {
+        val input = { ByteArrayInputStream(zip) }
+        return prepareRom("pack.zip", input, tmp.newFolder("rom"), "md", expectedCrc, {})
+    }
+
+    @Test
+    fun `a zip listed as mega drive launches the entry of the stored crc, not an earlier bin`() {
+        val sonic = "sonic".toByteArray()
+        val zip = zipOf("Sonic (hack).bin" to romBytes, "Sonic.md" to sonic)
+        val crc = CRC32().apply { update(sonic) }.value
+
+        val prepared =
+            launchZip(zip, crc) as RomResolution.Prepared
+        assertEquals("Sonic.md", prepared.file.name)
+    }
+
+    @Test
+    fun `a zip listed as mega drive falls back to its first entry when no entry has the stored crc`() {
+        val zip = zipOf("Sonic (hack).bin" to romBytes, "Sonic.md" to "sonic".toByteArray())
+
+        val prepared =
+            launchZip(zip, 1L) as RomResolution.Prepared
+        assertEquals("Sonic (hack).bin", prepared.file.name)
+    }
+
+    private fun storedZipOf(vararg entries: Pair<String, ByteArray>): ByteArray {
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { zip ->
+            for ((name, bytes) in entries) {
+                val entry = ZipEntry(name)
+                entry.method = ZipEntry.STORED
+                entry.size = bytes.size.toLong()
+                entry.compressedSize = bytes.size.toLong()
+                entry.crc = CRC32().apply { update(bytes) }.value
+                zip.putNextEntry(entry)
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+        }
+        return out.toByteArray()
+    }
+
+    @Test
+    fun `a stored zip listed as mega drive launches the entry of the stored crc, not an earlier bin`() {
+        val sonic = "sonic".toByteArray()
+        val zip = storedZipOf("Sonic (hack).bin" to romBytes, "Sonic.md" to sonic)
+        val crc = CRC32().apply { update(sonic) }.value
+
+        val prepared = launchZip(zip, crc) as RomResolution.Prepared
+        assertEquals("Sonic.md", prepared.file.name)
+    }
+
+    @Test
+    fun `a zip listed as snes launches the second entry when the crc is that of its content after the copier header`() {
+        val first = ByteArray(1024) { 1 }
+        val second = ByteArray(2048) { 2 }
+        val crc = CRC32().apply { update(second) }.value
+        val zip = zipOf("first.sfc" to ByteArray(512) + first, "second.smc" to ByteArray(512) + second)
+        val dir = tmp.newFolder("snes")
+
+        val resolution = prepareRom("pack.zip", { ByteArrayInputStream(zip) }, dir, "snes", crc, {})
+
+        val prepared = resolution as RomResolution.Prepared
+        assertEquals("second.smc", prepared.file.name)
+        assertEquals("snes", prepared.system)
+        assertEquals(listOf("second.smc"), dir.list()!!.toList())
+    }
+
+    @Test
+    fun `a game whose content has another crc leaves no file in the target directory`() {
+        val dir = tmp.newFolder("refused")
+        val zip = zipOf("a.md" to romBytes)
+
+        val resolution = resolveRom("pack.zip", ByteArrayInputStream(zip), dir, "md", 1L)
+
+        assertEquals(RomResolution.Failure.Unsupported("pack.zip"), resolution)
+        assertEquals(emptyList<String>(), dir.list()!!.toList())
+    }
+
+    @Test
+    fun `a zip listed as gba with only a bin is refused`() {
+        val zip = zipOf("x.bin" to romBytes)
+        assertEquals(RomResolution.Failure.Unsupported("pack.zip"), resolve("pack.zip", zip, listedSystem = "gba"))
+    }
+
+    @Test
     fun `an uppercase extension is recognized`() {
-        assertEquals("snes", platformOf("GAME.SFC")!!.system)
+        assertEquals("snes", platformOf("GAME.SFC", emptyList())!!.system)
     }
 
     @Test
@@ -306,14 +509,16 @@ class RomResolverTest {
         assertEquals("libfceumm_libretro_android.so", Core.FCEUMM.libraryFileName)
         assertEquals("libsnes9x_libretro_android.so", Core.SNES9X.libraryFileName)
         assertEquals("libgambatte_libretro_android.so", Core.GAMBATTE.libraryFileName)
+        assertEquals("libgenesis_plus_gx_libretro_android.so", Core.GENESIS_PLUS_GX.libraryFileName)
         assertEquals("fceumm", Core.FCEUMM.id)
         assertEquals("snes9x", Core.SNES9X.id)
         assertEquals("gambatte", Core.GAMBATTE.id)
+        assertEquals("genesis_plus_gx", Core.GENESIS_PLUS_GX.id)
     }
 
     @Test
     fun `known systems list each playable system once with gba first`() {
-        assertEquals(listOf("gba", "nes", "snes", "gb", "gbc"), KNOWN_SYSTEMS)
+        assertEquals(listOf("gba", "nes", "snes", "gb", "gbc", "md", "sms", "gg"), KNOWN_SYSTEMS)
     }
 
     @Test

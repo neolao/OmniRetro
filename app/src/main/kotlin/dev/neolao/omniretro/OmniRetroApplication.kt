@@ -12,6 +12,7 @@ import dev.neolao.omniretro.bios.BiosSnapshot
 import dev.neolao.omniretro.bios.BiosStatus
 import dev.neolao.omniretro.bios.biosOpener
 import dev.neolao.omniretro.bios.indexForBios
+import dev.neolao.omniretro.bios.isBios
 import dev.neolao.omniretro.bios.mayBeBios
 import dev.neolao.omniretro.bios.refreshBios
 import dev.neolao.omniretro.bios.systemDirectory
@@ -81,6 +82,11 @@ class OmniRetroApplication :
 
     private fun romFolders() = Settings(this).romFolderUris.map { romFolderSource(contentResolver, it) }
 
+    private fun isBiosFile(
+        size: Long,
+        crc: Long,
+    ) = isBios(BIOS_CATALOG, size, crc)
+
     /** The games of the ROM folders. */
     val library: Library by lazy {
         Library(
@@ -88,8 +94,8 @@ class OmniRetroApplication :
             load = { readIndexFile(indexFile()) },
             save = { writeIndexFile(indexFile(), it) },
             romFolders = ::romFolders,
-            gamesOf = { visibleGames(it, databases, KNOWN_SYSTEMS) },
-            countOf = { countPlayable(it, KNOWN_SYSTEMS) },
+            gamesOf = { visibleGames(it, databases, KNOWN_SYSTEMS, ::isBiosFile) },
+            countOf = { countPlayable(it, KNOWN_SYSTEMS, ::isBiosFile) },
             scan = {
                 folders,
                 previous,
@@ -155,6 +161,6 @@ class OmniRetroApplication :
         )
     }
 
-    /** The tree of the ROM folder [folderId], null when it is no longer one. */
-    fun romFolderTree(folderId: String) = romFolders().firstOrNull { it.id == folderId }?.tree
+    /** The ROM folder [folderId], null when it is no longer one; blocking, call off the main thread. */
+    fun romFolder(folderId: String) = romFolders().firstOrNull { it.id == folderId }
 }

@@ -22,6 +22,7 @@ import dev.neolao.omniretro.options.OptionRow
 import dev.neolao.omniretro.options.systemChoices
 import dev.neolao.omniretro.options.systemRows
 import dev.neolao.omniretro.options.systemValueToStore
+import dev.neolao.omniretro.options.withSystemDefaults
 import dev.neolao.omniretro.rom.coreOf
 import dev.neolao.omniretro.ui.systemName
 import kotlinx.coroutines.launch
@@ -41,7 +42,7 @@ fun CoreOptionsSection(
     }
     val context = LocalContext.current
     val store = remember { CoreOptionsStore(settingsFile(context.applicationContext)) }
-    val catalog = remember { store.catalog(core.id) }
+    val catalog = remember { withSystemDefaults(store.catalog(core.id), system) }
     val scope = rememberCoroutineScope()
     var read by remember { mutableStateOf<ConfigResult<Map<String, String>>?>(null) }
     LaunchedEffect(config) { read = config?.systemValues(system) }

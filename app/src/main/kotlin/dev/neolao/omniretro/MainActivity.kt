@@ -247,7 +247,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun prepareGame(game: Game): Opened? {
-        val tree = app.romFolderTree(game.folderId)
+        val folder = app.romFolder(game.folderId)
+        if (folder == null) {
+            return null
+        }
+        val tree = folder.tree
         if (tree == null) {
             return null
         }
@@ -262,9 +266,13 @@ class MainActivity : ComponentActivity() {
             return null
         }
         val resolution =
-            prepareRom(game.fileName, {
-                tree.open(file.id)
-            }, File(cacheDir, "rom")) { Log.w(LOG_TAG, "Cannot read ROM ${game.fileName}", it) }
+            prepareRom(
+                game.fileName,
+                { tree.open(file.id) },
+                File(cacheDir, "rom"),
+                game.system,
+                game.crc,
+            ) { Log.w(LOG_TAG, "Cannot read ROM ${game.fileName}", it) }
         return Opened(game.fileName, resolution, game.key.text)
     }
 
@@ -285,6 +293,8 @@ class MainActivity : ComponentActivity() {
             displayName,
             { contentResolver.openInputStream(uri) },
             File(cacheDir, "rom"),
+            null,
+            null,
         ) { Log.w(LOG_TAG, "Cannot read ROM $displayName", it) }
 
     private fun displayNameOf(uri: Uri): String {

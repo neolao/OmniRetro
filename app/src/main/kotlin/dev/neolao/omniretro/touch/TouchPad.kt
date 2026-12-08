@@ -14,6 +14,12 @@ private val GBA_PAD =
 private val TWO_BUTTON_PAD =
     listOf(TouchControl.Dpad, TouchControl.A, TouchControl.B, TouchControl.Start, TouchControl.Select)
 
+/** Y, B and A are the RetroPad buttons Genesis Plus GX reads as the A, B and C buttons, drawn in that order. */
+private val MEGA_DRIVE_PAD =
+    listOf(TouchControl.Dpad, TouchControl.Y, TouchControl.B, TouchControl.A, TouchControl.Start)
+
+private val MASTER_SYSTEM_PAD = listOf(TouchControl.Dpad, TouchControl.B, TouchControl.A, TouchControl.Start)
+
 private val SNES_PAD =
     listOf(
         TouchControl.Dpad,
@@ -35,6 +41,8 @@ fun padOf(system: String): List<TouchControl.Default>? =
     when (system) {
         "gba" -> GBA_PAD
         "nes", "gb", "gbc" -> TWO_BUTTON_PAD
+        "md" -> MEGA_DRIVE_PAD
+        "sms", "gg" -> MASTER_SYSTEM_PAD
         "snes" -> SNES_PAD
         else -> null
     }

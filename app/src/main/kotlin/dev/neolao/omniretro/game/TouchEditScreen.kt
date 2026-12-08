@@ -72,6 +72,7 @@ import dev.neolao.omniretro.touch.TouchAction
 import dev.neolao.omniretro.touch.TouchControl
 import dev.neolao.omniretro.touch.TouchPlacement
 import dev.neolao.omniretro.touch.applyTo
+import dev.neolao.omniretro.touch.buttonLabel
 import dev.neolao.omniretro.touch.comboButtonsOf
 import dev.neolao.omniretro.touch.controlAt
 import dev.neolao.omniretro.touch.isCombo
@@ -99,6 +100,7 @@ class TouchEditSetup(
     val opacity: Float,
     val actions: List<TouchAction>,
     val vibrate: Boolean,
+    val system: String,
     val onSave: (Int, Boolean, LayoutChange, Float) -> Unit,
 ) {
     fun newEditor(): TouchEditor =
@@ -117,6 +119,7 @@ class TouchEditSetup(
 @Composable
 fun TouchEditScreen(
     editor: TouchEditor,
+    system: String,
     actions: List<TouchAction>,
     vibrate: Boolean,
     onChange: (TouchEditor) -> Unit,
@@ -137,7 +140,7 @@ fun TouchEditScreen(
     val view = LocalView.current
     val idle = remember { mutableStateOf(emptySet<PadButton>()) }
     Box(Modifier.fillMaxSize()) {
-        ControlsCanvas(placement, idle, editor.opacity)
+        ControlsCanvas(placement, system, idle, editor.opacity)
         Canvas(Modifier.fillMaxSize()) { drawOutlines(placement, editor) }
         Box(
             Modifier.fillMaxSize().pointerInput(Unit) {
@@ -173,6 +176,7 @@ fun TouchEditScreen(
         )
         Toolbar(
             editor,
+            system,
             push,
             actions,
             onCancel,
@@ -257,6 +261,7 @@ private fun DrawScope.drawOutline(
 @Composable
 private fun Toolbar(
     editor: TouchEditor,
+    system: String,
     onChange: (TouchEditor) -> Unit,
     actions: List<TouchAction>,
     onCancel: () -> Unit,
@@ -273,7 +278,7 @@ private fun Toolbar(
     }
     var name = stringResource(R.string.touch_edit_select)
     if (selected != null) {
-        name = descriptionText(selected)
+        name = descriptionText(selected, system)
     }
     Column(
         modifier
@@ -301,7 +306,7 @@ private fun Toolbar(
             MIN_TOUCH_OPACITY..MAX_TOUCH_OPACITY,
             enabled = true,
         ) { value, _ -> onChange(editor.withOpacity(value)) }
-        ButtonsRow(editor, actions, onChange)
+        ButtonsRow(editor, system, actions, onChange)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton({ onChange(editor.reset()) }) { Text(stringResource(R.string.touch_edit_reset)) }
             OutlinedButton(onCancel) { Text(stringResource(R.string.settings_cancel)) }
@@ -314,6 +319,7 @@ private fun Toolbar(
 @Composable
 private fun ButtonsRow(
     editor: TouchEditor,
+    system: String,
     actions: List<TouchAction>,
     onChange: (TouchEditor) -> Unit,
 ) {
@@ -326,8 +332,8 @@ private fun ButtonsRow(
         OutlinedButton({ onChange(editor.hideOrRemove()) }, enabled = selected != null) {
             Text(stringResource(removeLabel))
         }
-        AddMenu(editor, actions, onChange)
-        HiddenMenu(editor, onChange)
+        AddMenu(editor, system, actions, onChange)
+        HiddenMenu(editor, system, onChange)
     }
 }
 
@@ -341,6 +347,7 @@ private fun TouchEditor.hideOrRemove(): TouchEditor {
 @Composable
 private fun AddMenu(
     editor: TouchEditor,
+    system: String,
     actions: List<TouchAction>,
     onChange: (TouchEditor) -> Unit,
 ) {
@@ -370,6 +377,7 @@ private fun AddMenu(
     if (comboDialog) {
         ComboDialog(
             buttons = comboButtonsOf(editor.pad),
+            system = system,
             onAdd = {
                 comboDialog = false
                 onChange(editor.addCombo(it))
@@ -382,6 +390,7 @@ private fun AddMenu(
 @Composable
 private fun HiddenMenu(
     editor: TouchEditor,
+    system: String,
     onChange: (TouchEditor) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
@@ -393,7 +402,7 @@ private fun HiddenMenu(
         DropdownMenu(open, { open = false }) {
             for (control in editor.pad.filter { it in hidden }) {
                 DropdownMenuItem(
-                    text = { Text(descriptionText(control)) },
+                    text = { Text(descriptionText(control, system)) },
                     onClick = {
                         open = false
                         onChange(editor.show(control))
@@ -408,6 +417,7 @@ private fun HiddenMenu(
 @Composable
 private fun ComboDialog(
     buttons: List<PadButton>,
+    system: String,
     onAdd: (Set<PadButton>) -> Unit,
     onCancel: () -> Unit,
 ) {
@@ -426,7 +436,7 @@ private fun ComboDialog(
                             button in checked,
                             { on -> checked = toggled(checked, button, on) },
                         )
-                        Text(button.name)
+                        Text(buttonLabel(system, button))
                     }
                 }
             }
