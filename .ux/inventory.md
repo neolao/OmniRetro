@@ -77,3 +77,5 @@
 - Dialog styles mixed: inline screens vs `AlertDialog` vs an AlertDialog used as a pause sub-screen (`game/PausePanel.kt:178`).
 - Hardcoded percent label `game/TouchEditScreen.kt:504`.
 - No light theme and no follow-system setting (`ui/OmniRetroTheme.kt:12`).
+- Gamepad cannot reach the library tabs, Settings or the game menu; no focus indication (audit 2026-12-08 F1, F2, F4).
+- Systems and Search tabs show empty messages during the first scan (`home/Tabs.kt:106-110,140-146`, audit F16).
