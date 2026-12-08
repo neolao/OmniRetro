@@ -24,20 +24,20 @@ Light and dark both exist; the setting is Light / Dark / Automatic (Automatic fo
 | color.background | #F6F5FB | #0F0E17 | page behind lists and grids | — |
 | color.surface | #FFFFFF | #1A1927 | rows, groups, cards, dialogs | — |
 | color.surface-high | #ECEAF6 | #25243A | navigation bar/rail, raised panels | — |
-| color.text | #1C1B2A | #ECEAF7 | body text, titles | 17.0:1 / 14.0:1 on surface |
-| color.text-muted | #5A5873 | #A9A6C4 | descriptions, captions, counts | 6.9:1 / 7.1:1 on surface |
+| color.text | #1C1B2A | #ECEAF7 | body text, titles | 16.9:1 / 14.6:1 on surface |
+| color.text-muted | #5A5873 | #A9A6C4 | descriptions, captions, counts | 6.8:1 / 7.4:1 on surface |
 | color.border | #C9C6DC | #4A4868 | dividers, outlines, 1 dp cover frame | UI part |
-| color.primary | #5B2FD6 | #B9A4FF | the one primary action, active switch | 7.3:1 / 7.6:1 on background |
-| color.on-primary | #FFFFFF | #1B0B4D | text on primary | 7.9:1 / 7.7:1 |
+| color.primary | #5B2FD6 | #B9A4FF | the one primary action, active switch | 6.9:1 / 9.0:1 on background |
+| color.on-primary | #FFFFFF | #1B0B4D | text on primary | 7.4:1 / 8.2:1 |
 | color.primary-container | #E6DEFF | #3A2A78 | selected state (tab, segment), tonal buttons | — |
-| color.on-primary-container | #24115F | #E6DEFF | text on primary-container | — |
-| color.focus | #1C1B2A | #FFFFFF | focus ring | 17.0:1 / 16.6:1 on surface |
+| color.on-primary-container | #24115F | #E6DEFF | text on primary-container | 12.3:1 / 9.1:1 |
+| color.focus | #1C1B2A | #FFFFFF | focus ring | 16.9:1 / 17.3:1 on surface |
 | color.focus-halo | #FFFFFF | #0F0E17 | 4 dp halo outside the ring so it holds on covers | — |
-| color.error | #B3261E | #F2B8B5 | destructive actions, errors (always with an icon or text) | 6.5:1 / 10.0:1 on surface |
-| color.success / warning / info | #1B6E3A / #8A5A00 / #1F5FA8 | #7DD99A / #F5C451 / #9CC5FF | status lines (BIOS found, update) with an icon | ≥ 4.5:1 |
-| color.scrim | rgba(15,14,23,0.90) | same | pause menu and touch editor over the game | text ≥ 4.5:1 at any picture |
+| color.error | #B3261E | #F2B8B5 | destructive actions, errors (always with an icon or text) | 6.5:1 / 10.1:1 on surface |
+| color.success / warning / info | #1B6E3A / #8A5A00 / #1F5FA8 | #7DD99A / #F5C451 / #9CC5FF | status lines (BIOS found, update) with an icon | 6.3 / 5.9 / 6.4:1 light, 10.1 / 10.6 / 9.8:1 dark, on surface |
+| color.scrim | rgba(15,14,23,0.90) | same | pause menu and touch editor over the game | dark text 16.1:1 on the opaque scrim colour; the 90 % alpha keeps it ≥ 4.5:1 over any picture (not measured per picture) |
 
-Contrast ratios computed with the WCAG formula by `scratchpad/gen_tiles.py` for text, muted, on-primary, primary, focus and error pairs: all ≥ 4.5:1 in both themes.
+Contrast ratios computed with the WCAG 2 relative-luminance formula (Python, 2026-12-08) for text, muted, on-primary, primary, focus and error pairs: all ≥ 4.5:1 in both themes.
 
 ## Typography
 
