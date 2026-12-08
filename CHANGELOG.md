@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-09
+
 ### Added
 - Nintendo DS games can now be played with the stylus: touching the lower screen touches the game at that spot, with or without a gamepad, and a finger that slides off the lower screen presses no button until it lifts. A new Screen layout setting (Settings > Consoles > Nintendo DS, and per game in the pause menu's Game options, where "System" keeps the console's choice) offers Automatic (stacked when upright, side by side when turned, the default), Stacked, Side by side and One large screen, plus Swap screens; the picture always keeps the right shape and the game keeps running when the layout or the orientation changes. In One large screen, a Switch screen touch button (added from the touch controls editor), a pause menu entry and an optional gamepad button (Settings, refused when fast forward already uses it) switch between the two screens, and each game reopens on the screen it showed last. By default the touch controls no longer cover the lower screen; controls you placed yourself stay where they are.
 - Nintendo DS games now play in the app, with an emulator included (melonDS DS, nothing to download): `.nds` files, zipped ones too, get their own Nintendo DS list in the Systems tab with their name and box art, and saves and save states work as for the other consoles. Both screens show one above the other. Without a gamepad, the touch controls are those of the Super Nintendo (D-pad, A, B, X, Y, L, R, Start, Select). The DS BIOS files (`bios7.bin`, `bios9.bin`) and firmware (`firmware.bin`, recognized by its name and size since it differs on every console) are optional: listed in Settings and used when found, games start without them. Rewind is not offered for DS games.
@@ -63,7 +65,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A save the emulator did not take (for example a file from another emulator), or that the game erased or rewrote right after starting, was silently replaced by the game's blank save when leaving the game. The game now pauses and explains it, naming the sizes, the original file is never overwritten, and you can quit or play on with your progress set aside.
 - Force-stopping OmniRetro during a game no longer shows "stopped unexpectedly" at the next launch; the crash screen appears only after a real crash of the game (on Android 11 and later, which record why the game ended).
 
-[Unreleased]: https://github.com/neolao/OmniRetro/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/neolao/OmniRetro/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/neolao/OmniRetro/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/neolao/OmniRetro/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/neolao/OmniRetro/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/neolao/OmniRetro/compare/v0.1.0...v0.2.0
