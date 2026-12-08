@@ -7,7 +7,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +36,8 @@ import dev.neolao.omniretro.share.decodeConfig
 import dev.neolao.omniretro.share.encodeConfig
 import dev.neolao.omniretro.share.exportFileName
 import dev.neolao.omniretro.share.planImport
+import dev.neolao.omniretro.ui.AppButton
+import dev.neolao.omniretro.ui.ButtonKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -144,7 +145,12 @@ private fun ConfigDialogs(
         AlertDialog(
             onDismissRequest = onCloseNotice,
             text = { Text(notice) },
-            confirmButton = { TextButton(onClick = onCloseNotice) { Text(stringResource(R.string.ok)) } },
+            confirmButton = {
+                AppButton(
+                    ButtonKind.Text,
+                    onClick = onCloseNotice,
+                ) { Text(stringResource(R.string.ok)) }
+            },
         )
     }
 }

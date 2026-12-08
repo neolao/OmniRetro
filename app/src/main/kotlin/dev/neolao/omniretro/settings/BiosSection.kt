@@ -5,14 +5,12 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -26,10 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.OmniRetroApplication
 import dev.neolao.omniretro.R
@@ -37,6 +33,13 @@ import dev.neolao.omniretro.bios.BiosFolderState
 import dev.neolao.omniretro.bios.BiosLine
 import dev.neolao.omniretro.bios.BiosSource
 import dev.neolao.omniretro.bios.BiosStatus
+import dev.neolao.omniretro.ui.AppButton
+import dev.neolao.omniretro.ui.ButtonKind
+import dev.neolao.omniretro.ui.GroupNote
+import dev.neolao.omniretro.ui.GroupSubtitle
+import dev.neolao.omniretro.ui.ListRow
+import dev.neolao.omniretro.ui.StatusKind
+import dev.neolao.omniretro.ui.StatusLine
 import dev.neolao.omniretro.ui.systemName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -106,23 +109,22 @@ fun BiosFolderRow(
 
     Column {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(
-                chooseModifier
-                    .weight(1f)
-                    .clickable(role = Role.Button) { picker.launch(null) }
-                    .padding(vertical = 8.dp),
-            ) {
-                Text(folderText(folder), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+            ListRow(
+                label = folderText(folder),
+                onClick = { picker.launch(null) },
+                modifier = chooseModifier.weight(1f),
+            )
             if (folder != BiosFolderState.None) {
-                TextButton(onClick = { remove() }) { Text(stringResource(R.string.settings_rom_folder_remove)) }
+                AppButton(ButtonKind.Destructive, onClick = { remove() }) {
+                    Text(stringResource(R.string.settings_rom_folder_remove))
+                }
             }
         }
         Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
             if (removed && folder == BiosFolderState.None) {
-                Text(stringResource(R.string.settings_bios_removed))
+                GroupNote(stringResource(R.string.settings_bios_removed))
             }
-            refusal?.let { Text(it) }
+            refusal?.let { GroupNote(it) }
         }
     }
 }
@@ -146,14 +148,14 @@ fun BiosSection() {
     BiosFolderRow(onChosenChange = {})
     Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         if (state.refreshing) {
-            Text(stringResource(R.string.settings_bios_checking))
+            GroupNote(stringResource(R.string.settings_bios_checking))
         }
         for ((system, lines) in state.lines.groupBy { it.entry.system }) {
-            Text(systemName(system), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall)
+            GroupSubtitle(systemName(system))
             for (line in lines) {
-                Column(Modifier.padding(vertical = 4.dp)) {
+                Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
                     Text(line.entry.fileName)
-                    Text(statusText(line), style = MaterialTheme.typography.bodySmall)
+                    BiosStatusLine(line)
                 }
             }
         }
@@ -161,22 +163,30 @@ fun BiosSection() {
 }
 
 @Composable
-private fun statusText(line: BiosLine): String {
+private fun BiosStatusLine(line: BiosLine) {
     val status = line.status
     if (status is BiosStatus.Found && line.copyFailed) {
-        return stringResource(R.string.settings_bios_not_prepared)
+        StatusLine(StatusKind.Error, stringResource(R.string.settings_bios_not_prepared))
+    } else if (status is BiosStatus.Found && status.source is BiosSource.BiosFolder) {
+        StatusLine(StatusKind.Success, stringResource(R.string.settings_bios_found_bios_folder))
+    } else if (status is BiosStatus.Found) {
+        StatusLine(StatusKind.Success, stringResource(R.string.settings_bios_found_rom_folder))
+    } else if (status == BiosStatus.WrongVersion) {
+        StatusLine(StatusKind.Warning, stringResource(R.string.settings_bios_wrong_version))
+    } else {
+        MissingBios(line)
     }
-    if (status is BiosStatus.Found && status.source is BiosSource.BiosFolder) {
-        return stringResource(R.string.settings_bios_found_bios_folder)
-    }
-    if (status is BiosStatus.Found) {
-        return stringResource(R.string.settings_bios_found_rom_folder)
-    }
-    if (status == BiosStatus.WrongVersion) {
-        return stringResource(R.string.settings_bios_wrong_version)
-    }
+}
+
+@Composable
+private fun MissingBios(line: BiosLine) {
     if (line.entry.required) {
-        return stringResource(R.string.settings_bios_missing_required)
+        StatusLine(StatusKind.Warning, stringResource(R.string.settings_bios_missing_required))
+        return
     }
-    return stringResource(R.string.settings_bios_missing_optional)
+    Text(
+        stringResource(R.string.settings_bios_missing_optional),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodySmall,
+    )
 }

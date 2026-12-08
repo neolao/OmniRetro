@@ -1,27 +1,43 @@
 package dev.neolao.omniretro.home
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.automirrored.rounded.List
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.nativeKeyCode
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -32,19 +48,28 @@ import dev.neolao.omniretro.library.GameRecords
 import dev.neolao.omniretro.library.LibraryState
 import dev.neolao.omniretro.settings.Settings
 import dev.neolao.omniretro.settings.SettingsScreen
+import dev.neolao.omniretro.settings.ThemeChoice
+import dev.neolao.omniretro.ui.FOCUS_RING_ROOM
+import dev.neolao.omniretro.ui.focusRing
 import dev.neolao.omniretro.update.UpdateState
 
-private enum class Tab(
-    val label: Int,
-    val icon: ImageVector,
-) {
-    Home(R.string.library_tab_home, Icons.Filled.Home),
-    Systems(R.string.library_tab_systems, Icons.AutoMirrored.Filled.List),
-    Search(R.string.library_tab_search, Icons.Filled.Search),
-    Settings(R.string.settings, Icons.Filled.Settings),
-}
+private fun LibraryTab.label(): Int =
+    when (this) {
+        LibraryTab.Home -> R.string.library_tab_home
+        LibraryTab.Systems -> R.string.library_tab_systems
+        LibraryTab.Search -> R.string.library_tab_search
+        LibraryTab.Settings -> R.string.settings
+    }
 
-/** The four tabs of the library. Back leaves a system's games, then any other tab for Home, then the app. */
+private fun LibraryTab.icon(): ImageVector =
+    when (this) {
+        LibraryTab.Home -> Icons.Rounded.Home
+        LibraryTab.Systems -> Icons.AutoMirrored.Rounded.List
+        LibraryTab.Search -> Icons.Rounded.Search
+        LibraryTab.Settings -> Icons.Rounded.Settings
+    }
+
+/** The four tabs of the library, L1 and R1 switch them. Back leaves a system's games, then any other tab for Home, then the app. */
 @Composable
 fun LibraryScreen(
     state: LibraryState,
@@ -58,21 +83,26 @@ fun LibraryScreen(
     backups: GameBackupsSource,
     saveFolderVersion: Int,
     onChooseSaveFolder: () -> Unit,
+    theme: ThemeChoice,
+    onThemeChange: (ThemeChoice) -> Unit,
     updateState: UpdateState,
     /** Null in a debug build, which never looks for updates. */
     onCheckUpdates: (() -> Unit)?,
 ) {
-    var tab by rememberSaveable { mutableStateOf(Tab.Home) }
+    var tab by rememberSaveable { mutableStateOf(LibraryTab.Home) }
     var system by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     val settings = Settings(LocalContext.current)
     // Read again after each tab change: the Settings tab may have switched the covers.
     val download = remember(tab) { settings.downloadCovers }
-    var menuGame by remember { mutableStateOf<Game?>(null) }
+    var openedMenu by remember { mutableStateOf<OpenedMenu?>(null) }
     var statesGame by remember { mutableStateOf<Game?>(null) }
     var backupsGame by remember { mutableStateOf<Game?>(null) }
     val configShare = rememberConfigShare(state.games)
-    val ui = GameUi(records.favorites, download, missing, onLaunch, onToggleFavorite) { menuGame = it }
+    val ui =
+        GameUi(records.favorites, download, missing, onLaunch, onToggleFavorite) { game, opener ->
+            openedMenu = OpenedMenu(game, opener)
+        }
     val openedStates = statesGame
     if (openedStates != null) {
         SaveStatesScreen(openedStates, states, saveFolderVersion, onChooseSaveFolder) { statesGame = null }
@@ -83,15 +113,16 @@ fun LibraryScreen(
         SaveBackupsScreen(openedBackups, backups, saveFolderVersion, onChooseSaveFolder) { backupsGame = null }
         return
     }
-    BackHandler(enabled = tab != Tab.Home) {
-        if (tab == Tab.Systems && system != null) {
+    BackHandler(enabled = tab != LibraryTab.Home) {
+        if (tab == LibraryTab.Systems && system != null) {
             system = null
         } else {
-            tab = Tab.Home
+            tab = LibraryTab.Home
         }
     }
-    menuGame?.let { game ->
-        val close = { menuGame = null }
+    openedMenu?.let { menu ->
+        val game = menu.game
+        val close = { openedMenu = null }
         val actions =
             GameMenuActions(
                 onPlay = { onLaunch(game) },
@@ -102,32 +133,71 @@ fun LibraryScreen(
                 onImportConfig = { configShare.import(game) },
                 onDismiss = close,
             )
-        GameMenu(game, ui.isFavorite(game), actions)
+        GameMenu(game, ui.isFavorite(game), menu.opener, actions)
     }
+    val contentFocus = remember { FocusRequester() }
+    var focusContent by remember { mutableStateOf(false) }
+    LaunchedEffect(tab, focusContent) {
+        if (focusContent) {
+            focusContent = false
+            contentFocus.requestFocus()
+        }
+    }
+    val form = navFormFor(LocalConfiguration.current.screenWidthDp)
+    val selectTab = { entry: LibraryTab -> tab = entry }
     Scaffold(
+        modifier =
+            Modifier.onPreviewKeyEvent { event ->
+                val step = tabStepFor(event.key.nativeKeyCode)
+                val switches = event.type == KeyEventType.KeyDown && step != 0
+                if (switches) {
+                    tab = tabAfter(tab, step)
+                    focusContent = true
+                }
+                switches
+            },
+        contentWindowInsets = WindowInsets.safeDrawing,
         bottomBar = {
-            NavigationBar {
-                for (entry in Tab.entries) {
-                    NavigationBarItem(
-                        selected = tab == entry,
-                        onClick = { tab = entry },
-                        icon = { Icon(entry.icon, contentDescription = null) },
-                        label = { Text(stringResource(entry.label)) },
-                    )
+            if (form == NavForm.BOTTOM_BAR) {
+                NavigationBar {
+                    for (entry in LibraryTab.entries) {
+                        NavigationBarItem(
+                            selected = tab == entry,
+                            onClick = { selectTab(entry) },
+                            icon = { Icon(entry.icon(), contentDescription = null) },
+                            label = { Text(stringResource(entry.label())) },
+                            modifier = Modifier.padding(FOCUS_RING_ROOM).focusRing(MaterialTheme.shapes.large),
+                        )
+                    }
                 }
             }
         },
     ) { padding ->
-        Column(Modifier.padding(padding)) {
-            if (message != null) {
-                Text(message, Modifier.padding(horizontal = 16.dp))
+        Row(Modifier.padding(padding)) {
+            if (form == NavForm.RAIL) {
+                NavigationRail(windowInsets = WindowInsets(0)) {
+                    for (entry in LibraryTab.entries) {
+                        NavigationRailItem(
+                            selected = tab == entry,
+                            onClick = { selectTab(entry) },
+                            icon = { Icon(entry.icon(), contentDescription = null) },
+                            label = { Text(stringResource(entry.label())) },
+                            modifier = Modifier.padding(FOCUS_RING_ROOM).focusRing(MaterialTheme.shapes.large),
+                        )
+                    }
+                }
             }
-            Box(Modifier.weight(1f)) {
-                when (tab) {
-                    Tab.Home -> HomeTab(state, records, ui, onOpenRom) { tab = Tab.Settings }
-                    Tab.Systems -> SystemsTab(state.games, system, ui) { system = it }
-                    Tab.Search -> SearchTab(state.games, query, ui) { query = it }
-                    Tab.Settings -> SettingsScreen(updateState, onCheckUpdates)
+            Column(Modifier.weight(1f)) {
+                if (message != null) {
+                    Text(message, Modifier.padding(horizontal = 16.dp))
+                }
+                Box(Modifier.weight(1f).focusRequester(contentFocus).focusGroup()) {
+                    when (tab) {
+                        LibraryTab.Home -> HomeTab(state, records, ui, onOpenRom) { tab = LibraryTab.Settings }
+                        LibraryTab.Systems -> SystemsTab(state.games, system, ui) { system = it }
+                        LibraryTab.Search -> SearchTab(state.games, query, ui) { query = it }
+                        LibraryTab.Settings -> SettingsScreen(theme, onThemeChange, updateState, onCheckUpdates)
+                    }
                 }
             }
         }

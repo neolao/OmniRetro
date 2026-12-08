@@ -7,26 +7,20 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,10 +36,14 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
 import dev.neolao.omniretro.library.Game
+import dev.neolao.omniretro.ui.AppButton
+import dev.neolao.omniretro.ui.ButtonKind
+import dev.neolao.omniretro.ui.ROW_MIN_HEIGHT
+import dev.neolao.omniretro.ui.ScreenHeader
+import dev.neolao.omniretro.ui.focusRing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -68,7 +66,6 @@ private fun entryLabel(entry: StateEntry): String =
  * The six save states of [game], each deletable after a confirmation. [saveFolderVersion] changes when the
  * save folder was chosen again, which reads the states again.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SaveStatesScreen(
     game: Game,
@@ -102,32 +99,16 @@ fun SaveStatesScreen(
         }
     }
     BackHandler(onBack = onBack)
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        stringResource(R.string.states_title, game.title),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.states_back),
-                        )
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize().padding(horizontal = 16.dp)) {
+    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+        ScreenHeader(stringResource(R.string.states_title, game.title), onBack = onBack)
+        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
             failed?.let { entry ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.states_delete_failed, entryLabel(entry)), Modifier.weight(1f))
-                    TextButton(onClick = { delete(entry) }) { Text(stringResource(R.string.states_retry)) }
+                    AppButton(
+                        ButtonKind.Text,
+                        onClick = { delete(entry) },
+                    ) { Text(stringResource(R.string.states_retry)) }
                 }
             }
             when (val current = load) {
@@ -159,7 +140,7 @@ internal fun Unreachable(
 ) {
     Column(Modifier.padding(vertical = 16.dp)) {
         Text(stringResource(message))
-        OutlinedButton(onClick = onChooseFolder, modifier = Modifier.padding(top = 8.dp)) {
+        AppButton(ButtonKind.Secondary, onClick = onChooseFolder, modifier = Modifier.padding(top = 8.dp)) {
             Text(stringResource(R.string.setup_choose_folder))
         }
     }
@@ -170,11 +151,16 @@ private fun Rows(
     rows: List<StateRow>,
     onPick: (StateEntry) -> Unit,
 ) {
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(contentPadding = PaddingValues(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         items(rows, key = { it.entry }) { row ->
             val filled = row.content !is StateContent.Empty
             Row(
-                Modifier.fillMaxWidth().clickable(enabled = filled) { onPick(row.entry) }.padding(vertical = 4.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .focusRing(MaterialTheme.shapes.small)
+                    .clickable(enabled = filled) { onPick(row.entry) }
+                    .heightIn(min = ROW_MIN_HEIGHT)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
@@ -226,11 +212,16 @@ private fun DeleteDialog(
         title = { Text(stringResource(R.string.states_delete_title, entryLabel(entry))) },
         text = { Text(stringResource(message)) },
         dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.focusRequester(cancelFocus)) {
+            AppButton(ButtonKind.Text, onClick = onDismiss, modifier = Modifier.focusRequester(cancelFocus)) {
                 Text(stringResource(R.string.settings_cancel))
             }
         },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.states_delete)) } },
+        confirmButton = {
+            AppButton(
+                ButtonKind.Text,
+                onClick = onConfirm,
+            ) { Text(stringResource(R.string.states_delete)) }
+        },
     )
     LaunchedEffect(entry) { cancelFocus.requestFocus() }
 }

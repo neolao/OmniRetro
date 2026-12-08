@@ -75,9 +75,9 @@ A snapshot of the whole emulator at one moment, with a screenshot and the time i
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/state/StateFile.kt`, `app/src/main/kotlin/dev/neolao/omniretro/state/StateStore.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/GameStates.kt`_
 
 ## Game menu
-The menu a long press on a game opens in the library: play it, add it to or remove it from the favorites, or open its Save states screen to see and delete its states. Later items add a home shortcut and a reset of the game's own settings to it.
+The menu a long press on a game opens in the library (also the Y button of a gamepad or the MENU key of a remote on the selected game): play it, add it to or remove it from the favorites, or open its Save states screen to see and delete its states. Later items add a home shortcut and a reset of the game's own settings to it.
 **Do not confuse with:** the pause panel, the in-game menu opened by Back while playing.
-_Sources: `app/src/main/kotlin/dev/neolao/omniretro/home/GameMenu.kt`, `app/src/main/kotlin/dev/neolao/omniretro/home/SaveStatesScreen.kt`_
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/home/GameMenu.kt`, `app/src/main/kotlin/dev/neolao/omniretro/home/LibraryNavigation.kt`, `app/src/main/kotlin/dev/neolao/omniretro/home/SaveStatesScreen.kt`_
 
 ## Slot
 One of the four numbered places of a game where the player saves or loads a state from the pause panel. Saving over a slot that holds a file, even an unreadable one, and loading a slot both ask for confirmation.
@@ -89,8 +89,8 @@ The save state written each time the game screen is left, right after the save, 
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/state/StateStore.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/GameStates.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/GameActivity.kt`_
 
 ## Pause panel
-What Back opens during a game: the emulation stops and the panel offers resume, quick save, quick load, save to slot, load slot, display, restart and quit. Restart asks for confirmation and starts the game over from the beginning, keeping the in-game save.
-_Sources: `app/src/main/kotlin/dev/neolao/omniretro/game/PausePanel.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/PauseNavigation.kt`_
+What Back opens during a game: the emulation stops and the panel shows the game's title over grouped buttons: Resume; fast forward, quick save, quick load, save to slot, load slot; display, game options, touch controls (and the touch profile when there are profiles); restart and quit. The groups sit side by side on a landscape or wide screen and stack otherwise, and the panel is always dark, whatever the theme. Restart asks for confirmation and starts the game over from the beginning, keeping the in-game save.
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/game/PausePanel.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/PauseMenu.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/PauseNavigation.kt`_
 
 ## Display settings
 How a system's games are drawn: a picture filter, an HD mode with its quality, an aspect ratio and integer scaling. They belong to a system (a game can override them) and are the same value in Settings and in the pause panel; changing them while paused redraws the frozen picture without advancing the game. Until the user chooses, a television system shows 4:3 and a handheld its original shape.
@@ -136,3 +136,13 @@ _Sources: `app/src/main/kotlin/dev/neolao/omniretro/rom/ContentCrc.kt`, `app/src
 How the library places a `.bin` file, an extension several consoles use: when the ROM folder's own name or any folder above the file reads as a Mega Drive name ("Mega Drive", "Genesis", "md"…, whatever case, spaces and punctuation), the file is a Mega Drive game; otherwise it is not listed. Only the library scan reads it; the launch reuses the system the scan stored, and a `.bin` picked by the user is refused (ADR 021).
 **Do not confuse with:** System (the result the hint decides), ROM folder (one of the names the hint reads).
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/rom/FolderHint.kt`, `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryScan.kt`, `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`_
+
+## Theme
+The look of the menus, chosen in Settings under Appearance: Light, Dark or Automatic (the default), which follows the phone's dark mode. A change applies at once to the library, Settings and the setup; the game screen, its pause panel and touch editor included, is always dark.
+**Do not confuse with:** Display settings (how the game picture itself is drawn).
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/settings/ThemeChoice.kt`, `app/src/main/kotlin/dev/neolao/omniretro/settings/ThemeSection.kt`, `app/src/main/kotlin/dev/neolao/omniretro/ui/OmniRetroTheme.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/GameActivity.kt`_
+
+## Focus ring
+The visible selection drawn around the element a gamepad or a remote has selected: a ring with a halo outside it, following the element's shape, the element growing slightly unless the phone's animations are off. Every button, row, card and tab draws the same ring.
+**Do not confuse with:** the selected tab or chosen option (a state that stays while the selection moves elsewhere).
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/ui/FocusRing.kt`, `app/src/main/kotlin/dev/neolao/omniretro/ui/AppButton.kt`, `app/src/main/kotlin/dev/neolao/omniretro/ui/Rows.kt`_

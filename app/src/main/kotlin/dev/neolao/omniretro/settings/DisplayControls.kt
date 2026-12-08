@@ -5,12 +5,11 @@ import android.content.Context
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -29,6 +28,11 @@ import dev.neolao.omniretro.display.autoFilter
 import dev.neolao.omniretro.display.effectiveQuality
 import dev.neolao.omniretro.rom.GameSize
 import dev.neolao.omniretro.rom.ScreenKind
+import dev.neolao.omniretro.ui.GroupNote
+import dev.neolao.omniretro.ui.GroupSubtitle
+import dev.neolao.omniretro.ui.MIN_TOUCH_TARGET
+import dev.neolao.omniretro.ui.SwitchRow
+import dev.neolao.omniretro.ui.focusRing
 
 private const val GLES_3_0 = 0x30000
 
@@ -52,7 +56,7 @@ fun DisplayControls(
     firstFocus: FocusRequester? = null,
 ) {
     Column {
-        Text(stringResource(R.string.display_filter), style = MaterialTheme.typography.titleSmall)
+        GroupSubtitle(stringResource(R.string.display_filter))
         for ((index, filter) in Filter.entries.withIndex()) {
             val focus = if (index == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier
             Choice(
@@ -64,20 +68,14 @@ fun DisplayControls(
             )
         }
         if (value.hdMode) {
-            Reason(stringResource(R.string.display_filter_replaced))
+            GroupNote(stringResource(R.string.display_filter_replaced))
         }
-        Row(
-            Modifier.fillMaxWidth().padding(top = 8.dp).toggleable(
-                value = value.hdMode,
-                role = Role.Switch,
-                onValueChange = { onChange(value.copy(hdMode = it)) },
-            ),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(stringResource(R.string.display_hd_mode), Modifier.weight(1f))
-            Switch(checked = value.hdMode, onCheckedChange = null)
-        }
-        Text(stringResource(R.string.display_hd_quality), style = MaterialTheme.typography.titleSmall)
+        SwitchRow(
+            label = stringResource(R.string.display_hd_mode),
+            checked = value.hdMode,
+            onCheckedChange = { onChange(value.copy(hdMode = it)) },
+        )
+        GroupSubtitle(stringResource(R.string.display_hd_quality))
         val shownQuality = effectiveQuality(value, hdCapable)
         for (quality in HdQuality.entries) {
             Choice(
@@ -88,32 +86,25 @@ fun DisplayControls(
             )
         }
         if (!value.hdMode) {
-            Reason(stringResource(R.string.display_hd_quality_needs_hd))
+            GroupNote(stringResource(R.string.display_hd_quality_needs_hd))
         }
         if (!hdCapable) {
-            Reason(stringResource(R.string.display_hd_quality_low_only))
+            GroupNote(stringResource(R.string.display_hd_quality_low_only))
         }
-        Text(stringResource(R.string.display_aspect), style = MaterialTheme.typography.titleSmall)
+        GroupSubtitle(stringResource(R.string.display_aspect))
         for (aspect in AspectRatio.entries) {
             Choice(
                 label = aspectLabel(aspect, gameSize),
                 selected = value.aspect == aspect,
-                enabled = true,
                 onClick = { onChange(value.copy(aspect = aspect)) },
             )
         }
-        Row(
-            Modifier.fillMaxWidth().padding(top = 8.dp).toggleable(
-                value = value.integerScaling,
-                role = Role.Switch,
-                onValueChange = { onChange(value.copy(integerScaling = it)) },
-            ),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(stringResource(R.string.display_integer_scaling), Modifier.weight(1f))
-            Switch(checked = value.integerScaling, onCheckedChange = null)
-        }
-        Reason(stringResource(R.string.display_integer_scaling_hint))
+        SwitchRow(
+            label = stringResource(R.string.display_integer_scaling),
+            description = stringResource(R.string.display_integer_scaling_hint),
+            checked = value.integerScaling,
+            onCheckedChange = { onChange(value.copy(integerScaling = it)) },
+        )
     }
 }
 
@@ -121,27 +112,22 @@ fun DisplayControls(
 internal fun Choice(
     label: String,
     selected: Boolean,
-    enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     Row(
-        modifier.fillMaxWidth().selectable(
-            selected = selected,
-            enabled = enabled,
-            role = Role.RadioButton,
-            onClick = onClick,
-        ),
+        modifier
+            .fillMaxWidth()
+            .focusRing(MaterialTheme.shapes.small)
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
+            .heightIn(min = MIN_TOUCH_TARGET)
+            .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RadioButton(selected = selected, onClick = null, enabled = enabled)
         Text(label, Modifier.padding(start = 8.dp))
     }
-}
-
-@Composable
-private fun Reason(text: String) {
-    Text(text, style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable

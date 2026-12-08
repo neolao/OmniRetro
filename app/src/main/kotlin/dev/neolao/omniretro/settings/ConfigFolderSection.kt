@@ -5,8 +5,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,6 +19,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
 import dev.neolao.omniretro.save.saveLock
+import dev.neolao.omniretro.ui.AppButton
+import dev.neolao.omniretro.ui.ButtonKind
+import dev.neolao.omniretro.ui.GroupNote
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
@@ -86,21 +87,22 @@ fun ConfigFolderSection(onChanged: () -> Unit) {
     }
 
     Column {
-        Text(stateText(root, reachable), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        OutlinedButton(onClick = { picker.launch(null) }, modifier = Modifier.padding(top = 8.dp)) {
+        Text(
+            stateText(root, reachable),
+            Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        AppButton(ButtonKind.Secondary, onClick = { picker.launch(null) }, modifier = Modifier.padding(top = 8.dp)) {
             Text(stringResource(R.string.setup_choose_folder))
         }
         if (root !is ConfigRoot.AppStorage && root != null) {
-            OutlinedButton(onClick = { useAppStorage() }, modifier = Modifier.padding(top = 8.dp)) {
+            AppButton(ButtonKind.Secondary, onClick = { useAppStorage() }, modifier = Modifier.padding(top = 8.dp)) {
                 Text(stringResource(R.string.config_folder_use_app_storage))
             }
-            Text(
-                stringResource(R.string.config_folder_use_app_storage_note),
-                Modifier.padding(top = 4.dp),
-                style = MaterialTheme.typography.bodySmall,
-            )
+            GroupNote(stringResource(R.string.config_folder_use_app_storage_note))
         }
-        notice?.let { Text(it, Modifier.padding(top = 8.dp)) }
+        notice?.let { GroupNote(it) }
     }
 }
 

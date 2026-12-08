@@ -4,13 +4,14 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,7 +27,12 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
+import dev.neolao.omniretro.ui.AppButton
+import dev.neolao.omniretro.ui.ButtonKind
+import dev.neolao.omniretro.ui.EdgeToEdgeBars
+import dev.neolao.omniretro.ui.FOCUS_RING_ROOM
 import dev.neolao.omniretro.ui.OmniRetroTheme
+import dev.neolao.omniretro.ui.readingWidth
 
 enum class SetupStep { RomFolders, SaveFolder, BiosFolder }
 
@@ -35,7 +41,9 @@ class SetupActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            OmniRetroTheme {
+            val dark = isDarkTheme(Settings(this).theme, isSystemInDarkTheme())
+            EdgeToEdgeBars(dark)
+            OmniRetroTheme(dark) {
                 SetupScreen()
             }
         }
@@ -51,8 +59,15 @@ class SetupActivity : ComponentActivity() {
         // Focus starts on the step's primary action, the first thing to do there.
         LaunchedEffect(step) { primaryFocus.requestFocus() }
         BackHandler(enabled = step != SetupStep.RomFolders) { step = previousStep(step) }
-        Column(Modifier.fillMaxSize().padding(16.dp)) {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        Column(
+            Modifier
+                .safeDrawingPadding()
+                .readingWidth()
+                .fillMaxHeight()
+                .padding(16.dp),
+        ) {
+            // The focus ring room inside the scroll area keeps the focus ring and its halo of the edge items from being clipped.
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(FOCUS_RING_ROOM)) {
                 when (step) {
                     SetupStep.RomFolders ->
                         StepContent(
@@ -86,7 +101,8 @@ class SetupActivity : ComponentActivity() {
                         }
                 }
             }
-            Button(
+            AppButton(
+                ButtonKind.Primary,
                 onClick = {
                     when (step) {
                         SetupStep.RomFolders -> step = SetupStep.SaveFolder
@@ -129,7 +145,7 @@ class SetupActivity : ComponentActivity() {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.labelMedium,
         )
-        Text(stringResource(title), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(title), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.headlineLarge)
         Text(
             stringResource(explanation),
             Modifier.padding(vertical = 8.dp),

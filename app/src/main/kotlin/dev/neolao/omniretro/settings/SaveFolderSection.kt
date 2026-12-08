@@ -3,13 +3,10 @@ package dev.neolao.omniretro.settings
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,13 +17,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
 import dev.neolao.omniretro.save.CopyReport
 import dev.neolao.omniretro.save.FolderChoice
 import dev.neolao.omniretro.save.SaveRoot
 import dev.neolao.omniretro.save.saveLock
+import dev.neolao.omniretro.ui.AppButton
+import dev.neolao.omniretro.ui.ButtonKind
+import dev.neolao.omniretro.ui.GroupNote
+import dev.neolao.omniretro.ui.ListRow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
@@ -107,17 +107,19 @@ fun SaveFolderSection(
     RefreshOnResume(scope) { refresh() }
 
     Column {
-        val unavailable = root is SaveRoot.Unavailable
-        Text(
-            folderState(root),
-            Modifier.clickable(enabled = unavailable) { picker.launch(null) },
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+        ListRow(
+            label = folderState(root),
+            enabled = root is SaveRoot.Unavailable,
+            onClick = { picker.launch(null) },
         )
-        OutlinedButton(onClick = { picker.launch(null) }, modifier = chooseModifier.padding(top = 8.dp)) {
+        AppButton(
+            ButtonKind.Secondary,
+            onClick = { picker.launch(null) },
+            modifier = chooseModifier.padding(top = 8.dp),
+        ) {
             Text(stringResource(R.string.setup_choose_folder))
         }
-        refusal?.let { Text(it, Modifier.padding(top = 8.dp)) }
+        refusal?.let { GroupNote(it) }
     }
     CopyDialogs(dialog, onDismiss = { dialog = null }, onCopy = { copy() })
 }
@@ -145,8 +147,18 @@ private fun CopyDialogs(
             AlertDialog(
                 onDismissRequest = onDismiss,
                 text = { Text(pluralStringResource(R.plurals.settings_copy_offer, dialog.count, dialog.count)) },
-                confirmButton = { TextButton(onClick = onCopy) { Text(stringResource(R.string.settings_copy)) } },
-                dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_not_now)) } },
+                confirmButton = {
+                    AppButton(
+                        ButtonKind.Text,
+                        onClick = onCopy,
+                    ) { Text(stringResource(R.string.settings_copy)) }
+                },
+                dismissButton = {
+                    AppButton(
+                        ButtonKind.Text,
+                        onClick = onDismiss,
+                    ) { Text(stringResource(R.string.settings_not_now)) }
+                },
             )
         CopyDialog.Copying ->
             AlertDialog(
@@ -158,13 +170,23 @@ private fun CopyDialogs(
             AlertDialog(
                 onDismissRequest = onDismiss,
                 text = { Text(reportText(dialog.report)) },
-                confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) } },
+                confirmButton = {
+                    AppButton(
+                        ButtonKind.Text,
+                        onClick = onDismiss,
+                    ) { Text(stringResource(R.string.ok)) }
+                },
             )
         CopyDialog.Failed ->
             AlertDialog(
                 onDismissRequest = onDismiss,
                 text = { Text(stringResource(R.string.settings_copy_failed)) },
-                confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) } },
+                confirmButton = {
+                    AppButton(
+                        ButtonKind.Text,
+                        onClick = onDismiss,
+                    ) { Text(stringResource(R.string.ok)) }
+                },
             )
     }
 }

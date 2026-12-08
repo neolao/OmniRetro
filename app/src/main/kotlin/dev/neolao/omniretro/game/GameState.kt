@@ -1,0 +1,51 @@
+package dev.neolao.omniretro.game
+
+import dev.neolao.omniretro.state.StateFile
+
+internal sealed interface GameState {
+    data object Loading : GameState
+
+    data object Running : GameState
+
+    /** The pause panel is open and the emulation is stopped. */
+    data object Paused : GameState
+
+    /** The autosave and the save RAM differ: the player picks which progress to play on, [loaded] being the save RAM. */
+    data class ChooseProgress(
+        val autosave: StateFile,
+        val saveModified: Long?,
+        val loaded: ByteArray?,
+    ) : GameState
+
+    data object Error : GameState
+
+    /** The existing save cannot be read: play without saving, or go back. */
+    data object SaveUnreadable : GameState
+
+    /** The save could not be written: retry, choose another folder, or quit and lose it. */
+    data object SaveWriteFailed : GameState
+
+    /** The chosen save folder cannot be reached: choose it again, play without saving, or go back. */
+    data object FolderUnavailable : GameState
+
+    /** The save was changed on another device: it was kept and the session's progress set aside. */
+    data object SaveConflict : GameState
+
+    data object SaveBackupFailed : GameState
+
+    /** The emulator did not take the loaded save ([wiped] false) or the game erased it: the original file is kept. */
+    data class SaveRejected(
+        val wiped: Boolean,
+        val fileSize: Int,
+        val coreSize: Int,
+    ) : GameState
+}
+
+/** Only a running game reads the gamepad: in every other state the keys and sticks drive the screen shown. */
+internal fun GameState.forwardsToCore(): Boolean = this == GameState.Running
+
+/** The game stops reading the pad: the core must not keep a button or a stick held from before. */
+internal fun releasesPad(
+    from: GameState,
+    to: GameState,
+): Boolean = from.forwardsToCore() && !to.forwardsToCore()

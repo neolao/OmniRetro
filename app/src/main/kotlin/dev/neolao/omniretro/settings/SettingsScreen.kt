@@ -1,14 +1,11 @@
 package dev.neolao.omniretro.settings
 
 import android.content.Intent
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -22,11 +19,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
+import dev.neolao.omniretro.ui.AppButton
+import dev.neolao.omniretro.ui.ButtonKind
+import dev.neolao.omniretro.ui.GroupSubtitle
+import dev.neolao.omniretro.ui.ListRow
+import dev.neolao.omniretro.ui.ScreenHeader
+import dev.neolao.omniretro.ui.SettingsGroup
+import dev.neolao.omniretro.ui.readingWidth
 import dev.neolao.omniretro.update.UpdateState
 
 /** Every setting, in one scrolling column; a console opens its own screen. */
 @Composable
 fun SettingsScreen(
+    theme: ThemeChoice,
+    onThemeChange: (ThemeChoice) -> Unit,
     updateState: UpdateState,
     onCheckUpdates: (() -> Unit)?,
     modifier: Modifier = Modifier,
@@ -41,66 +47,56 @@ fun SettingsScreen(
         ConsoleScreen(console, config, onBack = { opened = null }, modifier)
         return
     }
-    Column(modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
-        Text(stringResource(R.string.settings), style = MaterialTheme.typography.headlineMedium)
-        OutlinedButton(
-            onClick = { context.startActivity(Intent(context, SetupActivity::class.java)) },
-            modifier = Modifier.padding(top = 8.dp),
-        ) { Text(stringResource(R.string.settings_set_up_again)) }
-        Text(
-            stringResource(R.string.settings_save_folder),
-            Modifier.padding(top = 16.dp),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        SaveFolderSection(onChosenChange = {})
-        Text(
-            stringResource(R.string.settings_config_folder),
-            Modifier.padding(top = 16.dp),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        ConfigFolderSection(onChanged = { configVersion += 1 })
-        ResumeSection()
-        SaveWriteSection()
-        OrientationSection()
-        FastForwardSection()
-        RewindSection()
-        CoversSection()
-        if (onCheckUpdates != null) {
-            UpdatesSection(updateState, onCheckUpdates)
-        }
-        Text(
-            stringResource(R.string.settings_consoles),
-            Modifier.padding(top = 16.dp),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        for (console in consoles()) {
+    Column(modifier.verticalScroll(rememberScrollState())) {
+        Column(Modifier.readingWidth()) {
+            ScreenHeader(stringResource(R.string.settings))
+            SettingsGroup(stringResource(R.string.settings_appearance)) { ThemeSection(theme, onThemeChange) }
+            SettingsGroup(stringResource(R.string.settings_playing)) {
+                ResumeSection()
+                SaveWriteSection()
+                OrientationSection()
+                FastForwardSection()
+                RewindSection()
+                TouchControlsSection()
+            }
+            SettingsGroup(stringResource(R.string.settings_library)) {
+                CoversSection()
+                GroupSubtitle(stringResource(R.string.settings_rom_folders))
+                RomFoldersSection(onHasFoldersChange = {})
+            }
+            SettingsGroup(stringResource(R.string.settings_consoles)) {
+                for (console in consoles()) {
+                    ListRow(
+                        label = stringResource(console.nameRes),
+                        showChevron = true,
+                        onClick = { opened = console.system },
+                    )
+                }
+            }
+            SettingsGroup(stringResource(R.string.settings_folders)) {
+                GroupSubtitle(stringResource(R.string.settings_save_folder))
+                SaveFolderSection(onChosenChange = {})
+                GroupSubtitle(stringResource(R.string.settings_config_folder))
+                ConfigFolderSection(onChanged = { configVersion += 1 })
+                GroupSubtitle(stringResource(R.string.settings_bios_folder))
+                BiosSection()
+            }
+            if (onCheckUpdates != null) {
+                SettingsGroup(
+                    stringResource(R.string.settings_update_title),
+                ) { UpdatesSection(updateState, onCheckUpdates) }
+            }
+            AppButton(
+                ButtonKind.Secondary,
+                onClick = { context.startActivity(Intent(context, SetupActivity::class.java)) },
+                modifier = Modifier.padding(start = 16.dp, top = 24.dp),
+            ) { Text(stringResource(R.string.settings_set_up_again)) }
             Text(
-                stringResource(console.nameRes),
-                Modifier.fillMaxWidth().clickable { opened = console.system }.padding(vertical = 12.dp),
+                stringResource(R.string.settings_credits),
+                Modifier.padding(start = 16.dp, top = 24.dp, end = 16.dp, bottom = 16.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
             )
         }
-        Text(
-            stringResource(R.string.settings_rom_folders),
-            Modifier.padding(top = 16.dp),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        RomFoldersSection(onHasFoldersChange = {})
-        Text(
-            stringResource(R.string.settings_bios_folder),
-            Modifier.padding(top = 16.dp),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        BiosSection()
-        Text(
-            stringResource(R.string.settings_touch_controls),
-            Modifier.padding(top = 16.dp),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        TouchControlsSection()
-        Text(
-            stringResource(R.string.settings_credits),
-            Modifier.padding(top = 24.dp),
-            style = MaterialTheme.typography.bodySmall,
-        )
     }
 }

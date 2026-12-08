@@ -21,7 +21,6 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -34,8 +33,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,7 +45,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -113,7 +109,6 @@ import dev.neolao.omniretro.settings.settingsFile
 import dev.neolao.omniretro.settings.tickMillis
 import dev.neolao.omniretro.settings.writesOn
 import dev.neolao.omniretro.state.ResumeDecision
-import dev.neolao.omniretro.state.StateFile
 import dev.neolao.omniretro.state.StateKind
 import dev.neolao.omniretro.state.StateRead
 import dev.neolao.omniretro.state.decideRestart
@@ -137,6 +132,9 @@ import dev.neolao.omniretro.touch.playedPlacement
 import dev.neolao.omniretro.touch.profileOptions
 import dev.neolao.omniretro.touch.splitScreen
 import dev.neolao.omniretro.touch.touchArea
+import dev.neolao.omniretro.ui.AppButton
+import dev.neolao.omniretro.ui.ButtonKind
+import dev.neolao.omniretro.ui.EdgeToEdgeBars
 import dev.neolao.omniretro.ui.OmniRetroTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
@@ -172,50 +170,14 @@ private const val SURFACE_POLL_MS = 10L
 private const val WIPE_WINDOW_MS = 10_000L
 private const val WIPE_CHECK_INTERVAL_MS = 2_000L
 
+// The indicator chip over the picture: the scrim colour, lighter than the menu's.
+private const val CHIP_SCRIM_ALPHA = 0.7f
+
 /** The display whose layout the view has been given, with the surface buffer it was given. */
 private data class AppliedPicture(
     val display: DisplaySettings,
     val buffer: PixelSize,
 )
-
-private sealed interface GameState {
-    data object Loading : GameState
-
-    data object Running : GameState
-
-    /** The pause panel is open and the emulation is stopped. */
-    data object Paused : GameState
-
-    /** The autosave and the save RAM differ: the player picks which progress to play on, [loaded] being the save RAM. */
-    data class ChooseProgress(
-        val autosave: StateFile,
-        val saveModified: Long?,
-        val loaded: ByteArray?,
-    ) : GameState
-
-    data object Error : GameState
-
-    /** The existing save cannot be read: play without saving, or go back. */
-    data object SaveUnreadable : GameState
-
-    /** The save could not be written: retry, choose another folder, or quit and lose it. */
-    data object SaveWriteFailed : GameState
-
-    /** The chosen save folder cannot be reached: choose it again, play without saving, or go back. */
-    data object FolderUnavailable : GameState
-
-    /** The save was changed on another device: it was kept and the session's progress set aside. */
-    data object SaveConflict : GameState
-
-    data object SaveBackupFailed : GameState
-
-    /** The emulator did not take the loaded save ([wiped] false) or the game erased it: the original file is kept. */
-    data class SaveRejected(
-        val wiped: Boolean,
-        val fileSize: Int,
-        val coreSize: Int,
-    ) : GameState
-}
 
 /** What a folder pick is for, remembered while the picker is on screen (it pauses the activity). */
 private enum class PickPurpose {
@@ -227,7 +189,18 @@ private enum class PickPurpose {
 }
 
 class GameActivity : ComponentActivity() {
-    private var state by mutableStateOf<GameState>(GameState.Loading)
+    private var shownState by mutableStateOf<GameState>(GameState.Loading)
+
+    /** Every way out of Running goes through this setter, which lets go of the pad. */
+    private var state: GameState
+        get() = shownState
+        set(next) {
+            val view = retroView
+            if (view != null && releasesPad(shownState, next)) {
+                releaseGamepad(view)
+            }
+            shownState = next
+        }
     private val launchId = UUID.randomUUID().toString()
     private var retroView by mutableStateOf<GLRetroView?>(null)
     private var saves: GameSaves? = null
@@ -264,7 +237,6 @@ class GameActivity : ComponentActivity() {
     private var touchOpacity by mutableStateOf(1f)
     private var touchLayoutVersion by mutableStateOf(0)
     private var orientationBeforeEdit = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-    private var touchEditing = false
     private var fastForward by mutableStateOf(FastForward(FastForwardSpeed.X2))
     private val fastForwardTrigger = FastForwardTrigger()
     private val rewindTrigger = FastForwardTrigger()
@@ -286,7 +258,6 @@ class GameActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         liveScreens.incrementAndGet()
-        enableEdgeToEdge()
         val name = intent.getStringExtra(EXTRA_GAME_NAME)
         if (name == null) {
             state = GameState.Error
@@ -295,7 +266,12 @@ class GameActivity : ComponentActivity() {
             gameName = name
         }
         saveName = saveFileName(gameName)
-        setContent { OmniRetroTheme { GameScreen() } }
+        setContent {
+            OmniRetroTheme(dark = true) {
+                EdgeToEdgeBars(dark = true)
+                GameScreen()
+            }
+        }
         onBackPressedDispatcher.addCallback(
             this,
             object : OnBackPressedCallback(true) {
@@ -1044,15 +1020,16 @@ class GameActivity : ComponentActivity() {
         Box(
             modifier
                 .padding(8.dp)
-                .background(Color(0x99000000), RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.scrim.copy(alpha = CHIP_SCRIM_ALPHA), MaterialTheme.shapes.small)
                 .padding(horizontal = 8.dp, vertical = 2.dp),
         ) {
-            Text(text, color = Color.White)
+            Text(text, color = MaterialTheme.colorScheme.onSurface)
         }
     }
 
     /** Before the emulator view exists the controls are drawn but send nothing. */
     private val noSink: PadSink = {}
+    private val heldKeys = HeldKeys()
 
     @Composable
     private fun libretroSink(view: GLRetroView): PadSink =
@@ -1143,6 +1120,15 @@ class GameActivity : ComponentActivity() {
                 screenshotPng(view)
             }
         lifecycleScope.launch { quickRead = states?.read(StateKind.Quick) ?: StateRead.Missing }
+    }
+
+    private fun releaseGamepad(view: GLRetroView) {
+        for (keyCode in heldKeys.releaseAll()) {
+            view.sendKeyEvent(KeyEvent.ACTION_UP, keyCode)
+        }
+        view.sendMotionEvent(GLRetroView.MOTION_SOURCE_DPAD, 0f, 0f)
+        view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_LEFT, 0f, 0f)
+        view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_RIGHT, 0f, 0f)
     }
 
     /** Back to the game: the emulation runs again and the touch controls come back. */
@@ -1526,7 +1512,6 @@ class GameActivity : ComponentActivity() {
 
     /** Editing the controls keeps the screen the way it is: a turn would move them under the finger. */
     private fun lockOrientation(locked: Boolean) {
-        touchEditing = locked
         if (locked) {
             orientationBeforeEdit = requestedOrientation
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
@@ -1542,6 +1527,8 @@ class GameActivity : ComponentActivity() {
         quick = quickRead,
         statesAvailable = statesAvailable,
         error = pauseError,
+        gameTitle = gameName,
+        system = system,
         loadSlots = { states?.slots() },
         onResume = { resumeWhenIdle() },
         fastForward = fastForward,
@@ -1689,8 +1676,10 @@ class GameActivity : ComponentActivity() {
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(stringResource(R.string.game_error))
-            Button(onClick = { finish() }) { Text(stringResource(R.string.game_back)) }
+            Text(stringResource(R.string.game_error), style = MaterialTheme.typography.titleMedium)
+            AppButton(ButtonKind.Primary, { finish() }, Modifier.padding(top = 16.dp)) {
+                Text(stringResource(R.string.game_back))
+            }
         }
     }
 
@@ -1707,12 +1696,20 @@ class GameActivity : ComponentActivity() {
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(message)
-            folderMessage?.let { Text(it) }
+            Text(message, style = MaterialTheme.typography.titleMedium)
+            folderMessage?.let {
+                Text(
+                    it,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
             val first = actions.first()
-            Button(onClick = first.second, modifier = Modifier.focusRequester(firstFocus)) { Text(first.first) }
+            AppButton(ButtonKind.Primary, first.second, Modifier.padding(top = 16.dp).focusRequester(firstFocus)) {
+                Text(first.first)
+            }
             for (action in actions.drop(1)) {
-                Button(onClick = action.second) { Text(action.first) }
+                AppButton(ButtonKind.Secondary, action.second, Modifier.padding(top = 8.dp)) { Text(action.first) }
             }
         }
     }
@@ -1722,12 +1719,6 @@ class GameActivity : ComponentActivity() {
         states?.playWithoutSaving()
         startGame(null)
     }
-
-    /** B on a gamepad cancels while editing the touch controls: it goes to Back, never to the paused core. */
-    private fun isGamepadCancel(
-        keyCode: Int,
-        event: KeyEvent,
-    ): Boolean = keyCode == KeyEvent.KEYCODE_BUTTON_B && isGamepad(event.source)
 
     /** The fast forward button belongs to the app: the core never sees it. */
     private fun isFastForwardKey(
@@ -1745,9 +1736,6 @@ class GameActivity : ComponentActivity() {
         keyCode: Int,
         event: KeyEvent,
     ): Boolean {
-        if (touchEditing && isGamepadCancel(keyCode, event)) {
-            return true
-        }
         if (isRewindKey(keyCode, event)) {
             if (rewindTrigger.onKeyDown(event.repeatCount)) {
                 rewind?.start()
@@ -1761,20 +1749,22 @@ class GameActivity : ComponentActivity() {
             }
             return true
         }
-        if (isGamepad(event.source) && keyCode != KeyEvent.KEYCODE_BACK) {
+        if (forwardsKey(keyCode, event)) {
+            heldKeys.down(keyCode)
             return retroView?.onKeyDown(keyCode, event) ?: false
         }
         return super.onKeyDown(keyCode, event)
     }
 
+    private fun forwardsKey(
+        keyCode: Int,
+        event: KeyEvent,
+    ): Boolean = state.forwardsToCore() && isGamepad(event.source) && keyCode != KeyEvent.KEYCODE_BACK
+
     override fun onKeyUp(
         keyCode: Int,
         event: KeyEvent,
     ): Boolean {
-        if (touchEditing && isGamepadCancel(keyCode, event)) {
-            onBackPressedDispatcher.onBackPressed()
-            return true
-        }
         if (isRewindKey(keyCode, event)) {
             rewind?.stop()
             return true
@@ -1782,7 +1772,8 @@ class GameActivity : ComponentActivity() {
         if (isFastForwardKey(keyCode, event)) {
             return true
         }
-        if (isGamepad(event.source) && keyCode != KeyEvent.KEYCODE_BACK) {
+        if (forwardsKey(keyCode, event)) {
+            heldKeys.up(keyCode)
             return retroView?.onKeyUp(keyCode, event) ?: false
         }
         return super.onKeyUp(keyCode, event)
@@ -1790,8 +1781,10 @@ class GameActivity : ComponentActivity() {
 
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
         if (isGamepad(event.source)) {
-            val forwarded = withoutShortcutAxes(event)
-            return retroView?.onGenericMotionEvent(forwarded) ?: false
+            readShortcutAxes(event)
+            if (state.forwardsToCore()) {
+                return retroView?.onGenericMotionEvent(withoutShortcutAxes(event)) ?: false
+            }
         }
         return super.onGenericMotionEvent(event)
     }
@@ -1820,14 +1813,20 @@ class GameActivity : ComponentActivity() {
         }
     }
 
-    /** Reads the shortcut triggers from [event] and returns what the core may see: their axes are zeroed. */
+    private fun readShortcutAxes(event: MotionEvent) {
+        if (shortcutAxes.isEmpty()) {
+            return
+        }
+        readFastForwardAxes(event)
+        readRewindAxes(event)
+    }
+
+    /** Returns what the core may see of [event]: the shortcut axes are zeroed. */
     private fun withoutShortcutAxes(event: MotionEvent): MotionEvent {
         val axes = shortcutAxes
         if (axes.isEmpty()) {
             return event
         }
-        readFastForwardAxes(event)
-        readRewindAxes(event)
         val coords = MotionEvent.PointerCoords()
         event.getPointerCoords(0, coords)
         for (axis in axes) {

@@ -5,6 +5,15 @@ import dev.neolao.omniretro.library.Game
 import dev.neolao.omniretro.library.GameKey
 import dev.neolao.omniretro.library.key
 
+/** What opened the menu of a game: a long press or tap, or a key (Y on a gamepad, MENU on a remote). */
+enum class MenuOpener { Touch, Key }
+
+/** The menu of [game] that is open, and what opened it. */
+data class OpenedMenu(
+    val game: Game,
+    val opener: MenuOpener,
+)
+
 /** What every game card and row needs besides the game: its star state, its cover options and its three actions: launch, star, menu. */
 class GameUi(
     private val favorites: Set<GameKey>,
@@ -12,7 +21,7 @@ class GameUi(
     val missing: MissingCovers,
     val onLaunch: (Game) -> Unit,
     val onToggleFavorite: (Game) -> Unit,
-    val onMenu: (Game) -> Unit,
+    val onMenu: (Game, MenuOpener) -> Unit,
 ) {
     fun isFavorite(game: Game): Boolean = game.key in favorites
 }

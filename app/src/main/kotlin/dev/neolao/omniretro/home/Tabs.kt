@@ -1,10 +1,8 @@
 package dev.neolao.omniretro.home
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -13,10 +11,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -36,7 +33,14 @@ import dev.neolao.omniretro.library.gamesOfSystem
 import dev.neolao.omniretro.library.recentGames
 import dev.neolao.omniretro.library.searchGames
 import dev.neolao.omniretro.library.systemGameCounts
+import dev.neolao.omniretro.ui.AppButton
+import dev.neolao.omniretro.ui.ButtonKind
+import dev.neolao.omniretro.ui.ListRow
+import dev.neolao.omniretro.ui.ScreenHeader
+import dev.neolao.omniretro.ui.readingWidth
 import dev.neolao.omniretro.ui.systemName
+
+private val LIST_PADDING = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
 
 @Composable
 fun HomeTab(
@@ -49,15 +53,23 @@ fun HomeTab(
     val recent = remember(records.history, state.games) { recentGames(records.history, state.games) }
     val favorites = remember(records.favorites, state.games) { favoriteGames(records.favorites, state.games) }
     val nothingPlayedOrStarred = recent.isEmpty() && favorites.isEmpty()
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        IconButton(onClick = onOpenRom) {
-            Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.open_rom))
-        }
+    Column(Modifier.fillMaxSize()) {
+        ScreenHeader(
+            stringResource(R.string.library_tab_home),
+            action = {
+                AppButton(ButtonKind.Secondary, onOpenRom) {
+                    Icon(Icons.Rounded.Add, contentDescription = null)
+                    Text(stringResource(R.string.open_rom), Modifier.padding(start = 8.dp))
+                }
+            },
+        )
         ScanProgress(state)
         if (state.games.isEmpty() && state.showEmptyState) {
             val text = if (state.hasFolders) R.string.library_no_game else R.string.library_no_folder
-            Text(stringResource(text), Modifier.padding(vertical = 16.dp))
-            Button(onClick = onOpenSettings) { Text(stringResource(R.string.library_open_settings)) }
+            Text(stringResource(text), Modifier.padding(16.dp))
+            AppButton(ButtonKind.Primary, onOpenSettings, Modifier.padding(horizontal = 16.dp)) {
+                Text(stringResource(R.string.library_open_settings))
+            }
         }
         if (nothingPlayedOrStarred) {
             GameList(state.games, ui, Modifier.weight(1f))
@@ -77,7 +89,7 @@ fun HomeTab(
 @Composable
 private fun ScanProgress(state: LibraryState) {
     AnimatedVisibility(state.scanning) {
-        Column(Modifier.padding(vertical = 8.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             Text(
                 stringResource(R.string.library_scanning, state.found),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -100,22 +112,28 @@ fun SystemsTab(
 ) {
     if (system != null) {
         val ofSystem = remember(games, system) { gamesOfSystem(games, system) }
-        GameList(ofSystem, ui, Modifier.fillMaxSize().padding(horizontal = 16.dp))
+        Column(Modifier.fillMaxSize()) {
+            ScreenHeader(systemName(system), onBack = { onSystemChange(null) })
+            GameList(ofSystem, ui, Modifier.weight(1f))
+        }
         return
     }
     val counts = remember(games) { systemGameCounts(games).entries.toList() }
-    if (counts.isEmpty()) {
-        Text(stringResource(R.string.library_no_system), Modifier.padding(16.dp))
-        return
-    }
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        items(counts, key = { it.key }) { (id, count) ->
-            Row(
-                Modifier.fillMaxWidth().clickable { onSystemChange(id) }.padding(vertical = 16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(systemName(id))
-                Text(count.toString())
+    Column(Modifier.fillMaxSize()) {
+        ScreenHeader(stringResource(R.string.library_tab_systems))
+        if (counts.isEmpty()) {
+            Text(stringResource(R.string.library_no_system), Modifier.padding(16.dp))
+            return@Column
+        }
+        LazyColumn(Modifier.readingWidth().weight(1f), contentPadding = LIST_PADDING) {
+            items(counts, key = { it.key }) { (id, count) ->
+                ListRow(
+                    systemName(id),
+                    onClick = { onSystemChange(id) },
+                    trailing = count.toString(),
+                    showChevron = true,
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
         }
     }
@@ -129,20 +147,22 @@ fun SearchTab(
     onQueryChange: (String) -> Unit,
 ) {
     val results = remember(games, query) { searchGames(games, query) }
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    Column(Modifier.fillMaxSize()) {
+        ScreenHeader(stringResource(R.string.library_tab_search))
         OutlinedTextField(
             value = query,
             onValueChange = onQueryChange,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            modifier = Modifier.readingWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             placeholder = { Text(stringResource(R.string.library_search_hint)) },
             singleLine = true,
+            shape = MaterialTheme.shapes.small,
         )
         if (query.isBlank()) {
-            Text(stringResource(R.string.library_search_prompt))
+            Text(stringResource(R.string.library_search_prompt), Modifier.padding(horizontal = 16.dp))
         } else if (results.isEmpty()) {
-            Text(stringResource(R.string.library_search_no_match))
+            Text(stringResource(R.string.library_search_no_match), Modifier.padding(horizontal = 16.dp))
         } else {
-            GameList(results, ui, Modifier.fillMaxSize())
+            GameList(results, ui, Modifier.weight(1f))
         }
     }
 }
@@ -153,7 +173,7 @@ private fun GameList(
     ui: GameUi,
     modifier: Modifier,
 ) {
-    LazyColumn(modifier) {
+    LazyColumn(modifier.readingWidth(), contentPadding = LIST_PADDING) {
         items(games, key = { "${it.folderId}/${it.path}" }) { game -> GameRow(game, ui) }
     }
 }

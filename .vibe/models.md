@@ -346,3 +346,41 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/update/Release.kt`
 | PermissionNeeded | release | "install unknown apps" not allowed |
 | Failed | reason: UpdateFailure, release? | Check (Settings) or Download (dialog), Retry |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/update/UpdateFlow.kt`
+
+## GameState
+| Variant | Fields | Notes |
+|---|---|---|
+| Loading | — | core and save being prepared |
+| Running | — | the only state that forwards the gamepad to the core (`forwardsToCore`) |
+| Paused | — | pause panel open, emulation stopped |
+| ChooseProgress | autosave: StateFile, saveModified: Long?, loaded: ByteArray? | autosave and save RAM differ; the player picks |
+| Error | — | the game cannot start |
+| SaveUnreadable | — | play without saving, or go back |
+| SaveWriteFailed | — | retry, choose another folder, or quit and lose it |
+| FolderUnavailable | — | choose the folder again, play without saving, or go back |
+| SaveConflict | — | save changed on another device; session progress set aside |
+| SaveBackupFailed | — | |
+| SaveRejected | wiped: Boolean, fileSize: Int, coreSize: Int | the core refused the save or the game erased it; the original is kept |
+Leaving Running for any other state releases the pad (`releasesPad`).
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/game/GameState.kt`
+
+## Palette
+| Field | Type | Notes |
+|---|---|---|
+| background, surface, surfaceHigh | Long | `0xAARRGGBB` surfaces |
+| text, textMuted | Long | text on the surfaces |
+| border, outline | Long | outline at least 3:1 (field and outlined-button boundaries) |
+| primary, onPrimary, primaryContainer, onPrimaryContainer | Long | accent |
+| focus, focusHalo | Long | focus ring and its halo |
+| error, onError, success, warning, info | Long | status colours |
+Two values, `LightPalette` and `DarkPalette`, mapped onto the Material 3 colour scheme by `OmniRetroTheme`; a JVM test checks the contrast of their pairs.
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/ui/Palette.kt`
+
+## ThemeChoice
+| Value | id | Notes |
+|---|---|---|
+| LIGHT | `light` | light palette |
+| DARK | `dark` | dark palette |
+| AUTOMATIC | `automatic` | the phone's dark mode; default, and read for a missing or unknown id |
+Stored as `theme` in the settings file; the game screen ignores it (always dark).
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/settings/ThemeChoice.kt`

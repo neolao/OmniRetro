@@ -1,12 +1,12 @@
 package dev.neolao.omniretro.game
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -22,6 +22,8 @@ import dev.neolao.omniretro.R
 import dev.neolao.omniretro.settings.Choice
 import dev.neolao.omniretro.touch.ProfileOption
 import dev.neolao.omniretro.touch.gamesText
+import dev.neolao.omniretro.ui.AppButton
+import dev.neolao.omniretro.ui.ButtonKind
 
 private const val GAMES_SHOWN = 5
 
@@ -81,37 +83,29 @@ private fun ProfileList(
     onStep: (ProfileStep) -> Unit,
 ) {
     val deletable = options.firstOrNull { it.checked }?.deletable == true
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text(stringResource(R.string.profiles_title)) },
-        text = {
-            Column {
-                for (option in options) {
-                    Choice(
-                        label = optionLabel(option),
-                        selected = option.checked,
-                        enabled = true,
-                        onClick = {
-                            actions.onPick(option.id)
-                            onClose()
-                        },
-                    )
-                }
-                Row(Modifier.padding(top = 8.dp)) {
-                    TextButton(onClick = { onStep(ProfileStep.New) }) {
-                        Text(stringResource(R.string.profiles_new))
-                    }
-                    TextButton(onClick = { onStep(ProfileStep.Rename) }) {
-                        Text(stringResource(R.string.profiles_rename))
-                    }
-                    TextButton(onClick = { onStep(ProfileStep.Delete) }, enabled = deletable) {
-                        Text(stringResource(R.string.profiles_delete))
-                    }
-                }
+    PausePage(stringResource(R.string.profiles_title), onClose) {
+        for (option in options) {
+            Choice(
+                label = optionLabel(option),
+                selected = option.checked,
+                onClick = {
+                    actions.onPick(option.id)
+                    onClose()
+                },
+            )
+        }
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AppButton(ButtonKind.Secondary, { onStep(ProfileStep.New) }) {
+                Text(stringResource(R.string.profiles_new))
             }
-        },
-        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.profiles_close)) } },
-    )
+            AppButton(ButtonKind.Secondary, { onStep(ProfileStep.Rename) }) {
+                Text(stringResource(R.string.profiles_rename))
+            }
+            AppButton(ButtonKind.Destructive, { onStep(ProfileStep.Delete) }, enabled = deletable) {
+                Text(stringResource(R.string.profiles_delete))
+            }
+        }
+    }
 }
 
 @Composable
@@ -139,20 +133,25 @@ private fun NewProfile(
                 Choice(
                     label = stringResource(R.string.profiles_from_default),
                     selected = !fromUsed,
-                    enabled = true,
                     onClick = { fromUsed = false },
                 )
                 Choice(
                     label = stringResource(R.string.profiles_from_copy, actions.usedName),
                     selected = fromUsed,
-                    enabled = true,
                     onClick = { fromUsed = true },
                 )
             }
         },
-        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.settings_cancel)) } },
+        dismissButton = {
+            AppButton(
+                ButtonKind.Text,
+                onClick = onCancel,
+            ) { Text(stringResource(R.string.settings_cancel)) }
+        },
         confirmButton = {
-            TextButton(onClick = { onDone(name, fromUsed) }) { Text(stringResource(R.string.profiles_create)) }
+            AppButton(ButtonKind.Text, onClick = { onDone(name, fromUsed) }) {
+                Text(stringResource(R.string.profiles_create))
+            }
         },
     )
 }
@@ -168,8 +167,15 @@ private fun RenameProfile(
         onDismissRequest = onCancel,
         title = { Text(stringResource(R.string.profiles_rename)) },
         text = { OutlinedTextField(name, { name = it }, singleLine = true) },
-        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.settings_cancel)) } },
-        confirmButton = { TextButton(onClick = { onDone(name) }) { Text(stringResource(R.string.profiles_rename)) } },
+        dismissButton = {
+            AppButton(
+                ButtonKind.Text,
+                onClick = onCancel,
+            ) { Text(stringResource(R.string.settings_cancel)) }
+        },
+        confirmButton = {
+            AppButton(ButtonKind.Text, onClick = { onDone(name) }) { Text(stringResource(R.string.profiles_rename)) }
+        },
     )
 }
 
@@ -191,11 +197,13 @@ private fun DeleteProfile(
         title = { Text(stringResource(R.string.profiles_delete_title, actions.usedName)) },
         text = { Text(message) },
         dismissButton = {
-            TextButton(onClick = onCancel, modifier = Modifier.focusRequester(cancelFocus)) {
+            AppButton(ButtonKind.Text, onClick = onCancel, modifier = Modifier.focusRequester(cancelFocus)) {
                 Text(stringResource(R.string.settings_cancel))
             }
         },
-        confirmButton = { TextButton(onClick = onDone) { Text(stringResource(R.string.profiles_delete)) } },
+        confirmButton = {
+            AppButton(ButtonKind.Destructive, onClick = onDone) { Text(stringResource(R.string.profiles_delete)) }
+        },
     )
     LaunchedEffect(Unit) { cancelFocus.requestFocus() }
 }

@@ -8,12 +8,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
+import dev.neolao.omniretro.ui.AppButton
+import dev.neolao.omniretro.ui.ButtonKind
 import dev.neolao.omniretro.update.Release
 import dev.neolao.omniretro.update.UpdateFailure
 import dev.neolao.omniretro.update.UpdateState
@@ -58,8 +59,18 @@ private fun AvailableDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onUpdate) { Text(stringResource(R.string.update_install)) } },
-        dismissButton = { TextButton(onClick = onLater) { Text(stringResource(R.string.update_later)) } },
+        confirmButton = {
+            AppButton(
+                ButtonKind.Text,
+                onClick = onUpdate,
+            ) { Text(stringResource(R.string.update_install)) }
+        },
+        dismissButton = {
+            AppButton(
+                ButtonKind.Text,
+                onClick = onLater,
+            ) { Text(stringResource(R.string.update_later)) }
+        },
     )
 }
 
@@ -80,7 +91,12 @@ private fun DownloadingDialog(
                 )
             }
         },
-        confirmButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.update_cancel)) } },
+        confirmButton = {
+            AppButton(
+                ButtonKind.Text,
+                onClick = onCancel,
+            ) { Text(stringResource(R.string.update_cancel)) }
+        },
     )
 }
 
@@ -93,11 +109,14 @@ private fun PermissionDialog(
         onDismissRequest = onLater,
         text = { Text(stringResource(R.string.update_permission)) },
         confirmButton = {
-            TextButton(
-                onClick = onOpenSettings,
-            ) { Text(stringResource(R.string.update_open_settings)) }
+            AppButton(ButtonKind.Text, onClick = onOpenSettings) { Text(stringResource(R.string.update_open_settings)) }
         },
-        dismissButton = { TextButton(onClick = onLater) { Text(stringResource(R.string.update_later)) } },
+        dismissButton = {
+            AppButton(
+                ButtonKind.Text,
+                onClick = onLater,
+            ) { Text(stringResource(R.string.update_later)) }
+        },
     )
 }
 
@@ -109,7 +128,17 @@ private fun FailedDialog(
     AlertDialog(
         onDismissRequest = onClose,
         text = { Text(stringResource(R.string.update_failed)) },
-        confirmButton = { TextButton(onClick = onRetry) { Text(stringResource(R.string.update_retry)) } },
-        dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.update_close)) } },
+        confirmButton = {
+            AppButton(
+                ButtonKind.Text,
+                onClick = onRetry,
+            ) { Text(stringResource(R.string.update_retry)) }
+        },
+        dismissButton = {
+            AppButton(
+                ButtonKind.Text,
+                onClick = onClose,
+            ) { Text(stringResource(R.string.update_close)) }
+        },
     )
 }

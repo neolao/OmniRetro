@@ -5,12 +5,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import dev.neolao.omniretro.R
 import dev.neolao.omniretro.options.ValueChoice
+import dev.neolao.omniretro.ui.AppButton
+import dev.neolao.omniretro.ui.ButtonKind
 
 /** A list of [labels] to pick one from, [selected] being the one in force; [onPick] gets the picked index. */
 @Composable
@@ -27,12 +28,17 @@ fun ChoiceDialog(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 for ((index, label) in labels.withIndex()) {
-                    Choice(label = label, selected = index == selected, enabled = true, onClick = { onPick(index) })
+                    Choice(label = label, selected = index == selected, onClick = { onPick(index) })
                 }
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) } },
+        dismissButton = {
+            AppButton(
+                ButtonKind.Text,
+                onClick = onDismiss,
+            ) { Text(stringResource(R.string.settings_cancel)) }
+        },
     )
 }
 

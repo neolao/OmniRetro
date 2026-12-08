@@ -2,6 +2,7 @@ package dev.neolao.omniretro.home
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -10,12 +11,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
 import dev.neolao.omniretro.library.Game
+import dev.neolao.omniretro.ui.MIN_TOUCH_TARGET
+import dev.neolao.omniretro.ui.focusRing
 
 /** What the game menu can do; each choice closes the menu, then acts. */
 class GameMenuActions(
@@ -28,14 +35,21 @@ class GameMenuActions(
     val onDismiss: () -> Unit,
 )
 
-/** The menu of a game, opened by a long press: Play, the favorite toggle, Save states, Restore previous save, Export config and Import config. */
+/** The menu of a game; when a key was the [opener], focus starts on Play, after a long press it is left alone. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GameMenu(
     game: Game,
     favorite: Boolean,
+    opener: MenuOpener,
     actions: GameMenuActions,
 ) {
+    val firstEntry = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        if (opener == MenuOpener.Key) {
+            firstEntry.requestFocus()
+        }
+    }
     val favoriteLabel = if (favorite) R.string.library_remove_favorite else R.string.library_add_favorite
     ModalBottomSheet(onDismissRequest = actions.onDismiss) {
         Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
@@ -46,7 +60,7 @@ fun GameMenu(
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.titleMedium,
             )
-            MenuEntry(stringResource(R.string.game_menu_play)) {
+            MenuEntry(stringResource(R.string.game_menu_play), Modifier.focusRequester(firstEntry)) {
                 actions.onDismiss()
                 actions.onPlay()
             }
@@ -77,7 +91,16 @@ fun GameMenu(
 @Composable
 private fun MenuEntry(
     label: String,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    ListItem(headlineContent = { Text(label) }, modifier = Modifier.clickable(onClick = onClick))
+    ListItem(
+        headlineContent = { Text(label) },
+        modifier =
+            modifier
+                .padding(horizontal = 8.dp)
+                .focusRing(MaterialTheme.shapes.small)
+                .clickable(onClick = onClick)
+                .heightIn(min = MIN_TOUCH_TARGET),
+    )
 }

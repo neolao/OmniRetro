@@ -6,7 +6,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -19,6 +18,8 @@ import dev.neolao.omniretro.share.DisplayChange
 import dev.neolao.omniretro.share.DisplayField
 import dev.neolao.omniretro.share.GameConfig
 import dev.neolao.omniretro.share.ImportPlan
+import dev.neolao.omniretro.ui.AppButton
+import dev.neolao.omniretro.ui.ButtonKind
 import dev.neolao.omniretro.ui.systemName
 
 /**
@@ -38,11 +39,13 @@ fun ConfigImportDialog(
         title = { Text(stringResource(R.string.config_import_title)) },
         text = { ConfigImportBody(config, plan) },
         dismissButton = {
-            TextButton(onClick = onCancel, modifier = Modifier.focusRequester(cancelFocus)) {
+            AppButton(ButtonKind.Text, onClick = onCancel, modifier = Modifier.focusRequester(cancelFocus)) {
                 Text(stringResource(R.string.settings_cancel))
             }
         },
-        confirmButton = { TextButton(onClick = onApply) { Text(stringResource(R.string.config_import_apply)) } },
+        confirmButton = {
+            AppButton(ButtonKind.Text, onClick = onApply) { Text(stringResource(R.string.config_import_apply)) }
+        },
     )
     LaunchedEffect(config) { cancelFocus.requestFocus() }
 }

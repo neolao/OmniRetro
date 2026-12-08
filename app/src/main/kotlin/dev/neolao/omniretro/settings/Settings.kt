@@ -19,6 +19,7 @@ private const val LAST_UPDATE_CHECK_KEY = "last_update_check_at"
 private const val REMEMBERED_UPDATE_KEY = "remembered_update"
 private const val RESUME_WHERE_LEFT_KEY = "resume_where_left"
 private const val GAME_ORIENTATION_KEY = "game_orientation"
+private const val THEME_KEY = "theme"
 private const val SAVE_WRITE_KEY = "save_write"
 private const val SAVE_INTERVAL_KEY = "save_interval_minutes"
 private const val FAST_FORWARD_SPEED_KEY = "fast_forward_speed"
@@ -123,6 +124,11 @@ class Settings(
     var gameOrientation: GameOrientation
         get() = gameOrientationOf(string(GAME_ORIENTATION_KEY))
         set(value) = store.set(GAME_ORIENTATION_KEY, value.id)
+
+    /** Which palette the menus use; automatic when never chosen or unreadable. */
+    var theme: ThemeChoice
+        get() = themeChoiceOf(string(THEME_KEY))
+        set(value) = store.set(THEME_KEY, value.id)
 
     /** How fast the game runs while fast forward is on; times two when never chosen or unreadable. */
     var fastForwardSpeed: FastForwardSpeed

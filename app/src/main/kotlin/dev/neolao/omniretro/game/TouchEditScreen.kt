@@ -16,17 +16,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -76,10 +72,10 @@ import dev.neolao.omniretro.touch.buttonLabel
 import dev.neolao.omniretro.touch.comboButtonsOf
 import dev.neolao.omniretro.touch.controlAt
 import dev.neolao.omniretro.touch.isCombo
+import dev.neolao.omniretro.ui.AppButton
+import dev.neolao.omniretro.ui.ButtonKind
+import dev.neolao.omniretro.ui.focusRing
 
-private val EDIT_OUTLINE = Color(0xFFE0E3F5)
-private val EDIT_SELECTED = Color(0xFFFFC857)
-private val TOOLBAR = Color(0xE6101223)
 private const val OUTLINE_WIDTH_DP = 1.5f
 private const val SELECTED_WIDTH_DP = 3f
 private const val DASH_DP = 6f
@@ -141,7 +137,9 @@ fun TouchEditScreen(
     val idle = remember { mutableStateOf(emptySet<PadButton>()) }
     Box(Modifier.fillMaxSize()) {
         ControlsCanvas(placement, system, idle, editor.opacity)
-        Canvas(Modifier.fillMaxSize()) { drawOutlines(placement, editor) }
+        val outline = MaterialTheme.colorScheme.onSurface
+        val selected = MaterialTheme.colorScheme.primary
+        Canvas(Modifier.fillMaxSize()) { drawOutlines(placement, editor, outline, selected) }
         Box(
             Modifier.fillMaxSize().pointerInput(Unit) {
                 awaitEachGesture {
@@ -199,27 +197,32 @@ private class Latest(
 private fun DrawScope.drawOutlines(
     placement: TouchPlacement,
     editor: TouchEditor,
+    outline: Color,
+    selected: Color,
 ) {
     val dash = PathEffect.dashPathEffect(floatArrayOf(DASH_DP * density, DASH_DP * density))
     for ((control, shape) in placement.controls) {
-        var color = EDIT_OUTLINE
+        var color = outline
         var width = OUTLINE_WIDTH_DP
         if (control == editor.selected) {
-            color = EDIT_SELECTED
+            color = selected
             width = SELECTED_WIDTH_DP
         }
         drawOutline(shape, color, Stroke(width * density))
     }
-    drawGuides(editor)
-    placement.abSpot?.let { drawOutline(it, EDIT_OUTLINE, Stroke(OUTLINE_WIDTH_DP * density, pathEffect = dash)) }
+    drawGuides(editor, selected)
+    placement.abSpot?.let { drawOutline(it, outline, Stroke(OUTLINE_WIDTH_DP * density, pathEffect = dash)) }
 }
 
-private fun DrawScope.drawGuides(editor: TouchEditor) {
+private fun DrawScope.drawGuides(
+    editor: TouchEditor,
+    color: Color,
+) {
     val area = editor.area
     val stroke = Stroke(OUTLINE_WIDTH_DP * density)
     editor.guides.x?.let {
         drawLine(
-            EDIT_SELECTED,
+            color,
             Offset(it * density, area.top * density),
             Offset(it * density, area.bottom * density),
             stroke.width,
@@ -227,7 +230,7 @@ private fun DrawScope.drawGuides(editor: TouchEditor) {
     }
     editor.guides.y?.let {
         drawLine(
-            EDIT_SELECTED,
+            color,
             Offset(area.left * density, it * density),
             Offset(area.right * density, it * density),
             stroke.width,
@@ -287,12 +290,12 @@ private fun Toolbar(
             .blocksTouchesBelow()
             .onGloballyPositioned { onPlaced(it.boundsInParent()) }
             .padding(8.dp)
-            .background(TOOLBAR, RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.medium)
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-            TextButton({ onChange(editor.toggleMagnet()) }) { Text(stringResource(magnetLabel)) }
+            AppButton(ButtonKind.Text, { onChange(editor.toggleMagnet()) }) { Text(stringResource(magnetLabel)) }
         }
         SliderRow(
             stringResource(R.string.touch_edit_size),
@@ -308,9 +311,13 @@ private fun Toolbar(
         ) { value, _ -> onChange(editor.withOpacity(value)) }
         ButtonsRow(editor, system, actions, onChange)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton({ onChange(editor.reset()) }) { Text(stringResource(R.string.touch_edit_reset)) }
-            OutlinedButton(onCancel) { Text(stringResource(R.string.settings_cancel)) }
-            Button(onDone, Modifier.focusRequester(done)) { Text(stringResource(R.string.touch_edit_done)) }
+            AppButton(ButtonKind.Secondary, { onChange(editor.reset()) }) {
+                Text(stringResource(R.string.touch_edit_reset))
+            }
+            AppButton(ButtonKind.Secondary, onCancel) { Text(stringResource(R.string.settings_cancel)) }
+            AppButton(ButtonKind.Primary, onDone, Modifier.focusRequester(done)) {
+                Text(stringResource(R.string.touch_edit_done))
+            }
         }
     }
 }
@@ -329,7 +336,7 @@ private fun ButtonsRow(
         removeLabel = R.string.touch_edit_hide
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton({ onChange(editor.hideOrRemove()) }, enabled = selected != null) {
+        AppButton(ButtonKind.Secondary, { onChange(editor.hideOrRemove()) }, enabled = selected != null) {
             Text(stringResource(removeLabel))
         }
         AddMenu(editor, system, actions, onChange)
@@ -354,10 +361,13 @@ private fun AddMenu(
     var open by remember { mutableStateOf(false) }
     var comboDialog by remember { mutableStateOf(false) }
     Box {
-        OutlinedButton({ open = true }, enabled = editor.canAdd) { Text(stringResource(R.string.touch_edit_add)) }
+        AppButton(ButtonKind.Secondary, { open = true }, enabled = editor.canAdd) {
+            Text(stringResource(R.string.touch_edit_add))
+        }
         DropdownMenu(open, { open = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.touch_edit_combo)) },
+                modifier = Modifier.focusRing(MaterialTheme.shapes.small),
                 onClick = {
                     open = false
                     comboDialog = true
@@ -366,6 +376,7 @@ private fun AddMenu(
             for (action in actions) {
                 DropdownMenuItem(
                     text = { Text(stringResource(descriptionOf(action))) },
+                    modifier = Modifier.focusRing(MaterialTheme.shapes.small),
                     onClick = {
                         open = false
                         onChange(editor.addAction(action))
@@ -396,13 +407,14 @@ private fun HiddenMenu(
     var open by remember { mutableStateOf(false) }
     val hidden = editor.layout.hidden
     Box {
-        OutlinedButton({ open = true }, enabled = hidden.isNotEmpty()) {
+        AppButton(ButtonKind.Secondary, { open = true }, enabled = hidden.isNotEmpty()) {
             Text(stringResource(R.string.touch_edit_hidden))
         }
         DropdownMenu(open, { open = false }) {
             for (control in editor.pad.filter { it in hidden }) {
                 DropdownMenuItem(
                     text = { Text(descriptionText(control, system)) },
+                    modifier = Modifier.focusRing(MaterialTheme.shapes.small),
                     onClick = {
                         open = false
                         onChange(editor.show(control))
@@ -435,6 +447,7 @@ private fun ComboDialog(
                         Checkbox(
                             button in checked,
                             { on -> checked = toggled(checked, button, on) },
+                            Modifier.focusRing(MaterialTheme.shapes.small),
                         )
                         Text(buttonLabel(system, button))
                     }
@@ -442,10 +455,14 @@ private fun ComboDialog(
             }
         },
         confirmButton = {
-            TextButton({ onAdd(checked) }, enabled = isCombo(checked)) { Text(stringResource(R.string.touch_edit_ok)) }
+            AppButton(ButtonKind.Text, { onAdd(checked) }, enabled = isCombo(checked)) {
+                Text(stringResource(R.string.touch_edit_ok))
+            }
         },
         dismissButton = {
-            TextButton(onCancel, Modifier.focusRequester(cancel)) { Text(stringResource(R.string.settings_cancel)) }
+            AppButton(ButtonKind.Text, onCancel, Modifier.focusRequester(cancel)) {
+                Text(stringResource(R.string.settings_cancel))
+            }
         },
     )
 }
@@ -483,8 +500,7 @@ private fun SliderRow(
     val dragged by source.collectIsDraggedAsState()
     // While dragged, the thumb follows the finger, not [value]: a snapped value fed back would hold the thumb on it.
     var held by remember { mutableStateOf<Float?>(null) }
-    var thumb = value
-    held?.let { thumb = it }
+    val thumb = held ?: value
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.widthIn(min = 64.dp))
         Slider(
@@ -495,7 +511,7 @@ private fun SliderRow(
                 }
                 onValueChange(it, dragged)
             },
-            Modifier.weight(1f),
+            Modifier.weight(1f).focusRing(MaterialTheme.shapes.small),
             interactionSource = source,
             enabled = enabled,
             valueRange = range,
@@ -534,8 +550,12 @@ fun DiscardDialog(
         title = { Text(stringResource(R.string.touch_edit_discard_title)) },
         text = { Text(stringResource(R.string.touch_edit_discard_message)) },
         confirmButton = {
-            TextButton(onKeepEditing, Modifier.focusRequester(keep)) { Text(stringResource(R.string.touch_edit_keep)) }
+            AppButton(ButtonKind.Text, onKeepEditing, Modifier.focusRequester(keep)) {
+                Text(stringResource(R.string.touch_edit_keep))
+            }
         },
-        dismissButton = { TextButton(onDiscard) { Text(stringResource(R.string.touch_edit_discard)) } },
+        dismissButton = {
+            AppButton(ButtonKind.Destructive, onDiscard) { Text(stringResource(R.string.touch_edit_discard)) }
+        },
     )
 }

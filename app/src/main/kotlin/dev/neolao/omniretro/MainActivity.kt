@@ -13,6 +13,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -41,8 +42,11 @@ import dev.neolao.omniretro.save.gameName
 import dev.neolao.omniretro.save.saveLock
 import dev.neolao.omniretro.settings.Settings
 import dev.neolao.omniretro.settings.SetupActivity
+import dev.neolao.omniretro.settings.ThemeChoice
 import dev.neolao.omniretro.settings.chooseSaveFolder
+import dev.neolao.omniretro.settings.isDarkTheme
 import dev.neolao.omniretro.settings.shouldShowSetup
+import dev.neolao.omniretro.ui.EdgeToEdgeBars
 import dev.neolao.omniretro.ui.OmniRetroTheme
 import dev.neolao.omniretro.update.CheckOrigin
 import dev.neolao.omniretro.update.UpdateEvent
@@ -69,6 +73,7 @@ private class Opened(
 class MainActivity : ComponentActivity() {
     private var message by mutableStateOf<String?>(null)
     private var saveFolderVersion by mutableIntStateOf(0)
+    private var theme by mutableStateOf(ThemeChoice.AUTOMATIC)
     private var romOpening: Job? = null
     private var crashed by mutableStateOf<CrashMarker?>(null)
     private val updates: UpdateModel by viewModels()
@@ -80,6 +85,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         app.keepBiosCurrent()
+        theme = Settings(this).theme
         if (shouldShowSetup(savedInstanceState == null, Settings(this).romFolderUris)) {
             startActivity(Intent(this, SetupActivity::class.java))
         }
@@ -108,7 +114,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
             val records by app.records.records.collectAsState()
-            OmniRetroTheme {
+            val dark = isDarkTheme(theme, isSystemInDarkTheme())
+            EdgeToEdgeBars(dark)
+            OmniRetroTheme(dark) {
                 crashed?.let { marker ->
                     CrashDialog(marker.gameName, onRestart = { restart(marker) }, onDismiss = ::dismissCrash)
                 }
@@ -124,6 +132,8 @@ class MainActivity : ComponentActivity() {
                     backups = backups,
                     saveFolderVersion = saveFolderVersion,
                     onChooseSaveFolder = { folderPicker.launch(null) },
+                    theme = theme,
+                    onThemeChange = { theme = it },
                     updateState = update,
                     onCheckUpdates = onCheckUpdates,
                 )

@@ -1,26 +1,18 @@
 package dev.neolao.omniretro.home
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,17 +25,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
 import dev.neolao.omniretro.library.Game
+import dev.neolao.omniretro.ui.AppButton
+import dev.neolao.omniretro.ui.ButtonKind
+import dev.neolao.omniretro.ui.ListRow
+import dev.neolao.omniretro.ui.ScreenHeader
 import kotlinx.coroutines.launch
 
 /**
  * The backups of [game]'s save, newest first; a tap asks, then restores one. [saveFolderVersion] changes
  * when the save folder was chosen again, which lists the backups again.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SaveBackupsScreen(
     game: Game,
@@ -81,35 +75,19 @@ fun SaveBackupsScreen(
         }
     }
     BackHandler(onBack = onBack)
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        stringResource(R.string.backups_title, game.title),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.states_back),
-                        )
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize().padding(horizontal = 16.dp)) {
+    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+        ScreenHeader(stringResource(R.string.backups_title, game.title), onBack = onBack)
+        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
             if (restored) {
                 Text(stringResource(R.string.backups_restored))
             }
             failed?.let { row ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.backups_restore_failed), Modifier.weight(1f))
-                    TextButton(onClick = { restore(row) }) { Text(stringResource(R.string.states_retry)) }
+                    AppButton(
+                        ButtonKind.Text,
+                        onClick = { restore(row) },
+                    ) { Text(stringResource(R.string.states_retry)) }
                 }
             }
             when (val current = load) {
@@ -133,13 +111,9 @@ private fun Rows(
         Text(stringResource(R.string.backups_empty), Modifier.padding(vertical = 16.dp))
         return
     }
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(contentPadding = PaddingValues(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         items(rows, key = { it.name }) { row ->
-            Text(
-                stringResource(R.string.backups_item, row.date, row.size),
-                Modifier.fillMaxWidth().clickable { onPick(row) }.padding(vertical = 8.dp),
-                style = MaterialTheme.typography.titleSmall,
-            )
+            ListRow(label = stringResource(R.string.backups_item, row.date, row.size), onClick = { onPick(row) })
         }
     }
 }
@@ -157,11 +131,16 @@ private fun RestoreDialog(
         title = { Text(stringResource(R.string.backups_restore_title, row.date)) },
         text = { Text(stringResource(R.string.backups_restore_message)) },
         dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.focusRequester(cancelFocus)) {
+            AppButton(ButtonKind.Text, onClick = onDismiss, modifier = Modifier.focusRequester(cancelFocus)) {
                 Text(stringResource(R.string.settings_cancel))
             }
         },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.backups_restore)) } },
+        confirmButton = {
+            AppButton(
+                ButtonKind.Text,
+                onClick = onConfirm,
+            ) { Text(stringResource(R.string.backups_restore)) }
+        },
     )
     LaunchedEffect(row) { cancelFocus.requestFocus() }
 }

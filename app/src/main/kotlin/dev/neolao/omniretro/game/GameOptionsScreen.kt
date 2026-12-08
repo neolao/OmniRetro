@@ -1,11 +1,6 @@
 package dev.neolao.omniretro.game
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +29,11 @@ import dev.neolao.omniretro.settings.ChoiceDialog
 import dev.neolao.omniretro.settings.aspectLabel
 import dev.neolao.omniretro.settings.filterLabel
 import dev.neolao.omniretro.settings.valueChoiceText
+import dev.neolao.omniretro.ui.AppButton
+import dev.neolao.omniretro.ui.ButtonKind
+import dev.neolao.omniretro.ui.GroupNote
+import dev.neolao.omniretro.ui.GroupSubtitle
+import dev.neolao.omniretro.ui.ListRow
 
 /**
  * What the game options screen shows and does for the played game: its option [rows], its own display fields over the
@@ -52,46 +52,48 @@ class GameOptionsActions(
 
 private enum class DisplayField { Filter, Hd, Aspect, Integer }
 
-/** The options of this game only; [onReset] opens the reset confirmation. */
+/** The options of this game only; [onReset] opens the reset confirmation and [onBack] leaves the screen. */
 @Composable
 fun GameOptionsScreen(
     actions: GameOptionsActions,
     onReset: () -> Unit,
+    onBack: () -> Unit,
 ) {
     var restartNeeded by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<OptionRow?>(null) }
     var editingField by remember { mutableStateOf<DisplayField?>(null) }
-    Column(Modifier.width(ENTRY_WIDTH * 2).background(DISPLAY_CARD, SLOT_SHAPE).padding(12.dp)) {
+    PausePage(stringResource(R.string.pause_game_options), onBack) {
         if (actions.rows.isEmpty()) {
-            Text(stringResource(R.string.core_options_empty), style = MaterialTheme.typography.bodySmall)
+            GroupNote(stringResource(R.string.core_options_empty), Modifier.padding(4.dp))
         }
         for (row in actions.rows) {
-            Column(Modifier.clickable { editing = row }.padding(vertical = 6.dp)) {
-                Text(row.option.label)
-                Text(
-                    stringResource(R.string.core_option_row, row.value, sourceText(row.source)),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
+            ListRow(
+                row.option.label,
+                onClick = { editing = row },
+                supporting = stringResource(R.string.core_option_row, row.value, sourceText(row.source)),
+            )
         }
         if (!actions.saved) {
-            Text(stringResource(R.string.config_unreachable_options), color = MaterialTheme.colorScheme.error)
+            Text(
+                stringResource(R.string.config_unreachable_options),
+                Modifier.padding(8.dp),
+                color = MaterialTheme.colorScheme.error,
+            )
         }
         if (restartNeeded) {
-            Text(stringResource(R.string.core_option_restart_needed), color = MaterialTheme.colorScheme.error)
+            Text(
+                stringResource(R.string.core_option_restart_needed),
+                Modifier.padding(8.dp),
+                color = MaterialTheme.colorScheme.error,
+            )
         }
-        Text(
-            stringResource(R.string.game_options_display),
-            Modifier.padding(top = 12.dp),
-            style = MaterialTheme.typography.titleSmall,
-        )
+        GroupSubtitle(stringResource(R.string.game_options_display))
         for (field in DisplayField.entries) {
-            Column(Modifier.clickable { editingField = field }.padding(vertical = 6.dp)) {
-                Text(fieldTitle(field))
-                Text(fieldValueText(field, actions), style = MaterialTheme.typography.bodySmall)
-            }
+            ListRow(fieldTitle(field), onClick = { editingField = field }, supporting = fieldValueText(field, actions))
         }
-        Button(onReset, Modifier.padding(top = 12.dp)) { Text(stringResource(R.string.game_options_reset)) }
+        AppButton(ButtonKind.Secondary, onReset, Modifier.padding(top = 12.dp)) {
+            Text(stringResource(R.string.game_options_reset))
+        }
     }
     editing?.let { row ->
         OptionDialog(

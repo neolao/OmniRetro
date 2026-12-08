@@ -3,15 +3,12 @@ package dev.neolao.omniretro.settings
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -29,12 +26,15 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import dev.neolao.omniretro.OmniRetroApplication
 import dev.neolao.omniretro.R
+import dev.neolao.omniretro.ui.AppButton
+import dev.neolao.omniretro.ui.ButtonKind
+import dev.neolao.omniretro.ui.GroupNote
+import dev.neolao.omniretro.ui.ListRow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -113,31 +113,41 @@ fun RomFoldersSection(
 
     Column {
         if (rows.isEmpty()) {
-            Text(stringResource(R.string.settings_rom_folders_empty))
+            GroupNote(stringResource(R.string.settings_rom_folders_empty))
         }
         for (row in rows) {
             val isUnreachable = row.id in libraryState.unreachable
+            var unavailableText: String? = null
+            if (isUnreachable) {
+                unavailableText = stringResource(R.string.settings_rom_folder_unavailable)
+            }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(
-                    Modifier.weight(1f).clickable(enabled = isUnreachable) { pick(row.uri) }.padding(vertical = 8.dp),
-                ) {
-                    Text(row.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (isUnreachable) {
-                        Text(stringResource(R.string.settings_rom_folder_unavailable))
-                    }
+                ListRow(
+                    label = row.name,
+                    supporting = unavailableText,
+                    enabled = isUnreachable,
+                    onClick = { pick(row.uri) },
+                    modifier = Modifier.weight(1f),
+                )
+                AppButton(ButtonKind.Destructive, onClick = { removing = row }) {
+                    Text(stringResource(R.string.settings_rom_folder_remove))
                 }
-                TextButton(onClick = { removing = row }) { Text(stringResource(R.string.settings_rom_folder_remove)) }
             }
         }
-        OutlinedButton(onClick = { pick(null) }, modifier = addModifier) {
+        AppButton(ButtonKind.Secondary, onClick = { pick(null) }, modifier = addModifier.padding(top = 8.dp)) {
             Text(stringResource(R.string.settings_rom_folder_add))
         }
         if (rows.isNotEmpty()) {
-            OutlinedButton(onClick = { library.requestScan() }, enabled = canRescan(libraryState.scanning)) {
+            AppButton(
+                ButtonKind.Secondary,
+                onClick = { library.requestScan() },
+                enabled = canRescan(libraryState.scanning),
+                modifier = Modifier.padding(top = 8.dp),
+            ) {
                 Text(stringResource(R.string.settings_rom_rescan))
             }
         }
-        refusal?.let { Text(it, Modifier.padding(top = 8.dp)) }
+        refusal?.let { GroupNote(it) }
     }
     RemoveDialog(removing, onDismiss = { removing = null }, onConfirm = { remove(it) })
 }
@@ -158,12 +168,15 @@ private fun RemoveDialog(
         title = { Text(stringResource(R.string.settings_rom_folder_remove_title, row.name)) },
         text = { Text(stringResource(R.string.settings_rom_folder_remove_message)) },
         dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.focusRequester(cancelFocus)) {
+            AppButton(ButtonKind.Text, onClick = onDismiss, modifier = Modifier.focusRequester(cancelFocus)) {
                 Text(stringResource(R.string.settings_cancel))
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(row) }) { Text(stringResource(R.string.settings_rom_folder_remove)) }
+            AppButton(
+                ButtonKind.Text,
+                onClick = { onConfirm(row) },
+            ) { Text(stringResource(R.string.settings_rom_folder_remove)) }
         },
     )
     LaunchedEffect(row) { cancelFocus.requestFocus() }

@@ -1,11 +1,6 @@
 package dev.neolao.omniretro.settings
 
 import android.widget.Toast
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -13,10 +8,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
 import dev.neolao.omniretro.options.OptionRow
 import dev.neolao.omniretro.options.systemChoices
@@ -24,6 +17,9 @@ import dev.neolao.omniretro.options.systemRows
 import dev.neolao.omniretro.options.systemValueToStore
 import dev.neolao.omniretro.options.withSystemDefaults
 import dev.neolao.omniretro.rom.coreOf
+import dev.neolao.omniretro.ui.GroupNote
+import dev.neolao.omniretro.ui.ListRow
+import dev.neolao.omniretro.ui.SettingsGroup
 import dev.neolao.omniretro.ui.systemName
 import kotlinx.coroutines.launch
 
@@ -51,20 +47,13 @@ fun CoreOptionsSection(
         return
     }
     var editing by remember { mutableStateOf<OptionRow?>(null) }
-    Column(Modifier.padding(top = 16.dp)) {
-        Text(
-            stringResource(R.string.settings_core_options, systemName(system)),
-            style = MaterialTheme.typography.titleMedium,
-        )
+    SettingsGroup(stringResource(R.string.settings_core_options, systemName(system))) {
         val rows = systemRows(catalog, values)
         if (rows.isEmpty()) {
-            Text(stringResource(R.string.core_options_none), style = MaterialTheme.typography.bodySmall)
+            GroupNote(stringResource(R.string.core_options_none))
         }
         for (row in rows) {
-            Column(Modifier.clickable { editing = row }.padding(vertical = 8.dp)) {
-                Text(row.option.label)
-                Text(row.value, style = MaterialTheme.typography.bodySmall)
-            }
+            ListRow(label = row.option.label, trailing = row.value, onClick = { editing = row })
         }
     }
     val row = editing

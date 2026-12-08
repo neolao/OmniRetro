@@ -6,8 +6,8 @@
 ## UI stack
 
 - **Framework / UI layer:** Jetpack Compose (BOM 2024.10.01, `app/build.gradle.kts:153`) in three activities: `MainActivity` (library), `settings/SetupActivity` (setup), `game/GameActivity` (game, `:game` process). Manifest theme `@android:style/Theme.Material.NoActionBar` (`app/src/main/AndroidManifest.xml:15`).
-- **Component library / design system:** Material 3 from the BOM, used as is; shared pieces in `ui/` (`OmniRetroTheme`, `GameCover`, `SystemName`).
-- **Styling approach:** `MaterialTheme` defaults plus literal `Color(0x…)` and `.dp` values in composables; no custom typography or shapes.
+- **Component library / design system:** Material 3 themed by the "Console" style (`.ux/style.md`, ADR `.vibe/decisions/022-app-theme-tokens-and-focus.md`); shared pieces in `ui/` (`OmniRetroTheme`, `Palette`, `FocusRing`, `ScreenHeader`, `SettingsGroup`, `Rows`, `AppButton`, `StatusLine`, `SystemBars`, `ContentWidth`, `GameCover`, `SystemName`).
+- **Styling approach:** theme tokens from `ui/Palette.kt` and `ui/OmniRetroTheme.kt` (colours, Lexend type scale, shapes); in-game touch buttons keep their own literals (`game/TouchControls.kt:60-64`).
 - **UI state management:** Compose state (`remember`/`rememberSaveable`) fed by the application object and stores; no ViewModel.
 - **Routing / navigation:** state-based, no NavHost: `enum Tab` in `home/LibraryScreen.kt:37-45,65`; save states/backups swapped in at `LibraryScreen.kt:76-85`; console screen `opened` state `settings/SettingsScreen.kt:38-43`; pause sub-screens sealed `PauseScreen` (`game/PauseNavigation.kt`, `game/PausePanel.kt:95-107`); setup `enum SetupStep` (`settings/SetupActivity.kt:31,46`); `BackHandler` on each sub-screen.
 - **i18n:** Android string resources, snake_case keys, `app/src/main/res/values/strings.xml` (336 strings, English, no other locale); one hardcoded label `game/TouchEditScreen.kt:504`.
@@ -17,13 +17,13 @@
 
 | Token family | Source file | Values / scale |
 |---|---|---|
-| Colors | `ui/OmniRetroTheme.kt:12` | library defaults (`darkColorScheme()`); literals outside the theme in `game/TouchControls.kt:60-64`, `game/TouchEditScreen.kt:80-82`, `game/PausePanel.kt:50-54`, `game/GameActivity.kt:1047,1050`, `ui/GameCover.kt:35,39`; icon colors in `app/src/main/res/values/colors.xml` |
-| Typography | none | library defaults; 64 `MaterialTheme.typography` uses (bodySmall 25, titleMedium 22, titleSmall 9, others ≤4); no `.sp` literal |
-| Spacing | none | literals: 8 dp ×44, 16 dp ×41, 12 dp ×13, 4 dp ×7, then 2/6/24/64 dp |
-| Radii / borders | none | library defaults; `RoundedCornerShape(12.dp)` written 3× (`game/PausePanel.kt:59`, `game/TouchEditScreen.kt:290`, `game/GameActivity.kt:1047`) |
-| Breakpoints | none | no window-size classes; pause entries fixed `ENTRY_WIDTH = 280.dp` (`game/PausePanel.kt:55`) |
-| Motion | none | one `AnimatedVisibility` (`home/Tabs.kt:79`) |
-| Theming (dark mode…) | `ui/OmniRetroTheme.kt:12` | single dark theme, forced; ignores the system setting; no dynamic color |
+| Colors | `ui/Palette.kt` | light and dark palettes (`.ux/style.md` Palette table); touch button literals in `game/TouchControls.kt:60-64`; icon colors in `app/src/main/res/values/colors.xml` |
+| Typography | `ui/OmniRetroTheme.kt` | Lexend (bundled, `res/font/`), scale 32/22/18/16/14/12 sp |
+| Spacing | none (style.md scale 4/8/12/16/24/32/48) | literals per composable; shared `ROW_MIN_HEIGHT`, `MIN_TOUCH_TARGET`, `FOCUS_RING_ROOM` (`ui/Rows.kt`, `ui/FocusRing.kt`) |
+| Radii / borders | `ui/OmniRetroTheme.kt` | shapes 12/16/24 dp; `outline` (≥ 3:1) for controls, `border` (decorative) on outlineVariant |
+| Breakpoints | `ui/ContentWidth.kt` | `WIDE_WINDOW_DP = 600` (rail vs bottom bar, pause columns); reading width 600 dp; card widths `home/LibraryNavigation.kt` |
+| Motion | `ui/FocusRing.kt` | focus scale 1.04 in 120 ms, off when animations are off; one `AnimatedVisibility` (`home/Tabs.kt`) |
+| Theming (dark mode…) | `settings/ThemeChoice.kt`, `ui/OmniRetroTheme.kt` | Light / Dark / Automatic setting (Automatic follows the phone); game process always dark; no dynamic color |
 
 ## Screens / views
 
@@ -69,14 +69,7 @@
 
 ## Known gaps
 
-- Literal colors outside the theme, scrim `0xE6101223` defined 3× (`game/PausePanel.kt:50,54`, `game/TouchEditScreen.kt:82`).
-- No shared section header or settings row: the patterns are copied by hand (`settings/SettingsScreen.kt:50-98`, each `settings/*Section.kt`).
-- Headers mixed: TopAppBar with back on Save states/backups (`home/SaveStatesScreen.kt:107`, `home/SaveBackupsScreen.kt:86`), bare headline without back on Settings/Console (`settings/SettingsScreen.kt:45`, `settings/ConsoleScreen.kt:25`), no header on a system's game list (`home/Tabs.kt:101-104`, `.ux/captures/baseline/system-games.png`).
-- Row heights and tap areas differ: 16 dp (`home/Tabs.kt:114`), 12 dp (`settings/SettingsScreen.kt:79`), 8 dp (`home/SaveBackupsScreen.kt:140`), option rows only as wide as their text (`settings/CoreOptionsSection.kt:64`, `game/GameOptionsScreen.kt:69,89`).
-- No visible focus indication for gamepad (no `onFocusChanged`/`indication` in the code).
-- Dialog styles mixed: inline screens vs `AlertDialog` vs an AlertDialog used as a pause sub-screen (`game/PausePanel.kt:178`).
-- Hardcoded percent label `game/TouchEditScreen.kt:504`.
-- No light theme and no follow-system setting (`ui/OmniRetroTheme.kt:12`).
-- Gamepad cannot reach the library tabs, Settings or the game menu; no focus indication (audit 2026-12-08 F1, F2, F4).
-- Systems and Search tabs show empty messages during the first scan (`home/Tabs.kt:106-110,140-146`, audit F16).
-- No design tokens yet — `.ux/style.md` is the reference until `/ux:implement` creates them.
+- Closed by item 056 (2026-12-08): literal overlay colours, hand-copied headers/rows, mixed row heights, missing focus indication, no light theme, gamepad unable to reach tabs/Settings/game menu.
+- Hardcoded percent label `game/TouchEditScreen.kt` (backlog 058).
+- Systems and Search tabs show empty messages during the first scan (`home/Tabs.kt`, audit F16, backlog 057).
+- Confirmations still drawn two ways: inline pages in the pause panel vs `AlertDialog` in the library (audit F15), now both themed.
