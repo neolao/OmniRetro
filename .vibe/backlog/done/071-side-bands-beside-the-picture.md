@@ -1,5 +1,5 @@
 ---
-status: in_progress
+status: done
 ---
 # Side Bands Beside The Game Picture
 
