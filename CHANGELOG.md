@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-09
+
 ### Added
 - Nintendo DS saves from DeSmuME (`.dsv` files) can now be used: when a DS game has no save yet but a DeSmuME save of the same name sits in the Nintendo DS folder of your save folder, OmniRetro asks whether to use it. "Use the DeSmuME save" turns it into an OmniRetro save and the game starts from it; "Start without it" writes nothing. The DeSmuME file itself is never changed or deleted, an existing OmniRetro save is never replaced, and a file that is not a DeSmuME save (or whose size does not match) is left as it is with a short message. A `.dsv` placed next to the game in the ROM folder is not looked at.
 - Side bands for the game picture in landscape: turn them on per console (Settings › Consoles, or the Display page of the pause menu) or per game (Game options) and pick their width, from 5 to 30% of the screen width on each side (15% at first); the picture keeps its shape between the two bands. The touch controls stay where they are and may still cover the picture. Bands are off by default and do nothing in portrait or when a gamepad is connected. In the pause menu, a display change made while another one is being applied is no longer lost: the last one asked for is applied.
@@ -79,7 +81,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A save the emulator did not take (for example a file from another emulator), or that the game erased or rewrote right after starting, was silently replaced by the game's blank save when leaving the game. The game now pauses and explains it, naming the sizes, the original file is never overwritten, and you can quit or play on with your progress set aside.
 - Force-stopping OmniRetro during a game no longer shows "stopped unexpectedly" at the next launch; the crash screen appears only after a real crash of the game (on Android 11 and later, which record why the game ended).
 
-[Unreleased]: https://github.com/neolao/OmniRetro/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/neolao/OmniRetro/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/neolao/OmniRetro/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/neolao/OmniRetro/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/neolao/OmniRetro/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/neolao/OmniRetro/compare/v0.3.0...v0.4.0
