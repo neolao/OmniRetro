@@ -1,8 +1,10 @@
 package dev.neolao.omniretro.settings
 
 import dev.neolao.omniretro.display.DisplaySettings
+import dev.neolao.omniretro.display.DsStoredIds
 import dev.neolao.omniretro.display.defaultDisplayOf
 import dev.neolao.omniretro.display.displaySettingsOf
+import dev.neolao.omniretro.display.dsScreensOf
 import dev.neolao.omniretro.folder.CONFLICT_MARK
 import dev.neolao.omniretro.folder.SCRATCH_PREFIX
 import dev.neolao.omniretro.share.parseObject
@@ -49,8 +51,12 @@ fun encodeSystemConfig(
                 .put("hdQuality", display.hdQuality.id)
                 .put("aspect", display.aspect.id)
                 .put("integer", display.integerScaling)
-                .put("dsLayout", display.dsScreens.layout.id)
-                .put("dsSwap", display.dsScreens.swap),
+                .put("dsLayoutPortrait", display.dsScreens.portrait.layout.id)
+                .put("dsLayoutLandscape", display.dsScreens.landscape.layout.id)
+                .put("dsSwapPortrait", display.dsScreens.portrait.swap)
+                .put("dsSwapLandscape", display.dsScreens.landscape.swap)
+                .put("dsHybrid", display.dsScreens.hybridRatio.id)
+                .put("dsGap", display.dsScreens.gap.id),
         )
     }
     return root.toString(2)
@@ -100,8 +106,7 @@ private fun decodeDisplay(
     val default = defaultDisplayOf(system)
     val hd = json.opt("hd") ?: default.hdMode
     val integer = json.opt("integer") ?: default.integerScaling
-    val dsSwap = json.opt("dsSwap") ?: default.dsScreens.swap
-    if (hd !is Boolean || integer !is Boolean || dsSwap !is Boolean) {
+    if (hd !is Boolean || integer !is Boolean || !hasOnlyFlags(json, DS_SWAP_NAMES)) {
         return null
     }
     return displaySettingsOf(
@@ -111,10 +116,30 @@ private fun decodeDisplay(
         qualityId = json.opt("hdQuality") as? String,
         aspectId = json.opt("aspect") as? String,
         integerScaling = integer,
-        dsLayoutId = json.opt("dsLayout") as? String,
-        dsSwap = dsSwap,
+        dsScreens = dsScreensOf(storedDsIds(json)),
     )
 }
+
+// "dsLayout" and "dsSwap" were written before the layout had an orientation: read, never written again.
+private val DS_SWAP_NAMES = listOf("dsSwapPortrait", "dsSwapLandscape", "dsSwap")
+
+/** Whether each of [names] is absent or a flag. */
+private fun hasOnlyFlags(
+    json: JSONObject,
+    names: List<String>,
+): Boolean = names.all { !json.has(it) || json.opt(it) is Boolean }
+
+private fun storedDsIds(json: JSONObject): DsStoredIds =
+    DsStoredIds(
+        portraitLayout = json.opt("dsLayoutPortrait") as? String,
+        landscapeLayout = json.opt("dsLayoutLandscape") as? String,
+        portraitSwap = json.opt("dsSwapPortrait")?.toString(),
+        landscapeSwap = json.opt("dsSwapLandscape")?.toString(),
+        hybridRatio = json.opt("dsHybrid") as? String,
+        gap = json.opt("dsGap") as? String,
+        legacyLayout = json.opt("dsLayout") as? String,
+        legacySwap = json.opt("dsSwap")?.toString(),
+    )
 
 /** The file name of a config named [base]. */
 internal fun configFileName(base: String): String = base + EXTENSION

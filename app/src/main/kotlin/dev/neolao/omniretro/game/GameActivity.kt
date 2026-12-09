@@ -974,7 +974,7 @@ class GameActivity : ComponentActivity() {
             SideEffect { areaLandscape = landscape }
             val ds = dsView(landscape)
             val size = gameSize(landscape)
-            // A DS keeps its lower screen clear in every layout, so a screen switch never moves the controls.
+            // A DS keeps its lower screen clear of the controls below it in portrait; in landscape they are drawn over the picture.
             val touchLayout = TouchLayout(pictureAspect(display.aspect, size), keepClear = ds != null)
             // A system with no known pad has no touch controls: an empty pad draws and hits nothing.
             val pad = remember(system) { padOf(system).orEmpty() }

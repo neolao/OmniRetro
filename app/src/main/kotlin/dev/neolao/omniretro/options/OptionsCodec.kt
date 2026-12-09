@@ -1,6 +1,8 @@
 package dev.neolao.omniretro.options
 
 import dev.neolao.omniretro.display.AspectRatio
+import dev.neolao.omniretro.display.DsGap
+import dev.neolao.omniretro.display.DsHybridRatio
 import dev.neolao.omniretro.display.DsLayout
 import dev.neolao.omniretro.display.Filter
 import dev.neolao.omniretro.display.HdQuality
@@ -69,8 +71,16 @@ fun encodeGameOverrides(game: GameOverrides): String {
     display.hdQuality?.let { lines.add("d${SEPARATOR}quality$SEPARATOR${it.id}") }
     display.aspect?.let { lines.add("d${SEPARATOR}aspect$SEPARATOR${it.id}") }
     display.integerScaling?.let { lines.add("d${SEPARATOR}integer$SEPARATOR$it") }
-    display.dsLayout?.let { lines.add("d${SEPARATOR}dsLayout$SEPARATOR${it.id}") }
-    display.dsSwap?.let { lines.add("d${SEPARATOR}dsSwap$SEPARATOR$it") }
+    display.ds.portrait.layout
+        ?.let { lines.add("d${SEPARATOR}dsLayoutPortrait$SEPARATOR${it.id}") }
+    display.ds.landscape.layout
+        ?.let { lines.add("d${SEPARATOR}dsLayoutLandscape$SEPARATOR${it.id}") }
+    display.ds.portrait.swap
+        ?.let { lines.add("d${SEPARATOR}dsSwapPortrait$SEPARATOR$it") }
+    display.ds.landscape.swap
+        ?.let { lines.add("d${SEPARATOR}dsSwapLandscape$SEPARATOR$it") }
+    display.ds.hybridRatio?.let { lines.add("d${SEPARATOR}dsHybrid$SEPARATOR${it.id}") }
+    display.ds.gap?.let { lines.add("d${SEPARATOR}dsGap$SEPARATOR${it.id}") }
     return lines.joinToString("\n")
 }
 
@@ -104,10 +114,29 @@ private fun withDisplayField(
         "quality" -> display.copy(hdQuality = HdQuality.fromId(id))
         "aspect" -> display.copy(aspect = AspectRatio.fromId(id))
         "integer" -> display.copy(integerScaling = id.toBooleanStrictOrNull())
-        "dsLayout" -> display.copy(dsLayout = DsLayout.fromId(id))
-        "dsSwap" -> display.copy(dsSwap = id.toBooleanStrictOrNull())
+        "dsLayoutPortrait" -> display.copy(ds = withDsLayout(display.ds, false, id))
+        "dsLayoutLandscape" -> display.copy(ds = withDsLayout(display.ds, true, id))
+        "dsSwapPortrait" -> display.copy(ds = withDsSwap(display.ds, false, id))
+        "dsSwapLandscape" -> display.copy(ds = withDsSwap(display.ds, true, id))
+        "dsHybrid" -> display.copy(ds = display.ds.copy(hybridRatio = DsHybridRatio.fromId(id)))
+        "dsGap" -> display.copy(ds = display.ds.copy(gap = DsGap.fromId(id)))
+        // Written before the layout had an orientation: read for both, never written again.
+        "dsLayout" -> display.copy(ds = display.ds.onTop(DsOverrides.legacy(DsLayout.fromId(id), null)))
+        "dsSwap" -> display.copy(ds = display.ds.onTop(DsOverrides.legacy(null, id.toBooleanStrictOrNull())))
         else -> display
     }
+
+private fun withDsLayout(
+    ds: DsOverrides,
+    landscape: Boolean,
+    id: String,
+): DsOverrides = ds.withHalf(landscape, ds.half(landscape).copy(layout = DsLayout.fromId(id)))
+
+private fun withDsSwap(
+    ds: DsOverrides,
+    landscape: Boolean,
+    id: String,
+): DsOverrides = ds.withHalf(landscape, ds.half(landscape).copy(swap = id.toBooleanStrictOrNull()))
 
 /** The lines after the version line, or null when the text is missing or not of this version. */
 private fun bodyLines(text: String?): List<String>? {

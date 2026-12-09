@@ -1,5 +1,6 @@
 package dev.neolao.omniretro.options
 
+import dev.neolao.omniretro.display.DsGap
 import dev.neolao.omniretro.display.DsView
 import dev.neolao.omniretro.display.coreOptions
 import dev.neolao.omniretro.rom.Core
@@ -199,7 +200,13 @@ class SystemDefaultsTest {
     fun `a stored layout value still loses to the view on the Nintendo DS`() {
         val stored = mapOf("melonds_screen_layout1" to "left-right")
         val values =
-            startOptionValues(emptyList(), "nds", stored, GameOverrides.NONE, coreOptions(DsView.Stacked(false)))
+            startOptionValues(
+                emptyList(),
+                "nds",
+                stored,
+                GameOverrides.NONE,
+                coreOptions(DsView.Stacked(false, DsGap.NONE)),
+            )
         assertEquals("top-bottom", values.getValue("melonds_screen_layout1"))
     }
 

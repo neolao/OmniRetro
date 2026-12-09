@@ -46,7 +46,7 @@ class DisplaySettingsTest {
 
     @Test
     fun `stored ids give back the settings`() {
-        val decoded = displaySettingsOf("gba", "sharp", true, "high", "16:9", true, "stacked", true)
+        val decoded = displaySettingsOf("gba", "sharp", true, "high", "16:9", true, DsScreensSetting.DEFAULT)
 
         assertEquals(
             DisplaySettings(
@@ -55,7 +55,7 @@ class DisplaySettingsTest {
                 HdQuality.High,
                 AspectRatio.SixteenNine,
                 true,
-                DsScreensSetting(DsLayout.STACKED, true),
+                DsScreensSetting.DEFAULT,
             ),
             decoded,
         )
@@ -65,7 +65,7 @@ class DisplaySettingsTest {
     fun `an unknown or missing id falls back to the default of its field`() {
         assertEquals(
             DisplaySettings(Filter.Auto, true, HdQuality.Medium, AspectRatio.Original, false, DsScreensSetting.DEFAULT),
-            displaySettingsOf("gba", "blurry", true, null, null, false, null, false),
+            displaySettingsOf("gba", "blurry", true, null, null, false, DsScreensSetting.DEFAULT),
         )
         assertEquals(
             DisplaySettings(
@@ -76,7 +76,7 @@ class DisplaySettingsTest {
                 true,
                 DsScreensSetting.DEFAULT,
             ),
-            displaySettingsOf("gba", "smooth", false, "ultra", "5:4", true, "grid", false),
+            displaySettingsOf("gba", "smooth", false, "ultra", "5:4", true, DsScreensSetting.DEFAULT),
         )
     }
 
@@ -117,16 +117,19 @@ class DisplaySettingsTest {
     fun `a missing aspect id falls back to the system default and a stored one wins`() {
         assertEquals(
             AspectRatio.FourThree,
-            displaySettingsOf("snes", null, false, null, null, false, null, false).aspect,
+            displaySettingsOf("snes", null, false, null, null, false, DsScreensSetting.DEFAULT).aspect,
         )
         assertEquals(
             AspectRatio.FourThree,
-            displaySettingsOf("nes", null, false, null, "5:4", false, null, false).aspect,
+            displaySettingsOf("nes", null, false, null, "5:4", false, DsScreensSetting.DEFAULT).aspect,
         )
         assertEquals(
             AspectRatio.Original,
-            displaySettingsOf("snes", null, false, null, "original", false, null, false).aspect,
+            displaySettingsOf("snes", null, false, null, "original", false, DsScreensSetting.DEFAULT).aspect,
         )
-        assertEquals(AspectRatio.Original, displaySettingsOf("gb", null, false, null, null, false, null, false).aspect)
+        assertEquals(
+            AspectRatio.Original,
+            displaySettingsOf("gb", null, false, null, null, false, DsScreensSetting.DEFAULT).aspect,
+        )
     }
 }

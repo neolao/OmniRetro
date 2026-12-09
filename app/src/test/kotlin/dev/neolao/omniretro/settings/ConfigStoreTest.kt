@@ -2,13 +2,17 @@ package dev.neolao.omniretro.settings
 
 import dev.neolao.omniretro.display.AspectRatio
 import dev.neolao.omniretro.display.DisplaySettings
+import dev.neolao.omniretro.display.DsGap
+import dev.neolao.omniretro.display.DsHybridRatio
 import dev.neolao.omniretro.display.DsLayout
+import dev.neolao.omniretro.display.DsOrientationSetting
 import dev.neolao.omniretro.display.DsScreensSetting
 import dev.neolao.omniretro.display.Filter
 import dev.neolao.omniretro.folder.Entry
 import dev.neolao.omniretro.folder.FileFolder
 import dev.neolao.omniretro.folder.Folder
 import dev.neolao.omniretro.options.DisplayOverrides
+import dev.neolao.omniretro.options.DsOverrides
 import dev.neolao.omniretro.options.GameOverrides
 import dev.neolao.omniretro.save.FolderChoice
 import dev.neolao.omniretro.save.writeSave
@@ -29,7 +33,7 @@ import java.io.IOException
 private val DEVICE = MadeOn("Pixel 7", "Google", "14", "0.1.0")
 private val GAME = GameId("gba", "gba:0badc0de", "Super Game (EU).gba", "Super Game", "mgba")
 private val OVERRIDES =
-    GameOverrides(mapOf("color" to "GBC"), DisplayOverrides(Filter.Lcd, null, null, null, true, null, null))
+    GameOverrides(mapOf("color" to "GBC"), DisplayOverrides(Filter.Lcd, null, null, null, true, DsOverrides.NONE))
 private val DISPLAY = DisplaySettings.DEFAULT.copy(filter = Filter.Crt, aspect = AspectRatio.FourThree)
 
 private class BrokenFolder : Folder {
@@ -287,41 +291,93 @@ class ConfigStoreTest {
     fun `the Nintendo DS screens of a system survive its file`() =
         runBlocking {
             val store = store()
-            val screens = DISPLAY.copy(dsScreens = DsScreensSetting(DsLayout.SIDE_BY_SIDE, true))
-            ready(store.setSystemDisplay("nds", screens))
-            assertEquals(screens, ready(store.systemDisplay("nds")))
+            val screens =
+                DsScreensSetting(
+                    portrait = DsOrientationSetting(DsLayout.HYBRID, true),
+                    landscape = DsOrientationSetting(DsLayout.ONE_SCREEN, false),
+                    hybridRatio = DsHybridRatio.THIRD,
+                    gap = DsGap.MEDIUM,
+                )
+            ready(store.setSystemDisplay("nds", DISPLAY.copy(dsScreens = screens)))
+            assertEquals(screens, ready(store.systemDisplay("nds")).dsScreens)
             val json = JSONObject(text("systems/nds.json")).getJSONObject("display")
-            assertEquals("side-by-side", json.getString("dsLayout"))
-            assertTrue(json.getBoolean("dsSwap"))
+            assertEquals("hybrid", json.getString("dsLayoutPortrait"))
+            assertEquals("one-screen", json.getString("dsLayoutLandscape"))
+            assertTrue(json.getBoolean("dsSwapPortrait"))
+            assertEquals("3", json.getString("dsHybrid"))
+            assertEquals("32", json.getString("dsGap"))
+            assertFalse(json.has("dsLayout"))
+            assertFalse(json.has("dsSwap"))
         }
 
     @Test
-    fun `an unknown Nintendo DS layout in a system file reads as automatic`() =
+    fun `an unknown Nintendo DS id in a system file reads as the default of its field`() =
         runBlocking {
             val store = store()
             ready(store.setSystemDisplay("nds", DISPLAY))
             val file = tmp.root.resolve("systems/nds.json")
             val json = JSONObject(file.readText())
-            json.getJSONObject("display").put("dsLayout", "grid").put("dsSwap", true)
+            json
+                .getJSONObject("display")
+                .put("dsLayoutPortrait", "grid")
+                .put("dsLayoutLandscape", "hybrid")
+                .put("dsHybrid", "9")
+                .put("dsGap", "wide")
             file.writeText(json.toString())
-            assertEquals(DsScreensSetting(DsLayout.AUTOMATIC, true), ready(store.systemDisplay("nds")).dsScreens)
+            val expected = DsScreensSetting.DEFAULT.copy(landscape = DsOrientationSetting(DsLayout.HYBRID, false))
+            assertEquals(expected, ready(store.systemDisplay("nds")).dsScreens)
         }
 
     @Test
-    fun `a system file written before the Nintendo DS screens reads them as automatic`() =
+    fun `a system file written with the automatic layout reads stacked in portrait and side by side in landscape`() =
         runBlocking {
             val store = store()
             ready(store.setSystemDisplay("nds", DISPLAY.copy(aspect = AspectRatio.Stretch)))
             val file = tmp.root.resolve("systems/nds.json")
             val json = JSONObject(file.readText())
             json.getJSONObject("display").apply {
-                remove("dsLayout")
-                remove("dsSwap")
+                remove("dsLayoutPortrait")
+                remove("dsLayoutLandscape")
+                remove("dsSwapPortrait")
+                remove("dsSwapLandscape")
+                remove("dsHybrid")
+                remove("dsGap")
+                put("dsLayout", "automatic")
+                put("dsSwap", true)
             }
             file.writeText(json.toString())
             val display = ready(store.systemDisplay("nds"))
             assertEquals(AspectRatio.Stretch, display.aspect)
-            assertEquals(DsScreensSetting(DsLayout.AUTOMATIC, false), display.dsScreens)
+            assertEquals(
+                DsScreensSetting.DEFAULT.copy(
+                    portrait = DsOrientationSetting(DsLayout.STACKED, true),
+                    landscape = DsOrientationSetting(DsLayout.SIDE_BY_SIDE, true),
+                ),
+                display.dsScreens,
+            )
+        }
+
+    @Test
+    fun `a system file written with one fixed layout reads it for both orientations`() =
+        runBlocking {
+            val store = store()
+            ready(store.setSystemDisplay("nds", DISPLAY))
+            val file = tmp.root.resolve("systems/nds.json")
+            val json = JSONObject(file.readText())
+            json.getJSONObject("display").apply {
+                remove("dsLayoutPortrait")
+                remove("dsLayoutLandscape")
+                remove("dsSwapPortrait")
+                remove("dsSwapLandscape")
+                put("dsLayout", "one-screen")
+                put("dsSwap", false)
+            }
+            file.writeText(json.toString())
+            val both = DsOrientationSetting(DsLayout.ONE_SCREEN, false)
+            assertEquals(
+                DsScreensSetting.DEFAULT.copy(portrait = both, landscape = both),
+                ready(store.systemDisplay("nds")).dsScreens,
+            )
         }
 
     @Test
@@ -331,7 +387,7 @@ class ConfigStoreTest {
             ready(store.setSystemDisplay("nds", DISPLAY.copy(aspect = AspectRatio.Stretch)))
             val file = tmp.root.resolve("systems/nds.json")
             val json = JSONObject(file.readText())
-            json.getJSONObject("display").put("dsSwap", "yes")
+            json.getJSONObject("display").put("dsSwapLandscape", "yes")
             file.writeText(json.toString())
             assertEquals(AspectRatio.Original, ready(store.systemDisplay("nds")).aspect)
         }

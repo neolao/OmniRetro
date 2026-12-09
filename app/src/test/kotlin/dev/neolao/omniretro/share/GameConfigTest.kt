@@ -1,9 +1,13 @@
 package dev.neolao.omniretro.share
 
 import dev.neolao.omniretro.display.AspectRatio
+import dev.neolao.omniretro.display.DsGap
+import dev.neolao.omniretro.display.DsHybridRatio
 import dev.neolao.omniretro.display.DsLayout
 import dev.neolao.omniretro.display.Filter
 import dev.neolao.omniretro.options.DisplayOverrides
+import dev.neolao.omniretro.options.DsOrientationOverride
+import dev.neolao.omniretro.options.DsOverrides
 import dev.neolao.omniretro.options.GameOverrides
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -17,7 +21,7 @@ private val DEVICE = MadeOn("Pixel 7", "Google", "14", "0.1.0")
 private val OVERRIDES =
     GameOverrides(
         mapOf("color" to "GBC", "bios" to "ON"),
-        DisplayOverrides(Filter.Lcd, null, null, AspectRatio.FourThree, true, null, null),
+        DisplayOverrides(Filter.Lcd, null, null, AspectRatio.FourThree, true, DsOverrides.NONE),
     )
 private val CONFIG = GameConfig("gba", "mgba", "Super Game", "gba:0badc0de", DEVICE, OVERRIDES)
 
@@ -100,7 +104,7 @@ class GameConfigTest {
         val config =
             decodeConfig(changed { it.put("display", JSONObject().put("filter", "plasma").put("integer", true)) })
         assertNotNull(config)
-        assertEquals(DisplayOverrides(null, null, null, null, true, null, null), config?.overrides?.display)
+        assertEquals(DisplayOverrides(null, null, null, null, true, DsOverrides.NONE), config?.overrides?.display)
     }
 
     @Test
@@ -143,20 +147,68 @@ class GameConfigTest {
 
     @Test
     fun `the Nintendo DS screens of a game are written only when overridden and read back`() {
-        val screens = DisplayOverrides.NONE.copy(dsLayout = DsLayout.SIDE_BY_SIDE, dsSwap = true)
-        val config = CONFIG.copy(overrides = GameOverrides(emptyMap(), screens))
+        val ds =
+            DsOverrides(
+                portrait = DsOrientationOverride(DsLayout.HYBRID, true),
+                landscape = DsOrientationOverride(DsLayout.SIDE_BY_SIDE, null),
+                hybridRatio = DsHybridRatio.THIRD,
+                gap = DsGap.SMALL,
+            )
+        val config = CONFIG.copy(overrides = GameOverrides(emptyMap(), DisplayOverrides.NONE.copy(ds = ds)))
         val display = JSONObject(encodeConfig(config)).getJSONObject("display")
-        assertEquals("side-by-side", display.getString("dsLayout"))
-        assertTrue(display.getBoolean("dsSwap"))
+        assertEquals("hybrid", display.getString("dsLayoutPortrait"))
+        assertEquals("side-by-side", display.getString("dsLayoutLandscape"))
+        assertTrue(display.getBoolean("dsSwapPortrait"))
+        assertFalse(display.has("dsSwapLandscape"))
+        assertEquals("3", display.getString("dsHybrid"))
+        assertEquals("16", display.getString("dsGap"))
         assertEquals(config, decodeConfig(encodeConfig(config)))
-        assertFalse(JSONObject(encodeConfig(CONFIG)).getJSONObject("display").has("dsLayout"))
+        assertFalse(JSONObject(encodeConfig(CONFIG)).getJSONObject("display").has("dsLayoutPortrait"))
     }
 
     @Test
-    fun `an unknown Nintendo DS layout is ignored and a swap of the wrong type is refused`() {
+    fun `an unknown Nintendo DS id is ignored and a swap of the wrong type is refused`() {
         val unknown =
-            decodeConfig(changed { it.put("display", JSONObject().put("dsLayout", "grid").put("dsSwap", true)) })
-        assertEquals(DisplayOverrides.NONE.copy(dsSwap = true), unknown?.overrides?.display)
+            decodeConfig(
+                changed {
+                    it.put(
+                        "display",
+                        JSONObject().put("dsLayoutPortrait", "grid").put("dsSwapLandscape", true).put("dsGap", "wide"),
+                    )
+                },
+            )
+        val ds = DsOverrides.NONE.copy(landscape = DsOrientationOverride(null, true))
+        assertEquals(DisplayOverrides.NONE.copy(ds = ds), unknown?.overrides?.display)
+        assertNull(decodeConfig(changed { it.put("display", JSONObject().put("dsSwapPortrait", "yes")) }))
         assertNull(decodeConfig(changed { it.put("display", JSONObject().put("dsSwap", "yes")) }))
+    }
+
+    @Test
+    fun `a config with the legacy layout and swap overrides both orientations`() {
+        val legacy =
+            decodeConfig(changed { it.put("display", JSONObject().put("dsLayout", "stacked").put("dsSwap", true)) })
+        val both = DsOrientationOverride(DsLayout.STACKED, true)
+        assertEquals(DsOverrides(both, both, null, null), legacy?.overrides?.display?.ds)
+    }
+
+    @Test
+    fun `a config with the automatic layout follows the console and keeps the legacy swap`() {
+        val legacy =
+            decodeConfig(changed { it.put("display", JSONObject().put("dsLayout", "automatic").put("dsSwap", true)) })
+        val both = DsOrientationOverride(null, true)
+        assertEquals(DsOverrides(both, both, null, null), legacy?.overrides?.display?.ds)
+    }
+
+    @Test
+    fun `the new fields win over the legacy ones in a config`() {
+        val mixed =
+            decodeConfig(
+                changed {
+                    it.put("display", JSONObject().put("dsLayout", "stacked").put("dsLayoutLandscape", "hybrid"))
+                },
+            )
+        val ds = mixed?.overrides?.display?.ds
+        assertEquals(DsLayout.STACKED, ds?.portrait?.layout)
+        assertEquals(DsLayout.HYBRID, ds?.landscape?.layout)
     }
 }

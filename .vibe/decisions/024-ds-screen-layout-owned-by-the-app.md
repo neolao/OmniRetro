@@ -1,6 +1,6 @@
 ---
 date: 2026-12-08
-status: superseded by 026
+status: superseded by 026 (screen layout value only)
 ---
 # Nintendo DS screen layout owned by the app
 **Context:** Item 033 lets the player choose the DS screen layout (Automatic, Stacked, Side by side, One large screen, plus Swap screens) per console and per game, touch the lower screen, and switch screens in one-screen mode. ADR 023 had pinned melonDS DS to top-bottom.

@@ -82,8 +82,7 @@ fun displaySettingsOf(
     qualityId: String?,
     aspectId: String?,
     integerScaling: Boolean,
-    dsLayoutId: String?,
-    dsSwap: Boolean,
+    dsScreens: DsScreensSetting,
 ): DisplaySettings {
     val default = defaultDisplayOf(system)
     return DisplaySettings(
@@ -92,6 +91,6 @@ fun displaySettingsOf(
         hdQuality = HdQuality.fromId(qualityId) ?: default.hdQuality,
         aspect = AspectRatio.fromId(aspectId) ?: default.aspect,
         integerScaling = integerScaling,
-        dsScreens = DsScreensSetting(DsLayout.fromId(dsLayoutId) ?: DsLayout.AUTOMATIC, dsSwap),
+        dsScreens = dsScreens,
     )
 }

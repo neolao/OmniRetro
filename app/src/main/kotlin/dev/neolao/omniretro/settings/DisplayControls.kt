@@ -22,7 +22,10 @@ import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
 import dev.neolao.omniretro.display.AspectRatio
 import dev.neolao.omniretro.display.DisplaySettings
+import dev.neolao.omniretro.display.DsGap
+import dev.neolao.omniretro.display.DsHybridRatio
 import dev.neolao.omniretro.display.DsLayout
+import dev.neolao.omniretro.display.DsOrientationSetting
 import dev.neolao.omniretro.display.DsScreensSetting
 import dev.neolao.omniretro.display.Filter
 import dev.neolao.omniretro.display.HdQuality
@@ -110,36 +113,102 @@ fun DisplayControls(
     }
 }
 
-/** The Nintendo DS screen layout and whether the two screens trade places. */
+/** The Nintendo DS screen layout of each orientation, with the small screen size and the gap where the layout uses them. */
 @Composable
 fun DsScreensControls(
     value: DsScreensSetting,
     onChange: (DsScreensSetting) -> Unit,
 ) {
     Column {
-        GroupSubtitle(stringResource(R.string.ds_screens_title))
-        for (layout in DsLayout.entries) {
+        DsOrientationControls(stringResource(R.string.ds_portrait_title), false, value, onChange)
+        DsOrientationControls(stringResource(R.string.ds_landscape_title), true, value, onChange)
+    }
+}
+
+@Composable
+private fun DsOrientationControls(
+    title: String,
+    landscape: Boolean,
+    value: DsScreensSetting,
+    onChange: (DsScreensSetting) -> Unit,
+) {
+    val half = value.half(landscape)
+    val change: (DsOrientationSetting) -> Unit = { picked ->
+        if (landscape) {
+            onChange(value.copy(landscape = picked))
+        } else {
+            onChange(value.copy(portrait = picked))
+        }
+    }
+    GroupSubtitle(title)
+    GroupSubtitle(stringResource(R.string.ds_screens_title))
+    for (layout in DsLayout.entries) {
+        Choice(
+            label = dsLayoutLabel(layout),
+            selected = half.layout == layout,
+            onClick = { change(half.copy(layout = layout)) },
+        )
+    }
+    SwitchRow(
+        label = stringResource(R.string.ds_swap),
+        description = dsSwapHint(half.layout),
+        checked = half.swap,
+        onCheckedChange = { change(half.copy(swap = it)) },
+    )
+    if (half.layout == DsLayout.HYBRID) {
+        GroupSubtitle(stringResource(R.string.ds_hybrid_ratio))
+        for (ratio in DsHybridRatio.entries) {
             Choice(
-                label = dsLayoutLabel(layout),
-                selected = value.layout == layout,
-                onClick = { onChange(value.copy(layout = layout)) },
+                label = dsRatioLabel(ratio),
+                selected = value.hybridRatio == ratio,
+                onClick = { onChange(value.copy(hybridRatio = ratio)) },
             )
         }
-        SwitchRow(
-            label = stringResource(R.string.ds_swap),
-            checked = value.swap,
-            onCheckedChange = { onChange(value.copy(swap = it)) },
-        )
+    }
+    if (half.layout == DsLayout.STACKED) {
+        GroupSubtitle(stringResource(R.string.ds_gap))
+        for (gap in DsGap.entries) {
+            Choice(
+                label = dsGapLabel(gap),
+                selected = value.gap == gap,
+                onClick = { onChange(value.copy(gap = gap)) },
+            )
+        }
     }
 }
 
 @Composable
 internal fun dsLayoutLabel(layout: DsLayout): String =
     when (layout) {
-        DsLayout.AUTOMATIC -> stringResource(R.string.ds_layout_automatic)
         DsLayout.STACKED -> stringResource(R.string.ds_layout_stacked)
         DsLayout.SIDE_BY_SIDE -> stringResource(R.string.ds_layout_side_by_side)
+        DsLayout.HYBRID -> stringResource(R.string.ds_layout_hybrid)
         DsLayout.ONE_SCREEN -> stringResource(R.string.ds_layout_one_screen)
+    }
+
+/** What the swap does to [layout] when it is not the plain trade of places; null otherwise. */
+@Composable
+internal fun dsSwapHint(layout: DsLayout): String? {
+    if (layout == DsLayout.HYBRID) {
+        return stringResource(R.string.ds_swap_hybrid_hint)
+    }
+    return null
+}
+
+@Composable
+internal fun dsRatioLabel(ratio: DsHybridRatio): String =
+    when (ratio) {
+        DsHybridRatio.HALF -> stringResource(R.string.ds_ratio_half)
+        DsHybridRatio.THIRD -> stringResource(R.string.ds_ratio_third)
+    }
+
+@Composable
+internal fun dsGapLabel(gap: DsGap): String =
+    when (gap) {
+        DsGap.NONE -> stringResource(R.string.ds_gap_none)
+        DsGap.SMALL -> stringResource(R.string.ds_gap_small)
+        DsGap.MEDIUM -> stringResource(R.string.ds_gap_medium)
+        DsGap.LARGE -> stringResource(R.string.ds_gap_large)
     }
 
 @Composable

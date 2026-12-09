@@ -1,10 +1,14 @@
 package dev.neolao.omniretro.share
 
 import dev.neolao.omniretro.display.AspectRatio
+import dev.neolao.omniretro.display.DsGap
+import dev.neolao.omniretro.display.DsHybridRatio
 import dev.neolao.omniretro.display.DsLayout
 import dev.neolao.omniretro.display.Filter
 import dev.neolao.omniretro.display.HdQuality
 import dev.neolao.omniretro.options.DisplayOverrides
+import dev.neolao.omniretro.options.DsOrientationOverride
+import dev.neolao.omniretro.options.DsOverrides
 import dev.neolao.omniretro.options.GameOverrides
 import org.json.JSONException
 import org.json.JSONObject
@@ -71,8 +75,16 @@ private fun encodeDisplay(display: DisplayOverrides): JSONObject {
     display.hdQuality?.let { json.put("hdQuality", it.id) }
     display.aspect?.let { json.put("aspect", it.id) }
     display.integerScaling?.let { json.put("integer", it) }
-    display.dsLayout?.let { json.put("dsLayout", it.id) }
-    display.dsSwap?.let { json.put("dsSwap", it) }
+    display.ds.portrait.layout
+        ?.let { json.put("dsLayoutPortrait", it.id) }
+    display.ds.landscape.layout
+        ?.let { json.put("dsLayoutLandscape", it.id) }
+    display.ds.portrait.swap
+        ?.let { json.put("dsSwapPortrait", it) }
+    display.ds.landscape.swap
+        ?.let { json.put("dsSwapLandscape", it) }
+    display.ds.hybridRatio?.let { json.put("dsHybrid", it.id) }
+    display.ds.gap?.let { json.put("dsGap", it.id) }
     return json
 }
 
@@ -179,12 +191,8 @@ private fun decodeDisplay(json: JSONObject): DisplayOverrides? {
     val aspect = optionalText(json, "aspect")
     val hd = optionalFlag(json, "hd")
     val integer = optionalFlag(json, "integer")
-    val dsLayout = optionalText(json, "dsLayout")
-    val dsSwap = optionalFlag(json, "dsSwap")
-    if (filter == null || quality == null || aspect == null || hd == null || integer == null) {
-        return null
-    }
-    if (dsLayout == null || dsSwap == null) {
+    val ds = decodeDs(json)
+    if (filter == null || quality == null || aspect == null || hd == null || integer == null || ds == null) {
         return null
     }
     return DisplayOverrides(
@@ -193,9 +201,34 @@ private fun decodeDisplay(json: JSONObject): DisplayOverrides? {
         hdQuality = HdQuality.fromId(quality.value),
         aspect = AspectRatio.fromId(aspect.value),
         integerScaling = integer.value,
-        dsLayout = DsLayout.fromId(dsLayout.value),
-        dsSwap = dsSwap.value,
+        ds = ds,
     )
+}
+
+private fun decodeDs(json: JSONObject): DsOverrides? {
+    val portraitLayout = optionalText(json, "dsLayoutPortrait")
+    val landscapeLayout = optionalText(json, "dsLayoutLandscape")
+    val portraitSwap = optionalFlag(json, "dsSwapPortrait")
+    val landscapeSwap = optionalFlag(json, "dsSwapLandscape")
+    val ratio = optionalText(json, "dsHybrid")
+    val gap = optionalText(json, "dsGap")
+    // Written before the layout had an orientation: read for both, never written again.
+    val legacyLayout = optionalText(json, "dsLayout")
+    val legacySwap = optionalFlag(json, "dsSwap")
+    val fields =
+        listOf(portraitLayout, landscapeLayout, portraitSwap, landscapeSwap, ratio, gap, legacyLayout, legacySwap)
+    if (fields.any { it == null }) {
+        return null
+    }
+    val legacy = DsOverrides.legacy(DsLayout.fromId(legacyLayout?.value), legacySwap?.value)
+    val current =
+        DsOverrides(
+            portrait = DsOrientationOverride(DsLayout.fromId(portraitLayout?.value), portraitSwap?.value),
+            landscape = DsOrientationOverride(DsLayout.fromId(landscapeLayout?.value), landscapeSwap?.value),
+            hybridRatio = DsHybridRatio.fromId(ratio?.value),
+            gap = DsGap.fromId(gap?.value),
+        )
+    return legacy.onTop(current)
 }
 
 /** A field that may be absent: [value] null; the whole read is null when the field is present with another type. */

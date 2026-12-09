@@ -1,10 +1,14 @@
 package dev.neolao.omniretro.share
 
 import dev.neolao.omniretro.display.AspectRatio
+import dev.neolao.omniretro.display.DsGap
+import dev.neolao.omniretro.display.DsHybridRatio
 import dev.neolao.omniretro.display.DsLayout
 import dev.neolao.omniretro.display.Filter
 import dev.neolao.omniretro.options.CoreOption
 import dev.neolao.omniretro.options.DisplayOverrides
+import dev.neolao.omniretro.options.DsOrientationOverride
+import dev.neolao.omniretro.options.DsOverrides
 import dev.neolao.omniretro.options.GameOverrides
 import dev.neolao.omniretro.options.listedOptions
 import org.junit.Assert.assertEquals
@@ -83,8 +87,8 @@ class ImportPlanTest {
 
     @Test
     fun `display fields replace the current ones and each difference is listed`() {
-        val current = GameOverrides(emptyMap(), DisplayOverrides(Filter.Crt, true, null, null, null, null, null))
-        val display = DisplayOverrides(Filter.Lcd, null, null, AspectRatio.FourThree, null, null, null)
+        val current = GameOverrides(emptyMap(), DisplayOverrides(Filter.Crt, true, null, null, null, DsOverrides.NONE))
+        val display = DisplayOverrides(Filter.Lcd, null, null, AspectRatio.FourThree, null, DsOverrides.NONE)
         val result = plan(config(display = display), current = current)
         assertEquals(display, result.overrides.display)
         assertEquals(
@@ -133,13 +137,28 @@ class ImportPlanTest {
 
     @Test
     fun `a Nintendo DS screens difference is listed by field`() {
-        val current = GameOverrides(emptyMap(), DisplayOverrides.NONE.copy(dsLayout = DsLayout.STACKED))
-        val display = DisplayOverrides.NONE.copy(dsLayout = DsLayout.ONE_SCREEN, dsSwap = true)
-        val result = plan(config(display = display), current = current)
+        val current =
+            GameOverrides(
+                emptyMap(),
+                DisplayOverrides.NONE.copy(
+                    ds = DsOverrides.NONE.copy(portrait = DsOrientationOverride(DsLayout.STACKED, null)),
+                ),
+            )
+        val ds =
+            DsOverrides(
+                portrait = DsOrientationOverride(DsLayout.ONE_SCREEN, null),
+                landscape = DsOrientationOverride(DsLayout.HYBRID, true),
+                hybridRatio = DsHybridRatio.THIRD,
+                gap = DsGap.LARGE,
+            )
+        val result = plan(config(display = DisplayOverrides.NONE.copy(ds = ds)), current = current)
         assertEquals(
             listOf(
-                DisplayChange(DisplayField.DsLayout, "stacked", "one-screen"),
-                DisplayChange(DisplayField.DsSwap, null, "true"),
+                DisplayChange(DisplayField.DsLayoutPortrait, "stacked", "one-screen"),
+                DisplayChange(DisplayField.DsLayoutLandscape, null, "hybrid"),
+                DisplayChange(DisplayField.DsSwapLandscape, null, "true"),
+                DisplayChange(DisplayField.DsHybridRatio, null, "3"),
+                DisplayChange(DisplayField.DsGap, null, "64"),
             ),
             result.display,
         )

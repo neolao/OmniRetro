@@ -2,7 +2,11 @@ package dev.neolao.omniretro.options
 
 import dev.neolao.omniretro.display.AspectRatio
 import dev.neolao.omniretro.display.DisplaySettings
+import dev.neolao.omniretro.display.DsGap
+import dev.neolao.omniretro.display.DsHybridRatio
 import dev.neolao.omniretro.display.DsLayout
+import dev.neolao.omniretro.display.DsOrientationSetting
+import dev.neolao.omniretro.display.DsScreensSetting
 import dev.neolao.omniretro.display.Filter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -132,7 +136,7 @@ class CoreOptionsTest {
         val game =
             GameOverrides(
                 mapOf("region" to "pal"),
-                DisplayOverrides(Filter.Sharp, true, null, AspectRatio.FourThree, false, null, null),
+                DisplayOverrides(Filter.Sharp, true, null, AspectRatio.FourThree, false, DsOverrides.NONE),
             )
         assertEquals(game, decodeGameOverrides(encodeGameOverrides(game)))
     }
@@ -152,13 +156,47 @@ class CoreOptionsTest {
 
     @Test
     fun `game overrides keep their Nintendo DS screens through the codec`() {
-        val game = GameOverrides(emptyMap(), DisplayOverrides.NONE.copy(dsLayout = DsLayout.ONE_SCREEN, dsSwap = false))
+        val ds =
+            DsOverrides(
+                portrait = DsOrientationOverride(DsLayout.HYBRID, true),
+                landscape = DsOrientationOverride(null, false),
+                hybridRatio = DsHybridRatio.THIRD,
+                gap = DsGap.LARGE,
+            )
+        val game = GameOverrides(emptyMap(), DisplayOverrides.NONE.copy(ds = ds))
         assertEquals(game, decodeGameOverrides(encodeGameOverrides(game)))
     }
 
     @Test
-    fun `an unknown Nintendo DS layout in game overrides follows the console`() {
-        val decoded = decodeGameOverrides("v1\nd\tdsLayout\tgrid\nd\tdsSwap\ttrue")
-        assertEquals(DisplayOverrides.NONE.copy(dsSwap = true), decoded.display)
+    fun `an unknown Nintendo DS id in game overrides follows the console`() {
+        val decoded =
+            decodeGameOverrides(
+                "v1\nd\tdsLayoutPortrait\tgrid\nd\tdsSwapLandscape\ttrue\nd\tdsHybrid\t9\nd\tdsGap\twide",
+            )
+        val ds = DsOverrides.NONE.copy(landscape = DsOrientationOverride(null, true))
+        assertEquals(DisplayOverrides.NONE.copy(ds = ds), decoded.display)
+    }
+
+    @Test
+    fun `a game stored with the legacy layout and swap overrides both orientations`() {
+        val decoded = decodeGameOverrides("v1\nd\tdsLayout\tone-screen\nd\tdsSwap\ttrue")
+        val both = DsOrientationOverride(DsLayout.ONE_SCREEN, true)
+        assertEquals(DsOverrides(both, both, null, null), decoded.display.ds)
+    }
+
+    @Test
+    fun `a game stored with the automatic layout follows the console, keeping its swap`() {
+        val decoded = decodeGameOverrides("v1\nd\tdsLayout\tautomatic\nd\tdsSwap\tfalse")
+        val both = DsOrientationOverride(null, false)
+        assertEquals(DsOverrides(both, both, null, null), decoded.display.ds)
+    }
+
+    @Test
+    fun `a game overriding only the landscape layout keeps the console portrait`() {
+        val console = DsScreensSetting.DEFAULT.copy(portrait = DsOrientationSetting(DsLayout.HYBRID, true))
+        val ds = DsOverrides.NONE.copy(landscape = DsOrientationOverride(DsLayout.ONE_SCREEN, null))
+        val shown = ds.over(console)
+        assertEquals(DsOrientationSetting(DsLayout.HYBRID, true), shown.portrait)
+        assertEquals(DsOrientationSetting(DsLayout.ONE_SCREEN, false), shown.landscape)
     }
 }

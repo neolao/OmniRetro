@@ -1,5 +1,6 @@
 package dev.neolao.omniretro.touch
 
+import dev.neolao.omniretro.display.DsGap
 import dev.neolao.omniretro.display.DsScreen
 import dev.neolao.omniretro.display.DsView
 import org.junit.Assert.assertEquals
@@ -35,8 +36,8 @@ class LowerScreenRectTest {
 
     @Test
     fun `stacked has the lower screen in the bottom half, swapped in the top half`() {
-        assertEquals(Rect(0f, 150f, 200f, 300f), lowerScreenRect(tall, DsView.Stacked(swap = false)))
-        assertEquals(Rect(0f, 0f, 200f, 150f), lowerScreenRect(tall, DsView.Stacked(swap = true)))
+        assertEquals(Rect(0f, 150f, 200f, 300f), lowerScreenRect(tall, DsView.Stacked(swap = false, gap = DsGap.NONE)))
+        assertEquals(Rect(0f, 0f, 200f, 150f), lowerScreenRect(tall, DsView.Stacked(swap = true, gap = DsGap.NONE)))
     }
 
     @Test

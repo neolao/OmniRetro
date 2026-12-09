@@ -291,8 +291,29 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/game/GameStates.kt`
 | hdQuality | HdQuality | Low, Medium, High; stored by its `id` |
 | aspect | AspectRatio | Original, FourThree, SixteenNine, Stretch; stored by its `id` |
 | integerScaling | Boolean | whole multiple of the game size on the width in portrait, the height in landscape |
+| dsScreens | DsScreensSetting | Nintendo DS screens; only matters to the Nintendo DS |
 `DEFAULT` = Auto, HD off, Medium, Original, integer scaling off; `defaultDisplayOf(system)` gives 4:3 instead of Original for a Television system; an unknown stored id falls back to that system's default field.
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/display/DisplaySettings.kt`
+
+## DsScreensSetting
+| Field | Type | Notes |
+|---|---|---|
+| portrait | DsOrientationSetting | layout (`DsLayout`: STACKED, SIDE_BY_SIDE, HYBRID, ONE_SCREEN; stored by its `id`) and swap used upright |
+| landscape | DsOrientationSetting | same, used turned |
+| hybridRatio | DsHybridRatio | HALF (`2`) or THIRD (`3`): how many times the small screen of Big + small fits in the big one |
+| gap | DsGap | NONE (`0`), SMALL (`16`), MEDIUM (`32`), LARGE (`64`): native pixels between stacked screens |
+`DEFAULT` = portrait Stacked, landscape Side by side, no swap, HALF, NONE. Read from `DsStoredIds` by `dsScreensOf`: a missing or unknown id gives its field's default; a console stored with only the legacy single layout reads "automatic" (or none) as each orientation's default and any other layout and swap as both halves. A game overrides it with `DsOverrides` (one `DsOrientationOverride` per orientation, ratio, gap; null follows the console).
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/display/DsScreens.kt`, `app/src/main/kotlin/dev/neolao/omniretro/options/GameOverrides.kt`
+
+## DsView
+| Variant | Fields | Notes |
+|---|---|---|
+| Stacked | swap: Boolean, gap: DsGap | 256x(384 + gap) |
+| SideBySide | swap: Boolean | 512x192 |
+| Hybrid | big: DsScreen, ratio: DsHybridRatio | big screen `ratio` times a screen, the other alone in the small slot; 768x384 or 1024x576 |
+| OneScreen | shown: DsScreen | 256x192; no touch area when the top screen is shown |
+Given by `resolve(setting, landscape, shown)`; the only source of the melonDS layout options (`coreOptions`, every app-owned key each time), the native picture size (`gameSize`) and the touch area (`touchArea`).
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/display/DsScreens.kt`
 
 ## PictureLayout
 | Field | Type | Notes |

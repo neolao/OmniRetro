@@ -20,7 +20,19 @@ data class OptionChange(
     val new: String?,
 )
 
-enum class DisplayField { Filter, HdMode, HdQuality, Aspect, IntegerScaling, DsLayout, DsSwap }
+enum class DisplayField {
+    Filter,
+    HdMode,
+    HdQuality,
+    Aspect,
+    IntegerScaling,
+    DsLayoutPortrait,
+    DsLayoutLandscape,
+    DsSwapPortrait,
+    DsSwapLandscape,
+    DsHybridRatio,
+    DsGap,
+}
 
 /** One display field whose override changes; a null value follows the system. */
 data class DisplayChange(
@@ -142,8 +154,36 @@ private fun displayChanges(
             Triple(DisplayField.HdQuality, before.hdQuality?.id, after.hdQuality?.id),
             Triple(DisplayField.Aspect, before.aspect?.id, after.aspect?.id),
             Triple(DisplayField.IntegerScaling, before.integerScaling?.toString(), after.integerScaling?.toString()),
-            Triple(DisplayField.DsLayout, before.dsLayout?.id, after.dsLayout?.id),
-            Triple(DisplayField.DsSwap, before.dsSwap?.toString(), after.dsSwap?.toString()),
+            Triple(
+                DisplayField.DsLayoutPortrait,
+                before.ds.portrait.layout
+                    ?.id,
+                after.ds.portrait.layout
+                    ?.id,
+            ),
+            Triple(
+                DisplayField.DsLayoutLandscape,
+                before.ds.landscape.layout
+                    ?.id,
+                after.ds.landscape.layout
+                    ?.id,
+            ),
+            Triple(
+                DisplayField.DsSwapPortrait,
+                before.ds.portrait.swap
+                    ?.toString(),
+                after.ds.portrait.swap
+                    ?.toString(),
+            ),
+            Triple(
+                DisplayField.DsSwapLandscape,
+                before.ds.landscape.swap
+                    ?.toString(),
+                after.ds.landscape.swap
+                    ?.toString(),
+            ),
+            Triple(DisplayField.DsHybridRatio, before.ds.hybridRatio?.id, after.ds.hybridRatio?.id),
+            Triple(DisplayField.DsGap, before.ds.gap?.id, after.ds.gap?.id),
         )
     return pairs.filter { it.second != it.third }.map { DisplayChange(it.first, it.second, it.third) }
 }

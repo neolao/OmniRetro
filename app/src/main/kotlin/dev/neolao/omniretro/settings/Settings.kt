@@ -2,8 +2,11 @@ package dev.neolao.omniretro.settings
 
 import android.content.Context
 import dev.neolao.omniretro.display.DisplaySettings
+import dev.neolao.omniretro.display.DsScreensSetting
+import dev.neolao.omniretro.display.DsStoredIds
 import dev.neolao.omniretro.display.defaultDisplayOf
 import dev.neolao.omniretro.display.displaySettingsOf
+import dev.neolao.omniretro.display.dsScreensOf
 import dev.neolao.omniretro.touch.MAX_TOUCH_OPACITY
 import dev.neolao.omniretro.touch.MIN_TOUCH_OPACITY
 import java.io.File
@@ -34,8 +37,16 @@ private const val DISPLAY_HD_KEY = "display_hd_"
 private const val DISPLAY_HD_QUALITY_KEY = "display_hd_quality_"
 private const val DISPLAY_ASPECT_KEY = "display_aspect_"
 private const val DISPLAY_INTEGER_KEY = "display_integer_"
-private const val DISPLAY_DS_LAYOUT_KEY = "display_ds_layout_"
-private const val DISPLAY_DS_SWAP_KEY = "display_ds_swap_"
+private const val DISPLAY_DS_LAYOUT_PORTRAIT_KEY = "display_ds_layout_portrait_"
+private const val DISPLAY_DS_LAYOUT_LANDSCAPE_KEY = "display_ds_layout_landscape_"
+private const val DISPLAY_DS_SWAP_PORTRAIT_KEY = "display_ds_swap_portrait_"
+private const val DISPLAY_DS_SWAP_LANDSCAPE_KEY = "display_ds_swap_landscape_"
+private const val DISPLAY_DS_HYBRID_KEY = "display_ds_hybrid_"
+private const val DISPLAY_DS_GAP_KEY = "display_ds_gap_"
+
+// Written before the layout had an orientation: read, never written again.
+private const val LEGACY_DS_LAYOUT_KEY = "display_ds_layout_"
+private const val LEGACY_DS_SWAP_KEY = "display_ds_swap_"
 private const val TOUCH_OPACITY_KEY = "touch_opacity"
 private const val ROM_FOLDERS_SEPARATOR = '\n'
 
@@ -185,8 +196,21 @@ class Settings(
             aspectId = string(DISPLAY_ASPECT_KEY + system),
             integerScaling =
                 boolean(DISPLAY_INTEGER_KEY + system, defaultDisplayOf(system).integerScaling),
-            dsLayoutId = string(DISPLAY_DS_LAYOUT_KEY + system),
-            dsSwap = boolean(DISPLAY_DS_SWAP_KEY + system, defaultDisplayOf(system).dsScreens.swap),
+            dsScreens = dsScreens(system),
+        )
+
+    private fun dsScreens(system: String): DsScreensSetting =
+        dsScreensOf(
+            DsStoredIds(
+                portraitLayout = string(DISPLAY_DS_LAYOUT_PORTRAIT_KEY + system),
+                landscapeLayout = string(DISPLAY_DS_LAYOUT_LANDSCAPE_KEY + system),
+                portraitSwap = string(DISPLAY_DS_SWAP_PORTRAIT_KEY + system),
+                landscapeSwap = string(DISPLAY_DS_SWAP_LANDSCAPE_KEY + system),
+                hybridRatio = string(DISPLAY_DS_HYBRID_KEY + system),
+                gap = string(DISPLAY_DS_GAP_KEY + system),
+                legacyLayout = string(LEGACY_DS_LAYOUT_KEY + system),
+                legacySwap = string(LEGACY_DS_SWAP_KEY + system),
+            ),
         )
 
     fun setDisplay(
@@ -200,8 +224,16 @@ class Settings(
                 DISPLAY_HD_QUALITY_KEY + system to value.hdQuality.id,
                 DISPLAY_ASPECT_KEY + system to value.aspect.id,
                 DISPLAY_INTEGER_KEY + system to value.integerScaling.toString(),
-                DISPLAY_DS_LAYOUT_KEY + system to value.dsScreens.layout.id,
-                DISPLAY_DS_SWAP_KEY + system to value.dsScreens.swap.toString(),
+                DISPLAY_DS_LAYOUT_PORTRAIT_KEY + system to value.dsScreens.portrait.layout.id,
+                DISPLAY_DS_LAYOUT_LANDSCAPE_KEY + system to value.dsScreens.landscape.layout.id,
+                DISPLAY_DS_SWAP_PORTRAIT_KEY + system to
+                    value.dsScreens.portrait.swap
+                        .toString(),
+                DISPLAY_DS_SWAP_LANDSCAPE_KEY + system to
+                    value.dsScreens.landscape.swap
+                        .toString(),
+                DISPLAY_DS_HYBRID_KEY + system to value.dsScreens.hybridRatio.id,
+                DISPLAY_DS_GAP_KEY + system to value.dsScreens.gap.id,
             ),
         )
     }

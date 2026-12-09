@@ -102,6 +102,10 @@ private fun fieldLabel(field: DisplayField): Int =
         DisplayField.HdQuality -> R.string.display_hd_quality
         DisplayField.Aspect -> R.string.display_aspect
         DisplayField.IntegerScaling -> R.string.display_integer_scaling
-        DisplayField.DsLayout -> R.string.ds_screens_title
-        DisplayField.DsSwap -> R.string.ds_swap
+        DisplayField.DsLayoutPortrait -> R.string.ds_layout_portrait_label
+        DisplayField.DsLayoutLandscape -> R.string.ds_layout_landscape_label
+        DisplayField.DsSwapPortrait -> R.string.ds_swap_portrait_label
+        DisplayField.DsSwapLandscape -> R.string.ds_swap_landscape_label
+        DisplayField.DsHybridRatio -> R.string.ds_hybrid_ratio
+        DisplayField.DsGap -> R.string.ds_gap
     }

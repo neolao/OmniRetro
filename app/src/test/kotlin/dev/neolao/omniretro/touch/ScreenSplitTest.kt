@@ -283,12 +283,38 @@ class ScreenSplitTest {
     }
 
     @Test
-    fun `a side by side Nintendo DS picture in landscape leaves both control columns beside it`() {
+    fun `a side by side Nintendo DS picture in landscape keeps its shape and the controls cover it`() {
         val placement =
             splitScreen(ContentSize(640f, 360f), NO_INSETS, TouchLayout(sideBySide, keepClear = true), dsPad)
 
-        assertFalse(placement.overlapsPicture)
-        assertFalse(placement.touchesPicture())
         assertEquals(sideBySide, placement.picture.width / placement.picture.height, DELTA)
+        assertEquals(640f, placement.picture.width, DELTA)
+        assertTrue(placement.touchesPicture())
+    }
+
+    @Test
+    fun `a kept clear landscape picture is as tall as its shape allows with the controls over it`() {
+        val layout = TouchLayout(pictureAspect = 8f / 3f, keepClear = true)
+        val placement = splitScreen(ContentSize(1200f, 360f), NO_INSETS, layout, padOf("nds")!!)
+
+        assertRect(120f, 0f, 1080f, 360f, placement.picture)
+    }
+
+    @Test
+    fun `a kept clear landscape picture too wide for the height fills the width`() {
+        val layout = TouchLayout(pictureAspect = 8f / 3f, keepClear = true)
+        val placement = splitScreen(ContentSize(1000f, 400f), NO_INSETS, layout, padOf("nds")!!)
+
+        assertRect(0f, 12.5f, 1000f, 387.5f, placement.picture)
+    }
+
+    @Test
+    fun `a kept clear portrait picture still stops above the controls`() {
+        val layout = TouchLayout(pictureAspect = 2f / 3f, keepClear = true)
+        val placement = splitScreen(ContentSize(360f, 800f), NO_INSETS, layout, padOf("nds")!!)
+
+        val highest = placement.controls.values.minOf { it.bounds.top }
+        assertTrue(placement.picture.bottom <= highest)
+        assertFalse(placement.overlapsPicture)
     }
 }

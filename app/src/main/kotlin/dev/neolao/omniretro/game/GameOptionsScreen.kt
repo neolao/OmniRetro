@@ -14,10 +14,13 @@ import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
 import dev.neolao.omniretro.display.AspectRatio
 import dev.neolao.omniretro.display.DisplaySettings
+import dev.neolao.omniretro.display.DsGap
+import dev.neolao.omniretro.display.DsHybridRatio
 import dev.neolao.omniretro.display.DsLayout
 import dev.neolao.omniretro.display.Filter
 import dev.neolao.omniretro.options.CoreOption
 import dev.neolao.omniretro.options.DisplayOverrides
+import dev.neolao.omniretro.options.DsOrientationOverride
 import dev.neolao.omniretro.options.OptionRow
 import dev.neolao.omniretro.options.OptionSource
 import dev.neolao.omniretro.options.OverrideChoice
@@ -28,7 +31,9 @@ import dev.neolao.omniretro.rom.GameSize
 import dev.neolao.omniretro.rom.ScreenKind
 import dev.neolao.omniretro.settings.ChoiceDialog
 import dev.neolao.omniretro.settings.aspectLabel
+import dev.neolao.omniretro.settings.dsGapLabel
 import dev.neolao.omniretro.settings.dsLayoutLabel
+import dev.neolao.omniretro.settings.dsRatioLabel
 import dev.neolao.omniretro.settings.filterLabel
 import dev.neolao.omniretro.settings.valueChoiceText
 import dev.neolao.omniretro.ui.AppButton
@@ -53,9 +58,52 @@ class GameOptionsActions(
     val onDisplay: (DisplayOverrides) -> Unit,
 )
 
-private enum class DisplayField { Filter, Hd, Aspect, Integer, DsLayout, DsSwap }
+private enum class DisplayField(
+    val landscape: Boolean = false,
+) {
+    Filter,
+    Hd,
+    Aspect,
+    Integer,
+    PortraitLayout,
+    PortraitSwap,
+    LandscapeLayout(landscape = true),
+    LandscapeSwap(landscape = true),
+    HybridRatio,
+    Gap,
+}
 
-private val DS_FIELDS = setOf(DisplayField.DsLayout, DisplayField.DsSwap)
+private val DS_FIELDS =
+    setOf(
+        DisplayField.PortraitLayout,
+        DisplayField.PortraitSwap,
+        DisplayField.LandscapeLayout,
+        DisplayField.LandscapeSwap,
+        DisplayField.HybridRatio,
+        DisplayField.Gap,
+    )
+
+/** Whether a DS row is worth showing: the small screen size and the gap only when a layout in force uses them. */
+private fun isShown(
+    field: DisplayField,
+    actions: GameOptionsActions,
+): Boolean {
+    if (field !in DS_FIELDS) {
+        return true
+    }
+    if (!actions.hasDsScreens) {
+        return false
+    }
+    val layouts = actions.display.ds.over(actions.systemDisplay.dsScreens)
+    val used = listOf(layouts.portrait.layout, layouts.landscape.layout)
+    if (field == DisplayField.HybridRatio) {
+        return DsLayout.HYBRID in used
+    }
+    if (field == DisplayField.Gap) {
+        return DsLayout.STACKED in used
+    }
+    return true
+}
 
 /** The options of this game only; [onReset] opens the reset confirmation and [onBack] leaves the screen. */
 @Composable
@@ -94,7 +142,7 @@ fun GameOptionsScreen(
         }
         GroupSubtitle(stringResource(R.string.game_options_display))
         for (field in DisplayField.entries) {
-            if (field in DS_FIELDS && !actions.hasDsScreens) {
+            if (!isShown(field, actions)) {
                 continue
             }
             ListRow(fieldTitle(field), onClick = { editingField = field }, supporting = fieldValueText(field, actions))
@@ -155,8 +203,12 @@ private fun fieldTitle(field: DisplayField): String =
         DisplayField.Hd -> stringResource(R.string.display_hd_mode)
         DisplayField.Aspect -> stringResource(R.string.display_aspect)
         DisplayField.Integer -> stringResource(R.string.display_integer_scaling)
-        DisplayField.DsLayout -> stringResource(R.string.ds_screens_title)
-        DisplayField.DsSwap -> stringResource(R.string.ds_swap)
+        DisplayField.PortraitLayout -> stringResource(R.string.ds_layout_portrait_label)
+        DisplayField.LandscapeLayout -> stringResource(R.string.ds_layout_landscape_label)
+        DisplayField.PortraitSwap -> stringResource(R.string.ds_swap_portrait_label)
+        DisplayField.LandscapeSwap -> stringResource(R.string.ds_swap_landscape_label)
+        DisplayField.HybridRatio -> stringResource(R.string.ds_hybrid_ratio)
+        DisplayField.Gap -> stringResource(R.string.ds_gap)
     }
 
 @Composable
@@ -208,20 +260,39 @@ private fun fieldValueText(
                 onOff(integer)
             }
         }
-        DisplayField.DsLayout -> {
-            val layout = own.dsLayout
+        DisplayField.PortraitLayout, DisplayField.LandscapeLayout -> {
+            val layout = own.ds.half(field.landscape).layout
             if (layout == null) {
-                stringResource(R.string.display_override_system, dsLayoutLabel(system.dsScreens.layout))
+                stringResource(
+                    R.string.display_override_system,
+                    dsLayoutLabel(system.dsScreens.half(field.landscape).layout),
+                )
             } else {
                 dsLayoutLabel(layout)
             }
         }
-        DisplayField.DsSwap -> {
-            val swap = own.dsSwap
+        DisplayField.PortraitSwap, DisplayField.LandscapeSwap -> {
+            val swap = own.ds.half(field.landscape).swap
             if (swap == null) {
-                stringResource(R.string.display_override_system, onOff(system.dsScreens.swap))
+                stringResource(R.string.display_override_system, onOff(system.dsScreens.half(field.landscape).swap))
             } else {
                 onOff(swap)
+            }
+        }
+        DisplayField.HybridRatio -> {
+            val ratio = own.ds.hybridRatio
+            if (ratio == null) {
+                stringResource(R.string.display_override_system, dsRatioLabel(system.dsScreens.hybridRatio))
+            } else {
+                dsRatioLabel(ratio)
+            }
+        }
+        DisplayField.Gap -> {
+            val gap = own.ds.gap
+            if (gap == null) {
+                stringResource(R.string.display_override_system, dsGapLabel(system.dsScreens.gap))
+            } else {
+                dsGapLabel(gap)
             }
         }
     }
@@ -272,26 +343,49 @@ private fun FieldDialog(
                 onPick = { actions.onDisplay(own.copy(integerScaling = it)) },
                 onDone = onDone,
             )
-        DisplayField.DsLayout ->
+        DisplayField.PortraitLayout, DisplayField.LandscapeLayout ->
             FieldChoices(
                 field,
-                overrideChoices(DsLayout.entries, own.dsLayout),
+                overrideChoices(DsLayout.entries, own.ds.half(field.landscape).layout),
                 text = { dsLayoutLabel(it) },
-                systemText = { dsLayoutLabel(system.dsScreens.layout) },
-                onPick = { actions.onDisplay(own.copy(dsLayout = it)) },
+                systemText = { dsLayoutLabel(system.dsScreens.half(field.landscape).layout) },
+                onPick = { picked -> actions.onDisplay(own.withDsHalf(field.landscape) { it.copy(layout = picked) }) },
                 onDone = onDone,
             )
-        DisplayField.DsSwap ->
+        DisplayField.PortraitSwap, DisplayField.LandscapeSwap ->
             FieldChoices(
                 field,
-                overrideChoices(listOf(true, false), own.dsSwap),
+                overrideChoices(listOf(true, false), own.ds.half(field.landscape).swap),
                 text = { onOff(it) },
-                systemText = { onOff(system.dsScreens.swap) },
-                onPick = { actions.onDisplay(own.copy(dsSwap = it)) },
+                systemText = { onOff(system.dsScreens.half(field.landscape).swap) },
+                onPick = { picked -> actions.onDisplay(own.withDsHalf(field.landscape) { it.copy(swap = picked) }) },
+                onDone = onDone,
+            )
+        DisplayField.HybridRatio ->
+            FieldChoices(
+                field,
+                overrideChoices(DsHybridRatio.entries, own.ds.hybridRatio),
+                text = { dsRatioLabel(it) },
+                systemText = { dsRatioLabel(system.dsScreens.hybridRatio) },
+                onPick = { actions.onDisplay(own.copy(ds = own.ds.copy(hybridRatio = it))) },
+                onDone = onDone,
+            )
+        DisplayField.Gap ->
+            FieldChoices(
+                field,
+                overrideChoices(DsGap.entries, own.ds.gap),
+                text = { dsGapLabel(it) },
+                systemText = { dsGapLabel(system.dsScreens.gap) },
+                onPick = { actions.onDisplay(own.copy(ds = own.ds.copy(gap = it))) },
                 onDone = onDone,
             )
     }
 }
+
+private fun DisplayOverrides.withDsHalf(
+    landscape: Boolean,
+    change: (DsOrientationOverride) -> DsOrientationOverride,
+): DisplayOverrides = copy(ds = ds.withHalf(landscape, change(ds.half(landscape))))
 
 @Composable
 private fun <T> FieldChoices(

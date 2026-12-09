@@ -20,8 +20,8 @@ const val MIN_SCALE = 0.75f
 
 /**
  * What a system's touch controls need to know about its picture: its aspect, or null to fill the room left; and
- * whether the picture holds a touch area ([keepClear]) that the default controls avoid when there is room (in
- * landscape, with no room left, they overlap it).
+ * whether the picture holds a touch area ([keepClear]) that the default controls stay below in portrait. In
+ * landscape the picture is as large as its shape allows and the controls are drawn over it.
  */
 data class TouchLayout(
     val pictureAspect: Float?,
@@ -242,8 +242,8 @@ private fun splitLandscape(
         return landscapeControls(picture, minOf(MIN_SCALE, heightScale), left, right, top, bottom, pad)
     }
     var pictureWidth = minOf(content.width, content.height * aspect)
-    if (hasFaceButtonRow(pad) || layout.keepClear) {
-        // shortcut: only the row pad and a picture kept clear narrow it, the others keep overlapping it; upgrade if they should too.
+    if (hasFaceButtonRow(pad)) {
+        // shortcut: only the row pad narrows the picture, the others keep overlapping it; upgrade if they should too.
         // Without room the picture keeps its size and the controls overlap it, like the other pads.
         val room = minOf(content.width / 2 - left, right - content.width / 2) - faceExtent(pad) * MIN_SCALE - COLUMN_GAP
         if (room > 0f) {
