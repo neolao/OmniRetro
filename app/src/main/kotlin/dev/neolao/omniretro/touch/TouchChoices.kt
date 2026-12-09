@@ -21,7 +21,7 @@ fun availableActions(
 /** Whether [checked] buttons make a combination. */
 fun isCombo(checked: Set<PadButton>): Boolean = checked.size >= 2
 
-/** The text on a combination button: its buttons in PadButton order (A, B, X, Y, L, R, Start, Select), Start and Select shortened to fit the circle. */
+/** The text on a combination button: its buttons in PadButton order (A, B, X, Y, L, R, L2, Start, Select), Start and Select shortened to fit the circle. */
 fun comboLabel(
     buttons: Set<PadButton>,
     system: String,

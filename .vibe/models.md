@@ -19,6 +19,9 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`
 | GAMBATTE | plays `.gb`, `.gbc`; `libgambatte_libretro_android.so` |
 | GENESIS_PLUS_GX | plays `.md`, `.gen`, `.smd` (and a `.bin` placed by the folder hint), `.sms`, `.gg`; `libgenesis_plus_gx_libretro_android.so` |
 | MELONDS_DS | id `melondsds`, plays `.nds`; `libmelondsds_libretro_android.so` (libretro buildbot nightly, ADR 023) |
+| STELLA | id `stella`, plays `.a26` (and a `.bin` under an Atari 2600 folder); `libstella_libretro_android.so` |
+| PROSYSTEM | id `prosystem`, plays `.a78` (and a `.bin` under an Atari 7800 folder); `libprosystem_libretro_android.so` |
+| HANDY | id `handy`, plays `.lnx`, `.lyx`; `libhandy_libretro_android.so` |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`
 
 ## SaveRead
@@ -74,7 +77,7 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/game/GameSaves.kt`
 | Field | Type | Notes |
 |---|---|---|
 | folders | Map<String, FolderIndex> | by ROM folder id (`authority|treeDocumentId`) |
-Stored with the header `omniretro-library\t3`; another version reads as an empty index (full rescan).
+Stored with the header `omniretro-library\t4`; another version reads as an empty index (full rescan).
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryIndex.kt`
 
 ## FolderIndex
@@ -89,8 +92,8 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryIndex.kt`
 |---|---|---|
 | size | Long | bytes, as the provider reports it |
 | lastModified | Long | ms; with size, decides whether the file is read again |
-| crc | Long | unsigned CRC32 of the ROM content (of the game entry for a zip), after the 512-byte copier header of a SNES dump |
-| system | String? | null for a zip without game, a corrupt zip, or a non-ROM file indexed for BIOS detection; a `.bin` is `md` only under a Mega Drive folder name (folder hint) |
+| crc | Long | unsigned CRC32 of the ROM content (of the game entry for a zip), after a SNES copier header, an Atari 7800 header or a Lynx header (ADR 025) |
+| system | String? | null for a zip without game, a corrupt zip, or a non-ROM file indexed for BIOS detection; a `.bin` is `md`, `atari2600` or `atari7800` only under a folder name of that system (folder hint, ADR 025) |
 | fileName | String | the file's name, used for the save name |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryIndex.kt`
 
@@ -157,7 +160,7 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryScan.kt`
 | screen | ScreenKind | Handheld or Television |
 | size | GameSize | native picture size |
 | thumbnails | String | libretro-thumbnails repository of its box art (`Nintendo_-_Game_Boy_Advance`) |
-One row per file extension in the single platform table (gba, nes, sfc and smc for snes, gb, gbc, md, gen and smd for md, sms, gg); `.bin` has no row and is resolved to md by the folder hint or the listed system.
+One row per file extension in the single platform table (gba, nes, sfc and smc for snes, gb, gbc, md, gen and smd for md, sms, gg, nds, a26 for atari2600, a78 for atari7800, lnx and lyx for lynx); `.bin` has no row and is resolved to md, atari2600 or atari7800 by the folder hint or the listed system.
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`
 
 ## RomFolderSource

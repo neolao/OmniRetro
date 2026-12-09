@@ -18,6 +18,9 @@ class ConsolesTest {
                 Console("sms", R.string.system_sms),
                 Console("gg", R.string.system_gg),
                 Console("nds", R.string.system_nds),
+                Console("atari2600", R.string.system_atari2600),
+                Console("atari7800", R.string.system_atari7800),
+                Console("lynx", R.string.system_lynx),
             ),
             consoles(),
         )

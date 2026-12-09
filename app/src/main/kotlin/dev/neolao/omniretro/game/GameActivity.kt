@@ -737,15 +737,16 @@ class GameActivity : ComponentActivity() {
             }
     }
 
-    /** Rewind takes the button it shares with fast forward. */
+    /** Rewind takes the button it shares with fast forward; a button the console's pad uses as an input is never a shortcut. */
     private fun applyShortcutButtons(settings: Settings) {
         val rewindOn = settings.rewindEnabled && rewinds(system)
         var rewindChoice = FastForwardButton.NONE
         if (rewindOn) {
-            rewindChoice = settings.rewindButton
+            rewindChoice = shortcutButtonOn(system, settings.rewindButton)
         }
         rewindButton = rewindChoice
-        fastForwardButton = fastForwardButtonFor(settings.fastForwardButton, rewindOn, rewindChoice)
+        val fastForwardChoice = shortcutButtonOn(system, settings.fastForwardButton)
+        fastForwardButton = fastForwardButtonFor(fastForwardChoice, rewindOn, rewindChoice)
         screenButton = screenButtonFor(settings, fastForwardButton)
         shortcutAxes = fastForwardButton.axes + rewindButton.axes + screenButton.axes
     }
@@ -758,7 +759,7 @@ class GameActivity : ComponentActivity() {
         if (system != DS_SYSTEM) {
             return FastForwardButton.NONE
         }
-        val choice = settings.dsScreenButton
+        val choice = shortcutButtonOn(system, settings.dsScreenButton)
         if (buttonsClash(choice, fastForward)) {
             return FastForwardButton.NONE
         }

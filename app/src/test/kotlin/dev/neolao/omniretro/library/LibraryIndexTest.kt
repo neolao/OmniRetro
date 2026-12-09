@@ -56,6 +56,13 @@ class LibraryIndexTest {
     }
 
     @Test
+    fun `gives an empty index for the version 3 header written before the Atari systems`() {
+        val text = "omniretro-library\t3\nF\tprimary:roms\t1\nE\tx.zip\t3\t4\t00000000\t\tx.zip\n"
+
+        assertEquals(LibraryIndex(), decodeLibraryIndex(text))
+    }
+
+    @Test
     fun `gives an empty index for garbage and empty text`() {
         assertEquals(LibraryIndex(), decodeLibraryIndex("\u0000\u0001 garbage"))
         assertEquals(LibraryIndex(), decodeLibraryIndex(""))
@@ -66,6 +73,6 @@ class LibraryIndexTest {
         val good = encodeLibraryIndex(index)
         assertEquals(LibraryIndex(), decodeLibraryIndex(good + "E\tonly\ttwo\n"))
         assertEquals(LibraryIndex(), decodeLibraryIndex(good.replace("10\t20", "ten\t20")))
-        assertEquals(LibraryIndex(), decodeLibraryIndex("omniretro-library\t3\nE\ta.gba\t1\t2\t00000001\tgba\ta.gba\n"))
+        assertEquals(LibraryIndex(), decodeLibraryIndex("omniretro-library\t4\nE\ta.gba\t1\t2\t00000001\tgba\ta.gba\n"))
     }
 }

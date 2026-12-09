@@ -22,6 +22,7 @@ class PadSinkTest {
                 PadButton.Y to KeyEvent.KEYCODE_BUTTON_Y,
                 PadButton.L to KeyEvent.KEYCODE_BUTTON_L1,
                 PadButton.R to KeyEvent.KEYCODE_BUTTON_R1,
+                PadButton.L2 to KeyEvent.KEYCODE_BUTTON_L2,
                 PadButton.Start to KeyEvent.KEYCODE_BUTTON_START,
                 PadButton.Select to KeyEvent.KEYCODE_BUTTON_SELECT,
             )

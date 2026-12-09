@@ -11,6 +11,7 @@ val COMBO_BUTTONS: Set<PadButton> =
         PadButton.Y,
         PadButton.L,
         PadButton.R,
+        PadButton.L2,
         PadButton.Start,
         PadButton.Select,
     )
@@ -52,6 +53,8 @@ sealed class TouchControl(
     data object L : Default("L", PadButton.L, false, SHOULDER_WIDTH, SHOULDER_HEIGHT)
 
     data object R : Default("R", PadButton.R, false, SHOULDER_WIDTH, SHOULDER_HEIGHT)
+
+    data object L2 : Default("L2", PadButton.L2, false, SHOULDER_WIDTH, SHOULDER_HEIGHT)
 
     data object Start : Default("Start", PadButton.Start, false, PILL_WIDTH, PILL_HEIGHT)
 

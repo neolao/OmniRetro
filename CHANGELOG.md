@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Atari 2600, Atari 7800 and Atari Lynx games now play in the app, with emulators included (Stella, ProSystem and Handy, nothing to download): each console has its own list in the Systems tab (`.a26` under Atari 2600, `.a78` under Atari 7800, `.lnx` and `.lyx` under Atari Lynx, zipped games too), games are recognized by name with their box art (7800 and Lynx dumps with or without their header), and saves, save states, fast forward and rewind work as for the other consoles. A `.bin` file is listed as an Atari 2600 or Atari 7800 game when a folder above it is named like the console (Atari 2600, 2600, VCS, Atari 7800, 7800, …), as for the Mega Drive. Without a gamepad, the Atari 2600 shows the joystick, Fire, Reset, Select and the left difficulty switch (Diff A, Diff B); the Atari 7800 shows buttons 1 and 2, Pause and Select; the Lynx shows A, B, Option 1, Option 2 and Pause, and the screen reader names each button as it is drawn. On the Atari 2600 the gamepad's L2 always goes to the game (Diff B), so a rewind or fast forward set on L2 does nothing there: pick another button for it in Settings. The 2600 and 7800 default to 4:3, as on a TV, and the Lynx to its own screen shape. Settings lists the optional Atari 7800 BIOS (`7800 BIOS (U).rom`, `7800 BIOS (E).rom`) and Lynx BIOS (`lynxboot.img`): games start without them. After this update the game library is scanned again once.
+
 ## [0.5.0] - 2026-12-09
 
 ### Added

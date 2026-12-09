@@ -1,5 +1,6 @@
 package dev.neolao.omniretro.touch
 
+import dev.neolao.omniretro.rom.KNOWN_SYSTEMS
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -22,7 +23,7 @@ private val PICTURES = listOf(TouchLayout.GBA, TouchLayout(4f / 3f), TouchLayout
 private const val GBA_SPOTS =
     "Dpad:0.2:0.8:1.0;A:0.9:0.7:1.0;B:0.8:0.8:1.0;L:0.1:0.1:1.0;R:0.9:0.1:1.0;Start:0.6:0.9:1.0;Select:0.4:0.9:1.0"
 private const val NES_SPOTS = "Dpad:0.2:0.8:1;A:0.9:0.7:1;B:0.8:0.8:1;Start:0.6:0.9:1;Select:0.4:0.9:1"
-private val SYSTEMS = listOf("gba", "nes", "snes", "gb", "gbc", "md", "sms", "gg")
+private val SYSTEMS = KNOWN_SYSTEMS.filter { padOf(it) != null }
 
 private fun pad(system: String): List<TouchControl.Default> = padOf(system)!!
 
@@ -100,6 +101,52 @@ class TouchPadTest {
         assertEquals(listOf("Dpad", "Y", "B", "A", "Start"), names(pad("md")))
         assertEquals(listOf("Dpad", "B", "A", "Start"), names(pad("sms")))
         assertEquals(listOf("Dpad", "B", "A", "Start"), names(pad("gg")))
+        assertEquals(listOf("Dpad", "B", "L", "L2", "Start", "Select"), names(pad("atari2600")))
+        assertEquals(listOf("Dpad", "B", "A", "Start", "Select"), names(pad("atari7800")))
+        assertEquals(listOf("Dpad", "A", "B", "L", "R", "Start"), names(pad("lynx")))
+    }
+
+    @Test
+    fun `only the atari 2600 pad has the L2 control`() {
+        for (system in KNOWN_SYSTEMS) {
+            assertEquals(system, system == "atari2600", TouchControl.L2 in pad(system))
+        }
+    }
+
+    @Test
+    fun `the atari 2600 difficulty controls sit on the shoulder row above the D-pad`() {
+        for (content in SMALL_SCREENS) {
+            val controls = splitScreen(content, NO_INSETS, TouchLayout(4f / 3f), pad("atari2600")).controls
+            val l = controls.getValue(TouchControl.L).bounds
+            val l2 = controls.getValue(TouchControl.L2).bounds
+            val dpad = controls.getValue(TouchControl.Dpad).bounds
+
+            assertEquals("$content", l.top, l2.top, DELTA)
+            assertTrue("$content L2 right of L", l2.left >= l.right)
+            assertTrue("$content shoulders above the D-pad", l.bottom <= dpad.top)
+        }
+    }
+
+    @Test
+    fun `a finger on the 2600 difficulty controls presses L and L2`() {
+        val placement = splitScreen(ContentSize(360f, 640f), NO_INSETS, TouchLayout(4f / 3f), pad("atari2600"))
+
+        val l = placement.controls.getValue(TouchControl.L).center
+        val l2 = placement.controls.getValue(TouchControl.L2).center
+        assertEquals(setOf(PadButton.L), pressedButtons(placement, listOf(l)))
+        assertEquals(setOf(PadButton.L2), pressedButtons(placement, listOf(l2)))
+    }
+
+    @Test
+    fun `an atari 2600 layout round trips and a layout of another pad is refused for it`() {
+        val placement = splitScreen(ContentSize(360f, 640f), NO_INSETS, TouchLayout.GBA, pad("atari2600"))
+        val a2600 = customLayoutOf(placement, AREA)
+
+        assertEquals(a2600, decodeCustomLayout(a2600.encode(), pad("atari2600")))
+        assertNull(decodeCustomLayout(a2600.encode(), pad("gba")))
+        val gba = customLayoutOf(splitScreen(ContentSize(360f, 640f), NO_INSETS, TouchLayout.GBA, pad("gba")), AREA)
+        assertEquals(gba, decodeCustomLayout(gba.encode(), pad("gba")))
+        assertNull(decodeCustomLayout("${gba.encode()};L2:0.1:0.1:1", pad("gba")))
     }
 
     @Test

@@ -107,6 +107,9 @@ class RewindBufferTest {
                 "md" to 1012 * 1024,
                 "sms" to 1012 * 1024,
                 "gg" to 1012 * 1024,
+                "atari2600" to 3 * 1024,
+                "atari7800" to 49 * 1024,
+                "lynx" to 132 * 1024,
             ),
             REWIND_SNAPSHOT_BYTES,
         )
@@ -120,7 +123,7 @@ class RewindBufferTest {
     @Test
     fun `the nintendo ds does not rewind while the other systems do`() {
         assertEquals(false, rewinds("nds"))
-        for (system in listOf("gba", "nes", "snes", "gb", "gbc", "md", "sms", "gg")) {
+        for (system in listOf("gba", "nes", "snes", "gb", "gbc", "md", "sms", "gg", "atari2600", "atari7800", "lynx")) {
             assertEquals(system, true, rewinds(system))
         }
     }

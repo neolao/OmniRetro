@@ -2,6 +2,7 @@ package dev.neolao.omniretro.touch
 
 import dev.neolao.omniretro.rom.KNOWN_SYSTEMS
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -22,6 +23,40 @@ class ButtonLabelsTest {
     }
 
     @Test
+    fun `atari systems name their buttons as the consoles do`() {
+        assertEquals("Fire", buttonLabel("atari2600", PadButton.B))
+        assertEquals("Reset", buttonLabel("atari2600", PadButton.Start))
+        assertEquals("Diff A", buttonLabel("atari2600", PadButton.L))
+        assertEquals("Diff B", buttonLabel("atari2600", PadButton.L2))
+        assertEquals("L2", buttonLabel("snes", PadButton.L2))
+        assertEquals("1", buttonLabel("atari7800", PadButton.B))
+        assertEquals("2", buttonLabel("atari7800", PadButton.A))
+        assertEquals("Pause", buttonLabel("atari7800", PadButton.Start))
+        assertEquals("Option 1", buttonLabel("lynx", PadButton.L))
+        assertEquals("Option 2", buttonLabel("lynx", PadButton.R))
+        assertEquals("Pause", buttonLabel("lynx", PadButton.Start))
+        assertEquals("Select", buttonLabel("atari2600", PadButton.Select))
+        assertEquals("A", buttonLabel("lynx", PadButton.A))
+    }
+
+    @Test
+    fun `a control is described by the label of its single button when it has one of its own`() {
+        assertEquals("Diff B", ownLabelOf(TouchControl.L2, "atari2600"))
+        assertEquals("Reset", ownLabelOf(TouchControl.Start, "atari2600"))
+        assertEquals("Option 1", ownLabelOf(TouchControl.L, "lynx"))
+        assertEquals("C", ownLabelOf(TouchControl.A, "md"))
+    }
+
+    @Test
+    fun `a control with no label of its own, a combination or an action has no own label`() {
+        assertNull(ownLabelOf(TouchControl.A, "gba"))
+        assertNull(ownLabelOf(TouchControl.Start, "md"))
+        assertNull(ownLabelOf(TouchControl.Dpad, "atari2600"))
+        assertNull(ownLabelOf(TouchControl.Combo(1, setOf(PadButton.A, PadButton.B)), "md"))
+        assertNull(ownLabelOf(TouchControl.Action(1, TouchAction.Menu), "md"))
+    }
+
+    @Test
     fun `other systems and other buttons keep the button name`() {
         assertEquals("A", buttonLabel("gba", PadButton.A))
         assertEquals("Y", buttonLabel("snes", PadButton.Y))
@@ -37,5 +72,13 @@ class ButtonLabelsTest {
                 assertTrue("$system has no $button button", padOf(system).orEmpty().any { button in it.buttons })
             }
         }
+    }
+
+    @Test
+    fun `a console label of Start or Select replaces the generic text, other consoles have none`() {
+        assertEquals("Pause", ownLabel("lynx", PadButton.Start))
+        assertEquals("Reset", ownLabel("atari2600", PadButton.Start))
+        assertEquals(null, ownLabel("gba", PadButton.Start))
+        assertEquals(null, ownLabel("lynx", PadButton.Select))
     }
 }

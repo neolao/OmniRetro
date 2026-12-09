@@ -442,6 +442,56 @@ class BiosTest {
     }
 
     @Test
+    fun `catalog holds the optional Atari bios`() {
+        assertEquals(
+            BiosEntry("atari7800", "7800 BIOS (U).rom", 4096, 0x5D13730CL, required = false),
+            biosOf("atari7800", "7800 BIOS (U).rom"),
+        )
+        assertEquals(
+            BiosEntry("atari7800", "7800 BIOS (E).rom", 16384, 0xD5B61170L, required = false),
+            biosOf("atari7800", "7800 BIOS (E).rom"),
+        )
+        assertEquals(
+            BiosEntry("lynx", "lynxboot.img", 512, 0x0D973C9DL, required = false),
+            biosOf("lynx", "lynxboot.img"),
+        )
+    }
+
+    @Test
+    fun `atari bios files are found by size and crc under another name`() {
+        val statuses =
+            matchBios(
+                BIOS_CATALOG,
+                listOf(
+                    BiosCandidate(rom, "a.rom", 4096, 0x5D13730CL),
+                    BiosCandidate(rom, "b.rom", 16384, 0xD5B61170L),
+                    BiosCandidate(rom, "boot.img", 512, 0x0D973C9DL),
+                ),
+            )
+
+        assertEquals(BiosStatus.Found(rom), statuses.getValue(biosOf("atari7800", "7800 BIOS (U).rom")))
+        assertEquals(BiosStatus.Found(rom), statuses.getValue(biosOf("atari7800", "7800 BIOS (E).rom")))
+        assertEquals(BiosStatus.Found(rom), statuses.getValue(biosOf("lynx", "lynxboot.img")))
+    }
+
+    @Test
+    fun `the 7800 bios and the nds bios9 of the same size stay apart`() {
+        val nds9 = matchBios(BIOS_CATALOG, listOf(BiosCandidate(rom, "bios9.bin", 4096, 0x2AB23573L)))
+        val a7800 = matchBios(BIOS_CATALOG, listOf(BiosCandidate(rom, "7800.rom", 4096, 0x5D13730CL)))
+
+        assertEquals(BiosStatus.Missing, nds9.getValue(biosOf("atari7800", "7800 BIOS (U).rom")))
+        assertEquals(BiosStatus.Found(rom), nds9.getValue(biosOf("nds", "bios9.bin")))
+        assertEquals(BiosStatus.Missing, a7800.getValue(biosOf("nds", "bios9.bin")))
+    }
+
+    @Test
+    fun `a 7800 bios file with other content is a wrong version`() {
+        val statuses = matchBios(BIOS_CATALOG, listOf(BiosCandidate(rom, "7800 BIOS (U).rom", 4096, otherCrc)))
+
+        assertEquals(BiosStatus.WrongVersion, statuses.getValue(biosOf("atari7800", "7800 BIOS (U).rom")))
+    }
+
+    @Test
     fun `a file is a bios when a catalog entry has its size and crc`() {
         assertTrue(isBios(BIOS_CATALOG, "x.bin", 1024, 0x0EBEA9D4L))
         assertEquals(false, isBios(BIOS_CATALOG, "x.bin", 1024, otherCrc))

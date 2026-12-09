@@ -48,6 +48,7 @@ class TouchChoicesTest {
         assertEquals("A+B", comboLabel(setOf(PadButton.B, PadButton.A), "gba"))
         assertEquals("L+R+ST", comboLabel(setOf(PadButton.Start, PadButton.R, PadButton.L), "gba"))
         assertEquals("A+SE", comboLabel(setOf(PadButton.Select, PadButton.A), "gba"))
+        assertEquals("L+L2", comboLabel(setOf(PadButton.L2, PadButton.L), "snes"))
     }
 
     @Test

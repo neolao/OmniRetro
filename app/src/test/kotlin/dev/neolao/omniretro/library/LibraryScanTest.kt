@@ -746,4 +746,57 @@ class LibraryScanTest {
         assertEquals(game.system, (resolution as RomResolution.Prepared).system)
         dir.deleteRecursively()
     }
+
+    private val header7800 = byteArrayOf(1) + "ATARI7800".toByteArray() + ByteArray(118)
+    private val headerLynx = "LYNX".toByteArray() + ByteArray(60)
+
+    @Test
+    fun `a 7800 or Lynx game with its header inside a zip, deflated or stored, gets the headerless CRC`() {
+        assertEquals(payloadCrc, scannedCrcOf("a.zip", zipOf("game.a78" to header7800 + payload)))
+        assertEquals(payloadCrc, scannedCrcOf("a.zip", storedZipOf("game.a78", header7800 + payload)))
+        assertEquals(payloadCrc, scannedCrcOf("l.zip", zipOf("game.lnx" to headerLynx + payload)))
+        assertEquals(payloadCrc, scannedCrcOf("l.zip", storedZipOf("game.lnx", headerLynx + payload)))
+    }
+
+    @Test
+    fun `a 7800 or Lynx game without a header inside a zip keeps the CRC of the whole entry`() {
+        assertEquals(payloadCrc, scannedCrcOf("a.zip", zipOf("game.a78" to payload)))
+        assertEquals(payloadCrc, scannedCrcOf("a.zip", storedZipOf("game.a78", payload)))
+        assertEquals(payloadCrc, scannedCrcOf("l.zip", storedZipOf("game.lnx", payload)))
+    }
+
+    @Test
+    fun `a bin is an atari game only under an atari folder name, loose or zipped`() {
+        val tree =
+            FakeReadTree().apply {
+                put("Atari 2600/vcs.bin", binBytes)
+                put("7800/pro.bin", binBytes)
+                put("Atari 2600/pack.zip", zipOf("inside.bin" to binBytes))
+                put("Games/pack.zip", zipOf("inside.bin" to binBytes))
+                put("Games/other.bin", binBytes)
+            }
+
+        assertEquals(
+            mapOf(
+                "Atari 2600/vcs.bin" to "atari2600",
+                "7800/pro.bin" to "atari7800",
+                "Atari 2600/pack.zip" to "atari2600",
+                "Games/pack.zip" to null,
+            ),
+            systemsOf(scan(LibraryIndex(), "roms" to tree)),
+        )
+    }
+
+    @Test
+    fun `a loose 7800 or Lynx file with its header gets the headerless CRC`() {
+        assertEquals(payloadCrc, scannedCrcOf("game.a78", header7800 + payload))
+        assertEquals(payloadCrc, scannedCrcOf("game.lnx", headerLynx + payload))
+        assertEquals(payloadCrc, scannedCrcOf("game.a78", payload))
+    }
+
+    @Test
+    fun `a headered bin under an Atari 7800 folder gets the headerless CRC`() {
+        assertEquals(payloadCrc, scannedCrcOf("Atari 7800/game.bin", header7800 + payload))
+        assertEquals(0x2DEB8C76L, scannedCrcOf("Atari 2600/game.bin", header7800 + payload))
+    }
 }

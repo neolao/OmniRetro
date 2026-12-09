@@ -335,6 +335,7 @@ private fun place(
                 TouchControl.Dpad to Point(columns.dpad, rowBottom - DPAD_SIZE / 2 * scale),
                 TouchControl.L to Point(columns.l, shoulderMiddle),
                 TouchControl.R to Point(columns.r, shoulderMiddle),
+                TouchControl.L2 to Point(columns.r, shoulderMiddle),
                 TouchControl.Start to Point(columns.start, pillMiddle),
                 TouchControl.Select to Point(columns.select, pillMiddle),
             )

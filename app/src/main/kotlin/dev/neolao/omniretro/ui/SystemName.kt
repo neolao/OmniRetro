@@ -16,6 +16,9 @@ val SYSTEM_NAMES: Map<String, Int> =
         "sms" to R.string.system_sms,
         "gg" to R.string.system_gg,
         "nds" to R.string.system_nds,
+        "atari2600" to R.string.system_atari2600,
+        "atari7800" to R.string.system_atari7800,
+        "lynx" to R.string.system_lynx,
     )
 
 /** The name of a system folder as the user knows it; a folder of no known system shows its own name. */

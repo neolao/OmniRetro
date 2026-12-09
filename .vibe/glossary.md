@@ -1,7 +1,7 @@
 # Ubiquitous Language
 
 ## ROM
-A game file (`.gba`, `.nes`, `.sfc`/`.smc`, `.gb`, `.gbc`, `.md`/`.gen`/`.smd`, `.sms`, `.gg`, a `.bin` under a Mega Drive folder, or a `.zip` holding one), picked by the user or found in a ROM folder. It is copied into the app's cache before a core runs it.
+A game file (`.gba`, `.nes`, `.sfc`/`.smc`, `.gb`, `.gbc`, `.md`/`.gen`/`.smd`, `.sms`, `.gg`, `.nds`, `.a26`, `.a78`, `.lnx`/`.lyx`, a `.bin` under a Mega Drive, Atari 2600 or Atari 7800 folder, or a `.zip` holding one), picked by the user or found in a ROM folder. It is copied into the app's cache before a core runs it.
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`, `app/src/main/kotlin/dev/neolao/omniretro/MainActivity.kt`_
 
 ## Core
@@ -19,7 +19,7 @@ Where saves are kept: the folder the user picked in Settings (for example one sy
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/save/SaveRoot.kt`, `app/src/main/kotlin/dev/neolao/omniretro/settings/SaveFolderChoice.kt`_
 
 ## System
-The kind of console a game is for, named like the ROM folders of RetroArch-based handhelds (`gba`, `nes`, `snes`, `gb`, `gbc`, `md`, `sms`, `gg`). It is decided by the file extension, and for an ambiguous `.bin` by the folder hint; a game listed by the library launches under the system the scan stored. It names the save subfolder; Settings lists each one as a console with its own screen (display, core options, default touch profile). Each per-system fact lives in one table row, and a test fails when a known system lacks a row (ADR 020); facts only some systems have (button labels, controller type, core option defaults) live in sparse tables whose keys must be known systems (ADR 021).
+The kind of console a game is for, named like the ROM folders of RetroArch-based handhelds (`gba`, `nes`, `snes`, `gb`, `gbc`, `md`, `sms`, `gg`, `nds`, `atari2600`, `atari7800`, `lynx`). It is decided by the file extension, and for an ambiguous `.bin` by the folder hint; a game listed by the library launches under the system the scan stored. It names the save subfolder; Settings lists each one as a console with its own screen (display, core options, default touch profile). Each per-system fact lives in one table row, and a test fails when a known system lacks a row (ADR 020); facts only some systems have (button labels, controller type, core option defaults) live in sparse tables whose keys must be known systems (ADR 021).
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`, `app/src/main/kotlin/dev/neolao/omniretro/rom/FolderHint.kt`, `app/src/main/kotlin/dev/neolao/omniretro/ui/SystemName.kt`, `app/src/main/kotlin/dev/neolao/omniretro/settings/Console.kt`, `app/src/test/kotlin/dev/neolao/omniretro/rom/KnownSystemsTest.kt`_
 
 ## Set-aside save
@@ -60,7 +60,7 @@ The two-step guide that asks for the ROM folders, then the save folder, each wit
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/settings/SetupActivity.kt`, `app/src/main/kotlin/dev/neolao/omniretro/settings/Setup.kt`_
 
 ## Touch controls
-The virtual gamepad drawn on the game screen when no physical gamepad is connected: the buttons of the game's console (D-pad, A, B, L, R, Start and Select for a Game Boy Advance; no L and R for NES, Game Boy and Game Boy Color; X and Y added as a diamond for a Super Nintendo; A, B and C in a row beside the D-pad and Start for a Mega Drive; 1, 2 and Start for a Master System and a Game Gear), each button showing the name it has on that console, placed beside the game picture (below it in portrait, on its sides in landscape). They hide as soon as a gamepad connects; each press can vibrate the phone, unless "Vibrate on touch" is off in Settings. Their layout model is meant to be reused for the overlay over external emulators. The player can move and resize each one and set their opacity from the pause menu (a custom layout, kept per system and orientation).
+The virtual gamepad drawn on the game screen when no physical gamepad is connected: the buttons of the game's console (D-pad, A, B, L, R, Start and Select for a Game Boy Advance; no L and R for NES, Game Boy and Game Boy Color; X and Y added as a diamond for a Super Nintendo; A, B and C in a row beside the D-pad and Start for a Mega Drive; 1, 2 and Start for a Master System and a Game Gear; Fire, the two difficulty switches Diff A and Diff B, Reset and Select for an Atari 2600; 1, 2, Pause and Select for an Atari 7800; A, B, Option 1, Option 2 and Pause for an Atari Lynx), each button showing, and announced by, the name it has on that console, placed beside the game picture (below it in portrait, on its sides in landscape). They hide as soon as a gamepad connects; each press can vibrate the phone, unless "Vibrate on touch" is off in Settings. Their layout model is meant to be reused for the overlay over external emulators. The player can move and resize each one and set their opacity from the pause menu (a custom layout, kept per system and orientation).
 **Do not confuse with:** a gamepad (a physical controller, whose presence hides the touch controls).
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/touch/ScreenSplit.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/TouchControls.kt`, `app/src/main/kotlin/dev/neolao/omniretro/touch/Gamepads.kt`, `app/src/main/kotlin/dev/neolao/omniretro/touch/CustomLayout.kt`, `app/src/main/kotlin/dev/neolao/omniretro/touch/TouchPad.kt`, `app/src/main/kotlin/dev/neolao/omniretro/touch/ButtonLabels.kt`_
 
@@ -119,7 +119,7 @@ The released app looks for a newer final release of OmniRetro on the public GitH
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/update/UpdateFlow.kt`, `app/src/main/kotlin/dev/neolao/omniretro/home/UpdateModel.kt`_
 
 ## BIOS
-An original system file some cores need or can use (`gba_bios.bin`, `gb_bios.bin`, `gbc_bios.bin`, `bios_MD.bin`, `bios_E.sms`, `bios_U.sms`, `bios_J.sms`, `bios.gg`, `bios7.bin`, `bios9.bin`, `firmware.bin`, all optional). It is recognized by its size and CRC whatever its name (the Nintendo DS `firmware.bin`, which holds per-console settings, by its name and size), in the BIOS folder or in a ROM folder, and is then copied into the core's system directory; a BIOS in a ROM folder is never listed as a game. For Mega Drive, Master System and Game Gear the app turns the core's BIOS option on by default, since the core would otherwise ignore it. A file with the expected name but other content is "not the right version".
+An original system file some cores need or can use (`gba_bios.bin`, `gb_bios.bin`, `gbc_bios.bin`, `bios_MD.bin`, `bios_E.sms`, `bios_U.sms`, `bios_J.sms`, `bios.gg`, `bios7.bin`, `bios9.bin`, `firmware.bin`, `7800 BIOS (U).rom`, `7800 BIOS (E).rom`, `lynxboot.img`, all optional). It is recognized by its size and CRC whatever its name (the Nintendo DS `firmware.bin`, which holds per-console settings, by its name and size), in the BIOS folder or in a ROM folder, and is then copied into the core's system directory; a BIOS in a ROM folder is never listed as a game. For Mega Drive, Master System and Game Gear the app turns the core's BIOS option on by default, since the core would otherwise ignore it. A file with the expected name but other content is "not the right version".
 **Do not confuse with:** System (the kind of console); the libretro system directory is where BIOS copies go, not a System.
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/bios/BiosCatalog.kt`, `app/src/main/kotlin/dev/neolao/omniretro/bios/BiosMatch.kt`, `app/src/main/kotlin/dev/neolao/omniretro/bios/SystemDirectory.kt`, `app/src/main/kotlin/dev/neolao/omniretro/library/Game.kt`, `app/src/main/kotlin/dev/neolao/omniretro/options/SystemDefaults.kt`_
 
@@ -128,12 +128,12 @@ The folder the user picks to hold BIOS files, read only, kept across restarts; i
 **Do not confuse with:** ROM folder, Save folder.
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/settings/BiosFolderChoice.kt`, `app/src/main/kotlin/dev/neolao/omniretro/settings/BiosSection.kt`_
 
-## Copier header
-The 512 bytes a SNES backup unit (copier) put in front of some dumps; such a file is 512 bytes plus whole kilobytes. The content CRC leaves it out, so a headered and a clean dump of one game have the same CRC and match the game database; the launch of a listed zip compares the same CRC.
+## Header (copier header)
+Bytes some dumps carry in front of the game that the game database leaves out (ADR 025): the 512 bytes a SNES backup unit (copier) added, told by a file of 512 bytes plus whole kilobytes; the 128-byte Atari 7800 header holding "ATARI7800"; the 64-byte Lynx header starting with "LYNX". The content CRC leaves it out, so a headered and a clean dump of one game have the same CRC and match the game database; for these systems a zip entry's stored CRC is not trusted and the content is read; the launch of a listed zip compares the same CRC.
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/rom/ContentCrc.kt`, `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryScan.kt`_
 
 ## Folder hint
-How the library places a `.bin` file, an extension several consoles use: when the ROM folder's own name or any folder above the file reads as a Mega Drive name ("Mega Drive", "Genesis", "md"…, whatever case, spaces and punctuation), the file is a Mega Drive game; otherwise it is not listed. Only the library scan reads it; the launch reuses the system the scan stored, and a `.bin` picked by the user is refused (ADR 021).
+How the library places a `.bin` file, an extension several consoles use: the ROM folder's own name, then each folder above the file, is compared, whatever case, spaces and punctuation, with the folder names of Mega Drive ("Mega Drive", "Genesis", "md"…), Atari 2600 ("Atari - 2600", "2600", "VCS"…) and Atari 7800 ("Atari - 7800", "7800"), and the first that matches gives the system; otherwise the file is not listed. Only the library scan reads it; the launch reuses the system the scan stored, and a `.bin` picked by the user is refused (ADR 021, 025).
 **Do not confuse with:** System (the result the hint decides), ROM folder (one of the names the hint reads).
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/rom/FolderHint.kt`, `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryScan.kt`, `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`_
 

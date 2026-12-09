@@ -19,6 +19,9 @@ enum class Core(
     GAMBATTE("gambatte", "libgambatte_libretro_android.so"),
     GENESIS_PLUS_GX("genesis_plus_gx", "libgenesis_plus_gx_libretro_android.so"),
     MELONDS_DS("melondsds", "libmelondsds_libretro_android.so"),
+    STELLA("stella", "libstella_libretro_android.so"),
+    PROSYSTEM("prosystem", "libprosystem_libretro_android.so"),
+    HANDY("handy", "libhandy_libretro_android.so"),
 }
 
 /** The kind of screen a system was played on; it decides the picture filter chosen by Auto. */
@@ -67,6 +70,14 @@ private val megaDrive =
         "Sega_-_Mega_Drive_-_Genesis",
     )
 
+private val atari2600 =
+    Platform("atari2600", Core.STELLA, ScreenKind.Television, GameSize(160, 210, 4, 3), "Atari_-_2600")
+
+private val atari7800 =
+    Platform("atari7800", Core.PROSYSTEM, ScreenKind.Television, GameSize(320, 223, 4, 3), "Atari_-_7800")
+
+private val lynx = Platform("lynx", Core.HANDY, ScreenKind.Handheld, GameSize(160, 102), "Atari_-_Lynx")
+
 /** Single table of what can be played: file extension (lowercase) to its platform. */
 private val PLATFORM_BY_EXTENSION =
     mapOf(
@@ -97,19 +108,23 @@ private val PLATFORM_BY_EXTENSION =
             ),
         "gg" to Platform("gg", Core.GENESIS_PLUS_GX, ScreenKind.Handheld, GameSize(160, 144, 4, 3), "Sega_-_Game_Gear"),
         "nds" to Platform("nds", Core.MELONDS_DS, ScreenKind.Handheld, GameSize(256, 384), "Nintendo_-_Nintendo_DS"),
+        "a26" to atari2600,
+        "a78" to atari7800,
+        "lnx" to lynx,
+        "lyx" to lynx,
     )
 
 /** The system folder names of everything that can be played, each once. */
 val KNOWN_SYSTEMS: List<String> = PLATFORM_BY_EXTENSION.values.map { it.system }.distinct()
 
 /** The screen kind of a system folder name; null when the system is not playable. */
-fun screenOf(system: String): ScreenKind? = PLATFORM_BY_EXTENSION.values.firstOrNull { it.system == system }?.screen
+fun screenOf(system: String): ScreenKind? = platformOfSystem(system)?.screen
 
 /** The native picture size of a system folder name; null when the system is not playable. */
-fun gameSizeOf(system: String): GameSize? = PLATFORM_BY_EXTENSION.values.firstOrNull { it.system == system }?.size
+fun gameSizeOf(system: String): GameSize? = platformOfSystem(system)?.size
 
 /** The libretro thumbnails repository of a system folder name; null when the system is not playable. */
-fun thumbnailsOf(system: String): String? = PLATFORM_BY_EXTENSION.values.firstOrNull { it.system == system }?.thumbnails
+fun thumbnailsOf(system: String): String? = platformOfSystem(system)?.thumbnails
 
 private const val ZIP_EXTENSION = "zip"
 
@@ -117,24 +132,28 @@ private const val BIN_EXTENSION = "bin"
 
 /**
  * The platform a file name plays on, from its extension; null when it cannot be played.
- * A `.bin` plays on the Mega Drive when [folderNames] (see [folderNamesOf]) hold a Mega Drive folder name.
+ * A `.bin` plays on the system whose folder name comes first in [folderNames] (see [folderNamesOf]).
  */
 fun platformOf(
     fileName: String,
     folderNames: List<String>,
 ): Platform? {
     val extension = extensionOf(fileName)
-    if (extension == BIN_EXTENSION && hasMegaDriveName(folderNames)) {
-        return megaDrive
+    if (extension != BIN_EXTENSION) {
+        return PLATFORM_BY_EXTENSION[extension]
     }
-    return PLATFORM_BY_EXTENSION[extension]
+    val system = binSystemOf(folderNames)
+    if (system == null) {
+        return null
+    }
+    return platformOfSystem(system)
 }
 
 fun isZip(fileName: String): Boolean = extensionOf(fileName) == ZIP_EXTENSION
 
 /**
  * The platform of a file the launch resolves: the one of the system the library [listedSystem] it under
- * (a `.bin` counts as Mega Drive then); any platform for a file the user picked, where a `.bin` is refused.
+ * (a `.bin` counts as that system then); any platform for a file the user picked, where a `.bin` is refused.
  */
 private fun platformListedAs(
     fileName: String,
@@ -155,11 +174,14 @@ private fun platformPlayedAs(
     if (extension != BIN_EXTENSION) {
         return PLATFORM_BY_EXTENSION[extension]
     }
-    if (listedSystem == megaDrive.system) {
-        return megaDrive
+    if (listedSystem == null || listedSystem !in BIN_SYSTEMS) {
+        return null
     }
-    return null
+    return platformOfSystem(listedSystem)
 }
+
+private fun platformOfSystem(system: String): Platform? =
+    PLATFORM_BY_EXTENSION.values.firstOrNull { it.system == system }
 
 private fun extensionOf(fileName: String): String = fileName.substringAfterLast('.', "").lowercase()
 
@@ -196,7 +218,7 @@ sealed interface RomResolution {
  * Only the base name of a file or zip entry is used, so nothing is written outside [targetDir].
  * [listedSystem] is the system the library listed the game under, null for a file the user picked: it places a `.bin`.
  * When [expectedCrc] is set, a zip gives only an entry whose written content has that CRC (see [contentCrc]; a SNES
- * copier header is left out), a refused entry's file is deleted, and Unsupported is returned when none matches.
+ * copier or console header is left out), a refused entry's file is deleted, and Unsupported is returned when none matches.
  * An [java.io.IOException] other than a corrupt zip is left to the caller.
  */
 fun resolveRom(
@@ -384,4 +406,4 @@ private fun writeRom(
 internal fun baseName(path: String): String = path.substringAfterLast('/').substringAfterLast('\\')
 
 /** The core playing a system folder name; null when the system is not playable. */
-fun coreOf(system: String): Core? = PLATFORM_BY_EXTENSION.values.firstOrNull { it.system == system }?.core
+fun coreOf(system: String): Core? = platformOfSystem(system)?.core

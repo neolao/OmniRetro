@@ -59,6 +59,9 @@ val BIOS_CATALOG: List<BiosEntry> =
         BiosEntry("nds", "bios7.bin", 16384, 0x1280F0D5L, required = false),
         BiosEntry("nds", "bios9.bin", 4096, 0x2AB23573L, required = false),
         BiosEntry("nds", "firmware.bin", 262144, null, required = false),
+        BiosEntry("atari7800", "7800 BIOS (U).rom", 4096, 0x5D13730CL, required = false),
+        BiosEntry("atari7800", "7800 BIOS (E).rom", 16384, 0xD5B61170L, required = false),
+        BiosEntry("lynx", "lynxboot.img", 512, 0x0D973C9DL, required = false),
     )
 
 /** True when a file of this [name] and [size] is worth a look as a BIOS: it has a catalog size or a catalog name (any case). */

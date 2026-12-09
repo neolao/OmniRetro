@@ -3,11 +3,11 @@ package dev.neolao.omniretro.library
 import dev.neolao.omniretro.folder.CONFLICT_MARK
 import dev.neolao.omniretro.folder.ReadTree
 import dev.neolao.omniretro.folder.TreeNode
-import dev.neolao.omniretro.rom.SNES
 import dev.neolao.omniretro.rom.ZipGame
 import dev.neolao.omniretro.rom.contentCrc
 import dev.neolao.omniretro.rom.folderNamesOf
 import dev.neolao.omniretro.rom.isZip
+import dev.neolao.omniretro.rom.mayHaveHeader
 import dev.neolao.omniretro.rom.platformOf
 import dev.neolao.omniretro.rom.readZipGame
 import java.io.IOException
@@ -187,13 +187,13 @@ private fun readZip(
     return LibraryEntry(node.size, node.lastModified, 0, null, node.name)
 }
 
-/** The stored CRC of a zip entry, usable only for a system that never has a copier header; otherwise streamed. */
+/** The stored CRC of a zip entry, usable only for a system that never has a header; otherwise streamed. */
 private fun zipEntryCrc(
     entry: ZipEntry,
     system: String,
     zip: InputStream,
 ): Long {
-    if (entry.crc != NO_CRC && system != SNES) {
+    if (entry.crc != NO_CRC && !mayHaveHeader(system)) {
         return entry.crc
     }
     return contentCrc(zip, system)

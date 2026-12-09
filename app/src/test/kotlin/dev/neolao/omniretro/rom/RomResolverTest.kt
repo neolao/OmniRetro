@@ -333,6 +333,87 @@ class RomResolverTest {
     }
 
     @Test
+    fun `each atari extension plays on its own system and core`() {
+        val tv = ScreenKind.Television
+        val handheld = ScreenKind.Handheld
+        assertPlatform("a.a26", "atari2600", Core.STELLA, tv, GameSize(160, 210, 4, 3), "Atari_-_2600")
+        assertPlatform("a.a78", "atari7800", Core.PROSYSTEM, tv, GameSize(320, 223, 4, 3), "Atari_-_7800")
+        assertPlatform("a.lnx", "lynx", Core.HANDY, handheld, GameSize(160, 102), "Atari_-_Lynx")
+        assertPlatform("a.lyx", "lynx", Core.HANDY, handheld, GameSize(160, 102), "Atari_-_Lynx")
+        assertEquals("stella", Core.STELLA.id)
+        assertEquals("prosystem", Core.PROSYSTEM.id)
+        assertEquals("handy", Core.HANDY.id)
+    }
+
+    @Test
+    fun `a zip holding an atari game resolves to its system`() {
+        for ((entry, system) in listOf("a.a26" to "atari2600", "a.a78" to "atari7800", "a.lnx" to "lynx")) {
+            val prepared =
+                resolve("pack.zip", zipOf("readme.txt" to romBytes, entry to romBytes)) as RomResolution.Prepared
+
+            assertEquals(entry, system, prepared.system)
+        }
+    }
+
+    @Test
+    fun `a bin file plays on the atari 2600 when a folder above it is named like one`() {
+        for (folder in listOf("Atari 2600", "atari2600", "2600", "VCS", "Atari VCS", "Atari - 2600")) {
+            assertEquals(folder, "atari2600", platformOf("x.bin", listOf("Games", folder))?.system)
+        }
+    }
+
+    @Test
+    fun `a bin file plays on the atari 7800 when a folder above it is named like one`() {
+        for (folder in listOf("Atari 7800", "atari7800", "7800", "Atari - 7800")) {
+            assertEquals(folder, "atari7800", platformOf("x.bin", listOf("Games", folder))?.system)
+        }
+    }
+
+    @Test
+    fun `each system has its own folder names for a bin`() {
+        assertEquals("md", platformOf("x.bin", listOf("ROMs", "Genesis"))?.system)
+        assertEquals("atari2600", platformOf("x.bin", listOf("Atari 2600"))?.system)
+    }
+
+    @Test
+    fun `a bin under two system folder names plays on the system of the first one`() {
+        assertEquals("md", platformOf("x.bin", listOf("Genesis", "Atari 2600"))?.system)
+        assertEquals("atari2600", platformOf("x.bin", listOf("Atari 2600", "Genesis"))?.system)
+        assertEquals("atari7800", platformOf("x.bin", listOf("ROMs", "7800", "2600"))?.system)
+    }
+
+    @Test
+    fun `a bin file in an unrelated or near-miss folder is not a game`() {
+        assertNull(platformOf("x.bin", listOf("ROMs", "Atari Hacks", "Atari 5200", "26000")))
+        assertNull(platformOf("x.bin", listOf("Lynx")))
+    }
+
+    @Test
+    fun `a bin listed as atari resolves whatever folders hold it now and a picked bin is refused`() {
+        for ((system, core) in listOf("atari2600" to Core.STELLA, "atari7800" to Core.PROSYSTEM)) {
+            val listed = resolve("x.bin", romBytes, listedSystem = system) as RomResolution.Prepared
+            assertEquals(system, listed.system)
+            assertEquals(core, listed.core)
+        }
+        assertEquals(RomResolution.Failure.Unsupported("x.bin"), resolve("x.bin", romBytes))
+        assertEquals(RomResolution.Failure.Unsupported("x.bin"), resolve("x.bin", romBytes, listedSystem = "lynx"))
+    }
+
+    @Test
+    fun `a zip listed as atari 7800 launches the entry whose crc is that of its content after the header`() {
+        val first = ByteArray(1024) { 1 }
+        val second = ByteArray(2048) { 2 }
+        val crc = CRC32().apply { update(second) }.value
+        val header = byteArrayOf(1) + "ATARI7800".toByteArray() + ByteArray(118)
+        val zip = zipOf("first.a78" to header + first, "second.a78" to header + second)
+        val dir = tmp.newFolder("a7800")
+
+        val resolution = prepareRom("pack.zip", { ByteArrayInputStream(zip) }, dir, "atari7800", crc, {})
+
+        assertEquals("second.a78", (resolution as RomResolution.Prepared).file.name)
+    }
+
+    @Test
     fun `a dsi or ids file is not a game`() {
         assertNull(platformOf("a.dsi", emptyList()))
         assertNull(platformOf("a.ids", emptyList()))
@@ -547,7 +628,10 @@ class RomResolverTest {
 
     @Test
     fun `known systems list each playable system once with gba first`() {
-        assertEquals(listOf("gba", "nes", "snes", "gb", "gbc", "md", "sms", "gg", "nds"), KNOWN_SYSTEMS)
+        assertEquals(
+            listOf("gba", "nes", "snes", "gb", "gbc", "md", "sms", "gg", "nds", "atari2600", "atari7800", "lynx"),
+            KNOWN_SYSTEMS,
+        )
     }
 
     @Test

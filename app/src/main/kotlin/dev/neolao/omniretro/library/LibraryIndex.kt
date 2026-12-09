@@ -23,7 +23,7 @@ data class LibraryIndex(
     val folders: Map<String, FolderIndex> = emptyMap(),
 )
 
-private const val HEADER = "omniretro-library\t3"
+private const val HEADER = "omniretro-library\t4"
 private const val FOLDER_LINE = "F"
 private const val ENTRY_LINE = "E"
 private const val CRC_DIGITS = 8

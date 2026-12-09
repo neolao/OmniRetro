@@ -84,6 +84,7 @@ data class RewindEstimate(
  * The snapshot size of each system's core.
  * nes, snes, gb and gbc: state sizes measured on the emulator (fceumm 13726, snes9x 823407, gambatte 35050 and 84202 bytes).
  * md, sms and gg: 1036288 bytes measured on the emulator, the same state size for the three (Genesis Plus GX).
+ * atari2600, atari7800 and lynx: measured on the emulator (stella 3059, prosystem 49221, handy 134422 bytes).
  */
 val REWIND_SNAPSHOT_BYTES: Map<String, Int> =
     mapOf(
@@ -95,6 +96,9 @@ val REWIND_SNAPSHOT_BYTES: Map<String, Int> =
         "md" to 1012 * 1024,
         "sms" to 1012 * 1024,
         "gg" to 1012 * 1024,
+        "atari2600" to 3 * 1024,
+        "atari7800" to 49 * 1024,
+        "lynx" to 132 * 1024,
     )
 
 /** The systems that cannot be rewound: their core's state is too slow to snapshot ten times a second. */

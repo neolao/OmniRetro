@@ -1,6 +1,7 @@
 package dev.neolao.omniretro.touch
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -14,6 +15,18 @@ class CustomLayoutCodecTest {
     @Test
     fun `a layout is written with its version and one entry per control`() {
         assertEquals(VALID.replaceFirst("v1", "v2"), uniform(ControlSpot(0.5f, 0.25f, 1.5f)).encode())
+    }
+
+    @Test
+    fun `a layout stored before L2 existed is still read`() {
+        assertEquals(uniform(ControlSpot(0.5f, 0.25f, 1.5f)), decodeCustomLayout(VALID, GBA_PAD))
+    }
+
+    @Test
+    fun `a combination with an unknown button name is refused`() {
+        val v2 = VALID.replaceFirst("v1", "v2")
+        assertNotNull(decodeCustomLayout("$v2;combo:1:A,L:0.5:0.25:1", GBA_PAD))
+        assertNull(decodeCustomLayout("$v2;combo:1:A,L3:0.5:0.25:1", GBA_PAD))
     }
 
     @Test

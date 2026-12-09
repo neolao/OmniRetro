@@ -20,6 +20,32 @@ private val MEGA_DRIVE_PAD =
 
 private val MASTER_SYSTEM_PAD = listOf(TouchControl.Dpad, TouchControl.B, TouchControl.A, TouchControl.Start)
 
+/** Stella reads the RetroPad B as the fire button, Start as Reset, Select as Select, and L and L2 as the left difficulty A and B. */
+private val ATARI_2600_PAD =
+    listOf(
+        TouchControl.Dpad,
+        TouchControl.B,
+        TouchControl.L,
+        TouchControl.L2,
+        TouchControl.Start,
+        TouchControl.Select,
+    )
+
+/** ProSystem reads the RetroPad B and A as buttons 1 and 2 and Start as Pause. */
+private val ATARI_7800_PAD =
+    listOf(TouchControl.Dpad, TouchControl.B, TouchControl.A, TouchControl.Start, TouchControl.Select)
+
+/** Handy reads L and R as Option 1 and Option 2 and Start as Pause. */
+private val LYNX_PAD =
+    listOf(
+        TouchControl.Dpad,
+        TouchControl.A,
+        TouchControl.B,
+        TouchControl.L,
+        TouchControl.R,
+        TouchControl.Start,
+    )
+
 private val SNES_PAD =
     listOf(
         TouchControl.Dpad,
@@ -44,6 +70,9 @@ fun padOf(system: String): List<TouchControl.Default>? =
         "md" -> MEGA_DRIVE_PAD
         "sms", "gg" -> MASTER_SYSTEM_PAD
         "snes", "nds" -> SNES_PAD
+        "atari2600" -> ATARI_2600_PAD
+        "atari7800" -> ATARI_7800_PAD
+        "lynx" -> LYNX_PAD
         else -> null
     }
 

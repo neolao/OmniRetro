@@ -51,12 +51,13 @@ import dev.neolao.omniretro.touch.TouchControl
 import dev.neolao.omniretro.touch.TouchPlacement
 import dev.neolao.omniretro.touch.actionChange
 import dev.neolao.omniretro.touch.actionLabel
-import dev.neolao.omniretro.touch.buttonLabel
 import dev.neolao.omniretro.touch.comboLabel
 import dev.neolao.omniretro.touch.controlPoints
 import dev.neolao.omniretro.touch.isOnControl
 import dev.neolao.omniretro.touch.isPressedIn
 import dev.neolao.omniretro.touch.nextActions
+import dev.neolao.omniretro.touch.ownLabel
+import dev.neolao.omniretro.touch.ownLabelOf
 import dev.neolao.omniretro.touch.padChange
 import dev.neolao.omniretro.touch.padEvents
 import dev.neolao.omniretro.touch.pressedButtons
@@ -201,6 +202,7 @@ internal fun descriptionOf(control: TouchControl): Int =
         TouchControl.Y -> R.string.touch_y
         TouchControl.L -> R.string.touch_l
         TouchControl.R -> R.string.touch_r
+        TouchControl.L2 -> R.string.touch_l2
         TouchControl.Start -> R.string.touch_start
         TouchControl.Select -> R.string.touch_select
         is TouchControl.Combo -> R.string.touch_combo
@@ -218,7 +220,7 @@ internal fun descriptionOf(action: TouchAction): Int =
         TouchAction.Menu -> R.string.touch_menu
     }
 
-/** What the control is called for the player on [system]: a combination names its buttons, a face button its label. */
+/** What the control is called for the player on [system]: a combination names its buttons, a control with a label of its own on the system that label. */
 @Composable
 internal fun descriptionText(
     control: TouchControl,
@@ -227,15 +229,12 @@ internal fun descriptionText(
     if (control is TouchControl.Combo) {
         return stringResource(R.string.touch_combo, comboLabel(control.buttons, system))
     }
-    val label = labelOf(control, system)
-    if (isFaceButton(control) && label != control.name) {
+    val label = ownLabelOf(control, system)
+    if (label != null) {
         return stringResource(R.string.touch_button, label)
     }
     return stringResource(descriptionOf(control))
 }
-
-private fun isFaceButton(control: TouchControl): Boolean =
-    control == TouchControl.A || control == TouchControl.B || control == TouchControl.X || control == TouchControl.Y
 
 /** What the control shows on its button on [system]. */
 private fun labelOf(
@@ -248,11 +247,7 @@ private fun labelOf(
     if (control is TouchControl.Action) {
         return actionLabel(control.action)
     }
-    val button = control.buttons.singleOrNull()
-    if (button != null) {
-        return buttonLabel(system, button)
-    }
-    return control.name
+    return ownLabelOf(control, system) ?: control.name
 }
 
 @Composable
@@ -275,8 +270,8 @@ internal fun ControlsCanvas(
     held: State<Set<PadButton>>,
     opacity: Float,
 ) {
-    val start = stringResource(R.string.touch_start).uppercase()
-    val select = stringResource(R.string.touch_select).uppercase()
+    val start = ownLabel(system, PadButton.Start) ?: stringResource(R.string.touch_start).uppercase()
+    val select = ownLabel(system, PadButton.Select) ?: stringResource(R.string.touch_select).uppercase()
     val paint = remember { labelPaint() }
     Canvas(Modifier.fillMaxSize().alpha(opacity)) {
         val pressed = held.value

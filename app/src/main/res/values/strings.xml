@@ -96,6 +96,7 @@
     <string name="touch_button">%1$s button</string>
     <string name="touch_l">L button</string>
     <string name="touch_r">R button</string>
+    <string name="touch_l2">L2 button</string>
     <string name="touch_start">Start</string>
     <string name="touch_select">Select</string>
     <string name="touch_combo">Combination %1$s</string>
@@ -180,6 +181,9 @@
     <string name="system_sms">Master System</string>
     <string name="system_gg">Game Gear</string>
     <string name="system_nds">Nintendo DS</string>
+    <string name="system_atari2600">Atari 2600</string>
+    <string name="system_atari7800">Atari 7800</string>
+    <string name="system_lynx">Atari Lynx</string>
     <string name="settings_display">Display — %1$s</string>
     <string name="display_filter">Picture filter</string>
     <string name="display_filter_auto">Auto</string>
