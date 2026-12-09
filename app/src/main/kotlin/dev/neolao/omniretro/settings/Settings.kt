@@ -43,6 +43,8 @@ private const val DISPLAY_DS_SWAP_PORTRAIT_KEY = "display_ds_swap_portrait_"
 private const val DISPLAY_DS_SWAP_LANDSCAPE_KEY = "display_ds_swap_landscape_"
 private const val DISPLAY_DS_HYBRID_KEY = "display_ds_hybrid_"
 private const val DISPLAY_DS_GAP_KEY = "display_ds_gap_"
+private const val DISPLAY_BANDS_KEY = "display_bands_"
+private const val DISPLAY_BANDS_WIDTH_KEY = "display_bands_width_"
 
 // Written before the layout had an orientation: read, never written again.
 private const val LEGACY_DS_LAYOUT_KEY = "display_ds_layout_"
@@ -197,6 +199,8 @@ class Settings(
             integerScaling =
                 boolean(DISPLAY_INTEGER_KEY + system, defaultDisplayOf(system).integerScaling),
             dsScreens = dsScreens(system),
+            sideBands = boolean(DISPLAY_BANDS_KEY + system, defaultDisplayOf(system).sideBands),
+            sideBandWidth = string(DISPLAY_BANDS_WIDTH_KEY + system)?.toIntOrNull(),
         )
 
     private fun dsScreens(system: String): DsScreensSetting =
@@ -234,6 +238,8 @@ class Settings(
                         .toString(),
                 DISPLAY_DS_HYBRID_KEY + system to value.dsScreens.hybridRatio.id,
                 DISPLAY_DS_GAP_KEY + system to value.dsScreens.gap.id,
+                DISPLAY_BANDS_KEY + system to value.sideBands.toString(),
+                DISPLAY_BANDS_WIDTH_KEY + system to value.sideBandWidth.toString(),
             ),
         )
     }

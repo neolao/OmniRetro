@@ -6,6 +6,7 @@ import dev.neolao.omniretro.display.DsHybridRatio
 import dev.neolao.omniretro.display.DsLayout
 import dev.neolao.omniretro.display.Filter
 import dev.neolao.omniretro.display.HdQuality
+import dev.neolao.omniretro.display.clampBandWidth
 import dev.neolao.omniretro.options.DisplayOverrides
 import dev.neolao.omniretro.options.DsOrientationOverride
 import dev.neolao.omniretro.options.DsOverrides
@@ -85,12 +86,14 @@ private fun encodeDisplay(display: DisplayOverrides): JSONObject {
         ?.let { json.put("dsSwapLandscape", it) }
     display.ds.hybridRatio?.let { json.put("dsHybrid", it.id) }
     display.ds.gap?.let { json.put("dsGap", it.id) }
+    display.sideBands?.let { json.put("sideBands", it) }
+    display.sideBandWidth?.let { json.put("sideBandWidth", it) }
     return json
 }
 
 /**
  * The config of [text], or null when it is not one: not JSON, another format, another version, a missing section or a
- * field of the wrong type. An unknown display id is ignored, as when the app reads its own storage.
+ * field of the wrong type. An unknown display id, or a side bands value of the wrong type, is ignored (it follows the system), as when the app reads its own storage.
  */
 fun decodeConfig(text: String): GameConfig? {
     val root = parseObject(text)
@@ -202,6 +205,8 @@ private fun decodeDisplay(json: JSONObject): DisplayOverrides? {
         aspect = AspectRatio.fromId(aspect.value),
         integerScaling = integer.value,
         ds = ds,
+        sideBands = json.opt("sideBands") as? Boolean,
+        sideBandWidth = (json.opt("sideBandWidth") as? Int)?.let(::clampBandWidth),
     )
 }
 

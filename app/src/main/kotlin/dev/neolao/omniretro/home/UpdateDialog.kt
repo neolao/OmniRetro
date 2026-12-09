@@ -86,7 +86,7 @@ private fun DownloadingDialog(
             Column {
                 LinearProgressIndicator(progress = { state.fraction })
                 Text(
-                    stringResource(R.string.update_percent, (state.fraction * 100).toInt()),
+                    stringResource(R.string.percent_value, (state.fraction * 100).toInt()),
                     Modifier.padding(top = 8.dp),
                 )
             }

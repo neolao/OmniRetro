@@ -87,8 +87,13 @@ class ImportPlanTest {
 
     @Test
     fun `display fields replace the current ones and each difference is listed`() {
-        val current = GameOverrides(emptyMap(), DisplayOverrides(Filter.Crt, true, null, null, null, DsOverrides.NONE))
-        val display = DisplayOverrides(Filter.Lcd, null, null, AspectRatio.FourThree, null, DsOverrides.NONE)
+        val current =
+            GameOverrides(
+                emptyMap(),
+                DisplayOverrides(Filter.Crt, true, null, null, null, DsOverrides.NONE, null, null),
+            )
+        val display =
+            DisplayOverrides(Filter.Lcd, null, null, AspectRatio.FourThree, null, DsOverrides.NONE, null, null)
         val result = plan(config(display = display), current = current)
         assertEquals(display, result.overrides.display)
         assertEquals(
@@ -159,6 +164,21 @@ class ImportPlanTest {
                 DisplayChange(DisplayField.DsSwapLandscape, null, "true"),
                 DisplayChange(DisplayField.DsHybridRatio, null, "3"),
                 DisplayChange(DisplayField.DsGap, null, "64"),
+            ),
+            result.display,
+        )
+    }
+
+    @Test
+    fun `a change of the bands is listed`() {
+        val current = GameOverrides(emptyMap(), DisplayOverrides.NONE.copy(sideBands = true, sideBandWidth = 10))
+        val display = DisplayOverrides.NONE.copy(sideBandWidth = 20)
+        val result = plan(config(display = display), current = current)
+
+        assertEquals(
+            listOf(
+                DisplayChange(DisplayField.SideBands, "true", null),
+                DisplayChange(DisplayField.SideBandWidth, "10", "20"),
             ),
             result.display,
         )

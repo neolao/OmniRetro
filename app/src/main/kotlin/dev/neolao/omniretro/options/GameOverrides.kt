@@ -94,6 +94,8 @@ data class DisplayOverrides(
     val aspect: AspectRatio?,
     val integerScaling: Boolean?,
     val ds: DsOverrides,
+    val sideBands: Boolean?,
+    val sideBandWidth: Int?,
 ) {
     /** The [system] display with this game's own fields on top. */
     fun over(system: DisplaySettings): DisplaySettings {
@@ -103,11 +105,22 @@ data class DisplayOverrides(
         val chosenAspect = aspect ?: system.aspect
         val chosenInteger = integerScaling ?: system.integerScaling
         val chosenScreens = ds.over(system.dsScreens)
-        return DisplaySettings(chosenFilter, chosenHdMode, chosenQuality, chosenAspect, chosenInteger, chosenScreens)
+        val chosenBands = sideBands ?: system.sideBands
+        val chosenBandWidth = sideBandWidth ?: system.sideBandWidth
+        return DisplaySettings(
+            chosenFilter,
+            chosenHdMode,
+            chosenQuality,
+            chosenAspect,
+            chosenInteger,
+            chosenScreens,
+            chosenBands,
+            chosenBandWidth,
+        )
     }
 
     companion object {
-        val NONE = DisplayOverrides(null, null, null, null, null, DsOverrides.NONE)
+        val NONE = DisplayOverrides(null, null, null, null, null, DsOverrides.NONE, null, null)
     }
 }
 

@@ -6,8 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,7 +19,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -74,6 +71,7 @@ import dev.neolao.omniretro.touch.controlAt
 import dev.neolao.omniretro.touch.isCombo
 import dev.neolao.omniretro.ui.AppButton
 import dev.neolao.omniretro.ui.ButtonKind
+import dev.neolao.omniretro.ui.SliderRow
 import dev.neolao.omniretro.ui.focusRing
 
 private const val OUTLINE_WIDTH_DP = 1.5f
@@ -302,12 +300,14 @@ private fun Toolbar(
             editor.selectedRelativeSize,
             editor.sliderRange,
             enabled = selected != null,
+            valueText = percentText(editor.selectedRelativeSize),
         ) { value, dragged -> onChange(editor.resizeRelative(value, dragged)) }
         SliderRow(
             stringResource(R.string.touch_edit_opacity),
             editor.opacity,
             MIN_TOUCH_OPACITY..MAX_TOUCH_OPACITY,
             enabled = true,
+            valueText = percentText(editor.opacity),
         ) { value, _ -> onChange(editor.withOpacity(value)) }
         ButtonsRow(editor, system, actions, onChange)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -488,38 +488,7 @@ private fun Modifier.blocksTouchesBelow(): Modifier =
         }
     }
 
-@Composable
-private fun SliderRow(
-    label: String,
-    value: Float,
-    range: ClosedFloatingPointRange<Float>,
-    enabled: Boolean,
-    onValueChange: (Float, Boolean) -> Unit,
-) {
-    val source = remember { MutableInteractionSource() }
-    val dragged by source.collectIsDraggedAsState()
-    // While dragged, the thumb follows the finger, not [value]: a snapped value fed back would hold the thumb on it.
-    var held by remember { mutableStateOf<Float?>(null) }
-    val thumb = held ?: value
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.widthIn(min = 64.dp))
-        Slider(
-            thumb,
-            {
-                if (dragged) {
-                    held = it
-                }
-                onValueChange(it, dragged)
-            },
-            Modifier.weight(1f).focusRing(MaterialTheme.shapes.small),
-            interactionSource = source,
-            enabled = enabled,
-            valueRange = range,
-            onValueChangeFinished = { held = null },
-        )
-        Text("${(value * PERCENT).toInt()}%", Modifier.widthIn(min = 44.dp))
-    }
-}
+private fun percentText(fraction: Float): String = "${(fraction * PERCENT).toInt()}%"
 
 /** Gamepad B acts as Back: the key up goes to [onBack], and both key events are consumed. */
 private fun cancelOnGamepadB(

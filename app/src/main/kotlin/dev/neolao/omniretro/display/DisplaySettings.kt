@@ -48,9 +48,15 @@ enum class AspectRatio(
     }
 }
 
+const val MIN_BAND_PERCENT = 5
+const val MAX_BAND_PERCENT = 30
+const val DEFAULT_BAND_PERCENT = 15
+
 /**
  * How a system's picture is drawn. HD mode, when on, replaces [filter]. [integerScaling] makes the picture a whole
- * multiple of the game's size. [dsScreens] only matters to the Nintendo DS.
+ * multiple of the game's size. [dsScreens] only matters to the Nintendo DS. [sideBands], when on, keeps the picture
+ * out of a band on each side of the screen, each [sideBandWidth] percent of the width; only in landscape with touch
+ * controls shown.
  */
 data class DisplaySettings(
     val filter: Filter,
@@ -59,12 +65,26 @@ data class DisplaySettings(
     val aspect: AspectRatio,
     val integerScaling: Boolean,
     val dsScreens: DsScreensSetting,
+    val sideBands: Boolean,
+    val sideBandWidth: Int,
 ) {
     companion object {
         val DEFAULT =
-            DisplaySettings(Filter.Auto, false, HdQuality.Medium, AspectRatio.Original, false, DsScreensSetting.DEFAULT)
+            DisplaySettings(
+                Filter.Auto,
+                false,
+                HdQuality.Medium,
+                AspectRatio.Original,
+                false,
+                DsScreensSetting.DEFAULT,
+                false,
+                DEFAULT_BAND_PERCENT,
+            )
     }
 }
+
+/** [percent] brought into the range of a side band's width. */
+fun clampBandWidth(percent: Int): Int = percent.coerceIn(MIN_BAND_PERCENT, MAX_BAND_PERCENT)
 
 /** What [system] shows until the user chooses: the original shape of the picture, 4:3 for a television. */
 fun defaultDisplayOf(system: String): DisplaySettings {
@@ -83,6 +103,8 @@ fun displaySettingsOf(
     aspectId: String?,
     integerScaling: Boolean,
     dsScreens: DsScreensSetting,
+    sideBands: Boolean,
+    sideBandWidth: Int?,
 ): DisplaySettings {
     val default = defaultDisplayOf(system)
     return DisplaySettings(
@@ -92,5 +114,7 @@ fun displaySettingsOf(
         aspect = AspectRatio.fromId(aspectId) ?: default.aspect,
         integerScaling = integerScaling,
         dsScreens = dsScreens,
+        sideBands = sideBands,
+        sideBandWidth = sideBandWidth?.let(::clampBandWidth) ?: default.sideBandWidth,
     )
 }

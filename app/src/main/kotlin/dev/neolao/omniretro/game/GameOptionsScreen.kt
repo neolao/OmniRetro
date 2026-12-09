@@ -1,6 +1,8 @@
 package dev.neolao.omniretro.game
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,6 +31,8 @@ import dev.neolao.omniretro.options.needsRestart
 import dev.neolao.omniretro.options.overrideChoices
 import dev.neolao.omniretro.rom.GameSize
 import dev.neolao.omniretro.rom.ScreenKind
+import dev.neolao.omniretro.settings.BandWidthSlider
+import dev.neolao.omniretro.settings.Choice
 import dev.neolao.omniretro.settings.ChoiceDialog
 import dev.neolao.omniretro.settings.aspectLabel
 import dev.neolao.omniretro.settings.dsGapLabel
@@ -71,6 +75,8 @@ private enum class DisplayField(
     LandscapeSwap(landscape = true),
     HybridRatio,
     Gap,
+    Bands,
+    BandWidth,
 }
 
 private val DS_FIELDS =
@@ -103,6 +109,17 @@ private fun isShown(
         return DsLayout.STACKED in used
     }
     return true
+}
+
+/** Whether a row can be opened: the band width needs the side bands on for this game. */
+private fun isEnabled(
+    field: DisplayField,
+    actions: GameOptionsActions,
+): Boolean {
+    if (field != DisplayField.BandWidth) {
+        return true
+    }
+    return actions.display.over(actions.systemDisplay).sideBands
 }
 
 /** The options of this game only; [onReset] opens the reset confirmation and [onBack] leaves the screen. */
@@ -145,7 +162,12 @@ fun GameOptionsScreen(
             if (!isShown(field, actions)) {
                 continue
             }
-            ListRow(fieldTitle(field), onClick = { editingField = field }, supporting = fieldValueText(field, actions))
+            ListRow(
+                fieldTitle(field),
+                onClick = { editingField = field },
+                supporting = fieldValueText(field, actions),
+                enabled = isEnabled(field, actions),
+            )
         }
         AppButton(ButtonKind.Secondary, onReset, Modifier.padding(top = 12.dp)) {
             Text(stringResource(R.string.game_options_reset))
@@ -209,6 +231,8 @@ private fun fieldTitle(field: DisplayField): String =
         DisplayField.LandscapeSwap -> stringResource(R.string.ds_swap_landscape_label)
         DisplayField.HybridRatio -> stringResource(R.string.ds_hybrid_ratio)
         DisplayField.Gap -> stringResource(R.string.ds_gap)
+        DisplayField.Bands -> stringResource(R.string.display_side_bands)
+        DisplayField.BandWidth -> stringResource(R.string.display_band_width)
     }
 
 @Composable
@@ -295,7 +319,29 @@ private fun fieldValueText(
                 dsGapLabel(gap)
             }
         }
+        DisplayField.Bands -> {
+            val bands = own.sideBands
+            if (bands == null) {
+                stringResource(R.string.display_override_system, onOff(system.sideBands))
+            } else {
+                onOff(bands)
+            }
+        }
+        DisplayField.BandWidth -> bandWidthText(actions)
     }
+}
+
+@Composable
+private fun bandWidthText(actions: GameOptionsActions): String {
+    if (!isEnabled(DisplayField.BandWidth, actions)) {
+        return stringResource(R.string.display_band_width_needs_bands)
+    }
+    val width = actions.display.sideBandWidth
+    if (width == null) {
+        val system = stringResource(R.string.percent_value, actions.systemDisplay.sideBandWidth)
+        return stringResource(R.string.display_override_system, system)
+    }
+    return stringResource(R.string.percent_value, width)
 }
 
 @Composable
@@ -379,7 +425,62 @@ private fun FieldDialog(
                 onPick = { actions.onDisplay(own.copy(ds = own.ds.copy(gap = it))) },
                 onDone = onDone,
             )
+        DisplayField.Bands ->
+            FieldChoices(
+                field,
+                overrideChoices(listOf(true, false), own.sideBands),
+                text = { onOff(it) },
+                systemText = { onOff(system.sideBands) },
+                onPick = { actions.onDisplay(own.copy(sideBands = it)) },
+                onDone = onDone,
+            )
+        DisplayField.BandWidth -> BandWidthDialog(actions, onDone)
     }
+}
+
+/** "System" or a width set with the slider, kept by OK; [onDone] closes the dialog, also on Cancel or dismiss. */
+@Composable
+private fun BandWidthDialog(
+    actions: GameOptionsActions,
+    onDone: () -> Unit,
+) {
+    val systemWidth = actions.systemDisplay.sideBandWidth
+    var width by remember { mutableStateOf(actions.display.sideBandWidth) }
+    val shown = width ?: systemWidth
+    AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text(fieldTitle(DisplayField.BandWidth)) },
+        text = {
+            Column {
+                Choice(
+                    label =
+                        stringResource(
+                            R.string.display_override_system,
+                            stringResource(R.string.percent_value, systemWidth),
+                        ),
+                    selected = width == null,
+                    onClick = { width = null },
+                )
+                BandWidthSlider(
+                    label = stringResource(R.string.display_band_width_custom),
+                    width = shown,
+                    onCommit = { width = it },
+                )
+            }
+        },
+        confirmButton = {
+            AppButton(
+                ButtonKind.Text,
+                onClick = {
+                    actions.onDisplay(actions.display.copy(sideBandWidth = width))
+                    onDone()
+                },
+            ) { Text(stringResource(R.string.ok)) }
+        },
+        dismissButton = {
+            AppButton(ButtonKind.Text, onClick = onDone) { Text(stringResource(R.string.settings_cancel)) }
+        },
+    )
 }
 
 private fun DisplayOverrides.withDsHalf(

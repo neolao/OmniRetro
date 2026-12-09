@@ -108,4 +108,6 @@ private fun fieldLabel(field: DisplayField): Int =
         DisplayField.DsSwapLandscape -> R.string.ds_swap_landscape_label
         DisplayField.DsHybridRatio -> R.string.ds_hybrid_ratio
         DisplayField.DsGap -> R.string.ds_gap
+        DisplayField.SideBands -> R.string.display_side_bands
+        DisplayField.SideBandWidth -> R.string.display_band_width
     }

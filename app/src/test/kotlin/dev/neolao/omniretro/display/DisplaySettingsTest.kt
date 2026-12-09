@@ -15,6 +15,8 @@ class DisplaySettingsTest {
                 AspectRatio.Original,
                 false,
                 DsScreensSetting.DEFAULT,
+                false,
+                15,
             ),
             DisplaySettings.DEFAULT,
         )
@@ -46,7 +48,8 @@ class DisplaySettingsTest {
 
     @Test
     fun `stored ids give back the settings`() {
-        val decoded = displaySettingsOf("gba", "sharp", true, "high", "16:9", true, DsScreensSetting.DEFAULT)
+        val decoded =
+            displaySettingsOf("gba", "sharp", true, "high", "16:9", true, DsScreensSetting.DEFAULT, false, null)
 
         assertEquals(
             DisplaySettings(
@@ -56,6 +59,8 @@ class DisplaySettingsTest {
                 AspectRatio.SixteenNine,
                 true,
                 DsScreensSetting.DEFAULT,
+                false,
+                15,
             ),
             decoded,
         )
@@ -64,8 +69,17 @@ class DisplaySettingsTest {
     @Test
     fun `an unknown or missing id falls back to the default of its field`() {
         assertEquals(
-            DisplaySettings(Filter.Auto, true, HdQuality.Medium, AspectRatio.Original, false, DsScreensSetting.DEFAULT),
-            displaySettingsOf("gba", "blurry", true, null, null, false, DsScreensSetting.DEFAULT),
+            DisplaySettings(
+                Filter.Auto,
+                true,
+                HdQuality.Medium,
+                AspectRatio.Original,
+                false,
+                DsScreensSetting.DEFAULT,
+                false,
+                15,
+            ),
+            displaySettingsOf("gba", "blurry", true, null, null, false, DsScreensSetting.DEFAULT, false, null),
         )
         assertEquals(
             DisplaySettings(
@@ -75,8 +89,10 @@ class DisplaySettingsTest {
                 AspectRatio.Original,
                 true,
                 DsScreensSetting.DEFAULT,
+                false,
+                15,
             ),
-            displaySettingsOf("gba", "smooth", false, "ultra", "5:4", true, DsScreensSetting.DEFAULT),
+            displaySettingsOf("gba", "smooth", false, "ultra", "5:4", true, DsScreensSetting.DEFAULT, false, null),
         )
     }
 
@@ -117,19 +133,63 @@ class DisplaySettingsTest {
     fun `a missing aspect id falls back to the system default and a stored one wins`() {
         assertEquals(
             AspectRatio.FourThree,
-            displaySettingsOf("snes", null, false, null, null, false, DsScreensSetting.DEFAULT).aspect,
+            displaySettingsOf("snes", null, false, null, null, false, DsScreensSetting.DEFAULT, false, null).aspect,
         )
         assertEquals(
             AspectRatio.FourThree,
-            displaySettingsOf("nes", null, false, null, "5:4", false, DsScreensSetting.DEFAULT).aspect,
+            displaySettingsOf("nes", null, false, null, "5:4", false, DsScreensSetting.DEFAULT, false, null).aspect,
         )
         assertEquals(
             AspectRatio.Original,
-            displaySettingsOf("snes", null, false, null, "original", false, DsScreensSetting.DEFAULT).aspect,
+            displaySettingsOf(
+                "snes",
+                null,
+                false,
+                null,
+                "original",
+                false,
+                DsScreensSetting.DEFAULT,
+                false,
+                null,
+            ).aspect,
         )
         assertEquals(
             AspectRatio.Original,
-            displaySettingsOf("gb", null, false, null, null, false, DsScreensSetting.DEFAULT).aspect,
+            displaySettingsOf("gb", null, false, null, null, false, DsScreensSetting.DEFAULT, false, null).aspect,
         )
+    }
+
+    @Test
+    fun `stored bands give back the bands and their width`() {
+        val decoded = displaySettingsOf("gba", null, false, null, null, false, DsScreensSetting.DEFAULT, true, 22)
+
+        assertEquals(true, decoded.sideBands)
+        assertEquals(22, decoded.sideBandWidth)
+    }
+
+    @Test
+    fun `a missing band width is 15 percent`() {
+        val decoded = displaySettingsOf("gba", null, false, null, null, false, DsScreensSetting.DEFAULT, true, null)
+
+        assertEquals(15, decoded.sideBandWidth)
+    }
+
+    @Test
+    fun `a band width out of 5 to 30 is brought to the nearest limit`() {
+        val narrow = displaySettingsOf("gba", null, false, null, null, false, DsScreensSetting.DEFAULT, true, 3)
+        val wide = displaySettingsOf("gba", null, false, null, null, false, DsScreensSetting.DEFAULT, true, 99)
+        val negative = displaySettingsOf("gba", null, false, null, null, false, DsScreensSetting.DEFAULT, true, -4)
+
+        assertEquals(5, narrow.sideBandWidth)
+        assertEquals(30, wide.sideBandWidth)
+        assertEquals(5, negative.sideBandWidth)
+    }
+
+    @Test
+    fun `every system starts with the bands off at 15 percent`() {
+        for (system in listOf("gba", "nes", "snes", "gb", "nds", "lynx", "saturn")) {
+            assertEquals(false, defaultDisplayOf(system).sideBands)
+            assertEquals(15, defaultDisplayOf(system).sideBandWidth)
+        }
     }
 }

@@ -73,6 +73,7 @@ import dev.neolao.omniretro.display.dsOptionChanges
 import dev.neolao.omniretro.display.other
 import dev.neolao.omniretro.display.pictureAspect
 import dev.neolao.omniretro.display.pictureLayout
+import dev.neolao.omniretro.display.pictureSlot
 import dev.neolao.omniretro.display.resolve
 import dev.neolao.omniretro.display.shaderFor
 import dev.neolao.omniretro.folder.Folder
@@ -1073,7 +1074,15 @@ class GameActivity : ComponentActivity() {
             val saved = profile.layout
             val placement = remember(defaultPlacement, saved) { playedPlacement(defaultPlacement, saved, area) }
             val touch = !gamepadPresent
-            val slot = if (touch) placement.picture.asSlot() else SlotDp(0f, 0f, content.width, content.height)
+            val slot =
+                pictureSlot(
+                    touch,
+                    placement.picture.asSlot(),
+                    content.width,
+                    content.height,
+                    placement.landscape,
+                    display,
+                )
             val layout = pictureLayout(slot, LocalDensity.current.density, placement.landscape, size, display)
             if (view != null && state != GameState.Error) {
                 AndroidView(factory = { view }, modifier = pictureModifier(layout.rect))
@@ -1520,16 +1529,50 @@ class GameActivity : ComponentActivity() {
 
     private fun currentShaderConfig(): ShaderConfig = shaderConfigOf(shaderFor(display, screenKind(), hdCapable))
 
+    private val systemDisplayRequests = LatestPending<DisplaySettings>()
+    private val gameDisplayRequests = LatestPending<DisplayOverrides>()
+
+    /**
+     * Takes [value] as the display the controls build on ([recordRequested]) and has it applied. A request made while an
+     * earlier one is being applied is replaced by the latest, which the running action then applies. A request made
+     * while another kind of state action runs is dropped, as such actions are, and not remembered.
+     */
+    private fun <T> applyLatest(
+        requests: LatestPending<T>,
+        value: T,
+        recordRequested: () -> Unit,
+        apply: suspend (GLRetroView, T) -> Unit,
+    ) {
+        if (!requests.offer(value)) {
+            recordRequested()
+            return
+        }
+        val started =
+            stateAction {
+                try {
+                    val view = retroView
+                    var next = requests.take()
+                    while (view != null && next != null) {
+                        pauseError = null
+                        apply(view, next)
+                        next = requests.take()
+                    }
+                } finally {
+                    requests.stop()
+                }
+            }
+        if (!started) {
+            requests.stop()
+            return
+        }
+        recordRequested()
+    }
+
     /** Saves the new display of the system and draws the paused picture with it, without advancing the game. */
     private fun changeDisplay(value: DisplaySettings) {
-        stateAction {
-            val view = retroView
-            if (view == null) {
-                return@stateAction
-            }
-            saveConfig { it.setSystemDisplay(system, value) }
-            systemDisplay = value
-            redrawWithoutAdvancing(view, overrides.display.over(value))
+        applyLatest(systemDisplayRequests, value, recordRequested = { systemDisplay = value }) { view, latest ->
+            saveConfig { it.setSystemDisplay(system, latest) }
+            redrawWithoutAdvancing(view, overrides.display.over(latest))
         }
     }
 
@@ -1582,14 +1625,13 @@ class GameActivity : ComponentActivity() {
 
     /** Saves this game's own display fields and draws the paused picture with them. */
     private fun changeGameDisplay(value: DisplayOverrides) {
-        stateAction {
-            val view = retroView
-            if (view == null) {
-                return@stateAction
-            }
-            saveConfig { it.changeGame(configGame()) { current -> current.copy(display = value) } }
-            overrides = overrides.copy(display = value)
-            redrawWithoutAdvancing(view, value.over(systemDisplay))
+        applyLatest(
+            gameDisplayRequests,
+            value,
+            recordRequested = { overrides = overrides.copy(display = value) },
+        ) { view, latest ->
+            saveConfig { it.changeGame(configGame()) { current -> current.copy(display = latest) } }
+            redrawWithoutAdvancing(view, latest.over(systemDisplay))
         }
     }
 
@@ -1840,9 +1882,9 @@ class GameActivity : ComponentActivity() {
     }
 
     /** Runs one state action at a time; its failure text stays in the panel. */
-    private fun stateAction(action: suspend () -> Unit) {
+    private fun stateAction(action: suspend () -> Unit): Boolean {
         if (stateBusy) {
-            return
+            return false
         }
         stateBusy = true
         pauseError = null
@@ -1853,6 +1895,7 @@ class GameActivity : ComponentActivity() {
                 stateBusy = false
             }
         }
+        return true
     }
 
     private fun saveState(

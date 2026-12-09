@@ -93,9 +93,14 @@ What Back opens during a game: the emulation stops and the panel shows the game'
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/game/PausePanel.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/PauseMenu.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/PauseNavigation.kt`_
 
 ## Display settings
-How a system's games are drawn: a picture filter, an HD mode with its quality, an aspect ratio and integer scaling. They belong to a system (a game can override them) and are the same value in Settings and in the pause panel; changing them while paused redraws the frozen picture without advancing the game. Until the user chooses, a television system shows 4:3 and a handheld its original shape.
+How a system's games are drawn: a picture filter, an HD mode with its quality, an aspect ratio, integer scaling and side bands. They belong to a system (a game can override them) and are the same value in Settings and in the pause panel; changing them while paused redraws the frozen picture without advancing the game. Until the user chooses, a television system shows 4:3 and a handheld its original shape.
 **Do not confuse with:** Core options (the core's own settings).
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/display/DisplaySettings.kt`, `app/src/main/kotlin/dev/neolao/omniretro/settings/Settings.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/GameActivity.kt`_
+
+## Side bands
+In landscape with the touch controls shown, a band of the same width on each side of the game screen (5 to 30 % of its width, 15 % at first) that the picture stays out of; the picture keeps its shape between them. A display setting, off by default, per system with a per-game override; the bands never move the touch controls, which may still cover the picture, and are ignored in portrait or with a gamepad.
+**Do not confuse with:** the touch controls' own room beside the picture in the touch split.
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/display/PictureRect.kt`, `app/src/main/kotlin/dev/neolao/omniretro/display/DisplaySettings.kt`, `app/src/main/kotlin/dev/neolao/omniretro/settings/DisplayControls.kt`_
 
 ## Picture filter
 The look applied to the game picture: Auto (LCD on a handheld, CRT on a television), Sharp, Smooth, LCD or CRT. Auto is the default; while HD mode is on, the filter is replaced.

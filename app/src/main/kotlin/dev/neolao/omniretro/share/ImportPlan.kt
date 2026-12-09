@@ -32,6 +32,8 @@ enum class DisplayField {
     DsSwapLandscape,
     DsHybridRatio,
     DsGap,
+    SideBands,
+    SideBandWidth,
 }
 
 /** One display field whose override changes; a null value follows the system. */
@@ -184,6 +186,8 @@ private fun displayChanges(
             ),
             Triple(DisplayField.DsHybridRatio, before.ds.hybridRatio?.id, after.ds.hybridRatio?.id),
             Triple(DisplayField.DsGap, before.ds.gap?.id, after.ds.gap?.id),
+            Triple(DisplayField.SideBands, before.sideBands?.toString(), after.sideBands?.toString()),
+            Triple(DisplayField.SideBandWidth, before.sideBandWidth?.toString(), after.sideBandWidth?.toString()),
         )
     return pairs.filter { it.second != it.third }.map { DisplayChange(it.first, it.second, it.third) }
 }

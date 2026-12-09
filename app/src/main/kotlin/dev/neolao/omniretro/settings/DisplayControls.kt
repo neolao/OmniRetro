@@ -12,6 +12,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -29,6 +33,8 @@ import dev.neolao.omniretro.display.DsOrientationSetting
 import dev.neolao.omniretro.display.DsScreensSetting
 import dev.neolao.omniretro.display.Filter
 import dev.neolao.omniretro.display.HdQuality
+import dev.neolao.omniretro.display.MAX_BAND_PERCENT
+import dev.neolao.omniretro.display.MIN_BAND_PERCENT
 import dev.neolao.omniretro.display.autoFilter
 import dev.neolao.omniretro.display.effectiveQuality
 import dev.neolao.omniretro.rom.GameSize
@@ -36,8 +42,10 @@ import dev.neolao.omniretro.rom.ScreenKind
 import dev.neolao.omniretro.ui.GroupNote
 import dev.neolao.omniretro.ui.GroupSubtitle
 import dev.neolao.omniretro.ui.MIN_TOUCH_TARGET
+import dev.neolao.omniretro.ui.SliderRow
 import dev.neolao.omniretro.ui.SwitchRow
 import dev.neolao.omniretro.ui.focusRing
+import kotlin.math.roundToInt
 
 private const val GLES_3_0 = 0x30000
 
@@ -48,8 +56,8 @@ fun isHdCapable(context: Context): Boolean {
 }
 
 /**
- * The picture filter, HD mode, aspect ratio and integer scaling of one system, shared by the settings and the pause panel.
- * A control that does not apply stays visible with its reason. [firstFocus] goes to the first choice.
+ * The picture filter, HD mode, aspect ratio, integer scaling and side bands of one system, shared by the settings and the pause panel.
+ * A control that does not apply stays visible with its reason; the band width slider is shown only while side bands are on. [firstFocus] goes to the first choice.
  */
 @Composable
 fun DisplayControls(
@@ -110,6 +118,19 @@ fun DisplayControls(
             checked = value.integerScaling,
             onCheckedChange = { onChange(value.copy(integerScaling = it)) },
         )
+        SwitchRow(
+            label = stringResource(R.string.display_side_bands),
+            description = stringResource(R.string.display_side_bands_hint),
+            checked = value.sideBands,
+            onCheckedChange = { onChange(value.copy(sideBands = it)) },
+        )
+        if (value.sideBands) {
+            BandWidthSlider(
+                label = stringResource(R.string.display_band_width),
+                width = value.sideBandWidth,
+                onCommit = { onChange(value.copy(sideBandWidth = it)) },
+            )
+        }
     }
 }
 
@@ -283,3 +304,32 @@ private tailrec fun gcd(
     a: Int,
     b: Int,
 ): Int = if (b == 0) a else gcd(b, a % b)
+
+/** The slider of a side band's width; [onCommit] gets the width once when a drag ends, or at once for a tap or a D-pad step. */
+@Composable
+internal fun BandWidthSlider(
+    label: String,
+    width: Int,
+    onCommit: (Int) -> Unit,
+) {
+    var draggedWidth by remember { mutableStateOf<Int?>(null) }
+    val shown = draggedWidth ?: width
+    SliderRow(
+        label = label,
+        value = shown.toFloat(),
+        range = MIN_BAND_PERCENT.toFloat()..MAX_BAND_PERCENT.toFloat(),
+        enabled = true,
+        valueText = stringResource(R.string.percent_value, shown),
+        steps = MAX_BAND_PERCENT - MIN_BAND_PERCENT - 1,
+        onDragEnd = {
+            draggedWidth?.let(onCommit)
+            draggedWidth = null
+        },
+    ) { picked, dragged ->
+        if (dragged) {
+            draggedWidth = picked.roundToInt()
+        } else {
+            onCommit(picked.roundToInt())
+        }
+    }
+}

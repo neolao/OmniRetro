@@ -12,7 +12,7 @@ class ShaderTest {
         screen: ScreenKind = ScreenKind.Handheld,
         capable: Boolean = true,
     ) = shaderFor(
-        DisplaySettings(filter, hd, quality, AspectRatio.Original, false, DsScreensSetting.DEFAULT),
+        DisplaySettings(filter, hd, quality, AspectRatio.Original, false, DsScreensSetting.DEFAULT, false, 15),
         screen,
         capable,
     )
@@ -46,7 +46,16 @@ class ShaderTest {
     @Test
     fun `a device without GLES 3 plays HD at low quality and keeps the stored choice`() {
         val stored =
-            DisplaySettings(Filter.Auto, true, HdQuality.High, AspectRatio.Original, false, DsScreensSetting.DEFAULT)
+            DisplaySettings(
+                Filter.Auto,
+                true,
+                HdQuality.High,
+                AspectRatio.Original,
+                false,
+                DsScreensSetting.DEFAULT,
+                false,
+                15,
+            )
 
         assertEquals(Shader.HdLow, shaderFor(stored, ScreenKind.Handheld, hdCapable = false))
         assertEquals(HdQuality.Low, effectiveQuality(stored, hdCapable = false))
@@ -65,6 +74,8 @@ class ShaderTest {
                     AspectRatio.Original,
                     false,
                     DsScreensSetting.DEFAULT,
+                    false,
+                    15,
                 ),
                 hdCapable = true,
             ),

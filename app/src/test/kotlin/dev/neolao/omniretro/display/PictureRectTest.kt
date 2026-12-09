@@ -149,4 +149,81 @@ class PictureRectTest {
 
         assertEquals(PictureRect(116, 12, 768, 576), rect)
     }
+
+    private val bandsOn = DisplaySettings.DEFAULT.copy(sideBands = true, sideBandWidth = 15)
+    private val content = SlotDp(0f, 0f, 915f, 412f)
+
+    @Test
+    fun `bands of 15 percent leave the room between them in landscape`() {
+        assertEquals(SlotDp(137.25f, 0f, 640.5f, 412f), bandedSlot(content, 915f, true, bandsOn))
+    }
+
+    @Test
+    fun `bands of 30 percent leave 40 percent of the width`() {
+        val slot = bandedSlot(content, 915f, true, bandsOn.copy(sideBandWidth = 30))
+
+        assertEquals(SlotDp(274.5f, 0f, 366f, 412f), slot)
+    }
+
+    @Test
+    fun `bands never widen a slot that is already narrower`() {
+        val gba = SlotDp(148.5f, 0f, 618f, 412f)
+
+        assertEquals(gba, bandedSlot(gba, 915f, true, bandsOn.copy(sideBandWidth = 5)))
+    }
+
+    @Test
+    fun `bands wider than one side of the slot only take that side`() {
+        val shifted = SlotDp(100f, 0f, 600f, 412f)
+
+        assertEquals(SlotDp(137.25f, 0f, 562.75f, 412f), bandedSlot(shifted, 915f, true, bandsOn))
+    }
+
+    @Test
+    fun `portrait ignores the bands`() {
+        assertEquals(content, bandedSlot(content, 915f, false, bandsOn))
+    }
+
+    @Test
+    fun `bands off leave the slot as it is`() {
+        assertEquals(content, bandedSlot(content, 915f, true, bandsOn.copy(sideBands = false)))
+    }
+
+    @Test
+    fun `the picture keeps its aspect between the bands`() {
+        val ds = GameSize(512, 192)
+        val slot = bandedSlot(content, 915f, true, bandsOn)
+
+        val layout = pictureLayout(slot, 1f, true, ds, bandsOn)
+
+        assertEquals(PictureRect(137, 86, 641, 240), layout.rect)
+    }
+
+    @Test
+    fun `integer scaling still applies between the bands`() {
+        val slot = bandedSlot(content, 915f, true, bandsOn.copy(sideBandWidth = 30, integerScaling = true))
+
+        val layout = pictureLayout(slot, 1f, true, GBA, bandsOn.copy(sideBandWidth = 30, integerScaling = true))
+
+        assertEquals(PictureRect(338, 126, 240, 160), layout.rect)
+    }
+
+    @Test
+    fun `a gamepad gets the whole content even with bands on`() {
+        val controls = SlotDp(148.5f, 0f, 618f, 412f)
+
+        assertEquals(content, pictureSlot(false, controls, 915f, 412f, true, bandsOn))
+    }
+
+    @Test
+    fun `touch controls shown give the banded slot`() {
+        assertEquals(SlotDp(137.25f, 0f, 640.5f, 412f), pictureSlot(true, content, 915f, 412f, true, bandsOn))
+    }
+
+    @Test
+    fun `touch controls shown without bands give the controls slot`() {
+        val controls = SlotDp(148.5f, 0f, 618f, 412f)
+
+        assertEquals(controls, pictureSlot(true, controls, 915f, 412f, true, bandsOn.copy(sideBands = false)))
+    }
 }

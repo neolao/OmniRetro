@@ -21,7 +21,7 @@ private val DEVICE = MadeOn("Pixel 7", "Google", "14", "0.1.0")
 private val OVERRIDES =
     GameOverrides(
         mapOf("color" to "GBC", "bios" to "ON"),
-        DisplayOverrides(Filter.Lcd, null, null, AspectRatio.FourThree, true, DsOverrides.NONE),
+        DisplayOverrides(Filter.Lcd, null, null, AspectRatio.FourThree, true, DsOverrides.NONE, true, 22),
     )
 private val CONFIG = GameConfig("gba", "mgba", "Super Game", "gba:0badc0de", DEVICE, OVERRIDES)
 
@@ -55,6 +55,8 @@ class GameConfigTest {
         assertTrue(display.getBoolean("integer"))
         assertFalse(display.has("hd"))
         assertFalse(display.has("hdQuality"))
+        assertTrue(display.getBoolean("sideBands"))
+        assertEquals(22, display.getInt("sideBandWidth"))
     }
 
     @Test
@@ -104,7 +106,10 @@ class GameConfigTest {
         val config =
             decodeConfig(changed { it.put("display", JSONObject().put("filter", "plasma").put("integer", true)) })
         assertNotNull(config)
-        assertEquals(DisplayOverrides(null, null, null, null, true, DsOverrides.NONE), config?.overrides?.display)
+        assertEquals(
+            DisplayOverrides(null, null, null, null, true, DsOverrides.NONE, null, null),
+            config?.overrides?.display,
+        )
     }
 
     @Test
@@ -210,5 +215,33 @@ class GameConfigTest {
         val ds = mixed?.overrides?.display?.ds
         assertEquals(DsLayout.STACKED, ds?.portrait?.layout)
         assertEquals(DsLayout.HYBRID, ds?.landscape?.layout)
+    }
+
+    @Test
+    fun `a config without bands follows the console`() {
+        val config = decodeConfig(changed { it.put("display", JSONObject().put("filter", "crt")) })
+
+        assertNull(config?.overrides?.display?.sideBands)
+        assertNull(config?.overrides?.display?.sideBandWidth)
+    }
+
+    @Test
+    fun `a band width out of range is brought to the limit`() {
+        val narrow = decodeConfig(changed { it.put("display", JSONObject().put("sideBandWidth", 3)) })
+        val wide = decodeConfig(changed { it.put("display", JSONObject().put("sideBandWidth", 99)) })
+
+        assertEquals(5, narrow?.overrides?.display?.sideBandWidth)
+        assertEquals(30, wide?.overrides?.display?.sideBandWidth)
+    }
+
+    @Test
+    fun `a band of the wrong type is ignored and the other display fields are kept`() {
+        val display = JSONObject().put("sideBands", "yes").put("sideBandWidth", "wide").put("filter", "crt")
+        val config = decodeConfig(changed { it.put("display", display) })
+
+        assertNotNull(config)
+        assertNull(config?.overrides?.display?.sideBands)
+        assertNull(config?.overrides?.display?.sideBandWidth)
+        assertEquals(Filter.Crt, config?.overrides?.display?.filter)
     }
 }

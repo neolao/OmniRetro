@@ -292,7 +292,9 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/game/GameStates.kt`
 | aspect | AspectRatio | Original, FourThree, SixteenNine, Stretch; stored by its `id` |
 | integerScaling | Boolean | whole multiple of the game size on the width in portrait, the height in landscape |
 | dsScreens | DsScreensSetting | Nintendo DS screens; only matters to the Nintendo DS |
-`DEFAULT` = Auto, HD off, Medium, Original, integer scaling off; `defaultDisplayOf(system)` gives 4:3 instead of Original for a Television system; an unknown stored id falls back to that system's default field.
+| sideBands | Boolean | side bands on; only used in landscape with touch controls shown (ADR 027) |
+| sideBandWidth | Int | width of each band in % of the content width, 5–30 (`MIN_BAND_PERCENT`, `MAX_BAND_PERCENT`), clamped by `clampBandWidth` |
+`DEFAULT` = Auto, HD off, Medium, Original, integer scaling off, side bands off at 15 % (`DEFAULT_BAND_PERCENT`); `defaultDisplayOf(system)` gives 4:3 instead of Original for a Television system; an unknown stored id falls back to that system's default field.
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/display/DisplaySettings.kt`
 
 ## DsScreensSetting

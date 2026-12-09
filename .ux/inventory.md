@@ -6,11 +6,11 @@
 ## UI stack
 
 - **Framework / UI layer:** Jetpack Compose (BOM 2024.10.01, `app/build.gradle.kts:153`) in three activities: `MainActivity` (library), `settings/SetupActivity` (setup), `game/GameActivity` (game, `:game` process). Manifest theme `@android:style/Theme.Material.NoActionBar` (`app/src/main/AndroidManifest.xml:15`).
-- **Component library / design system:** Material 3 themed by the "Console" style (`.ux/style.md`, ADR `.vibe/decisions/022-app-theme-tokens-and-focus.md`); shared pieces in `ui/` (`OmniRetroTheme`, `Palette`, `FocusRing`, `ScreenHeader`, `SettingsGroup`, `Rows`, `AppButton`, `StatusLine`, `SystemBars`, `ContentWidth`, `GameCover`, `SystemName`).
+- **Component library / design system:** Material 3 themed by the "Console" style (`.ux/style.md`, ADR `.vibe/decisions/022-app-theme-tokens-and-focus.md`); shared pieces in `ui/` (`OmniRetroTheme`, `Palette`, `FocusRing`, `ScreenHeader`, `SettingsGroup`, `Rows`, `AppButton`, `StatusLine`, `SystemBars`, `ContentWidth`, `GameCover`, `SystemName`, `SliderRow`).
 - **Styling approach:** theme tokens from `ui/Palette.kt` and `ui/OmniRetroTheme.kt` (colours, Lexend type scale, shapes); in-game touch buttons keep their own literals (`game/TouchControls.kt:60-64`).
 - **UI state management:** Compose state (`remember`/`rememberSaveable`) fed by the application object and stores; no ViewModel.
 - **Routing / navigation:** state-based, no NavHost: `enum Tab` in `home/LibraryScreen.kt:37-45,65`; save states/backups swapped in at `LibraryScreen.kt:76-85`; console screen `opened` state `settings/SettingsScreen.kt:38-43`; pause sub-screens sealed `PauseScreen` (`game/PauseNavigation.kt`, `game/PausePanel.kt:95-107`); setup `enum SetupStep` (`settings/SetupActivity.kt:31,46`); `BackHandler` on each sub-screen.
-- **i18n:** Android string resources, snake_case keys, `app/src/main/res/values/strings.xml` (336 strings, English, no other locale); one hardcoded label `game/TouchEditScreen.kt:504`.
+- **i18n:** Android string resources, snake_case keys, `app/src/main/res/values/strings.xml` (384 strings, English, no other locale); one hardcoded label `game/TouchEditScreen.kt:491`.
 - **UI testing:** none (no `app/src/androidTest`); screens are checked on the emulator.
 
 ## Design tokens
@@ -40,11 +40,11 @@
 | Setup (3 steps) | first launch, or Settings › Set up again | `settings/SetupActivity.kt` | ROM, save and BIOS folders | `.ux/captures/baseline/setup.png` |
 | Pause menu | Back during a game | `game/PausePanel.kt:94-246` | resume, states, display, options, touch, restart, quit | `.ux/captures/baseline/pause-menu.png` |
 | Pause › slot grid | Save to slot / Load slot | `game/PausePanel.kt:267-366` | pick a slot | `.ux/captures/baseline/pause-slots.png` |
-| Pause › Display | Display | `game/PausePanel.kt:369-384`, `settings/DisplayControls.kt` | picture settings over the game | `.ux/captures/baseline/pause-display.png` |
-| Pause › Game options | Game options | `game/GameOptionsScreen.kt` | per-game core options | none |
+| Pause › Display | Display | `game/PausePanel.kt:548`, `settings/DisplayControls.kt` | picture settings over the game | `.ux/captures/baseline/pause-display.png` |
+| Pause › Game options | Game options | `game/GameOptionsScreen.kt` | per-game core options and display overrides (side bands included) | none |
 | Pause › Touch profiles | Touch profile: X | `game/ProfileDialog.kt` | choose/manage touch profiles | none |
 | Touch controls editor | Pause › Touch controls | `game/TouchEditScreen.kt` | move and resize touch buttons | none |
-| Save problem / error screen | automatic on a save or load error | `game/GameActivity.kt:1686-1718` | explain and choose what to do | none — error path |
+| Save problem / error screen | automatic on a save or load error | `game/GameActivity.kt:2002` | explain and choose what to do | none — error path |
 
 ## Reusable components
 
@@ -56,8 +56,9 @@
 | `GameRow` / `GameCardRow` | `home/GameRows.kt:71`, `home/GameCards.kt:25` | lists, Home rows | default; long press opens Game menu |
 | `GameMenu` | `home/GameMenu.kt:34` | long press on a game | bottom sheet of entries |
 | `ChoiceDialog` | `settings/OptionChoices.kt:17-37` | core options, game options | radio list, Cancel |
-| `Choice` | `settings/DisplayControls.kt:121` | radio rows | selected, enabled/disabled |
-| `DisplayControls` | `settings/DisplayControls.kt:46` | console screen, pause Display | enabled/disabled HD quality |
+| `Choice` | `settings/DisplayControls.kt:236` | radio rows | selected, enabled/disabled |
+| `DisplayControls` | `settings/DisplayControls.kt:63` | console screen, pause Display | enabled/disabled HD quality, band width slider shown while side bands are on |
+| `SliderRow` | `ui/SliderRow.kt` | touch editor size and opacity, side band width (console Display, pause Display, game options dialog) | enabled/disabled, stepped or continuous |
 
 ## Interaction patterns in use
 
@@ -65,7 +66,7 @@
 - Destructive actions confirmed by `AlertDialog` in the library, by inline confirmation screens in the pause menu (`game/PausePanel.kt:326,387,405`).
 - Long press on a game opens the Game menu; TalkBack gets it as a custom action (`home/GameRows.kt:53-67`).
 - Gamepad: initial focus requested on pause, setup and dialogs (15 `requestFocus()` in 9 files); none on the library tabs or Settings.
-- Errors: plain text, error-colored text or Toasts (`home/Tabs.kt:108,141,143`, `game/GameOptionsScreen.kt:78,81`, `settings/DisplaySection.kt:65`).
+- Errors: plain text, error-colored text or Toasts (`home/Tabs.kt:108,141,143`, `game/GameOptionsScreen.kt:150,157`, `settings/DisplaySection.kt:51`).
 
 ## Known gaps
 

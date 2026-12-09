@@ -80,7 +80,6 @@
     <string name="update_install">Update</string>
     <string name="update_later">Later</string>
     <string name="update_downloading">Downloading OmniRetro %1$s</string>
-    <string name="update_percent">%1$d %%</string>
     <string name="update_cancel">Cancel</string>
     <string name="update_permission">To install the update, Android needs your permission to let OmniRetro install apps. Open the setting and allow it: when you come back, the install continues.</string>
     <string name="update_open_settings">Open settings</string>
@@ -207,6 +206,12 @@
     <string name="display_aspect_stretch">Stretch</string>
     <string name="display_integer_scaling">Integer scaling</string>
     <string name="display_integer_scaling_hint">Sharp pixels; the picture may be smaller</string>
+    <string name="display_side_bands">Side bands</string>
+    <string name="display_side_bands_hint">In landscape, without a gamepad: keeps the picture between two side bands</string>
+    <string name="display_band_width">Band width</string>
+    <string name="display_band_width_custom">Custom</string>
+    <string name="display_band_width_needs_bands">Turn on side bands first</string>
+    <string name="percent_value">%1$d%%</string>
     <string name="ds_screens_title">Screen layout</string>
     <string name="ds_layout_stacked">Stacked: one screen above the other</string>
     <string name="ds_layout_side_by_side">Side by side</string>

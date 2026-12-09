@@ -9,6 +9,7 @@ import dev.neolao.omniretro.display.DsOrientationSetting
 import dev.neolao.omniretro.display.DsScreensSetting
 import dev.neolao.omniretro.display.Filter
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -136,7 +137,7 @@ class CoreOptionsTest {
         val game =
             GameOverrides(
                 mapOf("region" to "pal"),
-                DisplayOverrides(Filter.Sharp, true, null, AspectRatio.FourThree, false, DsOverrides.NONE),
+                DisplayOverrides(Filter.Sharp, true, null, AspectRatio.FourThree, false, DsOverrides.NONE, true, 22),
             )
         assertEquals(game, decodeGameOverrides(encodeGameOverrides(game)))
     }
@@ -198,5 +199,69 @@ class CoreOptionsTest {
         val shown = ds.over(console)
         assertEquals(DsOrientationSetting(DsLayout.HYBRID, true), shown.portrait)
         assertEquals(DsOrientationSetting(DsLayout.ONE_SCREEN, false), shown.landscape)
+    }
+
+    @Test
+    fun `game overrides keep the bands through the codec`() {
+        val off = GameOverrides(emptyMap(), DisplayOverrides.NONE.copy(sideBands = false))
+        val width = GameOverrides(emptyMap(), DisplayOverrides.NONE.copy(sideBandWidth = 30))
+
+        assertEquals(off, decodeGameOverrides(encodeGameOverrides(off)))
+        assertEquals(width, decodeGameOverrides(encodeGameOverrides(width)))
+    }
+
+    @Test
+    fun `game overrides without bands lines follow the console`() {
+        val decoded = decodeGameOverrides("v1\nd\tfilter\tcrt")
+
+        assertNull(decoded.display.sideBands)
+        assertNull(decoded.display.sideBandWidth)
+    }
+
+    @Test
+    fun `a game band width out of range is brought to the limit and an unreadable one is ignored`() {
+        val decoded = decodeGameOverrides("v1\nd\tbandWidth\t3\nd\tbands\tmaybe")
+        val wide = decodeGameOverrides("v1\nd\tbandWidth\t99")
+        val text = decodeGameOverrides("v1\nd\tbandWidth\twide")
+
+        assertEquals(5, decoded.display.sideBandWidth)
+        assertNull(decoded.display.sideBands)
+        assertEquals(30, wide.display.sideBandWidth)
+        assertNull(text.display.sideBandWidth)
+    }
+
+    @Test
+    fun `a game decides the bands and the width, and a null field follows the console`() {
+        val console = DisplaySettings.DEFAULT.copy(sideBands = true, sideBandWidth = 10)
+
+        assertEquals(console, DisplayOverrides.NONE.over(console))
+        assertEquals(
+            false,
+            DisplayOverrides.NONE
+                .copy(sideBands = false)
+                .over(console)
+                .sideBands,
+        )
+        assertEquals(
+            10,
+            DisplayOverrides.NONE
+                .copy(sideBands = false)
+                .over(console)
+                .sideBandWidth,
+        )
+        assertEquals(
+            25,
+            DisplayOverrides.NONE
+                .copy(sideBandWidth = 25)
+                .over(console)
+                .sideBandWidth,
+        )
+        assertEquals(
+            true,
+            DisplayOverrides.NONE
+                .copy(sideBandWidth = 25)
+                .over(console)
+                .sideBands,
+        )
     }
 }

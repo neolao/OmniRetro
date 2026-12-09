@@ -28,6 +28,45 @@ data class SlotDp(
     val height: Float,
 )
 
+/**
+ * The part of [slot] between the side bands of [settings] on a screen [contentWidth] dp wide: each band is its
+ * percentage of that width. A band only takes room away from [slot]; in portrait, or with the bands off, [slot] is
+ * returned as it is.
+ */
+fun bandedSlot(
+    slot: SlotDp,
+    contentWidth: Float,
+    landscape: Boolean,
+    settings: DisplaySettings,
+): SlotDp {
+    if (!landscape || !settings.sideBands) {
+        return slot
+    }
+    val band = contentWidth * settings.sideBandWidth / 100f
+    val left = maxOf(slot.left, band)
+    val right = minOf(slot.left + slot.width, contentWidth - band)
+    return slot.copy(left = left, width = right - left)
+}
+
+/**
+ * The slot of the picture on a [contentWidth] by [contentHeight] dp screen: with touch controls shown, [controlsSlot]
+ * narrowed to the room between the side bands (landscape only); without them (a gamepad is connected) the whole
+ * content, bands ignored.
+ */
+fun pictureSlot(
+    touchShown: Boolean,
+    controlsSlot: SlotDp,
+    contentWidth: Float,
+    contentHeight: Float,
+    landscape: Boolean,
+    settings: DisplaySettings,
+): SlotDp {
+    if (!touchShown) {
+        return SlotDp(0f, 0f, contentWidth, contentHeight)
+    }
+    return bandedSlot(controlsSlot, contentWidth, landscape, settings)
+}
+
 /** Where the game view goes on the screen, in pixels, and the size of the surface buffer behind it. */
 data class PictureLayout(
     val rect: PictureRect,

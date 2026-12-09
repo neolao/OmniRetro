@@ -33,7 +33,10 @@ import java.io.IOException
 private val DEVICE = MadeOn("Pixel 7", "Google", "14", "0.1.0")
 private val GAME = GameId("gba", "gba:0badc0de", "Super Game (EU).gba", "Super Game", "mgba")
 private val OVERRIDES =
-    GameOverrides(mapOf("color" to "GBC"), DisplayOverrides(Filter.Lcd, null, null, null, true, DsOverrides.NONE))
+    GameOverrides(
+        mapOf("color" to "GBC"),
+        DisplayOverrides(Filter.Lcd, null, null, null, true, DsOverrides.NONE, null, null),
+    )
 private val DISPLAY = DisplaySettings.DEFAULT.copy(filter = Filter.Crt, aspect = AspectRatio.FourThree)
 
 private class BrokenFolder : Folder {
@@ -391,4 +394,57 @@ class ConfigStoreTest {
             file.writeText(json.toString())
             assertEquals(AspectRatio.Original, ready(store.systemDisplay("nds")).aspect)
         }
+
+    @Test
+    fun `a system file keeps the bands and their width`() {
+        val display = DISPLAY.copy(sideBands = true, sideBandWidth = 22)
+        val json = JSONObject(encodeSystemConfig("gba", SystemConfig(emptyMap(), display))).getJSONObject("display")
+
+        assertTrue(json.getBoolean("sideBands"))
+        assertEquals(22, json.getInt("sideBandWidth"))
+        assertEquals(
+            display,
+            decodeSystemConfig("gba", encodeSystemConfig("gba", SystemConfig(emptyMap(), display)))?.display,
+        )
+    }
+
+    @Test
+    fun `an older system file without bands reads them off at 15 percent`() {
+        val text = withDisplay(JSONObject().put("filter", "crt"))
+
+        val display = decodeSystemConfig("gba", text)?.display
+
+        assertEquals(DisplaySettings.DEFAULT.copy(filter = Filter.Crt), display)
+    }
+
+    @Test
+    fun `a band width out of range in a system file is brought to the limit`() {
+        assertEquals(
+            5,
+            decodeSystemConfig("gba", withDisplay(JSONObject().put("sideBandWidth", 3)))?.display?.sideBandWidth,
+        )
+        assertEquals(
+            30,
+            decodeSystemConfig("gba", withDisplay(JSONObject().put("sideBandWidth", 99)))?.display?.sideBandWidth,
+        )
+    }
+
+    @Test
+    fun `bands of the wrong type in a system file fall back and keep the other display fields`() {
+        val display =
+            JSONObject()
+                .put(
+                    "sideBands",
+                    "yes",
+                ).put("sideBandWidth", "wide")
+                .put("filter", "crt")
+                .put("aspect", "4:3")
+
+        val decoded = decodeSystemConfig("gba", withDisplay(display))?.display
+
+        assertEquals(DisplaySettings.DEFAULT.copy(filter = Filter.Crt, aspect = AspectRatio.FourThree), decoded)
+    }
+
+    private fun withDisplay(display: JSONObject): String =
+        JSONObject(encodeSystemConfig("gba", SystemConfig(emptyMap(), null))).put("display", display).toString()
 }

@@ -56,7 +56,9 @@ fun encodeSystemConfig(
                 .put("dsSwapPortrait", display.dsScreens.portrait.swap)
                 .put("dsSwapLandscape", display.dsScreens.landscape.swap)
                 .put("dsHybrid", display.dsScreens.hybridRatio.id)
-                .put("dsGap", display.dsScreens.gap.id),
+                .put("dsGap", display.dsScreens.gap.id)
+                .put("sideBands", display.sideBands)
+                .put("sideBandWidth", display.sideBandWidth),
         )
     }
     return root.toString(2)
@@ -117,6 +119,8 @@ private fun decodeDisplay(
         aspectId = json.opt("aspect") as? String,
         integerScaling = integer,
         dsScreens = dsScreensOf(storedDsIds(json)),
+        sideBands = json.opt("sideBands") as? Boolean ?: default.sideBands,
+        sideBandWidth = json.opt("sideBandWidth") as? Int,
     )
 }
 
