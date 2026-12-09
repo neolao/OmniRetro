@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -487,12 +488,53 @@ class LibraryTest {
     @Test
     fun `clears scanning even when the final publish fails`() {
         val library = library()
+        val seen = library.startRecordingStates()
         onSave = { gamesOfFailure = IllegalStateException("boom") }
         library.requestScan()
         val state = library.awaitIdle()
+        seen.awaitRecorded(1)
 
         assertFalse(state.scanning)
         assertTrue(state.scanned)
         assertEquals(0, state.found)
+        assertEquals(listOf(1), seen.endedCounts())
+    }
+
+    private fun Library.startRecordingStates(): List<LibraryState> {
+        val seen = CopyOnWriteArrayList<LibraryState>()
+        scope.launch(Dispatchers.Unconfined) { state.collect { seen += it } }
+        return seen
+    }
+
+    /** Waits for the recorder itself, which may lag the flow's value. */
+    private fun List<LibraryState>.awaitRecorded(count: Int) {
+        val deadline = System.nanoTime() + 5_000_000_000L
+        while (lastOrNull()?.completedScans != count) {
+            assertTrue("no recorded state with count $count", System.nanoTime() < deadline)
+            Thread.sleep(1)
+        }
+    }
+
+    /** The count of each ended state, in order: a scan ending in two updates shows one with a stale count. */
+    private fun List<LibraryState>.endedCounts() = filter { it.scanned && !it.scanning }.map { it.completedScans }
+
+    @Test
+    fun `ends a scan once, with its count`() {
+        val library = library()
+        val seen = library.startRecordingStates()
+        library.requestScan()
+        seen.awaitRecorded(1)
+        assertEquals(listOf(1), seen.endedCounts())
+    }
+
+    @Test
+    fun `ends two scans in a row with counts one and two`() {
+        val library = library()
+        val seen = library.startRecordingStates()
+        library.requestScan()
+        seen.awaitRecorded(1)
+        library.requestScan()
+        seen.awaitRecorded(2)
+        assertEquals(listOf(1, 2), seen.endedCounts())
     }
 }

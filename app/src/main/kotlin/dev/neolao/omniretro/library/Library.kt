@@ -135,13 +135,15 @@ class Library(
         running = false
         partial.clear()
         try {
-            publish(finished = true)
-        } finally {
-            mutableState.update {
-                it.copy(scanning = false, scanned = true, found = 0, completedScans = it.completedScans + 1)
-            }
+            publish(found = 0, finished = true)
+        } catch (e: Throwable) {
+            mutableState.update { endScan(it) }
+            throw e
         }
     }
+
+    private fun endScan(state: LibraryState): LibraryState =
+        state.copy(scanning = false, scanned = true, found = 0, completedScans = state.completedScans + 1)
 
     private fun scanOnce() {
         val before =
@@ -227,7 +229,7 @@ class Library(
                     found = found,
                 )
             if (finished) {
-                published.copy(scanning = false, scanned = true)
+                endScan(published)
             } else {
                 published
             }
