@@ -1,9 +1,11 @@
 package dev.neolao.omniretro.game
 
+import dev.neolao.omniretro.folder.FileFolder
 import dev.neolao.omniretro.state.StateFile
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class GameStateTest {
     @Test
@@ -29,6 +31,7 @@ class GameStateTest {
                 GameState.SaveBackupFailed,
                 GameState.SaveRejected(wiped = false, fileSize = 1, coreSize = 2),
                 GameState.ChooseProgress(autosave = stateFile(), saveModified = null, loaded = null),
+                GameState.ConvertDsv(saves = FileFolder(File(".")), raw = ByteArray(0)),
             )
         for (state in others) {
             assertFalse("$state", state.forwardsToCore())

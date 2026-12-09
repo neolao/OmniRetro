@@ -90,10 +90,14 @@ import dev.neolao.omniretro.rom.RomResolution
 import dev.neolao.omniretro.rom.ScreenKind
 import dev.neolao.omniretro.rom.gameSizeOf
 import dev.neolao.omniretro.rom.screenOf
+import dev.neolao.omniretro.save.DsvFind
+import dev.neolao.omniretro.save.DsvWrite
 import dev.neolao.omniretro.save.FolderChoice
 import dev.neolao.omniretro.save.SaveOpening
 import dev.neolao.omniretro.save.SaveRead
 import dev.neolao.omniretro.save.backupsFolder
+import dev.neolao.omniretro.save.convertDsv
+import dev.neolao.omniretro.save.findDsv
 import dev.neolao.omniretro.save.openSaveFolder
 import dev.neolao.omniretro.save.saveFileName
 import dev.neolao.omniretro.save.saveLock
@@ -246,6 +250,9 @@ class GameActivity : ComponentActivity() {
     private val coreOptions by lazy { CoreOptionsStore(settingsFile(applicationContext)) }
     private val profiles by lazy { TouchProfiles(settingsFile(applicationContext)) }
     private var pendingPick: PickPurpose? = null
+
+    /** The player answered the DeSmuME save offer of this game: it is not made again in this session. */
+    private var dsvAnswered = false
     private var folderMessage by mutableStateOf<String?>(null)
     private val folderPicker =
         registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { onFolderPicked(it) }
@@ -367,13 +374,75 @@ class GameActivity : ComponentActivity() {
     private fun loadSaveThenStart() {
         lifecycleScope.launch {
             loadConfig()
-            val opening = withContext(Dispatchers.IO) { saveLock.withLock { openSaves() } }
-            when (opening) {
-                is SaveOpening.Ready -> startFrom(opening)
-                is SaveOpening.Unreachable -> state = GameState.FolderUnavailable
-                else -> state = GameState.Error
+            openThenStart()
+        }
+    }
+
+    private suspend fun openThenStart() {
+        val (opening, dsvFind) = withContext(Dispatchers.IO) { saveLock.withLock { openWithDsv() } }
+        when (opening) {
+            is SaveOpening.Ready -> offerDsvOrStart(opening, dsvFind)
+            is SaveOpening.Unreachable -> state = GameState.FolderUnavailable
+            else -> state = GameState.Error
+        }
+    }
+
+    /** The save folder opened, with what it offers of a DeSmuME save read at the same moment. Blocking, under the save lock. */
+    private fun openWithDsv(): Pair<SaveOpening, DsvFind> {
+        val opening = openSaves()
+        if (opening !is SaveOpening.Ready) {
+            return opening to DsvFind.None
+        }
+        return opening to findDsvIfNoSave(opening)
+    }
+
+    /** The DeSmuME save of a DS game that has no save, until the player answered the offer. Blocking, under the save lock. */
+    private fun findDsvIfNoSave(opening: SaveOpening.Ready): DsvFind {
+        if (dsvAnswered || !looksForDsv(system, opening.read)) {
+            return DsvFind.None
+        }
+        return findDsv(opening.saves, gameName)
+    }
+
+    private fun offerDsvOrStart(
+        opening: SaveOpening.Ready,
+        dsvFind: DsvFind,
+    ) {
+        when (dsvFind) {
+            DsvFind.None -> startFrom(opening)
+            is DsvFind.Offer -> state = GameState.ConvertDsv(opening.saves, dsvFind.raw)
+            is DsvFind.Rejected -> {
+                Log.w(LOG_TAG, "DeSmuME save not recognized (no footer or sizes not matching): ${dsvFind.name}")
+                toastLong(R.string.dsv_ignored)
+                startFrom(opening)
+            }
+            is DsvFind.Unreadable -> {
+                Log.w(LOG_TAG, "Cannot read the DeSmuME save of $gameName", dsvFind.cause)
+                toastLong(R.string.dsv_unreadable)
+                startFrom(opening)
             }
         }
+    }
+
+    /** Writes the converted save; every way out reads the folder again so the game starts from what is really there. */
+    private fun convertDsvThenStart(choice: GameState.ConvertDsv) {
+        dsvAnswered = true
+        state = GameState.Loading
+        lifecycleScope.launch {
+            val write =
+                withContext(Dispatchers.IO) { saveLock.withLock { convertDsv(choice.saves, gameName, choice.raw) } }
+            if (write is DsvWrite.Failed) {
+                Log.w(LOG_TAG, "Cannot write the converted save of $gameName", write.cause)
+                toastLong(R.string.dsv_convert_failed)
+            }
+            openThenStart()
+        }
+    }
+
+    private fun startWithoutDsv() {
+        dsvAnswered = true
+        state = GameState.Loading
+        lifecycleScope.launch { openThenStart() }
     }
 
     /** The id of this game for the config stores: the library key locally, the ROM file name in the config folder. */
@@ -501,15 +570,27 @@ class GameActivity : ComponentActivity() {
         }
         folderMessage = null
         lifecycleScope.launch {
-            val opening = withContext(Dispatchers.IO) { saveLock.withLock { chooseThenOpen(tree) } }
+            val (opening, dsvFind) = withContext(Dispatchers.IO) { saveLock.withLock { choosePicked(tree, purpose) } }
             if (opening == null) {
                 folderMessage = getString(R.string.folder_refused)
             } else if (opening is SaveOpening.Ready) {
-                useNewFolder(purpose, opening)
+                useNewFolder(purpose, opening, dsvFind)
             } else {
                 folderMessage = getString(R.string.folder_not_usable)
             }
         }
+    }
+
+    /** The picked folder opened (null when refused) and, for a start, its DeSmuME save read at the same moment. */
+    private fun choosePicked(
+        tree: Uri,
+        purpose: PickPurpose,
+    ): Pair<SaveOpening?, DsvFind> {
+        val opening = chooseThenOpen(tree)
+        if (purpose != PickPurpose.Start || opening !is SaveOpening.Ready) {
+            return opening to DsvFind.None
+        }
+        return opening to findDsvIfNoSave(opening)
     }
 
     /** Null when the picked folder failed the write probe. */
@@ -523,9 +604,10 @@ class GameActivity : ComponentActivity() {
     private fun useNewFolder(
         purpose: PickPurpose,
         opening: SaveOpening.Ready,
+        dsvFind: DsvFind,
     ) {
         when (purpose) {
-            PickPurpose.Start -> startFrom(opening)
+            PickPurpose.Start -> offerDsvOrStart(opening, dsvFind)
             PickPurpose.MoveSession -> moveSessionTo(opening)
         }
     }
@@ -1052,6 +1134,15 @@ class GameActivity : ComponentActivity() {
                         ),
                     )
                 is GameState.ChooseProgress -> ChooseProgressScreen(s)
+                is GameState.ConvertDsv ->
+                    SaveProblemScreen(
+                        message = stringResource(R.string.dsv_convert_title, gameName),
+                        actions =
+                            listOf(
+                                stringResource(R.string.dsv_convert_yes) to { convertDsvThenStart(s) },
+                                stringResource(R.string.dsv_convert_no) to { startWithoutDsv() },
+                            ),
+                    )
                 GameState.Error -> ErrorScreen()
                 GameState.SaveUnreadable ->
                     SaveProblemScreen(

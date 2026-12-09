@@ -320,6 +320,12 @@
     <string name="resume_choose_left_off">Where I left off (%1$s)</string>
     <string name="resume_choose_save">Save from %1$s</string>
     <string name="resume_choose_latest_save">Latest save</string>
+    <string name="dsv_convert_title">A DeSmuME save of %1$s was found. Use it in OmniRetro? The DeSmuME file stays as it is.</string>
+    <string name="dsv_convert_yes">Use the DeSmuME save</string>
+    <string name="dsv_convert_no">Start without it</string>
+    <string name="dsv_ignored">DeSmuME save not recognized: left as it is.</string>
+    <string name="dsv_unreadable">DeSmuME save unreadable: starting without it.</string>
+    <string name="dsv_convert_failed">DeSmuME save not converted: starting without it.</string>
     <string name="library_tab_home">Home</string>
     <string name="library_tab_systems">Systems</string>
     <string name="library_tab_search">Search</string>

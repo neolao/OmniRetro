@@ -1,5 +1,6 @@
 package dev.neolao.omniretro.game
 
+import dev.neolao.omniretro.folder.Folder
 import dev.neolao.omniretro.state.StateFile
 
 internal sealed interface GameState {
@@ -15,6 +16,12 @@ internal sealed interface GameState {
         val autosave: StateFile,
         val saveModified: Long?,
         val loaded: ByteArray?,
+    ) : GameState
+
+    /** No save but a valid DeSmuME `.dsv` in [saves]: the player decides whether to convert it to [raw]. */
+    class ConvertDsv(
+        val saves: Folder,
+        val raw: ByteArray,
     ) : GameState
 
     data object Error : GameState
