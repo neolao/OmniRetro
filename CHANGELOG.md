@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-10
+
 ### Added
 - Touch controls opacity per touch profile: the **Opacity** slider of the touch controls editor now sets the opacity of the profile being edited only, so portrait and landscape (and each profile) can have their own. The game uses the opacity of the profile in force and changes it when you turn the screen or switch profile. A profile copied from another keeps its opacity; the opacity you had set before applies to every profile until you change it there.
 - Picture position: choose whether the game picture sits centred (as before, the default), at the top or at the bottom of the room it has, per console (Settings › Consoles, or the Display page of the pause menu) or per game (Game options, "System" follows the console). It works in portrait and landscape and with a gamepad connected; the picture keeps its size and shape, stays between the side bands when they are on, and the touch controls do not move. In portrait the picture only moves when integer scaling leaves room above or below it, and "Bottom" means just above the touch controls.
@@ -85,7 +87,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A save the emulator did not take (for example a file from another emulator), or that the game erased or rewrote right after starting, was silently replaced by the game's blank save when leaving the game. The game now pauses and explains it, naming the sizes, the original file is never overwritten, and you can quit or play on with your progress set aside.
 - Force-stopping OmniRetro during a game no longer shows "stopped unexpectedly" at the next launch; the crash screen appears only after a real crash of the game (on Android 11 and later, which record why the game ended).
 
-[Unreleased]: https://github.com/neolao/OmniRetro/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/neolao/OmniRetro/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/neolao/OmniRetro/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/neolao/OmniRetro/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/neolao/OmniRetro/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/neolao/OmniRetro/compare/v0.4.0...v0.5.0
