@@ -9,6 +9,7 @@ import dev.neolao.omniretro.display.DsOrientationSetting
 import dev.neolao.omniretro.display.DsScreensSetting
 import dev.neolao.omniretro.display.Filter
 import dev.neolao.omniretro.display.HdQuality
+import dev.neolao.omniretro.display.PicturePosition
 
 /** The layout and swap one game sets for one orientation; a null field follows the console. */
 data class DsOrientationOverride(
@@ -96,6 +97,7 @@ data class DisplayOverrides(
     val ds: DsOverrides,
     val sideBands: Boolean?,
     val sideBandWidth: Int?,
+    val picturePosition: PicturePosition?,
 ) {
     /** The [system] display with this game's own fields on top. */
     fun over(system: DisplaySettings): DisplaySettings {
@@ -107,6 +109,7 @@ data class DisplayOverrides(
         val chosenScreens = ds.over(system.dsScreens)
         val chosenBands = sideBands ?: system.sideBands
         val chosenBandWidth = sideBandWidth ?: system.sideBandWidth
+        val chosenPosition = picturePosition ?: system.picturePosition
         return DisplaySettings(
             chosenFilter,
             chosenHdMode,
@@ -116,11 +119,12 @@ data class DisplayOverrides(
             chosenScreens,
             chosenBands,
             chosenBandWidth,
+            chosenPosition,
         )
     }
 
     companion object {
-        val NONE = DisplayOverrides(null, null, null, null, null, DsOverrides.NONE, null, null)
+        val NONE = DisplayOverrides(null, null, null, null, null, DsOverrides.NONE, null, null, null)
     }
 }
 

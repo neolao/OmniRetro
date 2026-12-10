@@ -32,6 +32,7 @@ enum class DisplayField {
     DsSwapLandscape,
     DsHybridRatio,
     DsGap,
+    Position,
     SideBands,
     SideBandWidth,
 }
@@ -186,6 +187,7 @@ private fun displayChanges(
             ),
             Triple(DisplayField.DsHybridRatio, before.ds.hybridRatio?.id, after.ds.hybridRatio?.id),
             Triple(DisplayField.DsGap, before.ds.gap?.id, after.ds.gap?.id),
+            Triple(DisplayField.Position, before.picturePosition?.id, after.picturePosition?.id),
             Triple(DisplayField.SideBands, before.sideBands?.toString(), after.sideBands?.toString()),
             Triple(DisplayField.SideBandWidth, before.sideBandWidth?.toString(), after.sideBandWidth?.toString()),
         )

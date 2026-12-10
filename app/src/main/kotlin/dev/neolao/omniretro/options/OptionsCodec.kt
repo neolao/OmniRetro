@@ -6,6 +6,7 @@ import dev.neolao.omniretro.display.DsHybridRatio
 import dev.neolao.omniretro.display.DsLayout
 import dev.neolao.omniretro.display.Filter
 import dev.neolao.omniretro.display.HdQuality
+import dev.neolao.omniretro.display.PicturePosition
 import dev.neolao.omniretro.display.clampBandWidth
 
 private const val VERSION = "v1"
@@ -84,6 +85,7 @@ fun encodeGameOverrides(game: GameOverrides): String {
     display.ds.gap?.let { lines.add("d${SEPARATOR}dsGap$SEPARATOR${it.id}") }
     display.sideBands?.let { lines.add("d${SEPARATOR}bands$SEPARATOR$it") }
     display.sideBandWidth?.let { lines.add("d${SEPARATOR}bandWidth$SEPARATOR$it") }
+    display.picturePosition?.let { lines.add("d${SEPARATOR}position$SEPARATOR${it.id}") }
     return lines.joinToString("\n")
 }
 
@@ -124,6 +126,7 @@ private fun withDisplayField(
         "dsHybrid" -> display.copy(ds = display.ds.copy(hybridRatio = DsHybridRatio.fromId(id)))
         "dsGap" -> display.copy(ds = display.ds.copy(gap = DsGap.fromId(id)))
         "bands" -> display.copy(sideBands = id.toBooleanStrictOrNull())
+        "position" -> display.copy(picturePosition = PicturePosition.fromId(id))
         "bandWidth" -> display.copy(sideBandWidth = id.toIntOrNull()?.let(::clampBandWidth))
         // Written before the layout had an orientation: read for both, never written again.
         "dsLayout" -> display.copy(ds = display.ds.onTop(DsOverrides.legacy(DsLayout.fromId(id), null)))

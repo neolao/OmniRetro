@@ -20,6 +20,7 @@ import dev.neolao.omniretro.display.DsGap
 import dev.neolao.omniretro.display.DsHybridRatio
 import dev.neolao.omniretro.display.DsLayout
 import dev.neolao.omniretro.display.Filter
+import dev.neolao.omniretro.display.PicturePosition
 import dev.neolao.omniretro.options.CoreOption
 import dev.neolao.omniretro.options.DisplayOverrides
 import dev.neolao.omniretro.options.DsOrientationOverride
@@ -39,6 +40,7 @@ import dev.neolao.omniretro.settings.dsGapLabel
 import dev.neolao.omniretro.settings.dsLayoutLabel
 import dev.neolao.omniretro.settings.dsRatioLabel
 import dev.neolao.omniretro.settings.filterLabel
+import dev.neolao.omniretro.settings.positionLabel
 import dev.neolao.omniretro.settings.valueChoiceText
 import dev.neolao.omniretro.ui.AppButton
 import dev.neolao.omniretro.ui.ButtonKind
@@ -69,6 +71,7 @@ private enum class DisplayField(
     Hd,
     Aspect,
     Integer,
+    Position,
     PortraitLayout,
     PortraitSwap,
     LandscapeLayout(landscape = true),
@@ -225,6 +228,7 @@ private fun fieldTitle(field: DisplayField): String =
         DisplayField.Hd -> stringResource(R.string.display_hd_mode)
         DisplayField.Aspect -> stringResource(R.string.display_aspect)
         DisplayField.Integer -> stringResource(R.string.display_integer_scaling)
+        DisplayField.Position -> stringResource(R.string.display_position)
         DisplayField.PortraitLayout -> stringResource(R.string.ds_layout_portrait_label)
         DisplayField.LandscapeLayout -> stringResource(R.string.ds_layout_landscape_label)
         DisplayField.PortraitSwap -> stringResource(R.string.ds_swap_portrait_label)
@@ -282,6 +286,14 @@ private fun fieldValueText(
                 stringResource(R.string.display_override_system, onOff(system.integerScaling))
             } else {
                 onOff(integer)
+            }
+        }
+        DisplayField.Position -> {
+            val position = own.picturePosition
+            if (position == null) {
+                stringResource(R.string.display_override_system, positionLabel(system.picturePosition))
+            } else {
+                positionLabel(position)
             }
         }
         DisplayField.PortraitLayout, DisplayField.LandscapeLayout -> {
@@ -387,6 +399,15 @@ private fun FieldDialog(
                 text = { onOff(it) },
                 systemText = { onOff(system.integerScaling) },
                 onPick = { actions.onDisplay(own.copy(integerScaling = it)) },
+                onDone = onDone,
+            )
+        DisplayField.Position ->
+            FieldChoices(
+                field,
+                overrideChoices(PicturePosition.entries, own.picturePosition),
+                text = { positionLabel(it) },
+                systemText = { positionLabel(system.picturePosition) },
+                onPick = { actions.onDisplay(own.copy(picturePosition = it)) },
                 onDone = onDone,
             )
         DisplayField.PortraitLayout, DisplayField.LandscapeLayout ->

@@ -35,6 +35,7 @@ import dev.neolao.omniretro.display.Filter
 import dev.neolao.omniretro.display.HdQuality
 import dev.neolao.omniretro.display.MAX_BAND_PERCENT
 import dev.neolao.omniretro.display.MIN_BAND_PERCENT
+import dev.neolao.omniretro.display.PicturePosition
 import dev.neolao.omniretro.display.autoFilter
 import dev.neolao.omniretro.display.effectiveQuality
 import dev.neolao.omniretro.rom.GameSize
@@ -118,6 +119,15 @@ fun DisplayControls(
             checked = value.integerScaling,
             onCheckedChange = { onChange(value.copy(integerScaling = it)) },
         )
+        GroupSubtitle(stringResource(R.string.display_position))
+        GroupNote(stringResource(R.string.display_position_hint))
+        for (position in PicturePosition.entries) {
+            Choice(
+                label = positionLabel(position),
+                selected = value.picturePosition == position,
+                onClick = { onChange(value.copy(picturePosition = position)) },
+            )
+        }
         SwitchRow(
             label = stringResource(R.string.display_side_bands),
             description = stringResource(R.string.display_side_bands_hint),
@@ -292,6 +302,14 @@ internal fun aspectLabel(
         AspectRatio.FourThree -> stringResource(R.string.display_aspect_4_3)
         AspectRatio.SixteenNine -> stringResource(R.string.display_aspect_16_9)
         AspectRatio.Stretch -> stringResource(R.string.display_aspect_stretch)
+    }
+
+@Composable
+internal fun positionLabel(position: PicturePosition): String =
+    when (position) {
+        PicturePosition.Centred -> stringResource(R.string.display_position_centred)
+        PicturePosition.Top -> stringResource(R.string.display_position_top)
+        PicturePosition.Bottom -> stringResource(R.string.display_position_bottom)
     }
 
 /** The reduced width:height of a game's picture, "3:2" for 240 by 160, "4:3" for the Game Gear. */

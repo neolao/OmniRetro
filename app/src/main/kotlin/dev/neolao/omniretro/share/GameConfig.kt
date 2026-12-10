@@ -6,6 +6,7 @@ import dev.neolao.omniretro.display.DsHybridRatio
 import dev.neolao.omniretro.display.DsLayout
 import dev.neolao.omniretro.display.Filter
 import dev.neolao.omniretro.display.HdQuality
+import dev.neolao.omniretro.display.PicturePosition
 import dev.neolao.omniretro.display.clampBandWidth
 import dev.neolao.omniretro.options.DisplayOverrides
 import dev.neolao.omniretro.options.DsOrientationOverride
@@ -88,6 +89,7 @@ private fun encodeDisplay(display: DisplayOverrides): JSONObject {
     display.ds.gap?.let { json.put("dsGap", it.id) }
     display.sideBands?.let { json.put("sideBands", it) }
     display.sideBandWidth?.let { json.put("sideBandWidth", it) }
+    display.picturePosition?.let { json.put("picturePosition", it.id) }
     return json
 }
 
@@ -207,6 +209,7 @@ private fun decodeDisplay(json: JSONObject): DisplayOverrides? {
         ds = ds,
         sideBands = json.opt("sideBands") as? Boolean,
         sideBandWidth = (json.opt("sideBandWidth") as? Int)?.let(::clampBandWidth),
+        picturePosition = PicturePosition.fromId(json.opt("picturePosition") as? String),
     )
 }
 

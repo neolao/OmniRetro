@@ -50,8 +50,9 @@ fun bandedSlot(
 
 /**
  * The slot of the picture on a [contentWidth] by [contentHeight] dp screen: with touch controls shown, [controlsSlot]
- * narrowed to the room between the side bands (landscape only); without them (a gamepad is connected) the whole
- * content, bands ignored.
+ * narrowed to the room between the side bands (landscape only), and in landscape stretched to the whole content
+ * height when the picture is not centred, so that it can reach the top or the bottom; without touch controls (a
+ * gamepad is connected) the whole content, bands ignored.
  */
 fun pictureSlot(
     touchShown: Boolean,
@@ -64,7 +65,11 @@ fun pictureSlot(
     if (!touchShown) {
         return SlotDp(0f, 0f, contentWidth, contentHeight)
     }
-    return bandedSlot(controlsSlot, contentWidth, landscape, settings)
+    val banded = bandedSlot(controlsSlot, contentWidth, landscape, settings)
+    if (landscape && settings.picturePosition != PicturePosition.Centred) {
+        return banded.copy(top = 0f, height = contentHeight)
+    }
+    return banded
 }
 
 /** Where the game view goes on the screen, in pixels, and the size of the surface buffer behind it. */
@@ -86,8 +91,10 @@ fun pictureAspect(
     }
 
 /**
- * Where the picture of [game] goes in a slot of [slotWidth] by [slotHeight] pixels, centred (the odd pixel goes to
- * the right and bottom). A side derived from the aspect is rounded to the nearest pixel.
+ * Where the picture of [game] goes in a slot of [slotWidth] by [slotHeight] pixels: centred horizontally (the odd
+ * pixel goes to the right), and vertically at the top, the middle (the odd pixel goes to the bottom) or the bottom
+ * of the slot as [DisplaySettings.picturePosition] says. A side derived from the aspect is rounded to the nearest
+ * pixel.
  *
  * Without integer scaling it is the largest picture of the chosen aspect that fits, or the whole slot for Stretch.
  * With integer scaling the picture is a whole multiple of the game's size, on the width in portrait and on the
@@ -105,10 +112,10 @@ fun pictureRect(
     if (settings.integerScaling) {
         val size = integerSize(slotWidth, slotHeight, landscape, game, aspect)
         if (size != null) {
-            return centred(slotWidth, slotHeight, size)
+            return placed(slotWidth, slotHeight, size, settings.picturePosition)
         }
     }
-    return centred(slotWidth, slotHeight, fitSize(slotWidth, slotHeight, aspect))
+    return placed(slotWidth, slotHeight, fitSize(slotWidth, slotHeight, aspect), settings.picturePosition)
 }
 
 private fun fitSize(
@@ -162,11 +169,21 @@ private fun multipleSize(
     return PixelSize(width, height)
 }
 
-private fun centred(
+private fun placed(
     slotWidth: Int,
     slotHeight: Int,
     size: PixelSize,
-): PictureRect = PictureRect((slotWidth - size.width) / 2, (slotHeight - size.height) / 2, size.width, size.height)
+    position: PicturePosition,
+): PictureRect {
+    val room = slotHeight - size.height
+    val top =
+        when (position) {
+            PicturePosition.Centred -> room / 2
+            PicturePosition.Top -> 0
+            PicturePosition.Bottom -> room
+        }
+    return PictureRect((slotWidth - size.width) / 2, top, size.width, size.height)
+}
 
 /**
  * The size of the surface buffer behind a view of [viewWidth] by [viewHeight] pixels, so that the core keeps its own

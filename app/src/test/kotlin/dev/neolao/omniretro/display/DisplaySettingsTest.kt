@@ -49,7 +49,7 @@ class DisplaySettingsTest {
     @Test
     fun `stored ids give back the settings`() {
         val decoded =
-            displaySettingsOf("gba", "sharp", true, "high", "16:9", true, DsScreensSetting.DEFAULT, false, null)
+            displaySettingsOf("gba", "sharp", true, "high", "16:9", true, DsScreensSetting.DEFAULT, false, null, null)
 
         assertEquals(
             DisplaySettings(
@@ -79,7 +79,7 @@ class DisplaySettingsTest {
                 false,
                 15,
             ),
-            displaySettingsOf("gba", "blurry", true, null, null, false, DsScreensSetting.DEFAULT, false, null),
+            displaySettingsOf("gba", "blurry", true, null, null, false, DsScreensSetting.DEFAULT, false, null, null),
         )
         assertEquals(
             DisplaySettings(
@@ -92,7 +92,18 @@ class DisplaySettingsTest {
                 false,
                 15,
             ),
-            displaySettingsOf("gba", "smooth", false, "ultra", "5:4", true, DsScreensSetting.DEFAULT, false, null),
+            displaySettingsOf(
+                "gba",
+                "smooth",
+                false,
+                "ultra",
+                "5:4",
+                true,
+                DsScreensSetting.DEFAULT,
+                false,
+                null,
+                null,
+            ),
         )
     }
 
@@ -133,11 +144,33 @@ class DisplaySettingsTest {
     fun `a missing aspect id falls back to the system default and a stored one wins`() {
         assertEquals(
             AspectRatio.FourThree,
-            displaySettingsOf("snes", null, false, null, null, false, DsScreensSetting.DEFAULT, false, null).aspect,
+            displaySettingsOf(
+                "snes",
+                null,
+                false,
+                null,
+                null,
+                false,
+                DsScreensSetting.DEFAULT,
+                false,
+                null,
+                null,
+            ).aspect,
         )
         assertEquals(
             AspectRatio.FourThree,
-            displaySettingsOf("nes", null, false, null, "5:4", false, DsScreensSetting.DEFAULT, false, null).aspect,
+            displaySettingsOf(
+                "nes",
+                null,
+                false,
+                null,
+                "5:4",
+                false,
+                DsScreensSetting.DEFAULT,
+                false,
+                null,
+                null,
+            ).aspect,
         )
         assertEquals(
             AspectRatio.Original,
@@ -151,17 +184,18 @@ class DisplaySettingsTest {
                 DsScreensSetting.DEFAULT,
                 false,
                 null,
+                null,
             ).aspect,
         )
         assertEquals(
             AspectRatio.Original,
-            displaySettingsOf("gb", null, false, null, null, false, DsScreensSetting.DEFAULT, false, null).aspect,
+            displaySettingsOf("gb", null, false, null, null, false, DsScreensSetting.DEFAULT, false, null, null).aspect,
         )
     }
 
     @Test
     fun `stored bands give back the bands and their width`() {
-        val decoded = displaySettingsOf("gba", null, false, null, null, false, DsScreensSetting.DEFAULT, true, 22)
+        val decoded = displaySettingsOf("gba", null, false, null, null, false, DsScreensSetting.DEFAULT, true, 22, null)
 
         assertEquals(true, decoded.sideBands)
         assertEquals(22, decoded.sideBandWidth)
@@ -169,16 +203,18 @@ class DisplaySettingsTest {
 
     @Test
     fun `a missing band width is 15 percent`() {
-        val decoded = displaySettingsOf("gba", null, false, null, null, false, DsScreensSetting.DEFAULT, true, null)
+        val decoded =
+            displaySettingsOf("gba", null, false, null, null, false, DsScreensSetting.DEFAULT, true, null, null)
 
         assertEquals(15, decoded.sideBandWidth)
     }
 
     @Test
     fun `a band width out of 5 to 30 is brought to the nearest limit`() {
-        val narrow = displaySettingsOf("gba", null, false, null, null, false, DsScreensSetting.DEFAULT, true, 3)
-        val wide = displaySettingsOf("gba", null, false, null, null, false, DsScreensSetting.DEFAULT, true, 99)
-        val negative = displaySettingsOf("gba", null, false, null, null, false, DsScreensSetting.DEFAULT, true, -4)
+        val narrow = displaySettingsOf("gba", null, false, null, null, false, DsScreensSetting.DEFAULT, true, 3, null)
+        val wide = displaySettingsOf("gba", null, false, null, null, false, DsScreensSetting.DEFAULT, true, 99, null)
+        val negative =
+            displaySettingsOf("gba", null, false, null, null, false, DsScreensSetting.DEFAULT, true, -4, null)
 
         assertEquals(5, narrow.sideBandWidth)
         assertEquals(30, wide.sideBandWidth)
@@ -191,5 +227,71 @@ class DisplaySettingsTest {
             assertEquals(false, defaultDisplayOf(system).sideBands)
             assertEquals(15, defaultDisplayOf(system).sideBandWidth)
         }
+    }
+
+    @Test
+    fun `position ids are the stored words`() {
+        assertEquals("centred", PicturePosition.Centred.id)
+        assertEquals("top", PicturePosition.Top.id)
+        assertEquals("bottom", PicturePosition.Bottom.id)
+        for (position in PicturePosition.entries) {
+            assertEquals(position, PicturePosition.fromId(position.id))
+        }
+        assertNull(PicturePosition.fromId("middle"))
+        assertNull(PicturePosition.fromId(null))
+    }
+
+    @Test
+    fun `a stored position is read and an unknown or missing one is centred`() {
+        assertEquals(
+            PicturePosition.Bottom,
+            displaySettingsOf(
+                "gba",
+                null,
+                false,
+                null,
+                null,
+                false,
+                DsScreensSetting.DEFAULT,
+                false,
+                null,
+                "bottom",
+            ).picturePosition,
+        )
+        assertEquals(
+            PicturePosition.Centred,
+            displaySettingsOf(
+                "gba",
+                null,
+                false,
+                null,
+                null,
+                false,
+                DsScreensSetting.DEFAULT,
+                false,
+                null,
+                "middle",
+            ).picturePosition,
+        )
+        assertEquals(
+            PicturePosition.Centred,
+            displaySettingsOf(
+                "gba",
+                null,
+                false,
+                null,
+                null,
+                false,
+                DsScreensSetting.DEFAULT,
+                false,
+                null,
+                null,
+            ).picturePosition,
+        )
+    }
+
+    @Test
+    fun `the default position is centred`() {
+        assertEquals(PicturePosition.Centred, DisplaySettings.DEFAULT.picturePosition)
     }
 }

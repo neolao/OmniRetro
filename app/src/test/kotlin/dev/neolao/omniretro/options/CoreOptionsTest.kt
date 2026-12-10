@@ -8,6 +8,7 @@ import dev.neolao.omniretro.display.DsLayout
 import dev.neolao.omniretro.display.DsOrientationSetting
 import dev.neolao.omniretro.display.DsScreensSetting
 import dev.neolao.omniretro.display.Filter
+import dev.neolao.omniretro.display.PicturePosition
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -137,7 +138,17 @@ class CoreOptionsTest {
         val game =
             GameOverrides(
                 mapOf("region" to "pal"),
-                DisplayOverrides(Filter.Sharp, true, null, AspectRatio.FourThree, false, DsOverrides.NONE, true, 22),
+                DisplayOverrides(
+                    Filter.Sharp,
+                    true,
+                    null,
+                    AspectRatio.FourThree,
+                    false,
+                    DsOverrides.NONE,
+                    true,
+                    22,
+                    null,
+                ),
             )
         assertEquals(game, decodeGameOverrides(encodeGameOverrides(game)))
     }
@@ -262,6 +273,36 @@ class CoreOptionsTest {
                 .copy(sideBandWidth = 25)
                 .over(console)
                 .sideBands,
+        )
+    }
+
+    @Test
+    fun `game overrides keep the position through the codec`() {
+        val top = GameOverrides(emptyMap(), DisplayOverrides.NONE.copy(picturePosition = PicturePosition.Top))
+
+        assertEquals(top, decodeGameOverrides(encodeGameOverrides(top)))
+        assertEquals("v1\nd\tposition\ttop", encodeGameOverrides(top))
+    }
+
+    @Test
+    fun `an unknown game position follows the console and keeps the other fields`() {
+        val decoded = decodeGameOverrides("v1\nd\tposition\tmiddle\nd\tfilter\tcrt")
+
+        assertNull(decoded.display.picturePosition)
+        assertEquals(Filter.Crt, decoded.display.filter)
+    }
+
+    @Test
+    fun `a game position wins over the console one and a null follows it`() {
+        val console = DisplaySettings.DEFAULT.copy(picturePosition = PicturePosition.Top)
+
+        assertEquals(PicturePosition.Top, DisplayOverrides.NONE.over(console).picturePosition)
+        assertEquals(
+            PicturePosition.Bottom,
+            DisplayOverrides.NONE
+                .copy(picturePosition = PicturePosition.Bottom)
+                .over(console)
+                .picturePosition,
         )
     }
 }

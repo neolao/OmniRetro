@@ -5,6 +5,7 @@ import dev.neolao.omniretro.display.DsGap
 import dev.neolao.omniretro.display.DsHybridRatio
 import dev.neolao.omniretro.display.DsLayout
 import dev.neolao.omniretro.display.Filter
+import dev.neolao.omniretro.display.PicturePosition
 import dev.neolao.omniretro.options.DisplayOverrides
 import dev.neolao.omniretro.options.DsOrientationOverride
 import dev.neolao.omniretro.options.DsOverrides
@@ -21,7 +22,7 @@ private val DEVICE = MadeOn("Pixel 7", "Google", "14", "0.1.0")
 private val OVERRIDES =
     GameOverrides(
         mapOf("color" to "GBC", "bios" to "ON"),
-        DisplayOverrides(Filter.Lcd, null, null, AspectRatio.FourThree, true, DsOverrides.NONE, true, 22),
+        DisplayOverrides(Filter.Lcd, null, null, AspectRatio.FourThree, true, DsOverrides.NONE, true, 22, null),
     )
 private val CONFIG = GameConfig("gba", "mgba", "Super Game", "gba:0badc0de", DEVICE, OVERRIDES)
 
@@ -107,7 +108,7 @@ class GameConfigTest {
             decodeConfig(changed { it.put("display", JSONObject().put("filter", "plasma").put("integer", true)) })
         assertNotNull(config)
         assertEquals(
-            DisplayOverrides(null, null, null, null, true, DsOverrides.NONE, null, null),
+            DisplayOverrides(null, null, null, null, true, DsOverrides.NONE, null, null, null),
             config?.overrides?.display,
         )
     }
@@ -243,5 +244,27 @@ class GameConfigTest {
         assertNull(config?.overrides?.display?.sideBands)
         assertNull(config?.overrides?.display?.sideBandWidth)
         assertEquals(Filter.Crt, config?.overrides?.display?.filter)
+    }
+
+    @Test
+    fun `a config keeps the position`() {
+        val display = DisplayOverrides.NONE.copy(picturePosition = PicturePosition.Top)
+        val config = CONFIG.copy(overrides = CONFIG.overrides.copy(display = display))
+
+        assertEquals("top", JSONObject(encodeConfig(config)).getJSONObject("display").getString("picturePosition"))
+        assertEquals(PicturePosition.Top, decodeConfig(encodeConfig(config))?.overrides?.display?.picturePosition)
+    }
+
+    @Test
+    fun `an unknown or mistyped position is ignored and the other display fields are kept`() {
+        val unknown = JSONObject().put("picturePosition", "middle").put("filter", "crt")
+        val mistyped = JSONObject().put("picturePosition", 3).put("filter", "crt")
+
+        for (display in listOf(unknown, mistyped)) {
+            val config = decodeConfig(changed { it.put("display", display) })
+
+            assertNull(config?.overrides?.display?.picturePosition)
+            assertEquals(Filter.Crt, config?.overrides?.display?.filter)
+        }
     }
 }

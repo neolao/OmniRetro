@@ -8,6 +8,7 @@ import dev.neolao.omniretro.display.DsLayout
 import dev.neolao.omniretro.display.DsOrientationSetting
 import dev.neolao.omniretro.display.DsScreensSetting
 import dev.neolao.omniretro.display.Filter
+import dev.neolao.omniretro.display.PicturePosition
 import dev.neolao.omniretro.folder.Entry
 import dev.neolao.omniretro.folder.FileFolder
 import dev.neolao.omniretro.folder.Folder
@@ -35,7 +36,7 @@ private val GAME = GameId("gba", "gba:0badc0de", "Super Game (EU).gba", "Super G
 private val OVERRIDES =
     GameOverrides(
         mapOf("color" to "GBC"),
-        DisplayOverrides(Filter.Lcd, null, null, null, true, DsOverrides.NONE, null, null),
+        DisplayOverrides(Filter.Lcd, null, null, null, true, DsOverrides.NONE, null, null, null),
     )
 private val DISPLAY = DisplaySettings.DEFAULT.copy(filter = Filter.Crt, aspect = AspectRatio.FourThree)
 
@@ -447,4 +448,28 @@ class ConfigStoreTest {
 
     private fun withDisplay(display: JSONObject): String =
         JSONObject(encodeSystemConfig("gba", SystemConfig(emptyMap(), null))).put("display", display).toString()
+
+    @Test
+    fun `a system file keeps the position`() {
+        val display = DISPLAY.copy(picturePosition = PicturePosition.Bottom)
+        val text = encodeSystemConfig("gba", SystemConfig(emptyMap(), display))
+
+        assertEquals("bottom", JSONObject(text).getJSONObject("display").getString("picturePosition"))
+        assertEquals(display, decodeSystemConfig("gba", text)?.display)
+    }
+
+    @Test
+    fun `an unknown or mistyped position in a system file is centred and keeps the other display fields`() {
+        val unknown = JSONObject().put("picturePosition", "middle").put("filter", "crt")
+        val mistyped = JSONObject().put("picturePosition", 3).put("filter", "crt")
+
+        assertEquals(
+            DisplaySettings.DEFAULT.copy(filter = Filter.Crt),
+            decodeSystemConfig("gba", withDisplay(unknown))?.display,
+        )
+        assertEquals(
+            DisplaySettings.DEFAULT.copy(filter = Filter.Crt),
+            decodeSystemConfig("gba", withDisplay(mistyped))?.display,
+        )
+    }
 }

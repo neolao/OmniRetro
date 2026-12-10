@@ -226,4 +226,125 @@ class PictureRectTest {
 
         assertEquals(controls, pictureSlot(true, controls, 915f, 412f, true, bandsOn.copy(sideBands = false)))
     }
+
+    private val top =
+        DisplaySettings.DEFAULT.copy(
+            aspect = AspectRatio.FourThree,
+            picturePosition = PicturePosition.Top,
+        )
+    private val bottom = top.copy(picturePosition = PicturePosition.Bottom)
+    private val centred = top.copy(picturePosition = PicturePosition.Centred)
+
+    @Test
+    fun `centred keeps the picture in the middle of the slot`() {
+        assertEquals(PictureRect(0, 25, 1000, 750), pictureRect(1000, 800, false, GBA, centred))
+    }
+
+    @Test
+    fun `top puts the picture against the top of the slot with the same size`() {
+        assertEquals(PictureRect(0, 0, 1000, 750), pictureRect(1000, 800, false, GBA, top))
+    }
+
+    @Test
+    fun `bottom puts the picture against the bottom of the slot with the same size`() {
+        assertEquals(PictureRect(0, 50, 1000, 750), pictureRect(1000, 800, false, GBA, bottom))
+    }
+
+    @Test
+    fun `the position moves the picture only vertically`() {
+        val integer = bottom.copy(integerScaling = true)
+
+        assertEquals(PictureRect(20, 80, 960, 720), pictureRect(1000, 800, false, GBA, integer))
+        assertEquals(
+            PictureRect(20, 40, 960, 720),
+            pictureRect(1000, 800, false, GBA, integer.copy(picturePosition = PicturePosition.Centred)),
+        )
+    }
+
+    @Test
+    fun `top with integer scaling in portrait keeps the whole multiple`() {
+        val settings = top.copy(integerScaling = true)
+
+        assertEquals(
+            PictureRect(20, 0, 960, 720),
+            pictureRect(1000, 800, false, GBA, settings.copy(aspect = AspectRatio.FourThree)),
+        )
+    }
+
+    @Test
+    fun `a picture that fills the slot does not move`() {
+        assertEquals(
+            PictureRect(0, 0, 1000, 800),
+            pictureRect(1000, 800, false, GBA, top.copy(aspect = AspectRatio.Stretch)),
+        )
+    }
+
+    @Test
+    fun `landscape with touch controls and a position takes the whole content height keeping the bands`() {
+        val controls = SlotDp(148.5f, 20f, 618f, 372f)
+
+        assertEquals(
+            SlotDp(137.25f, 0f, 640.5f, 412f),
+            pictureSlot(
+                true,
+                controls.copy(left = 0f, width = 915f),
+                915f,
+                412f,
+                true,
+                bandsOn.copy(picturePosition = PicturePosition.Top),
+            ),
+        )
+        assertEquals(
+            SlotDp(148.5f, 0f, 618f, 412f),
+            pictureSlot(
+                true,
+                controls,
+                915f,
+                412f,
+                true,
+                DisplaySettings.DEFAULT.copy(picturePosition = PicturePosition.Bottom),
+            ),
+        )
+    }
+
+    @Test
+    fun `portrait with a position keeps the controls slot`() {
+        val controls = SlotDp(0f, 0f, 412f, 500f)
+
+        assertEquals(
+            controls,
+            pictureSlot(
+                true,
+                controls,
+                412f,
+                915f,
+                false,
+                DisplaySettings.DEFAULT.copy(picturePosition = PicturePosition.Bottom),
+            ),
+        )
+    }
+
+    @Test
+    fun `landscape centred keeps the controls slot exactly`() {
+        val controls = SlotDp(148.5f, 20f, 618f, 372f)
+
+        assertEquals(controls, pictureSlot(true, controls, 915f, 412f, true, DisplaySettings.DEFAULT))
+    }
+
+    @Test
+    fun `a gamepad gets the whole content with a position`() {
+        val controls = SlotDp(148.5f, 20f, 618f, 372f)
+
+        assertEquals(
+            content,
+            pictureSlot(
+                false,
+                controls,
+                915f,
+                412f,
+                true,
+                DisplaySettings.DEFAULT.copy(picturePosition = PicturePosition.Top),
+            ),
+        )
+    }
 }

@@ -206,6 +206,11 @@
     <string name="display_aspect_stretch">Stretch</string>
     <string name="display_integer_scaling">Integer scaling</string>
     <string name="display_integer_scaling_hint">Sharp pixels; the picture may be smaller</string>
+    <string name="display_position">Picture position</string>
+    <string name="display_position_hint">Where the picture sits when it leaves room above or below it.</string>
+    <string name="display_position_centred">Centred</string>
+    <string name="display_position_top">Top</string>
+    <string name="display_position_bottom">Bottom</string>
     <string name="display_side_bands">Side bands</string>
     <string name="display_side_bands_hint">In landscape, without a gamepad: keeps the picture between two side bands</string>
     <string name="display_band_width">Band width</string>

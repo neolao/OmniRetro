@@ -58,7 +58,8 @@ fun encodeSystemConfig(
                 .put("dsHybrid", display.dsScreens.hybridRatio.id)
                 .put("dsGap", display.dsScreens.gap.id)
                 .put("sideBands", display.sideBands)
-                .put("sideBandWidth", display.sideBandWidth),
+                .put("sideBandWidth", display.sideBandWidth)
+                .put("picturePosition", display.picturePosition.id),
         )
     }
     return root.toString(2)
@@ -121,6 +122,7 @@ private fun decodeDisplay(
         dsScreens = dsScreensOf(storedDsIds(json)),
         sideBands = json.opt("sideBands") as? Boolean ?: default.sideBands,
         sideBandWidth = json.opt("sideBandWidth") as? Int,
+        positionId = json.opt("picturePosition") as? String,
     )
 }
 

@@ -43,6 +43,7 @@ private const val DISPLAY_DS_SWAP_PORTRAIT_KEY = "display_ds_swap_portrait_"
 private const val DISPLAY_DS_SWAP_LANDSCAPE_KEY = "display_ds_swap_landscape_"
 private const val DISPLAY_DS_HYBRID_KEY = "display_ds_hybrid_"
 private const val DISPLAY_DS_GAP_KEY = "display_ds_gap_"
+private const val DISPLAY_POSITION_KEY = "display_position_"
 private const val DISPLAY_BANDS_KEY = "display_bands_"
 private const val DISPLAY_BANDS_WIDTH_KEY = "display_bands_width_"
 
@@ -201,6 +202,7 @@ class Settings(
             dsScreens = dsScreens(system),
             sideBands = boolean(DISPLAY_BANDS_KEY + system, defaultDisplayOf(system).sideBands),
             sideBandWidth = string(DISPLAY_BANDS_WIDTH_KEY + system)?.toIntOrNull(),
+            positionId = string(DISPLAY_POSITION_KEY + system),
         )
 
     private fun dsScreens(system: String): DsScreensSetting =
@@ -240,6 +242,7 @@ class Settings(
                 DISPLAY_DS_GAP_KEY + system to value.dsScreens.gap.id,
                 DISPLAY_BANDS_KEY + system to value.sideBands.toString(),
                 DISPLAY_BANDS_WIDTH_KEY + system to value.sideBandWidth.toString(),
+                DISPLAY_POSITION_KEY + system to value.picturePosition.id,
             ),
         )
     }

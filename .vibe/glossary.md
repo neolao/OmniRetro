@@ -102,6 +102,11 @@ In landscape with the touch controls shown, a band of the same width on each sid
 **Do not confuse with:** the touch controls' own room beside the picture in the touch split.
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/display/PictureRect.kt`, `app/src/main/kotlin/dev/neolao/omniretro/display/DisplaySettings.kt`, `app/src/main/kotlin/dev/neolao/omniretro/settings/DisplayControls.kt`_
 
+## Picture position
+Where the game picture sits vertically in the room it has: Centred (the default), Top or Bottom. A display setting per system with a per-game override; it works in both orientations and with a gamepad, never changes the picture's size or shape, and never moves the touch controls. In landscape with the touch controls shown, Top and Bottom use the full height of the screen; in portrait it is the area above the controls.
+**Do not confuse with:** side bands, which narrow the room on the left and right.
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/display/PictureRect.kt`, `app/src/main/kotlin/dev/neolao/omniretro/display/DisplaySettings.kt`, `app/src/main/kotlin/dev/neolao/omniretro/settings/DisplayControls.kt`_
+
 ## Picture filter
 The look applied to the game picture: Auto (LCD on a handheld, CRT on a television), Sharp, Smooth, LCD or CRT. Auto is the default; while HD mode is on, the filter is replaced.
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/display/DisplaySettings.kt`, `app/src/main/kotlin/dev/neolao/omniretro/display/Shader.kt`_

@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Picture position: choose whether the game picture sits centred (as before, the default), at the top or at the bottom of the room it has, per console (Settings › Consoles, or the Display page of the pause menu) or per game (Game options, "System" follows the console). It works in portrait and landscape and with a gamepad connected; the picture keeps its size and shape, stays between the side bands when they are on, and the touch controls do not move. In portrait the picture only moves when integer scaling leaves room above or below it, and "Bottom" means just above the touch controls.
+
 ## [0.7.0] - 2026-12-09
 
 ### Added

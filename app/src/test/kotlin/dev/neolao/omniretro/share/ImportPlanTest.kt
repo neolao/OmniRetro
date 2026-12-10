@@ -5,6 +5,7 @@ import dev.neolao.omniretro.display.DsGap
 import dev.neolao.omniretro.display.DsHybridRatio
 import dev.neolao.omniretro.display.DsLayout
 import dev.neolao.omniretro.display.Filter
+import dev.neolao.omniretro.display.PicturePosition
 import dev.neolao.omniretro.options.CoreOption
 import dev.neolao.omniretro.options.DisplayOverrides
 import dev.neolao.omniretro.options.DsOrientationOverride
@@ -90,10 +91,10 @@ class ImportPlanTest {
         val current =
             GameOverrides(
                 emptyMap(),
-                DisplayOverrides(Filter.Crt, true, null, null, null, DsOverrides.NONE, null, null),
+                DisplayOverrides(Filter.Crt, true, null, null, null, DsOverrides.NONE, null, null, null),
             )
         val display =
-            DisplayOverrides(Filter.Lcd, null, null, AspectRatio.FourThree, null, DsOverrides.NONE, null, null)
+            DisplayOverrides(Filter.Lcd, null, null, AspectRatio.FourThree, null, DsOverrides.NONE, null, null, null)
         val result = plan(config(display = display), current = current)
         assertEquals(display, result.overrides.display)
         assertEquals(
@@ -182,5 +183,14 @@ class ImportPlanTest {
             ),
             result.display,
         )
+    }
+
+    @Test
+    fun `a change of the position is listed`() {
+        val current = GameOverrides(emptyMap(), DisplayOverrides.NONE.copy(picturePosition = PicturePosition.Top))
+        val display = DisplayOverrides.NONE.copy(picturePosition = PicturePosition.Bottom)
+        val result = plan(config(display = display), current = current)
+
+        assertEquals(listOf(DisplayChange(DisplayField.Position, "top", "bottom")), result.display)
     }
 }
