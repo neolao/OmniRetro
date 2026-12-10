@@ -86,6 +86,13 @@ class TouchProfiles(
         layout: CustomLayout?,
     ) = change(system, landscape) { it.updateLayout(id, layout) }
 
+    fun updateOpacity(
+        system: String,
+        landscape: Boolean,
+        id: Int,
+        opacity: Float,
+    ) = change(system, landscape) { it.updateOpacity(id, opacity) }
+
     fun setDefault(
         system: String,
         landscape: Boolean,

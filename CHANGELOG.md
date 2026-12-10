@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Touch controls opacity per touch profile: the **Opacity** slider of the touch controls editor now sets the opacity of the profile being edited only, so portrait and landscape (and each profile) can have their own. The game uses the opacity of the profile in force and changes it when you turn the screen or switch profile. A profile copied from another keeps its opacity; the opacity you had set before applies to every profile until you change it there.
 - Picture position: choose whether the game picture sits centred (as before, the default), at the top or at the bottom of the room it has, per console (Settings › Consoles, or the Display page of the pause menu) or per game (Game options, "System" follows the console). It works in portrait and landscape and with a gamepad connected; the picture keeps its size and shape, stays between the side bands when they are on, and the touch controls do not move. In portrait the picture only moves when integer scaling leaves room above or below it, and "Bottom" means just above the touch controls.
 
 ## [0.7.0] - 2026-12-09

@@ -182,12 +182,10 @@ class Settings(
         get() = string(REWIND_SNAPSHOT_BYTES_KEY)?.toIntOrNull()?.coerceAtLeast(0) ?: 0
         set(value) = store.set(REWIND_SNAPSHOT_BYTES_KEY, value.toString())
 
-    /** How opaque the touch controls are while playing, from [MIN_TOUCH_OPACITY] to [MAX_TOUCH_OPACITY]. */
-    var touchOpacity: Float
+    /** The opacity saved before touch profiles had their own: read-only, used by a profile with none. */
+    val touchOpacity: Float
         get() =
             float(TOUCH_OPACITY_KEY, MAX_TOUCH_OPACITY).coerceIn(MIN_TOUCH_OPACITY, MAX_TOUCH_OPACITY)
-        set(value) =
-            store.set(TOUCH_OPACITY_KEY, value.coerceIn(MIN_TOUCH_OPACITY, MAX_TOUCH_OPACITY).toString())
 
     /** How the picture of [system] is drawn; the default for whatever was never chosen or cannot be read. */
     fun display(system: String): DisplaySettings =

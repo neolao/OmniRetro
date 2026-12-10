@@ -12,14 +12,27 @@ private const val GAME_LINE = "game"
 private const val DEFAULT_NAME = "Default"
 private const val FIRST_ID = 1
 private const val PROFILE_FIELD_COUNT = 4
+private const val PROFILE_FIELD_COUNT_WITH_OPACITY = 5
 private const val GAME_FIELD_COUNT = 4
 
-/** A named touch layout for one system and one orientation; a null [layout] is the computed default layout. */
+/**
+ * A named touch layout for one system and one orientation; a null [layout] is the computed default layout and a null
+ * [opacity] means the profile has no opacity of its own yet.
+ */
 data class TouchProfile(
     val id: Int,
     val name: String,
     val layout: CustomLayout?,
-)
+    val opacity: Float? = null,
+) {
+    /** The profile's own opacity, else the [legacy] one set before profiles had their own. */
+    fun opacityOr(legacy: Float): Float {
+        if (opacity == null) {
+            return legacy
+        }
+        return opacity
+    }
+}
 
 /** A game's chosen profile, with the game's name for the confirmation shown when the profile is deleted. */
 data class GameAssignment(
@@ -59,13 +72,13 @@ data class TouchProfileSet(
         return profiles.first { it.id == defaultId }
     }
 
-    /** Adds a profile, empty or with the layout of [from]; returns the new set and the new profile. */
+    /** Adds a profile, empty or with the layout and opacity of [from]; returns the new set and the new profile. */
     fun create(
         name: String,
         from: TouchProfile?,
     ): Pair<TouchProfileSet, TouchProfile> {
         val id = profiles.maxOf { it.id } + 1
-        val profile = TouchProfile(id, nameOrDefault(name, profiles.size + 1), from?.layout)
+        val profile = TouchProfile(id, nameOrDefault(name, profiles.size + 1), from?.layout, from?.opacity)
         return copy(profiles = profiles + profile) to profile
     }
 
@@ -78,6 +91,11 @@ data class TouchProfileSet(
         id: Int,
         layout: CustomLayout?,
     ): TouchProfileSet = mapProfile(id) { it.copy(layout = layout) }
+
+    fun updateOpacity(
+        id: Int,
+        opacity: Float,
+    ): TouchProfileSet = mapProfile(id) { it.copy(opacity = opacity.coerceIn(MIN_TOUCH_OPACITY, MAX_TOUCH_OPACITY)) }
 
     fun setDefault(id: Int): TouchProfileSet {
         if (profiles.none { it.id == id }) {
@@ -142,7 +160,8 @@ fun TouchProfileSet.encode(): String {
     val lines = mutableListOf(VERSION, listOf(DEFAULT_LINE, defaultId).joinToString(FIELD))
     for (profile in profiles) {
         val layout = profile.layout?.encode().orEmpty()
-        lines += listOf(PROFILE_LINE, profile.id, escape(profile.name), escape(layout)).joinToString(FIELD)
+        val opacity = profile.opacity?.toString().orEmpty()
+        lines += listOf(PROFILE_LINE, profile.id, escape(profile.name), escape(layout), opacity).joinToString(FIELD)
     }
     for ((key, game) in assignments) {
         lines += listOf(GAME_LINE, escape(key), game.profileId, escape(game.gameName)).joinToString(FIELD)
@@ -199,7 +218,7 @@ private fun decodeProfile(
     fields: List<String>,
     pad: List<TouchControl.Default>,
 ): TouchProfile? {
-    if (fields.size != PROFILE_FIELD_COUNT) {
+    if (fields.size != PROFILE_FIELD_COUNT && fields.size != PROFILE_FIELD_COUNT_WITH_OPACITY) {
         return null
     }
     val id = fields[1].toIntOrNull()
@@ -211,14 +230,24 @@ private fun decodeProfile(
     if (name == null || layoutText == null) {
         return null
     }
+    val opacity = decodeOpacity(fields.getOrNull(PROFILE_FIELD_COUNT))
     if (layoutText.isEmpty()) {
-        return TouchProfile(id, name, null)
+        return TouchProfile(id, name, null, opacity)
     }
     val layout = decodeCustomLayout(layoutText, pad)
     if (layout == null) {
         return null
     }
-    return TouchProfile(id, name, layout)
+    return TouchProfile(id, name, layout, opacity)
+}
+
+/** The opacity clamped to its range, or null for a missing or malformed value. */
+private fun decodeOpacity(text: String?): Float? {
+    val value = text?.toFloatOrNull()
+    if (value == null || value.isNaN()) {
+        return null
+    }
+    return value.coerceIn(MIN_TOUCH_OPACITY, MAX_TOUCH_OPACITY)
 }
 
 private fun decodeGame(fields: List<String>): Pair<String, GameAssignment>? {

@@ -139,4 +139,18 @@ class TouchProfilesTest {
         assertEquals(listOf("Default"), profiles.list("n64", true).map { it.name })
         assertNull(profiles.resolve("n64", "k", true).layout)
     }
+
+    @Test
+    fun `opacity is stored per orientation and per profile`() {
+        val file = file()
+        val profiles = TouchProfiles(file)
+        val id = profiles.list("gba", true).single().id
+        val other = profiles.create("gba", true, "Fight", null)
+        profiles.updateOpacity("gba", true, id, 0.4f)
+
+        val read = TouchProfiles(file)
+        assertEquals(0.4f, read.resolve("gba", "k", true).opacity)
+        assertNull(read.resolve("gba", "k", false).opacity)
+        assertNull(read.list("gba", true).first { it.id == other.id }.opacity)
+    }
 }

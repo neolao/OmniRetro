@@ -173,4 +173,63 @@ class TouchProfileSetTest {
         assertNull(decodeTouchProfileSet("v1\ndefault\t1\nprofile\t1\tD\t%zz", GBA_PAD))
         assertNull(decodeTouchProfileSet("v1\ndefault\t1\nprofile\t1\tD\t\ngame\tnes\t1\tD%", GBA_PAD))
     }
+
+    @Test
+    fun `a profile opacity is read back and the others stay unset`() {
+        val (two, fight) = start.create("Fight", null)
+        val set = two.updateOpacity(fight.id, 0.4f)
+        val back = decodeTouchProfileSet(set.encode(), GBA_PAD)!!
+        assertEquals(0.4f, back.profiles.first { it.id == fight.id }.opacity)
+        assertNull(back.profiles.first { it.id == start.defaultId }.opacity)
+        assertEquals(set, back)
+    }
+
+    @Test
+    fun `a profile text written before opacity decodes with no opacity`() {
+        val back = decodeTouchProfileSet("v1\ndefault\t1\nprofile\t1\tD\t", GBA_PAD)!!
+        assertNull(back.profiles.single().opacity)
+    }
+
+    @Test
+    fun `a malformed opacity decodes to none and keeps the profile and its layout`() {
+        val layout = escapedLayoutText()
+        val back = decodeTouchProfileSet("v1\ndefault\t1\nprofile\t1\tD\t$layout\tabc", GBA_PAD)!!
+        assertNull(back.profiles.single().opacity)
+        assertEquals(layoutAt(0.1f), back.profiles.single().layout)
+        assertNull(decodeTouchProfileSet("v1\ndefault\t1\nprofile\t1\tD\t\tNaN", GBA_PAD)!!.profiles.single().opacity)
+    }
+
+    @Test
+    fun `an out of range opacity is clamped`() {
+        val low = decodeTouchProfileSet("v1\ndefault\t1\nprofile\t1\tD\t\t0.01", GBA_PAD)!!
+        val high = decodeTouchProfileSet("v1\ndefault\t1\nprofile\t1\tD\t\t7", GBA_PAD)!!
+        assertEquals(0.1f, low.profiles.single().opacity)
+        assertEquals(1f, high.profiles.single().opacity)
+    }
+
+    @Test
+    fun `create copies the opacity of the source and a blank profile has none`() {
+        val source = start.updateOpacity(start.defaultId, 0.3f)
+        val (withCopy, copy) = source.create("Copy", source.profiles.single())
+        assertEquals(0.3f, copy.opacity)
+        val (_, blank) = withCopy.create("Blank", null)
+        assertNull(blank.opacity)
+    }
+
+    @Test
+    fun `updating the opacity of one profile leaves the others and the layout unchanged`() {
+        val (two, fight) = start.create("Fight", null)
+        val updated = two.updateOpacity(start.defaultId, 0.5f)
+        assertEquals(0.5f, updated.profiles.first { it.id == start.defaultId }.opacity)
+        assertEquals(layoutAt(0.1f), updated.profiles.first { it.id == start.defaultId }.layout)
+        assertEquals(fight, updated.profiles.first { it.id == fight.id })
+    }
+
+    @Test
+    fun `the own opacity wins and a profile without one uses the legacy value`() {
+        assertEquals(0.3f, TouchProfile(1, "D", null, 0.3f).opacityOr(0.8f))
+        assertEquals(0.8f, TouchProfile(1, "D", null, null).opacityOr(0.8f))
+    }
+
+    private fun escapedLayoutText(): String = java.net.URLEncoder.encode(layoutAt(0.1f).encode(), "UTF-8")
 }

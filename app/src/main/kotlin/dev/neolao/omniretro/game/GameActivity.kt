@@ -259,7 +259,6 @@ class GameActivity : ComponentActivity() {
         registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { onFolderPicked(it) }
     private var gamepadPresent by mutableStateOf(false)
     private var vibrateOnTouch by mutableStateOf(true)
-    private var touchOpacity by mutableStateOf(1f)
     private var touchLayoutVersion by mutableStateOf(0)
     private var areaLandscape = false
     private var shownDsScreen by mutableStateOf(DsScreen.TOP)
@@ -327,7 +326,6 @@ class GameActivity : ComponentActivity() {
         if (system == DS_SYSTEM) {
             shownDsScreen = dsLastScreens.get(gameKey)
         }
-        touchOpacity = Settings(this).touchOpacity
         requestedOrientation = Settings(this).gameOrientation.requested
         val aside = openAppFolder("set-aside") { setAsideFolder(filesDir, system) }
         val backups = openAppFolder("backups") { backupsFolder(filesDir, system, create = true) }
@@ -1072,6 +1070,7 @@ class GameActivity : ComponentActivity() {
                     profiles.resolve(system, gameKey, defaultPlacement.landscape)
                 }
             val saved = profile.layout
+            val opacity = remember(profile) { profile.opacityOr(Settings(this@GameActivity).touchOpacity) }
             val placement = remember(defaultPlacement, saved) { playedPlacement(defaultPlacement, saved, area) }
             val touch = !gamepadPresent
             val slot =
@@ -1111,7 +1110,7 @@ class GameActivity : ComponentActivity() {
                     sink,
                     ::onTouchActions,
                     vibrateOnTouch,
-                    touchOpacity,
+                    opacity,
                     lowerScreen,
                     onStylus,
                 )
@@ -1137,6 +1136,7 @@ class GameActivity : ComponentActivity() {
                                 defaultPlacement,
                                 playedLayout(defaultPlacement, saved, area),
                                 profile.id,
+                                opacity,
                                 area,
                             ),
                             profileActions(profile, defaultPlacement.landscape, touch),
@@ -1735,13 +1735,14 @@ class GameActivity : ComponentActivity() {
         default: TouchPlacement,
         entry: CustomLayout,
         profileId: Int,
+        opacity: Float,
         area: Rect,
     ) = TouchEditSetup(
         default,
         entry,
         profileId,
         area,
-        touchOpacity,
+        opacity,
         availableActions(statesAvailable, rewind != null, isOneScreen()),
         vibrateOnTouch,
         system,
@@ -1755,14 +1756,12 @@ class GameActivity : ComponentActivity() {
         change: LayoutChange,
         opacity: Float,
     ) {
-        val settings = Settings(this)
         when (change) {
             LayoutChange.Keep -> Unit
             LayoutChange.Clear -> profiles.updateLayout(system, landscape, profileId, null)
             is LayoutChange.Store -> profiles.updateLayout(system, landscape, profileId, change.layout)
         }
-        settings.touchOpacity = opacity
-        touchOpacity = settings.touchOpacity
+        profiles.updateOpacity(system, landscape, profileId, opacity)
         touchLayoutVersion++
     }
 
