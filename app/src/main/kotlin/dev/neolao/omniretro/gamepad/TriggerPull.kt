@@ -1,4 +1,4 @@
-package dev.neolao.omniretro.game
+package dev.neolao.omniretro.gamepad
 
 private const val PRESS_THRESHOLD = 0.6f
 private const val RELEASE_THRESHOLD = 0.3f
@@ -7,7 +7,7 @@ private const val RELEASE_THRESHOLD = 0.3f
  * Decides when a pull of a gamepad trigger counts (fast forward, rewind), from key events and analog axis values.
  * A pad that reports the trigger as a key is served by the key alone: once a key was seen, the axis is ignored.
  */
-class FastForwardTrigger {
+class TriggerPull {
     private var pulled = false
     private var keyCapable = false
 

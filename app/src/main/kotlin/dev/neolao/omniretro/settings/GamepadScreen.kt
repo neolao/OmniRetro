@@ -1,0 +1,418 @@
+package dev.neolao.omniretro.settings
+
+import android.content.Context
+import android.hardware.input.InputManager
+import android.view.KeyEvent
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import dev.neolao.omniretro.R
+import dev.neolao.omniretro.gamepad.AnalogTriggers
+import dev.neolao.omniretro.gamepad.Assignment
+import dev.neolao.omniretro.gamepad.Role
+import dev.neolao.omniretro.gamepad.RowOpens
+import dev.neolao.omniretro.gamepad.canSwap
+import dev.neolao.omniretro.gamepad.editedPad
+import dev.neolao.omniretro.gamepad.inputName
+import dev.neolao.omniretro.gamepad.onlyPicksPad
+import dev.neolao.omniretro.gamepad.padNameOf
+import dev.neolao.omniretro.gamepad.rowOpens
+import dev.neolao.omniretro.touch.buttonLabel
+import dev.neolao.omniretro.touch.isGamepad
+import dev.neolao.omniretro.ui.AppButton
+import dev.neolao.omniretro.ui.ButtonKind
+import dev.neolao.omniretro.ui.GroupNote
+import dev.neolao.omniretro.ui.ListRow
+import dev.neolao.omniretro.ui.ScreenHeader
+import dev.neolao.omniretro.ui.SettingsGroup
+import dev.neolao.omniretro.ui.StatusKind
+import dev.neolao.omniretro.ui.StatusLine
+import dev.neolao.omniretro.ui.readingWidth
+import dev.neolao.omniretro.ui.systemName
+
+private sealed interface Step {
+    data object Idle : Step
+
+    data class Choose(
+        val role: Role,
+        val pad: String,
+    ) : Step
+
+    data class Capture(
+        val role: Role,
+        val pad: String,
+        val held: Set<Int>,
+    ) : Step
+
+    data class Swap(
+        val role: Role,
+        val pad: String,
+        val input: Int,
+        val holder: Role,
+    ) : Step
+
+    data class Reset(
+        val pad: String,
+    ) : Step
+}
+
+/** The buttons of one console on the gamepad being edited: its game buttons and shortcuts, each on a button the player presses. */
+@Composable
+fun GamepadScreen(
+    system: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    BackHandler(onBack = onBack)
+    val context = LocalContext.current
+    val store = remember { PadMappings(settingsFile(context.applicationContext)) }
+    val default = remember(system) { defaultPadMapping(Settings(context), system) }
+    val connected = rememberConnectedPads(context)
+    var lastPressed by remember { mutableStateOf<String?>(null) }
+    val held = remember { mutableSetOf<Pair<String, Int>>() }
+    val triggers = remember { AnalogTriggers() }
+    var version by remember { mutableIntStateOf(0) }
+    var step by remember { mutableStateOf<Step>(Step.Idle) }
+    var confirmation by remember { mutableStateOf<String?>(null) }
+    val pad = editedPad(lastPressed, connected)
+    val mapping = remember(pad, version) { pad?.let { store.mapping(system, it, default) } ?: default }
+    val storedPads = remember(version) { store.padNames(system, default) }
+    val rootFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { rootFocus.requestFocus() }
+    TriggerEffect(triggers) { name, edge ->
+        val triggerPad = padNameOf(name)
+        if (triggerPad != null && edge.pressed) {
+            lastPressed = triggerPad
+        }
+    }
+
+    Column(
+        modifier
+            .focusRequester(rootFocus)
+            .onPreviewKeyEvent { event ->
+                val key = event.nativeKeyEvent
+                val keyPad = padNameOf(key.device?.name)
+                if (!isGamepad(key.source) || keyPad == null) {
+                    return@onPreviewKeyEvent false
+                }
+                trackKey(key, keyPad, held, triggers)
+                if (key.action == KeyEvent.ACTION_DOWN) {
+                    lastPressed = keyPad
+                }
+                onlyPicksPad(key.keyCode)
+            }.focusable()
+            .verticalScroll(rememberScrollState()),
+    ) {
+        Column(Modifier.readingWidth()) {
+            ScreenHeader(stringResource(R.string.gamepad_title, systemName(system)), onBack = onBack)
+            PadLine(pad)
+            confirmation?.let {
+                StatusLine(
+                    StatusKind.Success,
+                    it,
+                    Modifier
+                        .padding(
+                            horizontal = 24.dp,
+                            vertical = 4.dp,
+                        ).semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+            SettingsGroup(stringResource(R.string.gamepad_buttons)) {
+                for ((role, input) in mapping.inputs) {
+                    val label = roleLabel(context, system, role)
+                    ListRow(
+                        label = label,
+                        trailing = inputText(input),
+                        enabled = pad != null,
+                        onClick = {
+                            if (pad != null) {
+                                step = openStep(role, pad, held)
+                            }
+                        },
+                    )
+                }
+                AppButton(
+                    ButtonKind.Secondary,
+                    onClick = { if (pad != null) step = Step.Reset(pad) },
+                    modifier = Modifier.padding(8.dp),
+                    enabled = pad != null,
+                ) { Text(stringResource(R.string.gamepad_reset)) }
+            }
+            if (storedPads.isNotEmpty()) {
+                SettingsGroup(stringResource(R.string.gamepad_configured)) {
+                    for (name in storedPads) {
+                        ListRow(
+                            label = name,
+                            trailing = stringResource(R.string.gamepad_reset),
+                            onClick = { step = Step.Reset(name) },
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+
+    val announce = { text: String -> confirmation = text }
+    val close = { step = Step.Idle }
+    when (val open = step) {
+        Step.Idle -> Unit
+        is Step.Choose ->
+            ChooseDialog(
+                label = roleLabel(context, system, open.role),
+                hasInput = mapping.inputs[open.role] != null,
+                onAssign = { step = Step.Capture(open.role, open.pad, heldOf(open.pad, held)) },
+                onNone = {
+                    store.clear(system, open.pad, default, open.role)
+                    version += 1
+                    announce(context.getString(R.string.gamepad_cleared, roleLabel(context, system, open.role)))
+                    close()
+                },
+                onDismiss = close,
+            )
+        is Step.Capture ->
+            PadCaptureDialog(
+                label = roleLabel(context, system, open.role),
+                pad = open.pad,
+                held = open.held,
+                onInput = { input ->
+                    val outcome = store.assign(system, open.pad, default, open.role, input)
+                    if (outcome is Assignment.Taken) {
+                        step = Step.Swap(open.role, open.pad, input, outcome.role)
+                    } else {
+                        version += 1
+                        announce(
+                            context.getString(
+                                R.string.gamepad_assigned,
+                                roleLabel(context, system, open.role),
+                                inputName(input),
+                            ),
+                        )
+                        close()
+                    }
+                },
+                onCancel = close,
+            )
+        is Step.Swap ->
+            SwapDialog(
+                holder = roleLabel(context, system, open.holder),
+                input = inputName(open.input),
+                possible = canSwap(mapping, open.role, open.holder),
+                onSwap = {
+                    store.swap(system, open.pad, default, open.role, open.input)
+                    version += 1
+                    announce(
+                        context.getString(
+                            R.string.gamepad_assigned,
+                            roleLabel(context, system, open.role),
+                            inputName(open.input),
+                        ),
+                    )
+                    close()
+                },
+                onDismiss = close,
+            )
+        is Step.Reset ->
+            ConfirmDialog(
+                text = stringResource(R.string.gamepad_reset_confirm, systemName(system), open.pad),
+                confirmLabel = stringResource(R.string.gamepad_reset),
+                onConfirm = {
+                    store.reset(system, open.pad, default)
+                    version += 1
+                    close()
+                },
+                onDismiss = close,
+            )
+    }
+}
+
+private fun openStep(
+    role: Role,
+    pad: String,
+    held: Set<Pair<String, Int>>,
+): Step {
+    if (rowOpens(role) == RowOpens.Choice) {
+        return Step.Choose(role, pad)
+    }
+    return Step.Capture(role, pad, heldOf(pad, held))
+}
+
+private fun heldOf(
+    pad: String,
+    held: Set<Pair<String, Int>>,
+): Set<Int> = held.filter { it.first == pad }.map { it.second }.toSet()
+
+private fun trackKey(
+    key: KeyEvent,
+    pad: String,
+    held: MutableSet<Pair<String, Int>>,
+    triggers: AnalogTriggers,
+) {
+    if (key.action == KeyEvent.ACTION_DOWN) {
+        held += pad to key.keyCode
+        triggers.keyDown(key.deviceId, key.keyCode, key.repeatCount)
+    } else {
+        held -= pad to key.keyCode
+    }
+}
+
+@Composable
+private fun PadLine(pad: String?) {
+    if (pad == null) {
+        GroupNote(stringResource(R.string.gamepad_no_pad), Modifier.padding(horizontal = 24.dp))
+        return
+    }
+    GroupNote(stringResource(R.string.gamepad_editing, pad), Modifier.padding(horizontal = 24.dp))
+}
+
+@Composable
+private fun inputText(input: Int?): String {
+    if (input == null) {
+        return stringResource(R.string.gamepad_none)
+    }
+    return inputName(input)
+}
+
+private fun roleLabel(
+    context: Context,
+    system: String,
+    role: Role,
+): String =
+    when (role) {
+        is Role.Game -> buttonLabel(system, role.button)
+        Role.Pause -> context.getString(R.string.gamepad_pause)
+        Role.FastForward -> context.getString(R.string.gamepad_fast_forward)
+        Role.Rewind -> context.getString(R.string.gamepad_rewind)
+        Role.DsScreen -> context.getString(R.string.gamepad_ds_screen)
+    }
+
+@Composable
+private fun ChooseDialog(
+    label: String,
+    hasInput: Boolean,
+    onAssign: () -> Unit,
+    onNone: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var selected = 1
+    if (hasInput) {
+        selected = 0
+    }
+    ChoiceDialog(
+        title = label,
+        labels = listOf(stringResource(R.string.gamepad_assign), stringResource(R.string.gamepad_none)),
+        selected = selected,
+        onPick = { if (it == 0) onAssign() else onNone() },
+        onDismiss = onDismiss,
+    )
+}
+
+@Composable
+private fun SwapDialog(
+    holder: String,
+    input: String,
+    possible: Boolean,
+    onSwap: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    if (possible) {
+        ConfirmDialog(
+            text = stringResource(R.string.gamepad_swap_confirm, input, holder),
+            confirmLabel = stringResource(R.string.gamepad_swap),
+            onConfirm = onSwap,
+            onDismiss = onDismiss,
+        )
+        return
+    }
+    ConfirmDialog(
+        text = stringResource(R.string.gamepad_swap_impossible, holder),
+        confirmLabel = null,
+        onConfirm = {},
+        onDismiss = onDismiss,
+    )
+}
+
+/** A question with Cancel, and a confirm button when [confirmLabel] is given; focus starts on Cancel. */
+@Composable
+private fun ConfirmDialog(
+    text: String,
+    confirmLabel: String?,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val cancelFocus = remember { FocusRequester() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        text = { Text(text) },
+        dismissButton = {
+            AppButton(ButtonKind.Text, onClick = onDismiss, modifier = Modifier.focusRequester(cancelFocus)) {
+                Text(stringResource(R.string.settings_cancel))
+            }
+        },
+        confirmButton = {
+            if (confirmLabel != null) {
+                AppButton(ButtonKind.Text, onClick = onConfirm) { Text(confirmLabel) }
+            }
+        },
+    )
+    LaunchedEffect(text) { cancelFocus.requestFocus() }
+}
+
+@Composable
+private fun rememberConnectedPads(context: Context): List<String> {
+    var pads by remember { mutableStateOf(connectedPads(context)) }
+    DisposableEffect(context) {
+        val manager = context.getSystemService(InputManager::class.java)
+        val listener =
+            object : InputManager.InputDeviceListener {
+                override fun onInputDeviceAdded(deviceId: Int) {
+                    pads = connectedPads(context)
+                }
+
+                override fun onInputDeviceRemoved(deviceId: Int) {
+                    pads = connectedPads(context)
+                }
+
+                override fun onInputDeviceChanged(deviceId: Int) {
+                    pads = connectedPads(context)
+                }
+            }
+        manager.registerInputDeviceListener(listener, null)
+        onDispose { manager.unregisterInputDeviceListener(listener) }
+    }
+    return pads
+}
+
+private fun connectedPads(context: Context): List<String> {
+    val manager = context.getSystemService(InputManager::class.java)
+    return manager.inputDeviceIds
+        .toList()
+        .mapNotNull { manager.getInputDevice(it) }
+        .filter { !it.isVirtual && isGamepad(it.sources) }
+        .mapNotNull { padNameOf(it.name) }
+}

@@ -1,9 +1,6 @@
 package dev.neolao.omniretro.settings
 
-import android.view.KeyEvent
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FastForwardSettingsTest {
@@ -32,27 +29,5 @@ class FastForwardSettingsTest {
         for (button in FastForwardButton.entries) {
             assertEquals(button, fastForwardButtonOf(button.id))
         }
-    }
-
-    @Test
-    fun `a button matches only its own key`() {
-        assertTrue(FastForwardButton.R2.matches(KeyEvent.KEYCODE_BUTTON_R2))
-        assertFalse(FastForwardButton.R2.matches(KeyEvent.KEYCODE_BUTTON_L2))
-        assertTrue(FastForwardButton.L2.matches(KeyEvent.KEYCODE_BUTTON_L2))
-        assertFalse(FastForwardButton.L2.matches(KeyEvent.KEYCODE_BUTTON_R2))
-    }
-
-    @Test
-    fun `none matches no key`() {
-        assertFalse(FastForwardButton.NONE.matches(KeyEvent.KEYCODE_BUTTON_R2))
-        assertFalse(FastForwardButton.NONE.matches(KeyEvent.KEYCODE_BUTTON_L2))
-        assertFalse(FastForwardButton.NONE.matches(0))
-    }
-
-    @Test
-    fun buttons_carry_their_trigger_axes() {
-        assertEquals(listOf(18, 22), FastForwardButton.R2.axes)
-        assertEquals(listOf(17, 23), FastForwardButton.L2.axes)
-        assertTrue(FastForwardButton.NONE.axes.isEmpty())
     }
 }

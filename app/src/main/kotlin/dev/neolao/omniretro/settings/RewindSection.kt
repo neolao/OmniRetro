@@ -16,13 +16,12 @@ import dev.neolao.omniretro.ui.GroupSubtitle
 import dev.neolao.omniretro.ui.SwitchRow
 import dev.neolao.omniretro.ui.systemName
 
-/** Whether rewind is on, how far back it goes with the memory that costs, and its gamepad button. */
+/** Whether rewind is on, and how far back it goes with the memory that costs. */
 @Composable
 fun RewindSection() {
     val settings = Settings(LocalContext.current)
     var enabled by remember { mutableStateOf(settings.rewindEnabled) }
     var window by remember { mutableStateOf(settings.rewindWindow) }
-    var button by remember { mutableStateOf(settings.rewindButton) }
     Column {
         SwitchRow(
             label = stringResource(R.string.settings_rewind),
@@ -46,19 +45,6 @@ fun RewindSection() {
             )
         }
         GroupNote(memoryText(window, settings.rewindSnapshotBytes))
-        GroupSubtitle(stringResource(R.string.settings_rewind_button))
-        GroupNote(stringResource(R.string.settings_rewind_button_explanation))
-        for (choice in FastForwardButton.entries) {
-            Choice(
-                label = stringResource(buttonLabel(choice)),
-                selected = choice == button,
-                enabled = enabled,
-                onClick = {
-                    button = choice
-                    settings.rewindButton = choice
-                },
-            )
-        }
     }
 }
 

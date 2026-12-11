@@ -153,14 +153,12 @@ class Settings(
         set(value) = store.set(FAST_FORWARD_SPEED_KEY, value.id)
 
     /** The gamepad button that toggles fast forward; the right trigger when never chosen or unreadable. */
-    var fastForwardButton: FastForwardButton
+    val fastForwardButton: FastForwardButton
         get() = fastForwardButtonOf(string(FAST_FORWARD_BUTTON_KEY))
-        set(value) = store.set(FAST_FORWARD_BUTTON_KEY, value.id)
 
     /** The gamepad button that switches the screen of a one screen Nintendo DS layout; none when never chosen or unreadable. */
-    var dsScreenButton: FastForwardButton
+    val dsScreenButton: FastForwardButton
         get() = dsScreenButtonOf(string(DS_SCREEN_BUTTON_KEY))
-        set(value) = store.set(DS_SCREEN_BUTTON_KEY, value.id)
 
     /** Whether a game keeps its last seconds so they can be rewound; off when never chosen. */
     var rewindEnabled: Boolean
@@ -173,9 +171,8 @@ class Settings(
         set(value) = store.set(REWIND_WINDOW_KEY, value.id)
 
     /** The gamepad button held to rewind; the left trigger when never chosen or unreadable. */
-    var rewindButton: FastForwardButton
+    val rewindButton: FastForwardButton
         get() = rewindButtonOf(string(REWIND_BUTTON_KEY))
-        set(value) = store.set(REWIND_BUTTON_KEY, value.id)
 
     /** The size in bytes of the last snapshot a game took for rewind, or 0 when none was measured. */
     var rewindSnapshotBytes: Int

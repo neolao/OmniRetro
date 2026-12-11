@@ -81,6 +81,12 @@ import dev.neolao.omniretro.display.pictureSlot
 import dev.neolao.omniretro.display.resolve
 import dev.neolao.omniretro.display.shaderFor
 import dev.neolao.omniretro.folder.Folder
+import dev.neolao.omniretro.gamepad.AnalogTriggers
+import dev.neolao.omniretro.gamepad.PadMapping
+import dev.neolao.omniretro.gamepad.Route
+import dev.neolao.omniretro.gamepad.TRIGGER_AXES
+import dev.neolao.omniretro.gamepad.keyCodeOf
+import dev.neolao.omniretro.gamepad.readTriggers
 import dev.neolao.omniretro.options.CoreOption
 import dev.neolao.omniretro.options.DisplayOverrides
 import dev.neolao.omniretro.options.GameOverrides
@@ -111,17 +117,16 @@ import dev.neolao.omniretro.settings.ConfigResult
 import dev.neolao.omniretro.settings.ConfigStore
 import dev.neolao.omniretro.settings.CoreOptionsStore
 import dev.neolao.omniretro.settings.DsLastScreens
-import dev.neolao.omniretro.settings.FastForwardButton
 import dev.neolao.omniretro.settings.FastForwardSpeed
 import dev.neolao.omniretro.settings.GameId
+import dev.neolao.omniretro.settings.PadMappings
 import dev.neolao.omniretro.settings.SaveEvent
 import dev.neolao.omniretro.settings.SaveWrite
 import dev.neolao.omniretro.settings.Settings
 import dev.neolao.omniretro.settings.TouchProfiles
 import dev.neolao.omniretro.settings.activeConfigStore
-import dev.neolao.omniretro.settings.buttonsClash
 import dev.neolao.omniretro.settings.chooseSaveFolder
-import dev.neolao.omniretro.settings.fastForwardButtonFor
+import dev.neolao.omniretro.settings.defaultPadMapping
 import dev.neolao.omniretro.settings.isHdCapable
 import dev.neolao.omniretro.settings.loadGameStart
 import dev.neolao.omniretro.settings.saveRoot
@@ -137,6 +142,7 @@ import dev.neolao.omniretro.touch.ActionChange
 import dev.neolao.omniretro.touch.ContentSize
 import dev.neolao.omniretro.touch.CustomLayout
 import dev.neolao.omniretro.touch.InputDeviceInfo
+import dev.neolao.omniretro.touch.PadButton
 import dev.neolao.omniretro.touch.Rect
 import dev.neolao.omniretro.touch.StylusAction
 import dev.neolao.omniretro.touch.StylusEvent
@@ -269,19 +275,15 @@ class GameActivity : ComponentActivity() {
     private var appliedDsView: DsView? = null
     private var orientationBeforeEdit = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     private var fastForward by mutableStateOf(FastForward(FastForwardSpeed.X2))
-    private val fastForwardTrigger = FastForwardTrigger()
-    private val rewindTrigger = FastForwardTrigger()
-    private val screenTrigger = FastForwardTrigger()
+    private val analogTriggers = AnalogTriggers()
+    private val pressedKeys = PressedKeys()
     private val dsLastScreens by lazy { DsLastScreens(settingsFile(applicationContext)) }
     private var stylusDownTime: Long? = null
     private val stylusMotion = StylusMotion()
     private var rewind by mutableStateOf<RewindDriver?>(null)
 
     // Read when the screen resumes: the input handlers run for every gamepad event.
-    private var fastForwardButton = FastForwardButton.R2
-    private var rewindButton = FastForwardButton.NONE
-    private var screenButton = FastForwardButton.NONE
-    private var shortcutAxes = emptyList<Int>()
+    private var padRouting = PadRouting(PadMapping(emptyMap()), emptyMap())
     private val inputDeviceListener =
         object : InputManager.InputDeviceListener {
             override fun onInputDeviceAdded(deviceId: Int) = refreshGamepadPresence()
@@ -818,7 +820,7 @@ class GameActivity : ComponentActivity() {
         vibrateOnTouch = settings.vibrateOnTouch
         saveWrite = settings.saveWrite
         startSaveTicker(tickMillis(settings.saveWrite, settings.saveInterval))
-        applyShortcutButtons(settings)
+        applyPadRouting(settings)
         updateRewind(settings)
         getSystemService(InputManager::class.java).registerInputDeviceListener(inputDeviceListener, null)
         refreshGamepadPresence()
@@ -843,33 +845,9 @@ class GameActivity : ComponentActivity() {
             }
     }
 
-    /** Rewind takes the button it shares with fast forward; a button the console's pad uses as an input is never a shortcut. */
-    private fun applyShortcutButtons(settings: Settings) {
-        val rewindOn = settings.rewindEnabled && rewinds(system)
-        var rewindChoice = FastForwardButton.NONE
-        if (rewindOn) {
-            rewindChoice = shortcutButtonOn(system, settings.rewindButton)
-        }
-        rewindButton = rewindChoice
-        val fastForwardChoice = shortcutButtonOn(system, settings.fastForwardButton)
-        fastForwardButton = fastForwardButtonFor(fastForwardChoice, rewindOn, rewindChoice)
-        screenButton = screenButtonFor(settings, fastForwardButton)
-        shortcutAxes = fastForwardButton.axes + rewindButton.axes + screenButton.axes
-    }
-
-    /** The screen switch button, none when the game is no Nintendo DS one or fast forward holds the button. */
-    private fun screenButtonFor(
-        settings: Settings,
-        fastForward: FastForwardButton,
-    ): FastForwardButton {
-        if (system != DS_SYSTEM) {
-            return FastForwardButton.NONE
-        }
-        val choice = shortcutButtonOn(system, settings.dsScreenButton)
-        if (buttonsClash(choice, fastForward)) {
-            return FastForwardButton.NONE
-        }
-        return choice
+    private fun applyPadRouting(settings: Settings) {
+        val default = defaultPadMapping(settings, system)
+        padRouting = padRoutingOf(PadMappings(settingsFile(applicationContext)), system, default)
     }
 
     /** Rewind exists only while it is on, for the current view and window; off, nothing of it is left. */
@@ -2059,143 +2037,209 @@ class GameActivity : ComponentActivity() {
         startGame(null)
     }
 
-    /** The fast forward button belongs to the app: the core never sees it. */
-    private fun isFastForwardKey(
+    private fun routeOfKey(
         keyCode: Int,
         event: KeyEvent,
-    ): Boolean = isGamepad(event.source) && fastForwardButton.matches(keyCode)
-
-    /** The rewind button belongs to the app too: held, it rewinds, and the core never sees it. */
-    private fun isRewindKey(
-        keyCode: Int,
-        event: KeyEvent,
-    ): Boolean = isGamepad(event.source) && rewindButton.matches(keyCode)
-
-    /** The screen switch button belongs to the app too: the core never sees it. */
-    private fun isScreenKey(
-        keyCode: Int,
-        event: KeyEvent,
-    ): Boolean = isGamepad(event.source) && screenButton.matches(keyCode)
+    ): Route = padRouting.routeOf(event.device?.name, keyCode)
 
     override fun onKeyDown(
         keyCode: Int,
         event: KeyEvent,
     ): Boolean {
-        if (isScreenKey(keyCode, event)) {
-            if (screenTrigger.onKeyDown(event.repeatCount) && state == GameState.Running) {
-                switchDsScreen()
-            }
-            return true
+        if (!isGamepad(event.source)) {
+            return super.onKeyDown(keyCode, event)
         }
-        if (isRewindKey(keyCode, event)) {
-            if (rewindTrigger.onKeyDown(event.repeatCount)) {
-                rewind?.start()
-            }
-            return true
+        analogTriggers.keyDown(event.deviceId, keyCode, event.repeatCount)
+        val route =
+            pressedKeys.down(
+                event.deviceId,
+                keyCode,
+                event.repeatCount > 0,
+                usableNow(routeOfKey(keyCode, event), keyCode),
+            )
+        when (route) {
+            is Route.Game -> return sendGameKey(route.button, event, true)
+            Route.Unmapped -> return forwardUnmappedKey(keyCode, event, true)
+            Route.Pause, Route.FastForward, Route.Rewind, Route.DsScreen ->
+                return runShortcut(route, event.repeatCount == 0)
         }
-        if (isFastForwardKey(keyCode, event)) {
-            val pressed = fastForwardTrigger.onKeyDown(event.repeatCount)
-            if (state == GameState.Running && pressed) {
-                toggleFastForward()
-            }
-            return true
-        }
-        if (forwardsKey(keyCode, event)) {
-            heldKeys.down(keyCode)
-            return retroView?.onKeyDown(keyCode, event) ?: false
-        }
-        return super.onKeyDown(keyCode, event)
     }
-
-    private fun forwardsKey(
-        keyCode: Int,
-        event: KeyEvent,
-    ): Boolean = state.forwardsToCore() && isGamepad(event.source) && keyCode != KeyEvent.KEYCODE_BACK
 
     override fun onKeyUp(
         keyCode: Int,
         event: KeyEvent,
     ): Boolean {
-        if (isScreenKey(keyCode, event)) {
+        if (!isGamepad(event.source)) {
+            return super.onKeyUp(keyCode, event)
+        }
+        val route = pressedKeys.up(event.deviceId, keyCode) ?: routeOfKey(keyCode, event)
+        when (route) {
+            is Route.Game -> return sendGameKey(route.button, event, false)
+            Route.Unmapped -> return forwardUnmappedKey(keyCode, event, false)
+            Route.Pause, Route.FastForward, Route.Rewind, Route.DsScreen -> return releaseShortcut(route)
+        }
+    }
+
+    private fun usableNow(
+        route: Route,
+        keyCode: Int,
+    ): Route = usableRoute(route, keyCode, state == GameState.Running, state.forwardsToCore())
+
+    private fun sendGameKey(
+        button: PadButton,
+        event: KeyEvent,
+        down: Boolean,
+    ): Boolean {
+        val sent = keyCodeOf(button)
+        if (sent == null || !state.forwardsToCore()) {
             return true
         }
-        if (isRewindKey(keyCode, event)) {
-            rewind?.stop()
+        if (down) {
+            heldKeys.down(sent)
+            retroView?.onKeyDown(sent, event)
+        } else {
+            heldKeys.up(sent)
+            retroView?.onKeyUp(sent, event)
+        }
+        return true
+    }
+
+    /**
+     * A key no role holds still reaches the core while it runs, except Back, which keeps opening the pause panel, and
+     * the key of a console button, which the core would read as that button.
+     */
+    private fun forwardUnmappedKey(
+        keyCode: Int,
+        event: KeyEvent,
+        down: Boolean,
+    ): Boolean {
+        if (!state.forwardsToCore() || keyCode == KeyEvent.KEYCODE_BACK) {
+            return superKey(keyCode, event, down)
+        }
+        if (swallowsUnmapped(system, keyCode)) {
             return true
         }
-        if (isFastForwardKey(keyCode, event)) {
-            return true
+        if (down) {
+            heldKeys.down(keyCode)
+            return retroView?.onKeyDown(keyCode, event) ?: false
         }
-        if (forwardsKey(keyCode, event)) {
-            heldKeys.up(keyCode)
-            return retroView?.onKeyUp(keyCode, event) ?: false
+        heldKeys.up(keyCode)
+        return retroView?.onKeyUp(keyCode, event) ?: false
+    }
+
+    private fun superKey(
+        keyCode: Int,
+        event: KeyEvent,
+        down: Boolean,
+    ): Boolean {
+        if (down) {
+            return super.onKeyDown(keyCode, event)
         }
         return super.onKeyUp(keyCode, event)
     }
 
+    /** Pause, fast forward, rewind and the DS screen switch act on a new press; the core never sees them. */
+    private fun runShortcut(
+        route: Route,
+        newPress: Boolean,
+    ): Boolean {
+        if (!newPress) {
+            return true
+        }
+        when (route) {
+            Route.Pause -> openPause()
+            Route.FastForward -> if (state == GameState.Running) toggleFastForward()
+            Route.Rewind -> rewind?.start()
+            Route.DsScreen -> if (state == GameState.Running) switchDsScreen()
+            is Route.Game, Route.Unmapped -> Unit
+        }
+        return true
+    }
+
+    private fun releaseShortcut(route: Route): Boolean {
+        when (route) {
+            Route.Rewind -> rewind?.stop()
+            is Route.Game, Route.Pause, Route.FastForward, Route.DsScreen, Route.Unmapped -> Unit
+        }
+        return true
+    }
+
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
         if (isGamepad(event.source)) {
-            readShortcutAxes(event)
+            readTriggers(event)
             if (state.forwardsToCore()) {
-                return retroView?.onGenericMotionEvent(withoutShortcutAxes(event)) ?: false
+                return retroView?.onGenericMotionEvent(withoutTriggerAxes(event)) ?: false
             }
         }
         return super.onGenericMotionEvent(event)
     }
 
-    private fun readFastForwardAxes(event: MotionEvent) {
-        val axes = fastForwardButton.axes
-        if (axes.isEmpty()) {
-            return
-        }
-        val value = axes.maxOf { event.getAxisValue(it) }
-        if (fastForwardTrigger.onAxis(value) && state == GameState.Running) {
-            toggleFastForward()
-        }
-    }
-
-    private fun readRewindAxes(event: MotionEvent) {
-        val axes = rewindButton.axes
-        if (axes.isEmpty()) {
-            return
-        }
-        val value = axes.maxOf { event.getAxisValue(it) }
-        if (rewindTrigger.onAxis(value)) {
-            rewind?.start()
-        } else if (rewindTrigger.released) {
-            rewind?.stop()
+    /** An analog trigger acts as the key it stands for, routed by the pad that pulled it. */
+    private fun readTriggers(event: MotionEvent) {
+        val values = readTriggers(event::getAxisValue)
+        for (edge in analogTriggers.edges(event.deviceId, values.left, values.right)) {
+            val current = padRouting.routeOf(event.device?.name, edge.keyCode)
+            if (edge.pressed) {
+                runTrigger(
+                    pressedKeys.down(event.deviceId, edge.keyCode, false, usableNow(current, edge.keyCode)),
+                    true,
+                )
+            } else {
+                runTrigger(pressedKeys.up(event.deviceId, edge.keyCode) ?: current, false)
+            }
         }
     }
 
-    private fun readScreenAxes(event: MotionEvent) {
-        val axes = screenButton.axes
-        if (axes.isEmpty()) {
-            return
-        }
-        val value = axes.maxOf { event.getAxisValue(it) }
-        if (screenTrigger.onAxis(value) && state == GameState.Running) {
-            switchDsScreen()
+    private fun runTrigger(
+        route: Route,
+        pressed: Boolean,
+    ) {
+        when (route) {
+            is Route.Game -> sendTriggerKey(route.button, pressed)
+            Route.Unmapped -> Unit
+            Route.Pause, Route.FastForward, Route.Rewind, Route.DsScreen -> {
+                if (pressed) {
+                    runShortcut(route, true)
+                } else {
+                    releaseShortcut(route)
+                }
+            }
         }
     }
 
-    private fun readShortcutAxes(event: MotionEvent) {
-        if (shortcutAxes.isEmpty()) {
-            return
+    private fun sendTriggerKey(
+        button: PadButton,
+        pressed: Boolean,
+    ) {
+        val sent = keyCodeOf(button)
+        val view = retroView
+        if (sent != null && view != null && state.forwardsToCore()) {
+            triggerKey(view, sent, pressed)
         }
-        readFastForwardAxes(event)
-        readRewindAxes(event)
-        readScreenAxes(event)
     }
 
-    /** Returns what the core may see of [event]: the shortcut axes are zeroed. */
-    private fun withoutShortcutAxes(event: MotionEvent): MotionEvent {
-        val axes = shortcutAxes
-        if (axes.isEmpty()) {
+    private fun triggerKey(
+        view: GLRetroView,
+        sent: Int,
+        pressed: Boolean,
+    ) {
+        if (pressed) {
+            heldKeys.down(sent)
+            view.sendKeyEvent(KeyEvent.ACTION_DOWN, sent)
+        } else {
+            heldKeys.up(sent)
+            view.sendKeyEvent(KeyEvent.ACTION_UP, sent)
+        }
+    }
+
+    /** What the core may see of [event]: the trigger axes are zeroed, they travel as keys. */
+    private fun withoutTriggerAxes(event: MotionEvent): MotionEvent {
+        if (TRIGGER_AXES.all { event.getAxisValue(it) == 0f }) {
             return event
         }
         val coords = MotionEvent.PointerCoords()
         event.getPointerCoords(0, coords)
-        for (axis in axes) {
+        for (axis in TRIGGER_AXES) {
             coords.setAxisValue(axis, 0f)
         }
         val properties = MotionEvent.PointerProperties()

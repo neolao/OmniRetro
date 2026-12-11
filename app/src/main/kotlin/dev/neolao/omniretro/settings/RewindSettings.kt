@@ -16,15 +16,3 @@ fun rewindWindowOf(id: String?): RewindWindow = RewindWindow.entries.firstOrNull
 /** The gamepad button held to rewind, picked among the fast forward buttons; the left trigger for a missing or unknown one. */
 fun rewindButtonOf(id: String?): FastForwardButton =
     FastForwardButton.entries.firstOrNull { it.id == id } ?: FastForwardButton.L2
-
-/** The button that toggles fast forward: none when rewind is on and holds that same button, which it takes. */
-fun fastForwardButtonFor(
-    fastForward: FastForwardButton,
-    rewindOn: Boolean,
-    rewind: FastForwardButton,
-): FastForwardButton {
-    if (rewindOn && rewind != FastForwardButton.NONE && rewind == fastForward) {
-        return FastForwardButton.NONE
-    }
-    return fastForward
-}

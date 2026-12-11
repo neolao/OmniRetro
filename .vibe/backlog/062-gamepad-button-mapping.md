@@ -1,5 +1,5 @@
 ---
-status: todo
+status: in_progress
 ---
 # Gamepad Button Mapping
 
@@ -14,4 +14,4 @@ Let the player choose which physical gamepad button triggers each console button
 - [ ] The mapping screen itself can be used with a gamepad (D-pad, A, B), as the rest of the app
 
 ## Notes
-Open questions: one mapping for all consoles or one per console; one per connected pad model (by device name) or global; whether the shortcut buttons (pause, fast forward, rewind) are remapped from the same screen. Test with `adb shell input gamepad keyevent` (gamepad source), see ADR 022 and game/GameActivity.kt key handling.
+Decided with the PO and recorded in ADR 030: one mapping per console and per pad model, game buttons and shortcuts (Pause, fast forward, rewind, DS screen) in the same table, D-pad and sticks fixed. This covers the remapping criterion of item 010, which keeps the default mapping and multiplayer. Test with `adb shell input gamepad keyevent` (gamepad source).

@@ -30,28 +30,4 @@ class RewindSettingsTest {
             assertEquals(button, rewindButtonOf(button.id))
         }
     }
-
-    @Test
-    fun `rewind takes the button fast forward shares with it`() {
-        assertEquals(
-            FastForwardButton.NONE,
-            fastForwardButtonFor(FastForwardButton.R2, true, FastForwardButton.R2),
-        )
-    }
-
-    @Test
-    fun `fast forward keeps its button when the buttons differ, rewind is off or has none`() {
-        assertEquals(
-            FastForwardButton.R2,
-            fastForwardButtonFor(FastForwardButton.R2, true, FastForwardButton.L2),
-        )
-        assertEquals(
-            FastForwardButton.R2,
-            fastForwardButtonFor(FastForwardButton.R2, false, FastForwardButton.R2),
-        )
-        assertEquals(
-            FastForwardButton.NONE,
-            fastForwardButtonFor(FastForwardButton.NONE, true, FastForwardButton.NONE),
-        )
-    }
 }

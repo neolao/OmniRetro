@@ -57,7 +57,6 @@ fun SettingsScreen(
                 OrientationSection()
                 FastForwardSection()
                 RewindSection()
-                DsScreenButtonSection()
                 TouchControlsSection()
             }
             SettingsGroup(stringResource(R.string.settings_library)) {

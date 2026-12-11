@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Gamepad button mapping: in **Settings › Consoles › (a console) › Gamepad**, choose which button of your gamepad does each of that console's buttons (shown with the console's own names) and each shortcut: **Pause** (Back at first), **Fast forward**, **Rewind** and, on the Nintendo DS, the screen switch. Pick a row and press the button you want, triggers and Back included; nothing changes if you press nothing for 5 seconds or tap Cancel. A button already in use offers to swap. Each gamepad model has its own mapping per console, a gamepad you never set up plays as before, **Reset** brings a console back to the default, and the gamepads you set up are listed so you can reset them even when unplugged. The fast forward, rewind and DS screen button choices moved from the general settings to this screen, keeping the buttons you had chosen.
+
 ## [0.9.0] - 2026-12-11
 
 ### Added
