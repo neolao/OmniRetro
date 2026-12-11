@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Full-screen play: while you play, the Android navigation bar and status bar (with the clock) are hidden, in portrait and landscape, so the picture and the touch controls use their room; the picture still keeps clear of the camera notch. A swipe from the screen edge shows the bars for a moment, then they hide again. They stay hidden in the pause menu and its screens, and come back in the library and Settings. Opening the keyboard (to name a touch profile) shows the navigation bar while you type.
+
 ## [0.8.0] - 2026-12-10
 
 ### Added
