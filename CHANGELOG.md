@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-11
+
 ### Added
 - Gamepad button mapping: in **Settings › Consoles › (a console) › Gamepad**, choose which button of your gamepad does each of that console's buttons (shown with the console's own names) and each shortcut: **Pause** (Back at first), **Fast forward**, **Rewind** and, on the Nintendo DS, the screen switch. Pick a row and press the button you want, triggers and Back included; nothing changes if you press nothing for 5 seconds or tap Cancel. A button already in use offers to swap. Each gamepad model has its own mapping per console, a gamepad you never set up plays as before, **Reset** brings a console back to the default, and the gamepads you set up are listed so you can reset them even when unplugged. The fast forward, rewind and DS screen button choices moved from the general settings to this screen, keeping the buttons you had chosen.
 
@@ -95,7 +97,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A save the emulator did not take (for example a file from another emulator), or that the game erased or rewrote right after starting, was silently replaced by the game's blank save when leaving the game. The game now pauses and explains it, naming the sizes, the original file is never overwritten, and you can quit or play on with your progress set aside.
 - Force-stopping OmniRetro during a game no longer shows "stopped unexpectedly" at the next launch; the crash screen appears only after a real crash of the game (on Android 11 and later, which record why the game ended).
 
-[Unreleased]: https://github.com/neolao/OmniRetro/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/neolao/OmniRetro/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/neolao/OmniRetro/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/neolao/OmniRetro/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/neolao/OmniRetro/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/neolao/OmniRetro/compare/v0.6.0...v0.7.0
