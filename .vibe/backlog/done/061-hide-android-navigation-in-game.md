@@ -1,5 +1,5 @@
 ---
-status: todo
+status: done
 ---
 # Hide Android Navigation In Game
 
