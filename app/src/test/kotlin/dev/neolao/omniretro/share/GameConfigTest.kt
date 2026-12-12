@@ -1,6 +1,7 @@
 package dev.neolao.omniretro.share
 
 import dev.neolao.omniretro.display.AspectRatio
+import dev.neolao.omniretro.display.ConsoleHeld
 import dev.neolao.omniretro.display.DsGap
 import dev.neolao.omniretro.display.DsHybridRatio
 import dev.neolao.omniretro.display.DsLayout
@@ -22,7 +23,18 @@ private val DEVICE = MadeOn("Pixel 7", "Google", "14", "0.1.0")
 private val OVERRIDES =
     GameOverrides(
         mapOf("color" to "GBC", "bios" to "ON"),
-        DisplayOverrides(Filter.Lcd, null, null, AspectRatio.FourThree, true, DsOverrides.NONE, true, 22, null),
+        DisplayOverrides(
+            Filter.Lcd,
+            null,
+            null,
+            AspectRatio.FourThree,
+            true,
+            DsOverrides.NONE,
+            true,
+            22,
+            null,
+            ConsoleHeld.HORIZONTALLY,
+        ),
     )
 private val CONFIG = GameConfig("gba", "mgba", "Super Game", "gba:0badc0de", DEVICE, OVERRIDES)
 
@@ -108,7 +120,18 @@ class GameConfigTest {
             decodeConfig(changed { it.put("display", JSONObject().put("filter", "plasma").put("integer", true)) })
         assertNotNull(config)
         assertEquals(
-            DisplayOverrides(null, null, null, null, true, DsOverrides.NONE, null, null, null),
+            DisplayOverrides(
+                null,
+                null,
+                null,
+                null,
+                true,
+                DsOverrides.NONE,
+                null,
+                null,
+                null,
+                ConsoleHeld.HORIZONTALLY,
+            ),
             config?.overrides?.display,
         )
     }
@@ -266,5 +289,32 @@ class GameConfigTest {
             assertNull(config?.overrides?.display?.picturePosition)
             assertEquals(Filter.Crt, config?.overrides?.display?.filter)
         }
+    }
+
+    @Test
+    fun `a config keeps a game held vertically and writes nothing for a horizontal one`() {
+        val vertical = DisplayOverrides.NONE.copy(consoleHeld = ConsoleHeld.VERTICALLY)
+        val config = CONFIG.copy(overrides = CONFIG.overrides.copy(display = vertical))
+
+        assertEquals("vertically", JSONObject(encodeConfig(config)).getJSONObject("display").getString("consoleHeld"))
+        assertEquals(ConsoleHeld.VERTICALLY, decodeConfig(encodeConfig(config))?.overrides?.display?.consoleHeld)
+        assertFalse(JSONObject(encodeConfig(CONFIG)).getJSONObject("display").has("consoleHeld"))
+    }
+
+    @Test
+    fun `a config without the way the console is held, or with an unknown one, reads horizontally`() {
+        val unknown = JSONObject().put("consoleHeld", "sideways").put("filter", "crt")
+
+        assertEquals(
+            ConsoleHeld.HORIZONTALLY,
+            decodeConfig(
+                changed {
+                    it.put("display", JSONObject())
+                },
+            )?.overrides?.display?.consoleHeld,
+        )
+        val config = decodeConfig(changed { it.put("display", unknown) })
+        assertEquals(ConsoleHeld.HORIZONTALLY, config?.overrides?.display?.consoleHeld)
+        assertEquals(Filter.Crt, config?.overrides?.display?.filter)
     }
 }

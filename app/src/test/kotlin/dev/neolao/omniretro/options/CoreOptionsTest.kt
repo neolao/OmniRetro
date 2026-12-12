@@ -1,6 +1,7 @@
 package dev.neolao.omniretro.options
 
 import dev.neolao.omniretro.display.AspectRatio
+import dev.neolao.omniretro.display.ConsoleHeld
 import dev.neolao.omniretro.display.DisplaySettings
 import dev.neolao.omniretro.display.DsGap
 import dev.neolao.omniretro.display.DsHybridRatio
@@ -148,9 +149,25 @@ class CoreOptionsTest {
                     true,
                     22,
                     null,
+                    ConsoleHeld.HORIZONTALLY,
                 ),
             )
         assertEquals(game, decodeGameOverrides(encodeGameOverrides(game)))
+    }
+
+    @Test
+    fun `a game held vertically survives the codec and a horizontal one writes nothing`() {
+        val vertical = GameOverrides(emptyMap(), DisplayOverrides.NONE.copy(consoleHeld = ConsoleHeld.VERTICALLY))
+        assertEquals("v1\nd\tconsoleHeld\tvertically", encodeGameOverrides(vertical))
+        assertEquals(vertical, decodeGameOverrides(encodeGameOverrides(vertical)))
+        assertEquals("v1", encodeGameOverrides(GameOverrides.NONE))
+    }
+
+    @Test
+    fun `an unknown console held id reads as horizontally`() {
+        val decoded = decodeGameOverrides("v1\nd\tconsoleHeld\tupside-down")
+        assertEquals(ConsoleHeld.HORIZONTALLY, decoded.display.consoleHeld)
+        assertEquals(GameOverrides.NONE, decoded)
     }
 
     @Test

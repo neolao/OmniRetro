@@ -35,6 +35,7 @@ enum class DisplayField {
     Position,
     SideBands,
     SideBandWidth,
+    ConsoleHeld,
 }
 
 /** One display field whose override changes; a null value follows the system. */
@@ -190,6 +191,7 @@ private fun displayChanges(
             Triple(DisplayField.Position, before.picturePosition?.id, after.picturePosition?.id),
             Triple(DisplayField.SideBands, before.sideBands?.toString(), after.sideBands?.toString()),
             Triple(DisplayField.SideBandWidth, before.sideBandWidth?.toString(), after.sideBandWidth?.toString()),
+            Triple(DisplayField.ConsoleHeld, before.consoleHeld.id, after.consoleHeld.id),
         )
     return pairs.filter { it.second != it.third }.map { DisplayChange(it.first, it.second, it.third) }
 }

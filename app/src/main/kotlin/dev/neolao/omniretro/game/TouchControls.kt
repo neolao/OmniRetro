@@ -51,8 +51,10 @@ import dev.neolao.omniretro.touch.TouchControl
 import dev.neolao.omniretro.touch.TouchPlacement
 import dev.neolao.omniretro.touch.actionChange
 import dev.neolao.omniretro.touch.actionLabel
+import dev.neolao.omniretro.touch.buttonLabel
 import dev.neolao.omniretro.touch.comboLabel
 import dev.neolao.omniretro.touch.controlPoints
+import dev.neolao.omniretro.touch.crossButtons
 import dev.neolao.omniretro.touch.isOnControl
 import dev.neolao.omniretro.touch.isPressedIn
 import dev.neolao.omniretro.touch.nextActions
@@ -72,6 +74,7 @@ private const val PRESSED_SCALE = 0.94f
 private const val DPAD_ARM_WIDTH = 48f
 private const val DPAD_ARM_LENGTH = 72f
 private const val LABEL_SIZE_SP = 14f
+private const val ARM_LABEL_FRACTION = 0.6f
 
 /**
  * The system gesture insets still to keep controls out of, in dp, measured inside the safe drawing area the game
@@ -196,6 +199,10 @@ private fun ControlDescriptions(
 internal fun descriptionOf(control: TouchControl): Int =
     when (control) {
         TouchControl.Dpad -> R.string.touch_dpad
+        TouchControl.Ypad -> R.string.touch_ypad
+        TouchControl.Xpad -> R.string.touch_xpad
+        TouchControl.RoundL -> R.string.touch_l
+        TouchControl.RoundR -> R.string.touch_r
         TouchControl.A -> R.string.touch_a
         TouchControl.B -> R.string.touch_b
         TouchControl.X -> R.string.touch_x
@@ -283,7 +290,7 @@ internal fun ControlsCanvas(
             if (control == TouchControl.Select) {
                 label = select
             }
-            drawControl(control, shape, pressed, label, paint)
+            drawControl(control, shape, pressed, label, system, paint)
         }
     }
 }
@@ -293,11 +300,12 @@ private fun DrawScope.drawControl(
     shape: Shape,
     pressed: Set<PadButton>,
     label: String,
+    system: String,
     paint: Paint,
 ) {
     when (shape) {
         is Rect -> drawPill(shape, control.isPressedIn(pressed), label, paint)
-        is Circle -> drawCircleControl(control, shape, pressed, label, paint)
+        is Circle -> drawCircleControl(control, shape, pressed, label, system, paint)
     }
 }
 
@@ -306,10 +314,17 @@ private fun DrawScope.drawCircleControl(
     circle: Circle,
     pressed: Set<PadButton>,
     label: String,
+    system: String,
     paint: Paint,
 ) {
     if (control == TouchControl.Dpad) {
-        drawDpad(circle, pressed)
+        drawDpad(circle, pressed, emptyMap(), paint)
+        return
+    }
+    val arms = control.crossButtons()
+    if (arms != null) {
+        val labels = arms.mapValues { (_, button) -> buttonLabel(system, button) }
+        drawDpad(circle, arms.filterValues { it in pressed }.keys, labels, paint)
         return
     }
     drawRound(circle, control.isPressedIn(pressed), label, paint)
@@ -365,10 +380,15 @@ private fun DrawScope.drawPill(
     drawLabel(label, rect.center, paint)
 }
 
-/** The four arms of the D-pad, each with an outward triangle; only the pressed arms are highlighted. */
+/**
+ * The four arms of a cross (the D-pad, or a second cross with its arms' directions), each with an outward triangle
+ * or, when [labels] has a text for its direction, that text; only the [pressed] arms are highlighted.
+ */
 private fun DrawScope.drawDpad(
     dpad: Circle,
     pressed: Set<PadButton>,
+    labels: Map<PadButton, String>,
+    paint: Paint,
 ) {
     val scale = dpad.radius / DPAD_ARM_LENGTH
     val width = DPAD_ARM_WIDTH * scale
@@ -386,8 +406,24 @@ private fun DrawScope.drawDpad(
     for ((button, direction) in arms) {
         val fill = if (button in pressed) NEUTRAL_PRESSED_FILL else NEUTRAL_FILL
         drawArm(dpad, direction, width, fill, grow = 0f)
-        drawTriangle(dpad, direction, scale)
+        val text = labels[button]
+        if (text == null) {
+            drawTriangle(dpad, direction, scale)
+        } else {
+            drawArmLabel(dpad, direction, text, paint)
+        }
     }
+}
+
+private fun DrawScope.drawArmLabel(
+    dpad: Circle,
+    direction: Pair<Float, Float>,
+    text: String,
+    paint: Paint,
+) {
+    val (dx, dy) = direction
+    val distance = dpad.radius * ARM_LABEL_FRACTION
+    drawLabel(text, Point(dpad.center.x + dx * distance, dpad.center.y + dy * distance), paint)
 }
 
 private fun DrawScope.drawArm(

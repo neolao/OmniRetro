@@ -42,7 +42,8 @@ import dev.neolao.omniretro.gamepad.inputName
 import dev.neolao.omniretro.gamepad.onlyPicksPad
 import dev.neolao.omniretro.gamepad.padNameOf
 import dev.neolao.omniretro.gamepad.rowOpens
-import dev.neolao.omniretro.touch.buttonLabel
+import dev.neolao.omniretro.touch.PadButton
+import dev.neolao.omniretro.touch.buttonNames
 import dev.neolao.omniretro.touch.isGamepad
 import dev.neolao.omniretro.ui.AppButton
 import dev.neolao.omniretro.ui.ButtonKind
@@ -298,13 +299,26 @@ private fun inputText(input: Int?): String {
     return inputName(input)
 }
 
+/** The name of a game button, and its name when the console is held the other way when the console has two pads. */
+private fun gameButtonText(
+    context: Context,
+    system: String,
+    button: PadButton,
+): String {
+    val names = buttonNames(system, button)
+    if (names.size == 2) {
+        return context.getString(R.string.gamepad_button_both_pads, names[0], names[1])
+    }
+    return names.single()
+}
+
 private fun roleLabel(
     context: Context,
     system: String,
     role: Role,
 ): String =
     when (role) {
-        is Role.Game -> buttonLabel(system, role.button)
+        is Role.Game -> gameButtonText(context, system, role.button)
         Role.Pause -> context.getString(R.string.gamepad_pause)
         Role.FastForward -> context.getString(R.string.gamepad_fast_forward)
         Role.Rewind -> context.getString(R.string.gamepad_rewind)

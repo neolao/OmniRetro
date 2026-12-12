@@ -153,4 +153,35 @@ class TouchProfilesTest {
         assertNull(read.resolve("gba", "k", false).opacity)
         assertNull(read.list("gba", true).first { it.id == other.id }.opacity)
     }
+
+    @Test
+    fun `a vertical WonderSwan layout is stored apart from the horizontal one`() {
+        val vertical = padOf("ws_vertical")!!
+        val layout = CustomLayout(vertical.associateWith { ControlSpot(0.2f, 0.6f, 1f) })
+        val profiles = TouchProfiles(file())
+        val id = profiles.list("ws_vertical", true).single().id
+        profiles.updateLayout("ws_vertical", true, id, layout)
+
+        val read = TouchProfiles(file())
+        assertEquals(layout, read.resolve("ws_vertical", "k", true).layout)
+        assertNull(read.resolve("ws", "k", true).layout)
+        assertNull(read.resolve("ws_vertical", "k", false).layout)
+    }
+
+    @Test
+    fun `a vertical layout stored under the horizontal pad id is not read`() {
+        val layout = CustomLayout(padOf("ws_vertical")!!.associateWith { ControlSpot(0.2f, 0.6f, 1f) })
+        val profiles = TouchProfiles(file())
+        val id = profiles.list("ws", true).single().id
+        profiles.updateLayout("ws", true, id, layout)
+
+        assertNull(TouchProfiles(file()).resolve("ws", "k", true).layout)
+    }
+
+    @Test
+    fun `an unknown pad id has no layout`() {
+        val profiles = TouchProfiles(file())
+        assertNull(profiles.resolve("ws_sideways", "k", true).layout)
+        assertEquals(listOf("Default"), profiles.list("ws_sideways", true).map { it.name })
+    }
 }

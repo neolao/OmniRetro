@@ -1,6 +1,7 @@
 package dev.neolao.omniretro.share
 
 import dev.neolao.omniretro.display.AspectRatio
+import dev.neolao.omniretro.display.ConsoleHeld
 import dev.neolao.omniretro.display.DsGap
 import dev.neolao.omniretro.display.DsHybridRatio
 import dev.neolao.omniretro.display.DsLayout
@@ -90,6 +91,9 @@ private fun encodeDisplay(display: DisplayOverrides): JSONObject {
     display.sideBands?.let { json.put("sideBands", it) }
     display.sideBandWidth?.let { json.put("sideBandWidth", it) }
     display.picturePosition?.let { json.put("picturePosition", it.id) }
+    if (display.consoleHeld != ConsoleHeld.HORIZONTALLY) {
+        json.put("consoleHeld", display.consoleHeld.id)
+    }
     return json
 }
 
@@ -210,6 +214,7 @@ private fun decodeDisplay(json: JSONObject): DisplayOverrides? {
         sideBands = json.opt("sideBands") as? Boolean,
         sideBandWidth = (json.opt("sideBandWidth") as? Int)?.let(::clampBandWidth),
         picturePosition = PicturePosition.fromId(json.opt("picturePosition") as? String),
+        consoleHeld = ConsoleHeld.fromId(json.opt("consoleHeld") as? String),
     )
 }
 

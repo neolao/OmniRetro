@@ -188,6 +188,42 @@ class SystemDefaultsTest {
     }
 
     @Test
+    fun `the first launch of a WonderSwan game sends no option of its own`() {
+        for (system in listOf("ws", "wsc")) {
+            assertEquals(system, emptyMap<String, String>(), started(system, emptyList()))
+        }
+    }
+
+    @Test
+    fun `the rotation the app asks for wins over a stored rotation at start`() {
+        val stored = mapOf("wswan_rotate_display" to "manual")
+        val app = mapOf("wswan_rotate_display" to "portrait", "wswan_rotate_keymap" to "enabled")
+        assertEquals(app, started("ws", emptyList(), stored, appValues = app))
+    }
+
+    @Test
+    fun `the rotation options are hidden on the WonderSwan only`() {
+        val keys = listOf("wswan_rotate_display", "wswan_rotate_keymap", "wswan_mono_palette", "wswan_gfx_colors")
+        val catalog = keys.map { CoreOption(it, it, listOf("a", "b"), "a") }
+
+        for (system in listOf("ws", "wsc")) {
+            assertEquals(
+                system,
+                listOf("wswan_mono_palette", "wswan_gfx_colors"),
+                listedOptions(catalog, system).map { it.key },
+            )
+        }
+        assertEquals(keys, listedOptions(catalog, "ngp").map { it.key })
+    }
+
+    @Test
+    fun `the Neo Geo Pocket and the PC Engine have no option default`() {
+        for (system in listOf("pce", "ngp", "ngc")) {
+            assertEquals(system, emptyMap<String, String>(), started(system, emptyList()))
+        }
+    }
+
+    @Test
     fun `the Nintendo DS layout options come from the view asked for`() {
         val view = DsView.SideBySide(true)
         val values = startOptionValues(emptyList(), "nds", emptyMap(), GameOverrides.NONE, coreOptions(view))

@@ -78,6 +78,10 @@ private fun buttonsOf(
     if (control == TouchControl.Dpad) {
         return dpadDirections(shape, point)
     }
+    val arms = control.crossButtons()
+    if (arms != null) {
+        return dpadDirections(shape, point).map { arms.getValue(it) }.toSet()
+    }
     return control.buttons
 }
 
@@ -88,7 +92,7 @@ private fun hitArea(shape: Shape): Shape {
     return shape
 }
 
-/** Nothing in the centre dead zone; else the sector of the finger's angle, with up being negative y on screen. */
+/** Nothing in the centre dead zone (the second crosses read their arms the same way); else the sector of the finger's angle, with up being negative y on screen. */
 private fun dpadDirections(
     dpad: Shape,
     point: Point,

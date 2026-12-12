@@ -1,5 +1,8 @@
 package dev.neolao.omniretro.game
 
+import dev.neolao.omniretro.display.DisplaySettings
+import dev.neolao.omniretro.display.PixelSize
+import dev.neolao.omniretro.rom.GameSize
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -84,4 +87,23 @@ suspend fun awaitLayout(
             true
         }
     return taken == true
+}
+
+/** The display and game size whose layout the view has been given, with the surface buffer it was given. */
+data class AppliedPicture(
+    val display: DisplaySettings,
+    val gameSize: GameSize,
+    val buffer: PixelSize,
+) {
+    /** True once this is the layout of [wantedDisplay] and [wantedSize] and the surface has the buffer size. */
+    fun isTaken(
+        wantedDisplay: DisplaySettings,
+        wantedSize: GameSize,
+        surfaceWidth: Int,
+        surfaceHeight: Int,
+    ): Boolean =
+        display == wantedDisplay &&
+            gameSize == wantedSize &&
+            surfaceWidth == buffer.width &&
+            surfaceHeight == buffer.height
 }

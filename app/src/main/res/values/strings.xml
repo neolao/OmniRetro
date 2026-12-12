@@ -96,6 +96,8 @@
     <string name="touch_l">L button</string>
     <string name="touch_r">R button</string>
     <string name="touch_l2">L2 button</string>
+    <string name="touch_ypad">Y pad</string>
+    <string name="touch_xpad">X pad</string>
     <string name="touch_start">Start</string>
     <string name="touch_select">Select</string>
     <string name="touch_combo">Combination %1$s</string>
@@ -147,6 +149,7 @@
     <string name="gamepad_editing">Buttons of %1$s</string>
     <string name="gamepad_no_pad">Connect a gamepad, or press one of its buttons, to edit its buttons.</string>
     <string name="gamepad_buttons">Buttons</string>
+    <string name="gamepad_button_both_pads">%1$s · vertical: %2$s</string>
     <string name="gamepad_none">None</string>
     <string name="gamepad_pause">Pause</string>
     <string name="gamepad_fast_forward">Fast forward</string>
@@ -195,6 +198,11 @@
     <string name="system_atari2600">Atari 2600</string>
     <string name="system_atari7800">Atari 7800</string>
     <string name="system_lynx">Atari Lynx</string>
+    <string name="system_pce">PC Engine</string>
+    <string name="system_ngp">Neo Geo Pocket</string>
+    <string name="system_ngc">Neo Geo Pocket Color</string>
+    <string name="system_ws">WonderSwan</string>
+    <string name="system_wsc">WonderSwan Color</string>
     <string name="settings_display">Display — %1$s</string>
     <string name="display_filter">Picture filter</string>
     <string name="display_filter_auto">Auto</string>
@@ -261,6 +269,9 @@
     <string name="core_option_restart_needed">Applies the next time you start this game.</string>
     <string name="pause_game_options">Game options</string>
     <string name="game_options_display">Picture for this game</string>
+    <string name="console_held">Console held</string>
+    <string name="console_held_horizontally">Horizontally</string>
+    <string name="console_held_vertically">Vertically</string>
     <string name="display_override_system">System (%1$s)</string>
     <string name="display_on">On</string>
     <string name="display_off">Off</string>

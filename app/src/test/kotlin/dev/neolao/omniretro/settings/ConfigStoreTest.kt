@@ -1,6 +1,7 @@
 package dev.neolao.omniretro.settings
 
 import dev.neolao.omniretro.display.AspectRatio
+import dev.neolao.omniretro.display.ConsoleHeld
 import dev.neolao.omniretro.display.DisplaySettings
 import dev.neolao.omniretro.display.DsGap
 import dev.neolao.omniretro.display.DsHybridRatio
@@ -36,7 +37,18 @@ private val GAME = GameId("gba", "gba:0badc0de", "Super Game (EU).gba", "Super G
 private val OVERRIDES =
     GameOverrides(
         mapOf("color" to "GBC"),
-        DisplayOverrides(Filter.Lcd, null, null, null, true, DsOverrides.NONE, null, null, null),
+        DisplayOverrides(
+            Filter.Lcd,
+            null,
+            null,
+            null,
+            true,
+            DsOverrides.NONE,
+            null,
+            null,
+            null,
+            ConsoleHeld.HORIZONTALLY,
+        ),
     )
 private val DISPLAY = DisplaySettings.DEFAULT.copy(filter = Filter.Crt, aspect = AspectRatio.FourThree)
 

@@ -2,6 +2,24 @@ package dev.neolao.omniretro.touch
 
 internal const val ACTION_DIAMETER = 48f
 
+/** The button each arm of the Y pad presses, by the direction of the arm. */
+val YPAD_BUTTONS: Map<PadButton, PadButton> =
+    mapOf(
+        PadButton.Up to PadButton.R2,
+        PadButton.Right to PadButton.R,
+        PadButton.Down to PadButton.L2,
+        PadButton.Left to PadButton.L,
+    )
+
+/** The button each arm of the X pad presses, by the direction of the arm. */
+val XPAD_BUTTONS: Map<PadButton, PadButton> =
+    mapOf(
+        PadButton.Up to PadButton.Y,
+        PadButton.Right to PadButton.X,
+        PadButton.Down to PadButton.A,
+        PadButton.Left to PadButton.B,
+    )
+
 /** The game buttons a combination can press, over every console: the face and shoulder buttons and the pills, never the D-pad. */
 val COMBO_BUTTONS: Set<PadButton> =
     setOf(
@@ -12,6 +30,7 @@ val COMBO_BUTTONS: Set<PadButton> =
         PadButton.L,
         PadButton.R,
         PadButton.L2,
+        PadButton.R2,
         PadButton.Start,
         PadButton.Select,
     )
@@ -32,33 +51,43 @@ sealed class TouchControl(
     /** One of the controls every layout starts with. */
     sealed class Default(
         override val name: String,
-        button: PadButton?,
+        override val buttons: Set<PadButton>,
         round: Boolean,
         width: Float,
         height: Float,
-    ) : TouchControl(round, width, height) {
-        override val buttons: Set<PadButton> = setOfNotNull(button)
-    }
+    ) : TouchControl(round, width, height)
 
-    data object Dpad : Default("Dpad", null, true, DPAD_SIZE, DPAD_SIZE)
+    data object Dpad : Default("Dpad", emptySet(), true, DPAD_SIZE, DPAD_SIZE)
 
-    data object A : Default("A", PadButton.A, true, AB_DIAMETER, AB_DIAMETER)
+    data object A : Default("A", setOf(PadButton.A), true, AB_DIAMETER, AB_DIAMETER)
 
-    data object B : Default("B", PadButton.B, true, AB_DIAMETER, AB_DIAMETER)
+    data object B : Default("B", setOf(PadButton.B), true, AB_DIAMETER, AB_DIAMETER)
 
-    data object X : Default("X", PadButton.X, true, AB_DIAMETER, AB_DIAMETER)
+    data object X : Default("X", setOf(PadButton.X), true, AB_DIAMETER, AB_DIAMETER)
 
-    data object Y : Default("Y", PadButton.Y, true, AB_DIAMETER, AB_DIAMETER)
+    data object Y : Default("Y", setOf(PadButton.Y), true, AB_DIAMETER, AB_DIAMETER)
 
-    data object L : Default("L", PadButton.L, false, SHOULDER_WIDTH, SHOULDER_HEIGHT)
+    data object L : Default("L", setOf(PadButton.L), false, SHOULDER_WIDTH, SHOULDER_HEIGHT)
 
-    data object R : Default("R", PadButton.R, false, SHOULDER_WIDTH, SHOULDER_HEIGHT)
+    data object R : Default("R", setOf(PadButton.R), false, SHOULDER_WIDTH, SHOULDER_HEIGHT)
 
-    data object L2 : Default("L2", PadButton.L2, false, SHOULDER_WIDTH, SHOULDER_HEIGHT)
+    data object L2 : Default("L2", setOf(PadButton.L2), false, SHOULDER_WIDTH, SHOULDER_HEIGHT)
 
-    data object Start : Default("Start", PadButton.Start, false, PILL_WIDTH, PILL_HEIGHT)
+    /** The second cross of the WonderSwan: Up presses R2, Right R, Down L2 and Left L. */
+    data object Ypad : Default("Ypad", YPAD_BUTTONS.values.toSet(), true, YPAD_SIZE, YPAD_SIZE)
 
-    data object Select : Default("Select", PadButton.Select, false, PILL_WIDTH, PILL_HEIGHT)
+    /** The second cross of the WonderSwan held vertically: Up presses Y, Right X, Down A and Left B. */
+    data object Xpad : Default("Xpad", XPAD_BUTTONS.values.toSet(), true, YPAD_SIZE, YPAD_SIZE)
+
+    /** A round button pressing the RetroPad L: the A button of the WonderSwan held vertically. */
+    data object RoundL : Default("RoundL", setOf(PadButton.L), true, AB_DIAMETER, AB_DIAMETER)
+
+    /** A round button pressing the RetroPad R: the B button of the WonderSwan held vertically. */
+    data object RoundR : Default("RoundR", setOf(PadButton.R), true, AB_DIAMETER, AB_DIAMETER)
+
+    data object Start : Default("Start", setOf(PadButton.Start), false, PILL_WIDTH, PILL_HEIGHT)
+
+    data object Select : Default("Select", setOf(PadButton.Select), false, PILL_WIDTH, PILL_HEIGHT)
 
     /** A round button pressing two or more [buttons] at once; [id] tells it from the others of its layout. */
     data class Combo(
@@ -83,6 +112,14 @@ sealed class TouchControl(
         override val buttons: Set<PadButton> get() = emptySet()
     }
 }
+
+/** The button each arm of this control presses by the direction of the arm, when it is a second cross; else null. */
+fun TouchControl.crossButtons(): Map<PadButton, PadButton>? =
+    when (this) {
+        TouchControl.Ypad -> YPAD_BUTTONS
+        TouchControl.Xpad -> XPAD_BUTTONS
+        else -> null
+    }
 
 /** Whether every pad button this control presses is in [pressed]; the D-pad and the actions never are. */
 fun TouchControl.isPressedIn(pressed: Set<PadButton>): Boolean = buttons.isNotEmpty() && pressed.containsAll(buttons)

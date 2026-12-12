@@ -30,6 +30,15 @@ class PadMappingCodecTest {
     }
 
     @Test
+    fun `a WonderSwan table with the R2 role is written with its button name and read back`() {
+        val wonderSwan = PadMapping(linkedMapOf(Role.Game(PadButton.R2) to 105, Role.Game(PadButton.A) to 96))
+        val text = encodeMappings(mapOf("Pad" to wonderSwan))
+
+        assertEquals(HEAD + "Pad\tR2=105\tA=96", text)
+        assertEquals(mapOf("Pad" to wonderSwan), decodeMappings(text, wonderSwan))
+    }
+
+    @Test
     fun `pad names with separators, equals signs and newlines round-trip`() {
         val names = listOf("A\tB", "x=y", "line\nbreak", "100% 8BitDo & co", "")
         val tables = names.associateWith { DEFAULT }

@@ -2,11 +2,19 @@ package dev.neolao.omniretro.gamepad
 
 import android.view.KeyEvent
 import dev.neolao.omniretro.touch.PadButton
+import dev.neolao.omniretro.touch.padIdsOf
 import dev.neolao.omniretro.touch.padOf
 
-/** The console's game buttons in drawing order, without the directions: those are never remapped. */
+/**
+ * The console's game buttons in drawing order, without the directions: those are never remapped. A console with two
+ * pads (the WonderSwan held either way) holds every button either pad uses, the core giving each its meaning.
+ */
 fun gameButtonsOf(system: String): List<PadButton> =
-    padOf(system).orEmpty().flatMap { it.buttons }.filter { keyCodeOf(it) != null }
+    padIdsOf(system)
+        .flatMap { padOf(it).orEmpty() }
+        .flatMap { it.buttons }
+        .filter { keyCodeOf(it) != null }
+        .distinct()
 
 /**
  * What a pad never edited does: each game button on its own key, Pause on Back, and the shortcuts as the global

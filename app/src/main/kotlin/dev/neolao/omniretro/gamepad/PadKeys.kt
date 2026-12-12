@@ -14,6 +14,7 @@ fun keyCodeOf(button: PadButton): Int? =
         PadButton.L -> KeyEvent.KEYCODE_BUTTON_L1
         PadButton.R -> KeyEvent.KEYCODE_BUTTON_R1
         PadButton.L2 -> KeyEvent.KEYCODE_BUTTON_L2
+        PadButton.R2 -> KeyEvent.KEYCODE_BUTTON_R2
         PadButton.Start -> KeyEvent.KEYCODE_BUTTON_START
         PadButton.Select -> KeyEvent.KEYCODE_BUTTON_SELECT
         PadButton.Up, PadButton.Down, PadButton.Left, PadButton.Right -> null

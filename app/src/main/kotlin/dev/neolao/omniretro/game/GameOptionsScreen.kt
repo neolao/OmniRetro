@@ -15,6 +15,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
 import dev.neolao.omniretro.display.AspectRatio
+import dev.neolao.omniretro.display.ConsoleHeld
 import dev.neolao.omniretro.display.DisplaySettings
 import dev.neolao.omniretro.display.DsGap
 import dev.neolao.omniretro.display.DsHybridRatio
@@ -60,6 +61,7 @@ class GameOptionsActions(
     val screen: ScreenKind,
     val gameSize: GameSize,
     val hasDsScreens: Boolean,
+    val hasConsoleHeld: Boolean,
     val onOption: (CoreOption, String?) -> Unit,
     val onDisplay: (DisplayOverrides) -> Unit,
 )
@@ -135,6 +137,7 @@ fun GameOptionsScreen(
     var restartNeeded by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<OptionRow?>(null) }
     var editingField by remember { mutableStateOf<DisplayField?>(null) }
+    var editingHeld by remember { mutableStateOf(false) }
     PausePage(stringResource(R.string.pause_game_options), onBack) {
         if (actions.rows.isEmpty()) {
             GroupNote(stringResource(R.string.core_options_empty), Modifier.padding(4.dp))
@@ -158,6 +161,13 @@ fun GameOptionsScreen(
                 stringResource(R.string.core_option_restart_needed),
                 Modifier.padding(8.dp),
                 color = MaterialTheme.colorScheme.error,
+            )
+        }
+        if (actions.hasConsoleHeld) {
+            ListRow(
+                stringResource(R.string.console_held),
+                onClick = { editingHeld = true },
+                supporting = heldLabel(actions.display.consoleHeld),
             )
         }
         GroupSubtitle(stringResource(R.string.game_options_display))
@@ -187,6 +197,9 @@ fun GameOptionsScreen(
             onDismiss = { editing = null },
         )
     }
+    if (editingHeld) {
+        HeldDialog(actions, onDone = { editingHeld = false })
+    }
     editingField?.let { field ->
         FieldDialog(
             field,
@@ -194,6 +207,30 @@ fun GameOptionsScreen(
             onDone = { editingField = null },
         )
     }
+}
+
+@Composable
+private fun heldLabel(held: ConsoleHeld): String =
+    when (held) {
+        ConsoleHeld.HORIZONTALLY -> stringResource(R.string.console_held_horizontally)
+        ConsoleHeld.VERTICALLY -> stringResource(R.string.console_held_vertically)
+    }
+
+@Composable
+private fun HeldDialog(
+    actions: GameOptionsActions,
+    onDone: () -> Unit,
+) {
+    ChoiceDialog(
+        title = stringResource(R.string.console_held),
+        labels = ConsoleHeld.entries.map { heldLabel(it) },
+        selected = ConsoleHeld.entries.indexOf(actions.display.consoleHeld),
+        onPick = {
+            actions.onDisplay(actions.display.copy(consoleHeld = ConsoleHeld.entries[it]))
+            onDone()
+        },
+        onDismiss = onDone,
+    )
 }
 
 @Composable

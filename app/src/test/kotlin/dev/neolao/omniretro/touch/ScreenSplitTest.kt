@@ -1,5 +1,7 @@
 package dev.neolao.omniretro.touch
 
+import dev.neolao.omniretro.display.ConsoleHeld
+import dev.neolao.omniretro.display.wonderSwanView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -316,5 +318,16 @@ class ScreenSplitTest {
         val highest = placement.controls.values.minOf { it.bounds.top }
         assertTrue(placement.picture.bottom <= highest)
         assertFalse(placement.overlapsPicture)
+    }
+
+    @Test
+    fun `a vertical WonderSwan picture kept clear stops above every control in a short portrait window`() {
+        val view = wonderSwanView("ws", ConsoleHeld.VERTICALLY)!!
+        val layout = TouchLayout(view.gameSize.aspect, keepClear = view.keepClear)
+        val placement = splitScreen(ContentSize(360f, 640f), NO_INSETS, layout, padOf(view.padId)!!)
+
+        val highest = placement.controls.values.minOf { it.bounds.top }
+        assertTrue(placement.picture.bottom <= highest)
+        assertTrue(placement.picture.height < 360f / view.gameSize.aspect)
     }
 }

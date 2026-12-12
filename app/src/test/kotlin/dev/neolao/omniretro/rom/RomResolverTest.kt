@@ -414,6 +414,59 @@ class RomResolverTest {
     }
 
     @Test
+    fun `each mednafen extension plays on its own system and core`() {
+        val tv = ScreenKind.Television
+        val handheld = ScreenKind.Handheld
+        val pce = "NEC_-_PC_Engine_-_TurboGrafx_16"
+        assertPlatform("a.pce", "pce", Core.MEDNAFEN_PCE_FAST, tv, GameSize(256, 224), pce)
+        assertPlatform("a.ngp", "ngp", Core.MEDNAFEN_NGP, handheld, GameSize(160, 152), "SNK_-_Neo_Geo_Pocket")
+        assertPlatform("a.ngc", "ngc", Core.MEDNAFEN_NGP, handheld, GameSize(160, 152), "SNK_-_Neo_Geo_Pocket_Color")
+        assertPlatform("a.ws", "ws", Core.MEDNAFEN_WSWAN, handheld, GameSize(224, 144), "Bandai_-_WonderSwan")
+        assertPlatform("a.wsc", "wsc", Core.MEDNAFEN_WSWAN, handheld, GameSize(224, 144), "Bandai_-_WonderSwan_Color")
+        assertEquals("mednafen_pce_fast", Core.MEDNAFEN_PCE_FAST.id)
+        assertEquals("mednafen_ngp", Core.MEDNAFEN_NGP.id)
+        assertEquals("mednafen_wswan", Core.MEDNAFEN_WSWAN.id)
+        assertEquals("libmednafen_wswan_libretro_android.so", Core.MEDNAFEN_WSWAN.libraryFileName)
+    }
+
+    @Test
+    fun `a zip holding a mednafen game resolves to its system`() {
+        for ((entry, system) in listOf(
+            "a.pce" to "pce",
+            "a.ngp" to "ngp",
+            "a.ngc" to "ngc",
+            "a.ws" to "ws",
+            "a.wsc" to "wsc",
+        )) {
+            val prepared =
+                resolve("pack.zip", zipOf("readme.txt" to romBytes, entry to romBytes)) as RomResolution.Prepared
+
+            assertEquals(entry, system, prepared.system)
+        }
+    }
+
+    @Test
+    fun `a bin file is not a game of the mednafen systems`() {
+        for (folder in listOf("PC Engine", "pce", "WonderSwan", "ngp")) {
+            assertNull(folder, platformOf("x.bin", listOf("Games", folder)))
+        }
+    }
+
+    @Test
+    fun `a zip listed as pc engine launches the entry whose crc is that of its content after the header`() {
+        val first = ByteArray(8192) { 1 }
+        val second = ByteArray(16384) { 2 }
+        val crc = CRC32().apply { update(second) }.value
+        val header = ByteArray(512)
+        val zip = zipOf("first.pce" to header + first, "second.pce" to header + second)
+        val dir = tmp.newFolder("pce")
+
+        val resolution = prepareRom("pack.zip", { ByteArrayInputStream(zip) }, dir, "pce", crc, {})
+
+        assertEquals("second.pce", (resolution as RomResolution.Prepared).file.name)
+    }
+
+    @Test
     fun `a dsi or ids file is not a game`() {
         assertNull(platformOf("a.dsi", emptyList()))
         assertNull(platformOf("a.ids", emptyList()))
@@ -629,7 +682,25 @@ class RomResolverTest {
     @Test
     fun `known systems list each playable system once with gba first`() {
         assertEquals(
-            listOf("gba", "nes", "snes", "gb", "gbc", "md", "sms", "gg", "nds", "atari2600", "atari7800", "lynx"),
+            listOf(
+                "gba",
+                "nes",
+                "snes",
+                "gb",
+                "gbc",
+                "md",
+                "sms",
+                "gg",
+                "nds",
+                "atari2600",
+                "atari7800",
+                "lynx",
+                "pce",
+                "ngp",
+                "ngc",
+                "ws",
+                "wsc",
+            ),
             KNOWN_SYSTEMS,
         )
     }

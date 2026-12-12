@@ -18,7 +18,21 @@ private val TWO_BUTTON_PAD =
 private val MEGA_DRIVE_PAD =
     listOf(TouchControl.Dpad, TouchControl.Y, TouchControl.B, TouchControl.A, TouchControl.Start)
 
-private val MASTER_SYSTEM_PAD = listOf(TouchControl.Dpad, TouchControl.B, TouchControl.A, TouchControl.Start)
+/** The Master System, Game Gear and Neo Geo Pocket have two buttons and one Start-like pill; the RetroPad B comes first. */
+private val ONE_PILL_PAD = listOf(TouchControl.Dpad, TouchControl.B, TouchControl.A, TouchControl.Start)
+
+/** The WonderSwan held horizontally: the X pad is the D-pad, the Y pad sends R2, R, L2 and L. */
+private val WONDERSWAN_PAD =
+    listOf(TouchControl.Dpad, TouchControl.Ypad, TouchControl.A, TouchControl.B, TouchControl.Start)
+
+/**
+ * The WonderSwan held vertically: the core reads the D-pad as the Y pad (Y1 to Y4), the X pad sends the RetroPad Y, X,
+ * A and B as X1 to X4, and the round A and B send the RetroPad L and R.
+ */
+private val WONDERSWAN_VERTICAL_PAD =
+    listOf(TouchControl.Dpad, TouchControl.Xpad, TouchControl.RoundL, TouchControl.RoundR, TouchControl.Start)
+
+private const val VERTICAL_SUFFIX = "_vertical"
 
 /** Stella reads the RetroPad B as the fire button, Start as Reset, Select as Select, and L and L2 as the left difficulty A and B. */
 private val ATARI_2600_PAD =
@@ -60,21 +74,35 @@ private val SNES_PAD =
     )
 
 /**
- * The default controls of the gamepad of [system] (its id, as the game library names it), in drawing order: exactly
- * its buttons. Null for a system with no known pad: it has no touch controls.
+ * The default controls of the pad [padId], in drawing order: exactly its buttons. A pad id is a system id as the game
+ * library names it, or [verticalPadId] of a system. Null for an id with no known pad: it has no touch controls.
  */
-fun padOf(system: String): List<TouchControl.Default>? =
-    when (system) {
+fun padOf(padId: String): List<TouchControl.Default>? =
+    when (padId) {
         "gba" -> GBA_PAD
-        "nes", "gb", "gbc" -> TWO_BUTTON_PAD
+        "nes", "gb", "gbc", "pce" -> TWO_BUTTON_PAD
         "md" -> MEGA_DRIVE_PAD
-        "sms", "gg" -> MASTER_SYSTEM_PAD
+        "sms", "gg", "ngp", "ngc" -> ONE_PILL_PAD
         "snes", "nds" -> SNES_PAD
         "atari2600" -> ATARI_2600_PAD
         "atari7800" -> ATARI_7800_PAD
         "lynx" -> LYNX_PAD
+        "ws", "wsc" -> WONDERSWAN_PAD
+        "ws$VERTICAL_SUFFIX", "wsc$VERTICAL_SUFFIX" -> WONDERSWAN_VERTICAL_PAD
         else -> null
     }
+
+/** The pad id of [system] held vertically. */
+fun verticalPadId(system: String): String = system + VERTICAL_SUFFIX
+
+/** Every pad id a game of [system] can show: its own, then the vertical one when the console has it. */
+fun padIdsOf(system: String): List<String> {
+    val vertical = verticalPadId(system)
+    if (padOf(vertical) == null) {
+        return listOf(system)
+    }
+    return listOf(system, vertical)
+}
 
 /** The buttons a combination can press on [pad]: the pad's own buttons that are not the D-pad, in button order. */
 fun comboButtonsOf(pad: List<TouchControl.Default>): List<PadButton> =

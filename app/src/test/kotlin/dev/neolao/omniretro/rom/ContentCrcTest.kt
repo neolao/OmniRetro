@@ -46,6 +46,24 @@ class ContentCrcTest {
     }
 
     @Test
+    fun `a PC Engine file with a 512 byte header gets the CRC of the bytes after it`() {
+        val body = ByteArray(8192) { (it % 251).toByte() }
+        assertEquals(0xFE7C712FL, crc("pce", ByteArray(512) + body))
+    }
+
+    @Test
+    fun `a PC Engine file of whole 8192 byte blocks keeps the CRC of the whole file`() {
+        val body = ByteArray(8192) { (it % 251).toByte() }
+        assertEquals(0xFE7C712FL, crc("pce", body))
+    }
+
+    @Test
+    fun `a PC Engine file shorter than its header keeps the CRC of the whole file`() {
+        assertEquals(0L, crc("pce", ByteArray(0)))
+        assertEquals(0x9988C6CAL, crc("pce", ByteArray(100)))
+    }
+
+    @Test
     fun `a header is only left out for the system that has it`() {
         assertEquals(0x2DEB8C76L, crc("atari2600", header7800 + payload))
         assertEquals(0x048ED6EBL, crc("nes", headerLynx + payload))
@@ -90,10 +108,10 @@ class ContentCrcTest {
 
     @Test
     fun `only the systems with a header may have one`() {
-        for (system in listOf("snes", "atari7800", "lynx")) {
+        for (system in listOf("snes", "atari7800", "lynx", "pce")) {
             assertEquals(system, true, mayHaveHeader(system))
         }
-        for (system in listOf("nes", "atari2600", "md", "gba", "nds")) {
+        for (system in listOf("nes", "atari2600", "md", "gba", "nds", "ngp", "ngc", "ws", "wsc")) {
             assertEquals(system, false, mayHaveHeader(system))
         }
     }

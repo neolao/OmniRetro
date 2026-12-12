@@ -63,6 +63,7 @@ private sealed interface HeaderRule {
 private val HEADER_RULES: Map<String, HeaderRule> =
     mapOf(
         "snes" to HeaderRule.Copier(512, 1024),
+        "pce" to HeaderRule.Copier(512, 8192),
         "atari7800" to HeaderRule.Signature(128, "ATARI7800", 1),
         "lynx" to HeaderRule.Signature(64, "LYNX", 0),
     )
@@ -93,7 +94,7 @@ fun crcOf(input: InputStream): Long = contentCrc(input, null)
 
 /**
  * The CRC32 database CRCs are made of: the whole content, or for a [system] with a header the content after it
- * (a SNES copier header, a 7800 or Lynx header). Streams once and decides from the bytes actually read, whatever size
+ * (a SNES or PC Engine copier header, a 7800 or Lynx header). Streams once and decides from the bytes actually read, whatever size
  * a provider reports; the caller closes it.
  */
 fun contentCrc(

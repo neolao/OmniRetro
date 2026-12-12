@@ -16,6 +16,7 @@ class PadKeysTest {
         assertEquals(102, keyCodeOf(PadButton.L))
         assertEquals(103, keyCodeOf(PadButton.R))
         assertEquals(104, keyCodeOf(PadButton.L2))
+        assertEquals(105, keyCodeOf(PadButton.R2))
         assertEquals(108, keyCodeOf(PadButton.Start))
         assertEquals(109, keyCodeOf(PadButton.Select))
         assertNull(keyCodeOf(PadButton.Up))

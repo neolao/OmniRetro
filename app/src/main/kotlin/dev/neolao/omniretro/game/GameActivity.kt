@@ -71,8 +71,8 @@ import dev.neolao.omniretro.display.DisplaySettings
 import dev.neolao.omniretro.display.DsScreen
 import dev.neolao.omniretro.display.DsView
 import dev.neolao.omniretro.display.PictureRect
-import dev.neolao.omniretro.display.PixelSize
 import dev.neolao.omniretro.display.SlotDp
+import dev.neolao.omniretro.display.WonderSwanView
 import dev.neolao.omniretro.display.dsOptionChanges
 import dev.neolao.omniretro.display.other
 import dev.neolao.omniretro.display.pictureAspect
@@ -80,6 +80,8 @@ import dev.neolao.omniretro.display.pictureLayout
 import dev.neolao.omniretro.display.pictureSlot
 import dev.neolao.omniretro.display.resolve
 import dev.neolao.omniretro.display.shaderFor
+import dev.neolao.omniretro.display.wonderSwanOptionChanges
+import dev.neolao.omniretro.display.wonderSwanView
 import dev.neolao.omniretro.folder.Folder
 import dev.neolao.omniretro.gamepad.AnalogTriggers
 import dev.neolao.omniretro.gamepad.PadMapping
@@ -205,12 +207,6 @@ private const val WIPE_CHECK_INTERVAL_MS = 2_000L
 // The indicator chip over the picture: the scrim colour, lighter than the menu's.
 private const val CHIP_SCRIM_ALPHA = 0.7f
 
-/** The display whose layout the view has been given, with the surface buffer it was given. */
-private data class AppliedPicture(
-    val display: DisplaySettings,
-    val buffer: PixelSize,
-)
-
 /** What a folder pick is for, remembered while the picker is on screen (it pauses the activity). */
 private enum class PickPurpose {
     /** The game has not started: the folder is where its save is read from. */
@@ -273,6 +269,7 @@ class GameActivity : ComponentActivity() {
     private var areaLandscape = false
     private var shownDsScreen by mutableStateOf(DsScreen.TOP)
     private var appliedDsView: DsView? = null
+    private var appliedWonderSwan: WonderSwanView? = null
     private var orientationBeforeEdit = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     private var fastForward by mutableStateOf(FastForward(FastForwardSpeed.X2))
     private val analogTriggers = AnalogTriggers()
@@ -915,8 +912,10 @@ class GameActivity : ComponentActivity() {
         areaLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val startView = dsView(areaLandscape)
         appliedDsView = startView
-        data.variables =
-            startVariables(startOptionValues(catalog, system, systemOptionValues, overrides, appOptions(startView)))
+        val startWonderSwan = wonderSwan()
+        appliedWonderSwan = startWonderSwan
+        val appValues = appOptions(startView, startWonderSwan)
+        data.variables = startVariables(startOptionValues(catalog, system, systemOptionValues, overrides, appValues))
         data.savesDirectory = File(filesDir, "core-saves").apply { mkdirs() }.absolutePath
         val view = GLRetroView(this, data)
         lifecycle.addObserver(view)
@@ -1057,11 +1056,18 @@ class GameActivity : ComponentActivity() {
             val landscape = content.width > content.height
             SideEffect { areaLandscape = landscape }
             val ds = dsView(landscape)
+            val held = wonderSwan()
+            val padId = padIdOf(held)
             val size = gameSize(landscape)
-            // A DS keeps its lower screen clear of the controls below it in portrait; in landscape they are drawn over the picture.
-            val touchLayout = TouchLayout(pictureAspect(display.aspect, size), keepClear = ds != null)
+            // A DS and a vertical WonderSwan keep their picture clear of the controls below it in portrait; in landscape they are drawn over the picture.
+            val touchLayout =
+                TouchLayout(
+                    pictureAspect(display.aspect, size),
+                    keepClear =
+                        ds != null || held?.keepClear == true,
+                )
             // A system with no known pad has no touch controls: an empty pad draws and hits nothing.
-            val pad = remember(system) { padOf(system).orEmpty() }
+            val pad = remember(padId) { padOf(padId).orEmpty() }
             val defaultPlacement =
                 remember(content, gestureInsets, touchLayout, pad) {
                     splitScreen(content, gestureInsets, touchLayout, pad)
@@ -1070,7 +1076,7 @@ class GameActivity : ComponentActivity() {
             // The profile follows the orientation: turning the phone switches to the one resolved for it.
             val profile =
                 remember(defaultPlacement, touchLayoutVersion) {
-                    profiles.resolve(system, gameKey, defaultPlacement.landscape)
+                    profiles.resolve(padId, gameKey, defaultPlacement.landscape)
                 }
             val saved = profile.layout
             val opacity = remember(profile) { profile.opacityOr(Settings(this@GameActivity).touchOpacity) }
@@ -1094,9 +1100,14 @@ class GameActivity : ComponentActivity() {
                         pushDsView(view, ds)
                     }
                 }
+                LaunchedEffect(view, held, started) {
+                    if (started) {
+                        pushWonderSwan(view, held)
+                    }
+                }
                 LaunchedEffect(view, display, layout.buffer) {
                     view.holder.setFixedSize(layout.buffer.width, layout.buffer.height)
-                    appliedPicture = AppliedPicture(display, layout.buffer)
+                    appliedPicture = AppliedPicture(display, size, layout.buffer)
                 }
             }
             val picture = layout.rect
@@ -1109,7 +1120,7 @@ class GameActivity : ComponentActivity() {
                 val sink = if (view != null) libretroSink(view) else noSink
                 TouchControls(
                     placement,
-                    system,
+                    padId,
                     sink,
                     ::onTouchActions,
                     vibrateOnTouch,
@@ -1136,13 +1147,14 @@ class GameActivity : ComponentActivity() {
                     PausePanel(
                         pauseActions(
                             touchEditSetup(
+                                padId,
                                 defaultPlacement,
                                 playedLayout(defaultPlacement, saved, area),
                                 profile.id,
                                 opacity,
                                 area,
                             ),
-                            profileActions(profile, defaultPlacement.landscape, touch),
+                            profileActions(padId, profile, defaultPlacement.landscape, touch),
                         ),
                     )
                 is GameState.ChooseProgress -> ChooseProgressScreen(s)
@@ -1497,6 +1509,10 @@ class GameActivity : ComponentActivity() {
         if (ds != null) {
             return dsGameSize(ds)
         }
+        val held = wonderSwan()
+        if (held != null) {
+            return held.gameSize
+        }
         // Unknown system: Game Boy Advance size.
         return gameSizeOf(system) ?: GameSize(240, 160)
     }
@@ -1509,11 +1525,43 @@ class GameActivity : ComponentActivity() {
         return resolve(display.dsScreens, landscape, shownDsScreen)
     }
 
-    private fun appOptions(view: DsView?): Map<String, String> {
-        if (view == null) {
-            return emptyMap()
+    /** The WonderSwan view of this game as it is held now; null for any other system. */
+    private fun wonderSwan(): WonderSwanView? = wonderSwanView(system, overrides.display.consoleHeld)
+
+    /** The id of the touch pad in force: the one of [held] on a WonderSwan, else the system's. */
+    private fun padIdOf(held: WonderSwanView?): String {
+        if (held == null) {
+            return system
         }
-        return dsCoreOptions(view)
+        return held.padId
+    }
+
+    private fun appOptions(
+        view: DsView?,
+        held: WonderSwanView?,
+    ): Map<String, String> {
+        val options = LinkedHashMap<String, String>()
+        if (view != null) {
+            options.putAll(dsCoreOptions(view))
+        }
+        if (held != null) {
+            options.putAll(held.coreOptions)
+        }
+        return options
+    }
+
+    /** Tells the running core the WonderSwan rotation options that differ from the ones it has. */
+    private fun pushWonderSwan(
+        view: GLRetroView,
+        held: WonderSwanView?,
+    ) {
+        if (held == null) {
+            return
+        }
+        for ((key, value) in wonderSwanOptionChanges(appliedWonderSwan, held)) {
+            changeOption(view, key, value)
+        }
+        appliedWonderSwan = held
     }
 
     /** Tells the running core the layout options that differ from the ones it has. */
@@ -1634,6 +1682,7 @@ class GameActivity : ComponentActivity() {
             recordRequested = { overrides = overrides.copy(display = value) },
         ) { view, latest ->
             saveConfig { it.changeGame(configGame()) { current -> current.copy(display = latest) } }
+            pushWonderSwan(view, wonderSwan())
             redrawWithoutAdvancing(view, latest.over(systemDisplay))
         }
     }
@@ -1662,6 +1711,7 @@ class GameActivity : ComponentActivity() {
             screen = screenKind(),
             gameSize = gameSize(areaLandscape),
             hasDsScreens = system == DS_SYSTEM,
+            hasConsoleHeld = wonderSwan() != null,
             onOption = { option, value -> changeGameOption(option, value) },
             onDisplay = { changeGameDisplay(it) },
         )
@@ -1691,23 +1741,25 @@ class GameActivity : ComponentActivity() {
     ) {
         display = value
         view.shader = currentShaderConfig()
-        val taken = awaitLayout({ layoutTaken(view, value) }, SURFACE_POLL_MS, REDRAW_TIMEOUT_MS)
+        val taken =
+            awaitLayout({ layoutTaken(view, value, gameSize(areaLandscape)) }, SURFACE_POLL_MS, REDRAW_TIMEOUT_MS)
         if (!taken) {
             Log.w(LOG_TAG, "The game view did not take its new size in time")
         }
     }
 
-    /** True once the view was given the layout of [value] and its surface has the buffer size of that layout. */
+    /** True once the view was given the layout of [value] and [size] and its surface has the buffer size of that layout. */
     private fun layoutTaken(
         view: GLRetroView,
         value: DisplaySettings,
+        size: GameSize,
     ): Boolean {
         val picture = appliedPicture
-        if (picture == null || picture.display != value) {
+        if (picture == null) {
             return false
         }
         val frame = view.holder.surfaceFrame
-        return frame.width() == picture.buffer.width && frame.height() == picture.buffer.height
+        return picture.isTaken(value, size, frame.width(), frame.height())
     }
 
     private suspend fun drawOneFrame(view: GLRetroView): Boolean =
@@ -1735,6 +1787,7 @@ class GameActivity : ComponentActivity() {
     }
 
     private fun touchEditSetup(
+        padId: String,
         default: TouchPlacement,
         entry: CustomLayout,
         profileId: Int,
@@ -1748,12 +1801,12 @@ class GameActivity : ComponentActivity() {
         opacity,
         availableActions(statesAvailable, rewind != null, isOneScreen()),
         vibrateOnTouch,
-        system,
-        ::saveTouchLayout,
-    )
+        padId,
+    ) { id, landscape, change, opacity -> saveTouchLayout(padId, id, landscape, change, opacity) }
 
     /** Writes to the profile the editor opened on; if it was deleted meanwhile nothing is written and the game keeps its profile. */
     private fun saveTouchLayout(
+        padId: String,
         profileId: Int,
         landscape: Boolean,
         change: LayoutChange,
@@ -1761,15 +1814,16 @@ class GameActivity : ComponentActivity() {
     ) {
         when (change) {
             LayoutChange.Keep -> Unit
-            LayoutChange.Clear -> profiles.updateLayout(system, landscape, profileId, null)
-            is LayoutChange.Store -> profiles.updateLayout(system, landscape, profileId, change.layout)
+            LayoutChange.Clear -> profiles.updateLayout(padId, landscape, profileId, null)
+            is LayoutChange.Store -> profiles.updateLayout(padId, landscape, profileId, change.layout)
         }
-        profiles.updateOpacity(system, landscape, profileId, opacity)
+        profiles.updateOpacity(padId, landscape, profileId, opacity)
         touchLayoutVersion++
     }
 
     /** The profile choices of the pause panel for the profile [used] in this orientation; null without touch controls. */
     private fun profileActions(
+        padId: String,
         used: TouchProfile,
         landscape: Boolean,
         touch: Boolean,
@@ -1780,37 +1834,39 @@ class GameActivity : ComponentActivity() {
         return ProfileActions(
             usedName = used.name,
             options = {
-                val defaultId = profiles.defaultId(system, landscape)
-                profileOptions(profiles.list(system, landscape), defaultId, used.id)
+                val defaultId = profiles.defaultId(padId, landscape)
+                profileOptions(profiles.list(padId, landscape), defaultId, used.id)
             },
-            gamesOfUsed = { profiles.gamesUsing(system, landscape, used.id) },
-            newName = { newProfileName(profiles.list(system, landscape)) },
-            onPick = { pickProfile(landscape, it) },
-            onCreate = { name, fromUsed -> createProfile(used, landscape, name, fromUsed) },
+            gamesOfUsed = { profiles.gamesUsing(padId, landscape, used.id) },
+            newName = { newProfileName(profiles.list(padId, landscape)) },
+            onPick = { pickProfile(padId, landscape, it) },
+            onCreate = { name, fromUsed -> createProfile(padId, used, landscape, name, fromUsed) },
             onRename = { name ->
-                profiles.rename(system, landscape, used.id, name)
+                profiles.rename(padId, landscape, used.id, name)
                 touchLayoutVersion++
             },
             onDelete = {
-                profiles.delete(system, landscape, used.id)
+                profiles.delete(padId, landscape, used.id)
                 touchLayoutVersion++
             },
         )
     }
 
     private fun pickProfile(
+        padId: String,
         landscape: Boolean,
         id: Int,
     ) {
-        if (id == profiles.defaultId(system, landscape)) {
-            profiles.unassign(system, landscape, gameKey)
+        if (id == profiles.defaultId(padId, landscape)) {
+            profiles.unassign(padId, landscape, gameKey)
         } else {
-            profiles.assign(system, landscape, gameKey, gameName, id)
+            profiles.assign(padId, landscape, gameKey, gameName, id)
         }
         touchLayoutVersion++
     }
 
     private fun createProfile(
+        padId: String,
         used: TouchProfile,
         landscape: Boolean,
         name: String,
@@ -1820,7 +1876,7 @@ class GameActivity : ComponentActivity() {
         if (fromUsed) {
             from = used
         }
-        profiles.createAssigned(system, landscape, name, from, gameKey, gameName)
+        profiles.createAssigned(padId, landscape, name, from, gameKey, gameName)
         touchLayoutVersion++
     }
 

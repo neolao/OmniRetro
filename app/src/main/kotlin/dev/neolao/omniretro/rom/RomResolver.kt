@@ -22,6 +22,9 @@ enum class Core(
     STELLA("stella", "libstella_libretro_android.so"),
     PROSYSTEM("prosystem", "libprosystem_libretro_android.so"),
     HANDY("handy", "libhandy_libretro_android.so"),
+    MEDNAFEN_PCE_FAST("mednafen_pce_fast", "libmednafen_pce_fast_libretro_android.so"),
+    MEDNAFEN_NGP("mednafen_ngp", "libmednafen_ngp_libretro_android.so"),
+    MEDNAFEN_WSWAN("mednafen_wswan", "libmednafen_wswan_libretro_android.so"),
 }
 
 /** The kind of screen a system was played on; it decides the picture filter chosen by Auto. */
@@ -78,6 +81,27 @@ private val atari7800 =
 
 private val lynx = Platform("lynx", Core.HANDY, ScreenKind.Handheld, GameSize(160, 102), "Atari_-_Lynx")
 
+private val pce =
+    Platform(
+        "pce",
+        Core.MEDNAFEN_PCE_FAST,
+        ScreenKind.Television,
+        GameSize(256, 224),
+        "NEC_-_PC_Engine_-_TurboGrafx_16",
+    )
+
+private val ngp =
+    Platform("ngp", Core.MEDNAFEN_NGP, ScreenKind.Handheld, GameSize(160, 152), "SNK_-_Neo_Geo_Pocket")
+
+private val ngc =
+    Platform("ngc", Core.MEDNAFEN_NGP, ScreenKind.Handheld, GameSize(160, 152), "SNK_-_Neo_Geo_Pocket_Color")
+
+private val ws =
+    Platform("ws", Core.MEDNAFEN_WSWAN, ScreenKind.Handheld, GameSize(224, 144), "Bandai_-_WonderSwan")
+
+private val wsc =
+    Platform("wsc", Core.MEDNAFEN_WSWAN, ScreenKind.Handheld, GameSize(224, 144), "Bandai_-_WonderSwan_Color")
+
 /** Single table of what can be played: file extension (lowercase) to its platform. */
 private val PLATFORM_BY_EXTENSION =
     mapOf(
@@ -112,6 +136,11 @@ private val PLATFORM_BY_EXTENSION =
         "a78" to atari7800,
         "lnx" to lynx,
         "lyx" to lynx,
+        "pce" to pce,
+        "ngp" to ngp,
+        "ngc" to ngc,
+        "ws" to ws,
+        "wsc" to wsc,
     )
 
 /** The system folder names of everything that can be played, each once. */

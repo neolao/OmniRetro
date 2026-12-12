@@ -1,6 +1,7 @@
 package dev.neolao.omniretro.share
 
 import dev.neolao.omniretro.display.AspectRatio
+import dev.neolao.omniretro.display.ConsoleHeld
 import dev.neolao.omniretro.display.DsGap
 import dev.neolao.omniretro.display.DsHybridRatio
 import dev.neolao.omniretro.display.DsLayout
@@ -91,10 +92,32 @@ class ImportPlanTest {
         val current =
             GameOverrides(
                 emptyMap(),
-                DisplayOverrides(Filter.Crt, true, null, null, null, DsOverrides.NONE, null, null, null),
+                DisplayOverrides(
+                    Filter.Crt,
+                    true,
+                    null,
+                    null,
+                    null,
+                    DsOverrides.NONE,
+                    null,
+                    null,
+                    null,
+                    ConsoleHeld.HORIZONTALLY,
+                ),
             )
         val display =
-            DisplayOverrides(Filter.Lcd, null, null, AspectRatio.FourThree, null, DsOverrides.NONE, null, null, null)
+            DisplayOverrides(
+                Filter.Lcd,
+                null,
+                null,
+                AspectRatio.FourThree,
+                null,
+                DsOverrides.NONE,
+                null,
+                null,
+                null,
+                ConsoleHeld.HORIZONTALLY,
+            )
         val result = plan(config(display = display), current = current)
         assertEquals(display, result.overrides.display)
         assertEquals(
@@ -105,6 +128,14 @@ class ImportPlanTest {
             ),
             result.display,
         )
+    }
+
+    @Test
+    fun `a change of the way the console is held is listed`() {
+        val current = GameOverrides(emptyMap(), DisplayOverrides.NONE)
+        val display = DisplayOverrides.NONE.copy(consoleHeld = ConsoleHeld.VERTICALLY)
+        val result = plan(config(display = display), current = current)
+        assertEquals(listOf(DisplayChange(DisplayField.ConsoleHeld, "horizontally", "vertically")), result.display)
     }
 
     @Test

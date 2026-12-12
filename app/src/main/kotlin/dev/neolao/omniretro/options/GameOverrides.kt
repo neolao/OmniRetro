@@ -1,6 +1,7 @@
 package dev.neolao.omniretro.options
 
 import dev.neolao.omniretro.display.AspectRatio
+import dev.neolao.omniretro.display.ConsoleHeld
 import dev.neolao.omniretro.display.DisplaySettings
 import dev.neolao.omniretro.display.DsGap
 import dev.neolao.omniretro.display.DsHybridRatio
@@ -87,7 +88,10 @@ data class DsOverrides(
     }
 }
 
-/** The display fields one game sets itself; a null field follows the system. */
+/**
+ * The display fields one game sets itself; a null field follows the system. [consoleHeld] is the way a WonderSwan game
+ * is held: it has no system value, horizontally is what a game that never chose has.
+ */
 data class DisplayOverrides(
     val filter: Filter?,
     val hdMode: Boolean?,
@@ -98,6 +102,7 @@ data class DisplayOverrides(
     val sideBands: Boolean?,
     val sideBandWidth: Int?,
     val picturePosition: PicturePosition?,
+    val consoleHeld: ConsoleHeld,
 ) {
     /** The [system] display with this game's own fields on top. */
     fun over(system: DisplaySettings): DisplaySettings {
@@ -124,7 +129,8 @@ data class DisplayOverrides(
     }
 
     companion object {
-        val NONE = DisplayOverrides(null, null, null, null, null, DsOverrides.NONE, null, null, null)
+        val NONE =
+            DisplayOverrides(null, null, null, null, null, DsOverrides.NONE, null, null, null, ConsoleHeld.HORIZONTALLY)
     }
 }
 

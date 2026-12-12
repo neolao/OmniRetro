@@ -5,9 +5,22 @@ private val MASTER_SYSTEM_LABELS = mapOf(PadButton.B to "1", PadButton.A to "2")
 private val ATARI_2600_LABELS =
     mapOf(PadButton.B to "Fire", PadButton.Start to "Reset", PadButton.L to "Diff A", PadButton.L2 to "Diff B")
 private val ATARI_7800_LABELS = mapOf(PadButton.B to "1", PadButton.A to "2", PadButton.Start to "Pause")
+private val PC_ENGINE_LABELS = mapOf(PadButton.A to "I", PadButton.B to "II", PadButton.Start to "Run")
+private val NEO_GEO_POCKET_LABELS = mapOf(PadButton.B to "A", PadButton.A to "B", PadButton.Start to "Option")
+private val WONDERSWAN_LABELS =
+    mapOf(PadButton.R2 to "Y1", PadButton.R to "Y2", PadButton.L2 to "Y3", PadButton.L to "Y4")
+private val WONDERSWAN_VERTICAL_LABELS =
+    mapOf(
+        PadButton.Y to "X1",
+        PadButton.X to "X2",
+        PadButton.A to "X3",
+        PadButton.B to "X4",
+        PadButton.L to "A",
+        PadButton.R to "B",
+    )
 private val LYNX_LABELS = mapOf(PadButton.L to "Option 1", PadButton.R to "Option 2", PadButton.Start to "Pause")
 
-/** The labels of the buttons whose text is not their RetroPad name, per system (id as the game library names it). */
+/** The labels of the buttons whose text is not their RetroPad name, per pad id (see [padOf]). */
 internal val BUTTON_LABELS_BY_SYSTEM: Map<String, Map<PadButton, String>> =
     mapOf(
         "md" to MEGA_DRIVE_LABELS,
@@ -16,6 +29,13 @@ internal val BUTTON_LABELS_BY_SYSTEM: Map<String, Map<PadButton, String>> =
         "atari2600" to ATARI_2600_LABELS,
         "atari7800" to ATARI_7800_LABELS,
         "lynx" to LYNX_LABELS,
+        "pce" to PC_ENGINE_LABELS,
+        "ngp" to NEO_GEO_POCKET_LABELS,
+        "ngc" to NEO_GEO_POCKET_LABELS,
+        "ws" to WONDERSWAN_LABELS,
+        "wsc" to WONDERSWAN_LABELS,
+        "ws_vertical" to WONDERSWAN_VERTICAL_LABELS,
+        "wsc_vertical" to WONDERSWAN_VERTICAL_LABELS,
     )
 
 /** The text [button] shows to the player on [system]: its own label there, else its RetroPad name. */
@@ -40,4 +60,19 @@ fun ownLabelOf(
         return null
     }
     return ownLabel(system, button)
+}
+
+/**
+ * The names the gamepad screen shows for [button] of [system]: its name on each pad of the system that uses it, the
+ * horizontal one first, without repeating a name. A console with one pad gives one name.
+ */
+fun buttonNames(
+    system: String,
+    button: PadButton,
+): List<String> {
+    val used = padIdsOf(system).filter { padId -> padOf(padId).orEmpty().any { button in it.buttons } }
+    if (used.isEmpty()) {
+        return listOf(buttonLabel(system, button))
+    }
+    return used.map { buttonLabel(it, button) }.distinct()
 }

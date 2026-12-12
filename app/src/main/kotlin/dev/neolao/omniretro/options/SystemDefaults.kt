@@ -20,9 +20,11 @@ val SYSTEM_OPTION_DEFAULTS: Map<String, Map<String, String>> =
             ),
     )
 
+private val WONDERSWAN_HIDDEN = listOf("wswan_rotate_")
+
 /**
  * The key prefixes of the options a system does not show: the screen layout of the Nintendo DS is owned by the app (see
- * [dev.neolao.omniretro.display.DsView]). A hidden option is never listed, imported or read from a stored value: at
+ * [dev.neolao.omniretro.display.DsView]), and so is the rotation of the WonderSwan (ADR 031). A hidden option is never listed, imported or read from a stored value: at
  * start the core's default stands unless the app owns it.
  */
 private val HIDDEN_OPTION_PREFIXES: Map<String, List<String>> =
@@ -34,6 +36,8 @@ private val HIDDEN_OPTION_PREFIXES: Map<String, List<String>> =
                 "melonds_hybrid_",
                 "melonds_screen_gap",
             ),
+        "ws" to WONDERSWAN_HIDDEN,
+        "wsc" to WONDERSWAN_HIDDEN,
     )
 
 /** The options of [catalog] the screens list for [system]. */
@@ -84,7 +88,7 @@ private fun withDefault(
 /**
  * The values the core is told at start. A system default is sent even when the core has not declared its option yet
  * (the stored [catalog] is empty until the core ran once); a value of the system or the game replaces it. A hidden
- * option is never sent from them. [appValues] are the values the app owns (the Nintendo DS screen layout);
+ * option is never sent from them. [appValues] are the values the app owns (the Nintendo DS screen layout, the WonderSwan rotation);
  * they win over everything.
  */
 fun startOptionValues(

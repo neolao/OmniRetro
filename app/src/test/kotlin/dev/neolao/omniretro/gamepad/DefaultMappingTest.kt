@@ -93,6 +93,31 @@ class DefaultMappingTest {
     }
 
     @Test
+    fun `a WonderSwan mapping holds both pads buttons and drops fast forward and rewind on the triggers it uses`() {
+        val result = mapping("ws", ff = R2, rewind = L2, rewindEnabled = true)
+        val expected =
+            listOf(
+                PadButton.R2,
+                PadButton.R,
+                PadButton.L2,
+                PadButton.L,
+                PadButton.A,
+                PadButton.B,
+                PadButton.Start,
+                PadButton.Y,
+                PadButton.X,
+            )
+        assertEquals(expected, gameButtonsOf("ws"))
+        assertEquals(expected, gameButtonsOf("wsc"))
+        assertEquals(R2, result.inputs[game(PadButton.R2)])
+        assertEquals(L2, result.inputs[game(PadButton.L2)])
+        assertEquals(Y, result.inputs[game(PadButton.Y)])
+        assertEquals(X, result.inputs[game(PadButton.X)])
+        assertEquals(null, result.inputs[Role.FastForward])
+        assertEquals(null, result.inputs[Role.Rewind])
+    }
+
+    @Test
     fun `rewind on takes the button it shares with fast forward`() {
         val result = mapping("gba", ff = R2, rewind = R2, rewindEnabled = true)
         assertEquals(R2, result.inputs[Role.Rewind])

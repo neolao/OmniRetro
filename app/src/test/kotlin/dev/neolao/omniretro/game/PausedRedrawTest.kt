@@ -1,5 +1,8 @@
 package dev.neolao.omniretro.game
 
+import dev.neolao.omniretro.display.DisplaySettings
+import dev.neolao.omniretro.display.PixelSize
+import dev.neolao.omniretro.rom.GameSize
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.runBlocking
@@ -173,5 +176,27 @@ class PausedRedrawTest {
             }
 
         assertFalse(taken)
+    }
+}
+
+class AppliedPictureTest {
+    private val display = DisplaySettings.DEFAULT
+    private val tall = GameSize(144, 224)
+    private val wide = GameSize(224, 144)
+    private val applied = AppliedPicture(display, wide, PixelSize(1080, 696))
+
+    @Test
+    fun `the layout is taken when the display, the game size and the surface match`() {
+        assertTrue(applied.isTaken(display, wide, 1080, 696))
+    }
+
+    @Test
+    fun `the layout is not taken while the game size is the old one`() {
+        assertFalse(applied.isTaken(display, tall, 1080, 696))
+    }
+
+    @Test
+    fun `the layout is not taken while the surface is not at the buffer size`() {
+        assertFalse(applied.isTaken(display, wide, 1080, 1000))
     }
 }

@@ -23,7 +23,7 @@ private val PICTURES = listOf(TouchLayout.GBA, TouchLayout(4f / 3f), TouchLayout
 private const val GBA_SPOTS =
     "Dpad:0.2:0.8:1.0;A:0.9:0.7:1.0;B:0.8:0.8:1.0;L:0.1:0.1:1.0;R:0.9:0.1:1.0;Start:0.6:0.9:1.0;Select:0.4:0.9:1.0"
 private const val NES_SPOTS = "Dpad:0.2:0.8:1;A:0.9:0.7:1;B:0.8:0.8:1;Start:0.6:0.9:1;Select:0.4:0.9:1"
-private val SYSTEMS = KNOWN_SYSTEMS.filter { padOf(it) != null }
+private val SYSTEMS = KNOWN_PADS.filter { padOf(it) != null }
 
 private fun pad(system: String): List<TouchControl.Default> = padOf(system)!!
 
@@ -104,6 +104,181 @@ class TouchPadTest {
         assertEquals(listOf("Dpad", "B", "L", "L2", "Start", "Select"), names(pad("atari2600")))
         assertEquals(listOf("Dpad", "B", "A", "Start", "Select"), names(pad("atari7800")))
         assertEquals(listOf("Dpad", "A", "B", "L", "R", "Start"), names(pad("lynx")))
+        assertEquals(listOf("Dpad", "A", "B", "Start", "Select"), names(pad("pce")))
+        assertEquals(listOf("Dpad", "B", "A", "Start"), names(pad("ngp")))
+        assertEquals(listOf("Dpad", "B", "A", "Start"), names(pad("ngc")))
+        assertEquals(listOf("Dpad", "Ypad", "A", "B", "Start"), names(pad("ws")))
+        assertEquals(listOf("Dpad", "Ypad", "A", "B", "Start"), names(pad("wsc")))
+        assertEquals(listOf("Dpad", "Xpad", "RoundL", "RoundR", "Start"), names(pad("ws_vertical")))
+        assertEquals(listOf("Dpad", "Xpad", "RoundL", "RoundR", "Start"), names(pad("wsc_vertical")))
+    }
+
+    @Test
+    fun `only the WonderSwan consoles have a vertical pad`() {
+        for (system in KNOWN_SYSTEMS) {
+            assertEquals(system, system == "ws" || system == "wsc", padOf("${system}_vertical") != null)
+        }
+        assertNull(padOf("ws_vertical_vertical"))
+        assertEquals(listOf("ws", "ws_vertical"), padIdsOf("ws"))
+        assertEquals(listOf("wsc", "wsc_vertical"), padIdsOf("wsc"))
+        assertEquals(listOf("gba"), padIdsOf("gba"))
+    }
+
+    @Test
+    fun `only the wonderswan pads have the Y pad`() {
+        for (system in KNOWN_SYSTEMS) {
+            assertEquals(system, system == "ws" || system == "wsc", TouchControl.Ypad in pad(system))
+        }
+    }
+
+    @Test
+    fun `the Y pad presses R2 up, R right, L2 down and L left`() {
+        assertEquals(setOf(PadButton.R2, PadButton.R, PadButton.L2, PadButton.L), TouchControl.Ypad.buttons)
+        val placement = splitScreen(ContentSize(360f, 640f), NO_INSETS, TouchLayout(14f / 9f), pad("ws"))
+        val shape = placement.controls.getValue(TouchControl.Ypad)
+        val reach = shape.bounds.width / 2 * 0.75f
+        val centre = shape.center
+        val expected =
+            mapOf(
+                Point(centre.x, centre.y - reach) to setOf(PadButton.R2),
+                Point(centre.x + reach, centre.y) to setOf(PadButton.R),
+                Point(centre.x, centre.y + reach) to setOf(PadButton.L2),
+                Point(centre.x - reach, centre.y) to setOf(PadButton.L),
+            )
+
+        for ((point, buttons) in expected) {
+            assertEquals("$point", buttons, pressedButtons(placement, listOf(point)))
+        }
+    }
+
+    @Test
+    fun `a finger between two arms of the Y pad presses both and one at its centre presses none`() {
+        val placement = splitScreen(ContentSize(360f, 640f), NO_INSETS, TouchLayout(14f / 9f), pad("ws"))
+        val shape = placement.controls.getValue(TouchControl.Ypad)
+        val reach = shape.bounds.width / 2 * 0.5f
+        val centre = shape.center
+
+        assertEquals(
+            setOf(PadButton.R2, PadButton.R),
+            pressedButtons(placement, listOf(Point(centre.x + reach, centre.y - reach))),
+        )
+        assertEquals(emptySet<PadButton>(), pressedButtons(placement, listOf(centre)))
+    }
+
+    @Test
+    fun `the Y pad is smaller than the D-pad and sits right of centre above A and B`() {
+        for (content in SMALL_SCREENS) {
+            val controls = splitScreen(content, NO_INSETS, TouchLayout(14f / 9f), pad("ws")).controls
+            val ypad = controls.getValue(TouchControl.Ypad)
+            val dpad = controls.getValue(TouchControl.Dpad)
+            val a = controls.getValue(TouchControl.A)
+            val b = controls.getValue(TouchControl.B)
+
+            assertTrue("$content", ypad.bounds.width < dpad.bounds.width)
+            assertEquals("$content", (a.center.x + b.center.x) / 2, ypad.center.x, DELTA)
+            assertTrue("$content", ypad.bounds.bottom <= minOf(a.bounds.top, b.bounds.top))
+        }
+    }
+
+    @Test
+    fun `the wonderswan pad keeps A and B adjacent so one finger can press both`() {
+        val placement = splitScreen(ContentSize(360f, 640f), NO_INSETS, TouchLayout(14f / 9f), pad("ws"))
+
+        assertEquals(
+            setOf(PadButton.A, PadButton.B),
+            pressedButtons(placement, listOf(placement.abSpot!!.center)),
+        )
+    }
+
+    @Test
+    fun `a wonderswan layout round trips, needs the Y pad and is refused for another pad`() {
+        val placement = splitScreen(ContentSize(360f, 640f), NO_INSETS, TouchLayout.GBA, pad("ws"))
+        val layout = customLayoutOf(placement, AREA)
+        val text = "v2;Dpad:0.2:0.8:1;Ypad:0.8:0.3:1;A:0.9:0.7:1;B:0.8:0.8:1;Start:0.5:0.9:1"
+
+        assertEquals(layout, decodeCustomLayout(layout.encode(), pad("ws")))
+        assertNotNull(decodeCustomLayout(text, pad("ws")))
+        assertNull(decodeCustomLayout(text.replace("Ypad:0.8:0.3:1;", ""), pad("ws")))
+        assertNull(decodeCustomLayout(text, pad("nes")))
+        assertNull(decodeCustomLayout(layout.encode(), pad("gba")))
+    }
+
+    @Test
+    fun `a wonderswan combination can press the Y pad buttons`() {
+        assertEquals(
+            listOf(PadButton.A, PadButton.B, PadButton.L, PadButton.R, PadButton.L2, PadButton.R2, PadButton.Start),
+            comboButtonsOf(pad("ws")),
+        )
+    }
+
+    private fun verticalPlacement(content: ContentSize = ContentSize(360f, 640f)) =
+        splitScreen(content, NO_INSETS, TouchLayout(9f / 14f, keepClear = false), pad("ws_vertical"))
+
+    @Test
+    fun `the X pad presses Y up, X right, A down and B left`() {
+        assertEquals(setOf(PadButton.Y, PadButton.X, PadButton.A, PadButton.B), TouchControl.Xpad.buttons)
+        val placement = verticalPlacement()
+        val shape = placement.controls.getValue(TouchControl.Xpad)
+        val reach = shape.bounds.width / 2 * 0.75f
+        val centre = shape.center
+        val expected =
+            mapOf(
+                Point(centre.x, centre.y - reach) to setOf(PadButton.Y),
+                Point(centre.x + reach, centre.y) to setOf(PadButton.X),
+                Point(centre.x, centre.y + reach) to setOf(PadButton.A),
+                Point(centre.x - reach, centre.y) to setOf(PadButton.B),
+            )
+
+        for ((point, buttons) in expected) {
+            assertEquals("$point", buttons, pressedButtons(placement, listOf(point)))
+        }
+        assertEquals(emptySet<PadButton>(), pressedButtons(placement, listOf(centre)))
+    }
+
+    @Test
+    fun `the vertical A and B press the RetroPad L and R`() {
+        val placement = verticalPlacement()
+
+        assertEquals(
+            setOf(PadButton.L),
+            pressedButtons(placement, listOf(placement.controls.getValue(TouchControl.RoundL).center)),
+        )
+        assertEquals(
+            setOf(PadButton.R),
+            pressedButtons(placement, listOf(placement.controls.getValue(TouchControl.RoundR).center)),
+        )
+        assertTrue(placement.controls.getValue(TouchControl.RoundL) is Circle)
+    }
+
+    @Test
+    fun `the vertical pad controls do not overlap and stay in the content`() {
+        for (content in ALL_SCREENS) {
+            val placement = verticalPlacement(content)
+            assertEquals("$content", emptyList<String>(), overlappingPairs(placement))
+            for ((control, shape) in placement.controls) {
+                assertTrue("$content ${control.name}", shape.bounds.left >= 0f && shape.bounds.right <= content.width)
+                assertTrue("$content ${control.name}", shape.bounds.top >= 0f && shape.bounds.bottom <= content.height)
+            }
+        }
+    }
+
+    @Test
+    fun `a vertical layout round trips and is refused for the horizontal pad`() {
+        val layout = customLayoutOf(verticalPlacement(), AREA)
+
+        assertEquals(layout, decodeCustomLayout(layout.encode(), pad("ws_vertical")))
+        assertNull(decodeCustomLayout(layout.encode(), pad("ws")))
+        val horizontal =
+            customLayoutOf(splitScreen(ContentSize(360f, 640f), NO_INSETS, TouchLayout.GBA, pad("ws")), AREA)
+        assertNull(decodeCustomLayout(horizontal.encode(), pad("ws_vertical")))
+    }
+
+    @Test
+    fun `a vertical combination can press the X pad and the vertical A and B buttons`() {
+        assertEquals(
+            listOf(PadButton.A, PadButton.B, PadButton.X, PadButton.Y, PadButton.L, PadButton.R, PadButton.Start),
+            comboButtonsOf(pad("ws_vertical")),
+        )
     }
 
     @Test
