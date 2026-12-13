@@ -1,5 +1,6 @@
 ---
 status: todo
+depends_on: [078]
 ---
 # Memory Grows While Rewind Is On
 
@@ -13,3 +14,5 @@ While rewind is on, the game process keeps taking more memory as the game runs, 
 
 ## Notes
 Found while checking item 050. The growth follows the snapshot rate (about ten memory maps added per second, `/proc/<pid>/maps`), so look first at what each snapshot allocates and keeps: `RewindDriver` (`view.serializeState()` every 6 frames), the `RewindBuffer` ring, and LibretroDroid's `serializeState` (native buffer or JNI array). Measure with `adb shell cat /proc/<pid>/status` (VmRSS) on the `:game` process, with rewind on and off.
+
+Root cause found on 2026-12-13: LibretroDroid 0.14.0 `LibretroDroid::serializeState()` allocates `new int8_t[size]` and the JNI wrapper `Java_com_swordfish_libretrodroid_LibretroDroid_serializeState` copies it into a Java array without ever freeing it, so every rewind snapshot leaks a whole state in native memory (dumpsys meminfo: Native Heap grew about 1.8 MB/s on a GBA game while the Java heap levelled off). Upstream fixed it only in the development version (commit aa8a84ca, the standalone-session migration). The PO chose to fork LibretroDroid from that version: item 078 switches OmniRetro to the fork; this item then checks the memory stays flat and closes.
