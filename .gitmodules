@@ -1,0 +1,4 @@
+[submodule "third_party/LibretroDroid"]
+	path = third_party/LibretroDroid
+	url = https://github.com/neolao/LibretroDroid.git
+	branch = omniretro

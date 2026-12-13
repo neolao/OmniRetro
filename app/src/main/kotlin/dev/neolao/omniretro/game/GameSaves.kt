@@ -5,29 +5,20 @@ import dev.neolao.omniretro.save.SaveSession
 import dev.neolao.omniretro.save.SaveWrite
 import dev.neolao.omniretro.save.saveLock
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 
-private const val SERIALIZE_TIMEOUT_MS = 5_000L
+internal const val SERIALIZE_TIMEOUT_MS = 5_000L
 
-/**
- * Takes a value from the core: its serialize calls block and ignore cancellation, so [read] runs in its
- * own scope and the wait times out; null when the core did not answer in time.
- */
-internal suspend fun <T : Any> readFromCore(read: suspend () -> T): T? {
-    val pending = CoroutineScope(Dispatchers.IO).async { read() }
-    val value = withTimeoutOrNull(SERIALIZE_TIMEOUT_MS) { pending.await() }
-    if (value == null) {
-        pending.cancel()
-    }
-    return value
-}
+/** Takes a value from the core: null when [read] gives none or does not answer within [timeoutMillis]. */
+internal suspend fun <T : Any> readFromCore(
+    timeoutMillis: Long = SERIALIZE_TIMEOUT_MS,
+    read: suspend () -> T?,
+): T? = withTimeoutOrNull(timeoutMillis) { read() }
 
 /** What the game screen must show after a save. */
 sealed interface SaveOutcome {
@@ -44,7 +35,7 @@ sealed interface SaveOutcome {
     /** The save could not be backed up before being written: it was kept and the progress set aside; shown once. */
     data object ShowBackupFailed : SaveOutcome
 
-    /** The game erased the loaded save during the wipe window: the original is kept and the blank bytes were not written. */
+    /** The game erased the loaded save in the wipe window: the original is kept, the blank bytes are not written. */
     data class ShowWiped(
         val fileSize: Int,
         val coreSize: Int,
@@ -59,12 +50,15 @@ class SaveResult(
 
 /**
  * The saves of one game screen: the [SaveSession] and every rule around taking the save RAM from
- * the core and writing it. [name] is the save file name, [setAside] where a conflicting session's bytes go, [backups] where saves are copied before being overwritten.
+ * the core and writing it. [name] is the save file name, [setAside] where a conflicting session's bytes go,
+ * [backups] where saves are copied before being overwritten. A core read that gives nothing within
+ * [serializeTimeoutMs] fails the save; an empty read (a game without save RAM) writes nothing and succeeds.
  */
 class GameSaves(
     private val name: String,
     private val setAside: Folder,
     private val backups: Folder,
+    private val serializeTimeoutMs: Long = SERIALIZE_TIMEOUT_MS,
 ) {
     private var session: SaveSession? = null
     var started = false
@@ -122,7 +116,7 @@ class GameSaves(
     }
 
     /** Takes the save RAM from [readSram] and writes it, whatever the main thread does meanwhile. */
-    suspend fun save(readSram: suspend () -> ByteArray): SaveResult {
+    suspend fun save(readSram: suspend () -> ByteArray?): SaveResult {
         val current = session
         if (current == null || !started) {
             return SaveResult(SaveOutcome.Saved, null)
@@ -135,11 +129,11 @@ class GameSaves(
 
     private suspend fun serializeAndWrite(
         current: SaveSession,
-        readSram: suspend () -> ByteArray,
+        readSram: suspend () -> ByteArray?,
     ): SaveResult {
         val sram: ByteArray?
         try {
-            sram = readFromCore(readSram)
+            sram = readFromCore(serializeTimeoutMs, readSram)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

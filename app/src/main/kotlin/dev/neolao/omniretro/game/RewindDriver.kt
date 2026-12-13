@@ -1,42 +1,49 @@
 package dev.neolao.omniretro.game
 
-import android.opengl.GLSurfaceView
-import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.swordfish.libretrodroid.GLRetroView
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
-private const val LOG_TAG = "OmniRetro"
 private const val REWIND_STEP_MS = 100L
 private const val NORMAL_FRAME_SPEED = 1
 
+/** What the rewind needs of the emulator: a step event per frame, the state and the picture. */
+interface RewindCore {
+    /** One event per core step. */
+    val frames: Flow<Unit>
+    var frameSpeed: Int
+    var running: Boolean
+
+    suspend fun serializeState(): ByteArray?
+
+    suspend fun unserializeState(bytes: ByteArray): Boolean
+
+    suspend fun drawFrame(timeoutMillis: Long): Boolean
+}
+
 /**
  * Rewind for one game view: takes snapshots while the game runs and, while rewinding, puts them back one every
- * [REWIND_STEP_MS], drawing a frame for each. Snapshots and restores all run on one worker thread, never on the
- * main thread; the game screen only exists with rewind on, so rewind off costs nothing. [isRunning] is true
- * while the game plays (no pause, no dialog); [frameSpeed] is what the game runs at when not rewinding.
+ * [REWIND_STEP_MS], drawing a frame for each. Snapshots are taken and restored on the engine's thread and kept on a
+ * background one, never on the main thread; the game screen only exists with rewind on, so rewind off costs nothing.
+ * [isRunning] is true while the game plays (no pause, no dialog); [frameSpeed] is what the game runs at when not
+ * rewinding.
  */
 class RewindDriver(
     private val scope: CoroutineScope,
-    val view: GLRetroView,
+    val core: RewindCore,
     val windowSeconds: Int,
     private val isRunning: () -> Boolean,
     private val frameSpeed: () -> Int,
-    private val drawOneFrame: suspend () -> Unit,
     private val onSnapshotSize: (Int) -> Unit,
 ) {
-    private val executor = Executors.newSingleThreadExecutor()
-    private val dispatcher = executor.asCoroutineDispatcher()
     private val rewinder = Rewinder(windowSeconds)
     private val pacer = CapturePacer()
     private val captureBusy = AtomicBoolean(false)
@@ -44,11 +51,7 @@ class RewindDriver(
     private var rewindJob: Job? = null
     private val watchJob =
         scope.launch {
-            view.getGLRetroEvents().collect { event ->
-                if (event is GLRetroView.GLRetroEvents.FrameRendered) {
-                    onFrame()
-                }
-            }
+            core.frames.collect { onFrame() }
         }
 
     var rewinding by mutableStateOf(false)
@@ -63,9 +66,8 @@ class RewindDriver(
             return
         }
         rewinding = true
-        view.frameSpeed = NORMAL_FRAME_SPEED
-        view.audioEnabled = false
-        view.renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
+        core.frameSpeed = NORMAL_FRAME_SPEED
+        core.running = false
         rewindJob =
             scope.launch {
                 while (isActive && isRunning()) {
@@ -87,22 +89,28 @@ class RewindDriver(
 
     /**
      * Ends the rewind and returns once no restore is running any more: the callers that read the game right after
-     * (save, screenshot) see the picture it shows. The game plays on only if it is still running, and not rewinding again.
+     * (save, screenshot) see the picture it shows. When a rewind was over, the game plays on only if it is still
+     * running, and not rewinding again; with no rewind the engine is left as it is (a restart drops the held keys).
      */
     suspend fun stopAndJoin() {
         val job = rewindJob
+        if (job == null) {
+            return
+        }
         if (rewinding) {
             rewinder.stop()
             rewinding = false
-            job?.cancel()
+            job.cancel()
         }
-        job?.join()
+        job.join()
+        if (rewindJob === job) {
+            rewindJob = null
+        }
         if (rewinding || !isRunning()) {
             return
         }
-        view.renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
-        view.audioEnabled = true
-        view.frameSpeed = frameSpeed()
+        core.running = true
+        core.frameSpeed = frameSpeed()
     }
 
     fun close() {
@@ -110,7 +118,6 @@ class RewindDriver(
         rewindJob?.cancel()
         rewinder.stop()
         rewinding = false
-        executor.shutdown()
     }
 
     private suspend fun step() {
@@ -118,18 +125,9 @@ class RewindDriver(
         if (snapshot == null) {
             return
         }
-        val restored = withContext(dispatcher) { restore(snapshot) }
+        val restored = core.unserializeState(snapshot)
         if (restored) {
-            drawOneFrame()
-        }
-    }
-
-    private fun restore(snapshot: ByteArray): Boolean {
-        try {
-            return view.unserializeState(snapshot)
-        } catch (e: Exception) {
-            Log.w(LOG_TAG, "Cannot rewind to a snapshot", e)
-            return false
+            core.drawFrame(REDRAW_TIMEOUT_MS)
         }
     }
 
@@ -144,16 +142,16 @@ class RewindDriver(
             return
         }
         val epoch = rewinder.epoch()
-        executor.execute { capture(epoch) }
+        scope.launch(Dispatchers.Default) { capture(epoch) }
     }
 
-    private fun capture(epoch: Int) {
+    private suspend fun capture(epoch: Int) {
         try {
-            val snapshot = view.serializeState()
-            rewinder.push(snapshot, epoch)
-            reportSize(snapshot.size)
-        } catch (e: Exception) {
-            Log.w(LOG_TAG, "Cannot take a rewind snapshot", e)
+            val snapshot = core.serializeState()
+            if (snapshot != null) {
+                rewinder.push(snapshot, epoch)
+                reportSize(snapshot.size)
+            }
         } finally {
             captureBusy.set(false)
         }

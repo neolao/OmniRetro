@@ -8,13 +8,11 @@ import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.hardware.input.InputManager
 import android.net.Uri
-import android.opengl.GLSurfaceView
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
-import android.os.SystemClock
 import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -61,8 +59,6 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
-import com.swordfish.libretrodroid.GLRetroView
-import com.swordfish.libretrodroid.GLRetroViewData
 import com.swordfish.libretrodroid.ShaderConfig
 import dev.neolao.omniretro.R
 import dev.neolao.omniretro.bios.systemDirectory
@@ -146,7 +142,6 @@ import dev.neolao.omniretro.touch.CustomLayout
 import dev.neolao.omniretro.touch.InputDeviceInfo
 import dev.neolao.omniretro.touch.PadButton
 import dev.neolao.omniretro.touch.Rect
-import dev.neolao.omniretro.touch.StylusAction
 import dev.neolao.omniretro.touch.StylusEvent
 import dev.neolao.omniretro.touch.StylusMotion
 import dev.neolao.omniretro.touch.TouchAction
@@ -196,7 +191,7 @@ private const val LOG_TAG = "OmniRetro"
 private const val SCREENSHOT_MAX_WIDTH = 480
 
 /** How long the paused picture waits for its new layout, then for the frame drawn with it. */
-private const val REDRAW_TIMEOUT_MS = 2_000L
+internal const val REDRAW_TIMEOUT_MS = 2_000L
 
 private const val SURFACE_POLL_MS = 10L
 
@@ -230,7 +225,7 @@ class GameActivity : ComponentActivity() {
             shownState = next
         }
     private val launchId = UUID.randomUUID().toString()
-    private var retroView by mutableStateOf<GLRetroView?>(null)
+    private var retroView by mutableStateOf<CoreSession?>(null)
     private var saves: GameSaves? = null
     private var saveWrite = SaveWrite.LEAVING
     private var saveTicker: Job? = null
@@ -275,7 +270,6 @@ class GameActivity : ComponentActivity() {
     private val analogTriggers = AnalogTriggers()
     private val pressedKeys = PressedKeys()
     private val dsLastScreens by lazy { DsLastScreens(settingsFile(applicationContext)) }
-    private var stylusDownTime: Long? = null
     private val stylusMotion = StylusMotion()
     private var rewind by mutableStateOf<RewindDriver?>(null)
 
@@ -650,6 +644,11 @@ class GameActivity : ComponentActivity() {
         periodic: Boolean = false,
         onSaved: () -> Unit,
     ) {
+        // After an engine failure there is nothing to read from the core: the problem screen stays, Back just closes.
+        if (state == GameState.Error) {
+            onSaved()
+            return
+        }
         lifecycleScope.launch {
             if (!periodic) {
                 rewind?.stopAndJoin()
@@ -704,7 +703,7 @@ class GameActivity : ComponentActivity() {
         if (view == null || current == null) {
             return SaveResult(SaveOutcome.Saved, null)
         }
-        return current.save { view.serializeSRAM() }
+        return current.save { view.serializeSram() }
     }
 
     /** [saveRam]: what the save just took (null: none), recorded with the auto state. */
@@ -767,6 +766,9 @@ class GameActivity : ComponentActivity() {
         }
         if (shouldKillGameProcess(remaining, isFinishing)) {
             Process.killProcess(Process.myPid())
+        } else {
+            // Process survives: release the engine. A killed process frees it itself, without waiting for the emulation thread.
+            retroView?.close()
         }
     }
 
@@ -853,7 +855,7 @@ class GameActivity : ComponentActivity() {
         val current = rewind
         val wanted = settings.rewindEnabled && rewinds(system) && view != null
         if (current != null &&
-            (!wanted || current.view !== view || current.windowSeconds != settings.rewindWindow.seconds)
+            (!wanted || current.core !== view || current.windowSeconds != settings.rewindWindow.seconds)
         ) {
             current.close()
             rewind = null
@@ -864,11 +866,10 @@ class GameActivity : ComponentActivity() {
         rewind =
             RewindDriver(
                 scope = lifecycleScope,
-                view = view,
+                core = view,
                 windowSeconds = settings.rewindWindow.seconds,
                 isRunning = { state == GameState.Running },
                 frameSpeed = { fastForward.frameSpeed },
-                drawOneFrame = { drawOneFrame(view) },
                 onSnapshotSize = { settings.rewindSnapshotBytes = it },
             )
     }
@@ -892,7 +893,7 @@ class GameActivity : ComponentActivity() {
     private fun buildRetroView(
         saveRam: ByteArray?,
         resume: ByteArray?,
-    ): GLRetroView? {
+    ): CoreSession? {
         val romPath = intent.getStringExtra(EXTRA_ROM_PATH)
         val core = coreOfIntent()
         if (romPath == null || core == null) {
@@ -902,12 +903,6 @@ class GameActivity : ComponentActivity() {
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
             markRunning()
         }
-        val data = GLRetroViewData(this)
-        data.coreFilePath = File(applicationInfo.nativeLibraryDir, core.libraryFileName).absolutePath
-        data.gameFilePath = romPath
-        data.systemDirectory = systemDirectory(filesDir).apply { mkdirs() }.absolutePath
-        data.saveRAMState = saveRam
-        data.shader = currentShaderConfig()
         val catalog = coreOptions.catalog(core.id)
         areaLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val startView = dsView(areaLandscape)
@@ -915,17 +910,33 @@ class GameActivity : ComponentActivity() {
         val startWonderSwan = wonderSwan()
         appliedWonderSwan = startWonderSwan
         val appValues = appOptions(startView, startWonderSwan)
-        data.variables = startVariables(startOptionValues(catalog, system, systemOptionValues, overrides, appValues))
-        data.savesDirectory = File(filesDir, "core-saves").apply { mkdirs() }.absolutePath
-        val view = GLRetroView(this, data)
-        lifecycle.addObserver(view)
+        val variables = startVariables(startOptionValues(catalog, system, systemOptionValues, overrides, appValues))
+        val view: CoreSession
+        try {
+            view =
+                CoreSession(
+                    context = this,
+                    lifecycle = lifecycle,
+                    coreFilePath = File(applicationInfo.nativeLibraryDir, core.libraryFileName).absolutePath,
+                    gameFilePath = romPath,
+                    systemDirectory = systemDirectory(filesDir).apply { mkdirs() }.absolutePath,
+                    savesDirectory = File(filesDir, "core-saves").apply { mkdirs() }.absolutePath,
+                    saveRam = saveRam,
+                    shader = currentShaderConfig(),
+                    variables = variables,
+                )
+        } catch (failure: Exception) {
+            Log.e(LOG_TAG, "Cannot start the game session", failure)
+            state = GameState.Error
+            return null
+        }
         lifecycleScope.launch {
-            view.getGLRetroErrors().first()
+            view.errors.first()
             state = GameState.Error
             rewind?.stop()
         }
         lifecycleScope.launch {
-            view.getGLRetroEvents().first { it is GLRetroView.GLRetroEvents.FrameRendered }
+            view.frames.first()
             rememberDeclaredOptions(view, core.id)
             chooseController(view)
             val refused = saveRam != null && coreRefusedSave(view, saveRam)
@@ -948,13 +959,8 @@ class GameActivity : ComponentActivity() {
      * Plays port 0 with the controller [controllerIdOf] picks for the system, when the core offers it.
      * Must run before a state is restored (ADR 021).
      */
-    private fun chooseController(view: GLRetroView) {
-        val ports = view.getControllers()
-        if (ports.isEmpty()) {
-            return
-        }
-        val offered = ports[0].mapNotNull { controller -> controller.description?.let { controller.id to it } }
-        val id = controllerIdOf(system, offered)
+    private suspend fun chooseController(view: CoreSession) {
+        val id = controllerIdOf(system, view.offeredControllers(0))
         if (id != null) {
             view.setControllerType(0, id)
         }
@@ -962,7 +968,7 @@ class GameActivity : ComponentActivity() {
 
     /** Stores the options the core declares, so the settings can list them; a core that declares none keeps the last list. */
     private suspend fun rememberDeclaredOptions(
-        view: GLRetroView,
+        view: CoreSession,
         coreId: String,
     ) {
         val declared = declaredOptions(view)
@@ -974,7 +980,7 @@ class GameActivity : ComponentActivity() {
 
     /** Rejects the save and returns true when the core did not keep [loaded]; a core that does not answer is no verdict. */
     private suspend fun coreRefusedSave(
-        view: GLRetroView,
+        view: CoreSession,
         loaded: ByteArray,
     ): Boolean {
         val core = saveRamNow(view)
@@ -990,7 +996,7 @@ class GameActivity : ComponentActivity() {
      * sampler shows the rejection promptly when the game erased the save it was given.
      */
     private suspend fun watchForWipe(
-        view: GLRetroView,
+        view: CoreSession,
         loaded: ByteArray,
     ) {
         val current = saves
@@ -1028,22 +1034,17 @@ class GameActivity : ComponentActivity() {
         if (state != GameState.Running && state != GameState.Paused) {
             return
         }
-        val view = retroView
-        if (view != null) {
-            view.renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
-            view.audioEnabled = false
-        }
+        retroView?.running = false
         state = shown
     }
 
     private fun rejectSave(
-        view: GLRetroView,
+        view: CoreSession,
         rejected: GameState.SaveRejected,
     ) {
         saves?.keepOriginal()
         rewind?.stop()
-        view.renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
-        view.audioEnabled = false
+        view.running = false
         state = rejected
     }
 
@@ -1093,7 +1094,7 @@ class GameActivity : ComponentActivity() {
                 )
             val layout = pictureLayout(slot, LocalDensity.current.density, placement.landscape, size, display)
             if (view != null && state != GameState.Error) {
-                AndroidView(factory = { view }, modifier = pictureModifier(layout.rect))
+                AndroidView(factory = { view.surface }, modifier = pictureModifier(layout.rect))
                 val started = state == GameState.Running || state == GameState.Paused
                 LaunchedEffect(view, ds, started) {
                     if (started) {
@@ -1106,7 +1107,7 @@ class GameActivity : ComponentActivity() {
                     }
                 }
                 LaunchedEffect(view, display, layout.buffer) {
-                    view.holder.setFixedSize(layout.buffer.width, layout.buffer.height)
+                    view.surface.holder.setFixedSize(layout.buffer.width, layout.buffer.height)
                     appliedPicture = AppliedPicture(display, size, layout.buffer)
                 }
             }
@@ -1224,11 +1225,11 @@ class GameActivity : ComponentActivity() {
     private val heldKeys = HeldKeys()
 
     @Composable
-    private fun libretroSink(view: GLRetroView): PadSink =
+    private fun libretroSink(view: CoreSession): PadSink =
         remember(view) {
             padSink(
-                sendKey = { action, keyCode -> view.sendKeyEvent(action, keyCode) },
-                sendDpad = { x, y -> view.sendMotionEvent(GLRetroView.MOTION_SOURCE_DPAD, x, y) },
+                sendKey = { action, keyCode -> view.key(action, keyCode) },
+                sendDpad = { x, y -> view.motion(Stick.Dpad, x, y) },
             )
         }
 
@@ -1237,7 +1238,7 @@ class GameActivity : ComponentActivity() {
 
     /** Hands the stylus to the core as a touch on the game view, which maps it into the picture itself. */
     private fun sendStylus(
-        view: GLRetroView?,
+        view: CoreSession?,
         picture: PictureRect,
         event: StylusEvent,
     ) {
@@ -1249,35 +1250,7 @@ class GameActivity : ComponentActivity() {
         if (step == null) {
             return
         }
-        val now = SystemClock.uptimeMillis()
-        if (step.action == StylusAction.DOWN) {
-            stylusDownTime = now
-        }
-        val downTime = stylusDownTime ?: now
-        dispatchStylus(view, downTime, now, step.action.toMotionAction(), step.x, step.y)
-        if (step.action == StylusAction.UP) {
-            stylusDownTime = null
-        }
-    }
-
-    private fun StylusAction.toMotionAction(): Int =
-        when (this) {
-            StylusAction.DOWN -> MotionEvent.ACTION_DOWN
-            StylusAction.MOVE -> MotionEvent.ACTION_MOVE
-            StylusAction.UP -> MotionEvent.ACTION_UP
-        }
-
-    private fun dispatchStylus(
-        view: GLRetroView,
-        downTime: Long,
-        eventTime: Long,
-        action: Int,
-        x: Float,
-        y: Float,
-    ) {
-        val touch = MotionEvent.obtain(downTime, eventTime, action, x, y, 0)
-        view.onTouchEvent(touch)
-        touch.recycle()
+        view.touch(step.action, step.x, step.y)
     }
 
     private fun Rect.asSlot(): SlotDp = SlotDp(left, top, width, height)
@@ -1350,8 +1323,7 @@ class GameActivity : ComponentActivity() {
         quickRead = null
         loadOptionLists()
         statesAvailable = states?.available == true
-        view.renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
-        view.audioEnabled = false
+        view.running = false
         state = GameState.Paused
         rewind?.stop()
         screenshot =
@@ -1362,19 +1334,18 @@ class GameActivity : ComponentActivity() {
         lifecycleScope.launch { quickRead = states?.read(StateKind.Quick) ?: StateRead.Missing }
     }
 
-    private fun releaseGamepad(view: GLRetroView) {
+    private fun releaseGamepad(view: CoreSession) {
         for (keyCode in heldKeys.releaseAll()) {
-            view.sendKeyEvent(KeyEvent.ACTION_UP, keyCode)
+            view.key(KeyEvent.ACTION_UP, keyCode)
         }
-        view.sendMotionEvent(GLRetroView.MOTION_SOURCE_DPAD, 0f, 0f)
-        view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_LEFT, 0f, 0f)
-        view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_RIGHT, 0f, 0f)
+        for (stick in Stick.entries) {
+            view.motion(stick, 0f, 0f)
+        }
     }
 
     /** Back to the game: the emulation runs again and the touch controls come back. */
     private fun runAgain() {
-        retroView?.renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
-        retroView?.audioEnabled = true
+        retroView?.running = true
         screenshot = null
         state = GameState.Running
         applyFastForward()
@@ -1453,21 +1424,21 @@ class GameActivity : ComponentActivity() {
     }
 
     /** The picture of the game as a PNG, or no bytes when the system cannot take it. */
-    private suspend fun screenshotPng(view: GLRetroView): ByteArray {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N || view.width == 0 || view.height == 0) {
+    private suspend fun screenshotPng(view: CoreSession): ByteArray {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N || view.surface.width == 0 || view.surface.height == 0) {
             return ByteArray(0)
         }
-        val scale = min(1f, SCREENSHOT_MAX_WIDTH.toFloat() / view.width)
+        val scale = min(1f, SCREENSHOT_MAX_WIDTH.toFloat() / view.surface.width)
         val bitmap =
             Bitmap.createBitmap(
-                max(1, (view.width * scale).toInt()),
-                max(1, (view.height * scale).toInt()),
+                max(1, (view.surface.width * scale).toInt()),
+                max(1, (view.surface.height * scale).toInt()),
                 Bitmap.Config.ARGB_8888,
             )
         val copied =
             try {
                 suspendCoroutine { next ->
-                    PixelCopy.request(view, bitmap, { next.resume(it) }, Handler(Looper.getMainLooper()))
+                    PixelCopy.request(view.surface, bitmap, { next.resume(it) }, Handler(Looper.getMainLooper()))
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -1551,8 +1522,8 @@ class GameActivity : ComponentActivity() {
     }
 
     /** Tells the running core the WonderSwan rotation options that differ from the ones it has. */
-    private fun pushWonderSwan(
-        view: GLRetroView,
+    private suspend fun pushWonderSwan(
+        view: CoreSession,
         held: WonderSwanView?,
     ) {
         if (held == null) {
@@ -1565,8 +1536,8 @@ class GameActivity : ComponentActivity() {
     }
 
     /** Tells the running core the layout options that differ from the ones it has. */
-    private fun pushDsView(
-        view: GLRetroView,
+    private suspend fun pushDsView(
+        view: CoreSession,
         ds: DsView?,
     ) {
         if (ds == null) {
@@ -1592,7 +1563,7 @@ class GameActivity : ComponentActivity() {
         requests: LatestPending<T>,
         value: T,
         recordRequested: () -> Unit,
-        apply: suspend (GLRetroView, T) -> Unit,
+        apply: suspend (CoreSession, T) -> Unit,
     ) {
         if (!requests.offer(value)) {
             recordRequested()
@@ -1661,7 +1632,7 @@ class GameActivity : ComponentActivity() {
         }
     }
 
-    private fun pushOptions(
+    private suspend fun pushOptions(
         before: GameOverrides,
         after: GameOverrides,
     ) {
@@ -1717,14 +1688,14 @@ class GameActivity : ComponentActivity() {
         )
 
     private suspend fun redrawWithoutAdvancing(
-        view: GLRetroView,
+        view: CoreSession,
         value: DisplaySettings,
     ) {
         val result =
             redrawPaused(
                 snapshot = { readFromCore { view.serializeState() } },
                 applyDisplay = { applyDisplay(view, value) },
-                drawFrame = { drawOneFrame(view) },
+                drawFrame = { view.drawFrame(REDRAW_TIMEOUT_MS) },
                 restore = { unserialize(view, it) },
             )
         when (result) {
@@ -1736,7 +1707,7 @@ class GameActivity : ComponentActivity() {
 
     /** Sets the shader and the layout, and returns when the view has its new surface size (or after the timeout). */
     private suspend fun applyDisplay(
-        view: GLRetroView,
+        view: CoreSession,
         value: DisplaySettings,
     ) {
         display = value
@@ -1750,7 +1721,7 @@ class GameActivity : ComponentActivity() {
 
     /** True once the view was given the layout of [value] and [size] and its surface has the buffer size of that layout. */
     private fun layoutTaken(
-        view: GLRetroView,
+        view: CoreSession,
         value: DisplaySettings,
         size: GameSize,
     ): Boolean {
@@ -1758,17 +1729,9 @@ class GameActivity : ComponentActivity() {
         if (picture == null) {
             return false
         }
-        val frame = view.holder.surfaceFrame
+        val frame = view.surface.holder.surfaceFrame
         return picture.isTaken(value, size, frame.width(), frame.height())
     }
-
-    private suspend fun drawOneFrame(view: GLRetroView): Boolean =
-        awaitNextFrame(
-            events = view.getGLRetroEvents(),
-            isFrame = { it is GLRetroView.GLRetroEvents.FrameRendered },
-            render = view::requestRender,
-            timeoutMillis = REDRAW_TIMEOUT_MS,
-        )
 
     private fun restart() {
         stateAction {
@@ -1777,7 +1740,7 @@ class GameActivity : ComponentActivity() {
                 return@stateAction
             }
             val done = readFromCore { view.reset() }
-            if (done == null) {
+            if (done != true) {
                 pauseError = getString(R.string.pause_restart_failed)
                 return@stateAction
             }
@@ -1976,7 +1939,7 @@ class GameActivity : ComponentActivity() {
     }
 
     /** The picture of the pause, or the live one when the state is saved while the game runs. */
-    private suspend fun statePicture(view: GLRetroView): ByteArray {
+    private suspend fun statePicture(view: CoreSession): ByteArray {
         if (state == GameState.Running) {
             return screenshotPng(view)
         }
@@ -2016,31 +1979,13 @@ class GameActivity : ComponentActivity() {
         }
     }
 
-    private suspend fun saveRamNow(view: GLRetroView): ByteArray? {
-        try {
-            return readFromCore { view.serializeSRAM() }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w(LOG_TAG, "Cannot read the save memory", e)
-            return null
-        }
-    }
+    private suspend fun saveRamNow(view: CoreSession): ByteArray? = readFromCore { view.serializeSram() }
 
     /** False when the core refuses the state or does not answer in time. */
     private suspend fun unserialize(
-        view: GLRetroView,
+        view: CoreSession,
         bytes: ByteArray,
-    ): Boolean {
-        try {
-            return readFromCore { view.unserializeState(bytes) } == true
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w(LOG_TAG, "Cannot restore the state", e)
-            return false
-        }
-    }
+    ): Boolean = readFromCore { view.unserializeState(bytes) } == true
 
     @Composable
     private fun ErrorScreen() {
@@ -2152,11 +2097,10 @@ class GameActivity : ComponentActivity() {
         }
         if (down) {
             heldKeys.down(sent)
-            retroView?.onKeyDown(sent, event)
         } else {
             heldKeys.up(sent)
-            retroView?.onKeyUp(sent, event)
         }
+        sendToCore(sent, event, down)
         return true
     }
 
@@ -2177,10 +2121,29 @@ class GameActivity : ComponentActivity() {
         }
         if (down) {
             heldKeys.down(keyCode)
-            return retroView?.onKeyDown(keyCode, event) ?: false
+        } else {
+            heldKeys.up(keyCode)
         }
-        heldKeys.up(keyCode)
-        return retroView?.onKeyUp(keyCode, event) ?: false
+        return sendToCore(keyCode, event, down)
+    }
+
+    /** True when the core took the key: a pad key of a numbered pad. */
+    private fun sendToCore(
+        keyCode: Int,
+        event: KeyEvent,
+        down: Boolean,
+    ): Boolean {
+        val view = retroView
+        val key = retroKeyOf(keyCode, event.device?.controllerNumber ?: 0)
+        if (view == null || key == null) {
+            return false
+        }
+        if (down) {
+            view.key(KeyEvent.ACTION_DOWN, key.code, key.port)
+        } else {
+            view.key(KeyEvent.ACTION_UP, key.code, key.port)
+        }
+        return true
     }
 
     private fun superKey(
@@ -2224,10 +2187,21 @@ class GameActivity : ComponentActivity() {
         if (isGamepad(event.source)) {
             readTriggers(event)
             if (state.forwardsToCore()) {
-                return retroView?.onGenericMotionEvent(withoutTriggerAxes(event)) ?: false
+                sendMotion(withoutTriggerAxes(event))
+                return false
             }
         }
         return super.onGenericMotionEvent(event)
+    }
+
+    private fun sendMotion(event: MotionEvent) {
+        val view = retroView
+        if (view == null) {
+            return
+        }
+        for (move in stickMovesOf(event.source, event.device?.controllerNumber ?: 0, event::getAxisValue)) {
+            view.motion(move.stick, move.x, move.y, move.port)
+        }
     }
 
     /** An analog trigger acts as the key it stands for, routed by the pad that pulled it. */
@@ -2275,16 +2249,16 @@ class GameActivity : ComponentActivity() {
     }
 
     private fun triggerKey(
-        view: GLRetroView,
+        view: CoreSession,
         sent: Int,
         pressed: Boolean,
     ) {
         if (pressed) {
             heldKeys.down(sent)
-            view.sendKeyEvent(KeyEvent.ACTION_DOWN, sent)
+            view.key(KeyEvent.ACTION_DOWN, sent)
         } else {
             heldKeys.up(sent)
-            view.sendKeyEvent(KeyEvent.ACTION_UP, sent)
+            view.key(KeyEvent.ACTION_UP, sent)
         }
     }
 

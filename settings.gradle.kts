@@ -16,15 +16,14 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        maven("https://jitpack.io") {
-            content { includeGroup("com.github.Swordfish90") }
-        }
     }
 }
 
 rootProject.name = "OmniRetro"
 
 include(":app")
+include(":libretrodroid")
+project(":libretrodroid").projectDir = file("third_party/LibretroDroid/libretrodroid")
 
 // Patched versions forced over vulnerable ones, on every project's build tools and dependencies alike.
 val securityOverrides = java.util.Properties()

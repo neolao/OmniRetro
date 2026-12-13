@@ -1,4 +1,4 @@
-// Locked versions: refresh with ./gradlew buildEnvironment :app:dependencies --write-locks
+// Locked versions: refresh with ./gradlew buildEnvironment :app:dependencies :libretrodroid:dependencies --write-locks
 buildscript {
     configurations.classpath {
         resolutionStrategy.activateDependencyLocking()
@@ -15,5 +15,9 @@ plugins {
 allprojects {
     dependencyLocking {
         lockAllConfigurations()
+        // The libretrodroid sources are a submodule: its lockfile lives here, not inside it.
+        if (project.path == ":libretrodroid") {
+            lockFile = rootProject.file("libretrodroid.lockfile")
+        }
     }
 }

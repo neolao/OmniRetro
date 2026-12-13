@@ -154,7 +154,7 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.compose.material3:material3")
     implementation("io.coil-kt:coil-compose:2.7.0")
-    implementation("com.github.Swordfish90:LibretroDroid:0.14.0")
+    implementation(project(":libretrodroid"))
 
     testImplementation("junit:junit:4.13.2")
     // The JVM unit tests have only a stub of org.json; the app uses the one of Android.

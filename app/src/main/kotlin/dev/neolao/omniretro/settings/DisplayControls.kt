@@ -1,6 +1,5 @@
 package dev.neolao.omniretro.settings
 
-import android.app.ActivityManager
 import android.content.Context
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,6 +37,7 @@ import dev.neolao.omniretro.display.MIN_BAND_PERCENT
 import dev.neolao.omniretro.display.PicturePosition
 import dev.neolao.omniretro.display.autoFilter
 import dev.neolao.omniretro.display.effectiveQuality
+import dev.neolao.omniretro.game.supportsGles3
 import dev.neolao.omniretro.rom.GameSize
 import dev.neolao.omniretro.rom.ScreenKind
 import dev.neolao.omniretro.ui.GroupNote
@@ -48,13 +48,8 @@ import dev.neolao.omniretro.ui.SwitchRow
 import dev.neolao.omniretro.ui.focusRing
 import kotlin.math.roundToInt
 
-private const val GLES_3_0 = 0x30000
-
 /** Whether the GPU can do the Medium and High HD shaders, which need OpenGL ES 3.0. */
-fun isHdCapable(context: Context): Boolean {
-    val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-    return activityManager.deviceConfigurationInfo.reqGlEsVersion >= GLES_3_0
-}
+fun isHdCapable(context: Context): Boolean = supportsGles3(context)
 
 /**
  * The picture filter, HD mode, aspect ratio, integer scaling and side bands of one system, shared by the settings and the pause panel.

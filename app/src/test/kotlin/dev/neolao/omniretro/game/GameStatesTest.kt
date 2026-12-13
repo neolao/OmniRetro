@@ -32,7 +32,7 @@ class GameStatesTest {
 
     private fun dir(name: String): File = File(tmp.root, name).apply { mkdirs() }
 
-    private fun states(coreId: String = "mgba") = GameStates("game", coreId) { NOW }
+    private fun states(coreId: String = "mgba") = GameStates("game", coreId, 50L) { NOW }
 
     private fun started(
         saved: ByteArray? = byteArrayOf(1, 2),
@@ -93,6 +93,14 @@ class GameStatesTest {
     fun `a core that does not answer in time fails the write and writes nothing`() =
         runBlocking {
             val outcome = started().write(StateKind.Quick, png, ram) { delay(Long.MAX_VALUE).let { state } }
+            assertTrue(outcome is StateSaving.Failed)
+            assertTrue(dir("main").list()!!.isEmpty())
+        }
+
+    @Test
+    fun `a core that gives no state fails the write and writes nothing`() =
+        runBlocking {
+            val outcome = started().write(StateKind.Quick, png, ram) { null }
             assertTrue(outcome is StateSaving.Failed)
             assertTrue(dir("main").list()!!.isEmpty())
         }

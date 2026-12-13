@@ -32,7 +32,7 @@ gradle/, gradlew          Gradle wrapper
 
 - Local toolchain: `source ~/toolchain/env.sh` (JDK 17, Android SDK), then `echo "sdk.dir=$ANDROID_HOME" > local.properties`.
 - Debug APK: `./gradlew assembleDebug`
-- Requires JDK 17 and the Android SDK (`ANDROID_HOME`).
+- Requires JDK 17 and the Android SDK (`ANDROID_HOME`) with NDK 27.0.12077973 and CMake 3.22.1, and the `third_party/LibretroDroid` submodule checked out (`git submodule update --init --recursive`).
 
 ## Development workflow (Vibe Coding)
 

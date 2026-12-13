@@ -53,6 +53,7 @@ sealed interface StateLoading {
 class GameStates(
     private val gameName: String,
     private val coreId: String,
+    private val serializeTimeoutMs: Long = SERIALIZE_TIMEOUT_MS,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private var folder: Folder? = null
@@ -91,7 +92,7 @@ class GameStates(
         kind: StateKind,
         png: ByteArray,
         saveRamNow: ByteArray?,
-        readState: suspend () -> ByteArray,
+        readState: suspend () -> ByteArray?,
     ): StateSaving {
         val target = folder
         if (target == null) {
@@ -105,7 +106,7 @@ class GameStates(
     suspend fun autosave(
         enabled: Boolean,
         saveRamNow: ByteArray?,
-        readState: suspend () -> ByteArray,
+        readState: suspend () -> ByteArray?,
     ): StateSaving {
         if (!enabled) {
             return StateSaving.Skipped
@@ -118,10 +119,10 @@ class GameStates(
         kind: StateKind,
         png: ByteArray,
         saveRamNow: ByteArray?,
-        readState: suspend () -> ByteArray,
+        readState: suspend () -> ByteArray?,
     ): StateSaving {
         try {
-            val state = readFromCore(readState)
+            val state = readFromCore(serializeTimeoutMs, readState)
             if (state == null) {
                 return StateSaving.Failed(IOException("Timed out reading the state from the core"))
             }

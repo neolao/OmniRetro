@@ -20,13 +20,15 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 
+private const val SHORT_TIMEOUT_MS = 50L
+
 class GameSavesTest {
     @get:Rule
     val tmp = TemporaryFolder()
 
     private fun dir(name: String): File = File(tmp.root, name).apply { mkdirs() }
 
-    private fun saves() = GameSaves("game.srm", FileFolder(dir("aside")), FileFolder(dir("backups")))
+    private fun saves() = GameSaves("game.srm", FileFolder(dir("aside")), FileFolder(dir("backups")), SHORT_TIMEOUT_MS)
 
     private fun saved(dir: String): ByteArray {
         val files = dir(dir).listFiles()!!.filter { it.isFile }
@@ -94,6 +96,28 @@ class GameSavesTest {
             assertNull(result.saveRam)
             val outcome = result.outcome
             assertTrue(outcome is SaveOutcome.ShowWriteFailed)
+            assertTrue(names("main").isEmpty())
+        }
+
+    @Test
+    fun `a game without save RAM saves nothing and is not a failure`() =
+        runBlocking {
+            val saves = saves()
+            saves.start(FileFolder(dir("main")), null)
+            saves.markStarted()
+            val result = saves.save { ByteArray(0) }
+            assertEquals(SaveOutcome.Saved, result.outcome)
+            assertTrue(names("main").isEmpty())
+        }
+
+    @Test
+    fun `a core that gives no save RAM fails the save and writes nothing`() =
+        runBlocking {
+            val saves = saves()
+            saves.start(FileFolder(dir("main")), null)
+            saves.markStarted()
+            val result = saves.save { null }
+            assertTrue(result.outcome is SaveOutcome.ShowWriteFailed)
             assertTrue(names("main").isEmpty())
         }
 

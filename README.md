@@ -38,11 +38,12 @@ An Android retro-gaming frontend. Games run embedded through LibretroDroid or in
 <!-- vibe:begin:install -->
 ## Installation
 
-Prerequisites: JDK 17 and the Android SDK (platform 35).
+Prerequisites: JDK 17 and the Android SDK (platform 35) with NDK 27.0.12077973 and CMake 3.22.1 (the emulator engine, LibretroDroid, is built from source).
 
-1. Point Gradle to the SDK: `echo "sdk.dir=$ANDROID_HOME" > local.properties`
-2. Build the debug APK: `./gradlew assembleDebug`
-3. Find it in `app/build/outputs/apk/debug/`, then install it on a device with `adb install`. The debug app is named "OmniRetro debug" and installs next to the release app.
+1. Clone with its submodules: `git clone --recurse-submodules <repository>`, or in an existing clone `git submodule update --init --recursive`
+2. Point Gradle to the SDK: `echo "sdk.dir=$ANDROID_HOME" > local.properties`
+3. Build the debug APK: `./gradlew assembleDebug`
+4. Find it in `app/build/outputs/apk/debug/`, then install it on a device with `adb install`. The debug app is named "OmniRetro debug" and installs next to the release app.
 
 ### Release APK
 
@@ -89,7 +90,7 @@ Every push runs two checks on GitHub; their results are in the repository's **Ac
 - **CI**: the lint, the unit tests and the debug build.
 - **Vulnerability scan**: the exact libraries used by the app and its build tools, as locked in the Gradle lockfiles (`*.lockfile`), are checked against known advisories. A High or Critical one fails the check; the others are listed in the run summary, and one without a severity score raises a warning. The scan also runs every Monday.
 
-When a library changes, refresh the locked versions: `./gradlew buildEnvironment :app:dependencies --write-locks`. A patched version can be forced over the one a build tool bundles in `gradle/security-overrides.properties`. An advisory with no fix, or with no effect on the app, can be accepted until a date in `osv-scanner.toml`; the check fails again after that date.
+When a library changes, refresh the locked versions: `./gradlew buildEnvironment :app:dependencies :libretrodroid:dependencies --write-locks`. A patched version can be forced over the one a build tool bundles in `gradle/security-overrides.properties`. An advisory with no fix, or with no effect on the app, can be accepted until a date in `osv-scanner.toml`; the check fails again after that date.
 <!-- vibe:end:install -->
 
 <!-- vibe:begin:usage -->

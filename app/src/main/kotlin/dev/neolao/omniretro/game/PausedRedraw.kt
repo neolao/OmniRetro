@@ -3,13 +3,7 @@ package dev.neolao.omniretro.game
 import dev.neolao.omniretro.display.DisplaySettings
 import dev.neolao.omniretro.display.PixelSize
 import dev.neolao.omniretro.rom.GameSize
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
 sealed interface PausedRedraw {
@@ -49,29 +43,6 @@ suspend fun redrawPaused(
     }
     return PausedRedraw.Redrawn
 }
-
-/**
- * True when a frame event arrives from [events] after [render] was called and before [timeoutMillis].
- * The events replay their last one to a new collector (a pause only happens after the first frame, so there
- * is always one): it is skipped, or the wait would end before the render.
- */
-suspend fun <T> awaitNextFrame(
-    events: Flow<T>,
-    isFrame: (T) -> Boolean,
-    render: () -> Unit,
-    timeoutMillis: Long,
-): Boolean =
-    coroutineScope {
-        val arrived =
-            async(start = CoroutineStart.UNDISPATCHED) {
-                // shortcut: a frame arriving after the timeout steps the game once, upgrade if LibretroDroid offers a draw-only call.
-                withTimeoutOrNull(timeoutMillis) {
-                    events.drop(1).first { isFrame(it) }
-                }
-            }
-        render()
-        arrived.await() != null
-    }
 
 /** True when [isTaken], probed every [pollMillis], holds before [timeoutMillis]. */
 suspend fun awaitLayout(
