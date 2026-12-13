@@ -30,12 +30,4 @@ class PadKeysTest {
         assertEquals(0.4f, values.left, 0f)
         assertEquals(0.8f, values.right, 0f)
     }
-
-    @Test
-    fun `the four trigger axes are listed`() {
-        assertEquals(
-            setOf(MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_BRAKE, MotionEvent.AXIS_RTRIGGER, MotionEvent.AXIS_GAS),
-            TRIGGER_AXES.toSet(),
-        )
-    }
 }

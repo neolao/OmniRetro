@@ -69,6 +69,21 @@ class RetroInputTest {
     }
 
     @Test
+    fun `sends the same stick moves whatever the trigger axes hold`() {
+        val triggers =
+            listOf(MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_BRAKE, MotionEvent.AXIS_RTRIGGER, MotionEvent.AXIS_GAS)
+        val pulled = axes + triggers.associateWith { 1f }
+        assertEquals(
+            listOf(
+                StickMove(Stick.Dpad, 1f, -1f, 1),
+                StickMove(Stick.Left, 0.5f, -0.25f, 1),
+                StickMove(Stick.Right, 0.75f, -0.5f, 1),
+            ),
+            stickMovesOf(InputDevice.SOURCE_JOYSTICK, 2) { pulled.getValue(it) },
+        )
+    }
+
+    @Test
     fun `ignores motion from a source that is not exactly a joystick`() {
         val combined = InputDevice.SOURCE_JOYSTICK or InputDevice.SOURCE_GAMEPAD
         assertEquals(emptyList<StickMove>(), stickMovesOf(combined, 1) { axes.getValue(it) })

@@ -82,7 +82,6 @@ import dev.neolao.omniretro.folder.Folder
 import dev.neolao.omniretro.gamepad.AnalogTriggers
 import dev.neolao.omniretro.gamepad.PadMapping
 import dev.neolao.omniretro.gamepad.Route
-import dev.neolao.omniretro.gamepad.TRIGGER_AXES
 import dev.neolao.omniretro.gamepad.keyCodeOf
 import dev.neolao.omniretro.gamepad.readTriggers
 import dev.neolao.omniretro.options.CoreOption
@@ -2194,7 +2193,7 @@ class GameActivity : ComponentActivity() {
         if (isGamepad(event.source)) {
             readTriggers(event)
             if (state.forwardsToCore()) {
-                sendMotion(withoutTriggerAxes(event))
+                sendMotion(event)
                 return false
             }
         }
@@ -2255,36 +2254,6 @@ class GameActivity : ComponentActivity() {
         if (keyCode != null && state.forwardsToCore()) {
             sendKeyToCore(keyCode, controllerNumber, pressed)
         }
-    }
-
-    /** What the core may see of [event]: the trigger axes are zeroed, they travel as keys. */
-    private fun withoutTriggerAxes(event: MotionEvent): MotionEvent {
-        if (TRIGGER_AXES.all { event.getAxisValue(it) == 0f }) {
-            return event
-        }
-        val coords = MotionEvent.PointerCoords()
-        event.getPointerCoords(0, coords)
-        for (axis in TRIGGER_AXES) {
-            coords.setAxisValue(axis, 0f)
-        }
-        val properties = MotionEvent.PointerProperties()
-        event.getPointerProperties(0, properties)
-        return MotionEvent.obtain(
-            event.downTime,
-            event.eventTime,
-            event.action,
-            1,
-            arrayOf(properties),
-            arrayOf(coords),
-            event.metaState,
-            event.buttonState,
-            event.xPrecision,
-            event.yPrecision,
-            event.deviceId,
-            event.edgeFlags,
-            event.source,
-            event.flags,
-        )
     }
 
     companion object {

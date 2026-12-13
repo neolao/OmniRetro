@@ -24,9 +24,6 @@ fun keyCodeOf(button: PadButton): Int? =
 private val LEFT_TRIGGER_AXES = listOf(MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_BRAKE)
 private val RIGHT_TRIGGER_AXES = listOf(MotionEvent.AXIS_RTRIGGER, MotionEvent.AXIS_GAS)
 
-/** Every axis that carries a trigger. */
-val TRIGGER_AXES = LEFT_TRIGGER_AXES + RIGHT_TRIGGER_AXES
-
 /** How far each analog trigger is pulled. */
 data class TriggerValues(
     val left: Float,
