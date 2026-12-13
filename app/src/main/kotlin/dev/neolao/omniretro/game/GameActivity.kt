@@ -1337,11 +1337,14 @@ class GameActivity : ComponentActivity() {
     }
 
     private fun releaseGamepad(view: CoreSession) {
-        for (keyCode in heldKeys.releaseAll()) {
-            view.key(KeyEvent.ACTION_UP, keyCode)
+        val released = heldKeys.releaseAll()
+        for (key in released.keys) {
+            view.key(KeyEvent.ACTION_UP, key.code, key.port)
         }
-        for (stick in Stick.entries) {
-            view.motion(stick, 0f, 0f)
+        for (port in released.stickPorts) {
+            for (stick in Stick.entries) {
+                view.motion(stick, 0f, 0f, port)
+            }
         }
     }
 
@@ -2097,11 +2100,6 @@ class GameActivity : ComponentActivity() {
         if (sent == null || !state.forwardsToCore()) {
             return true
         }
-        if (down) {
-            heldKeys.down(sent)
-        } else {
-            heldKeys.up(sent)
-        }
         sendToCore(sent, event, down)
         return true
     }
@@ -2121,23 +2119,30 @@ class GameActivity : ComponentActivity() {
         if (swallowsUnmapped(system, keyCode)) {
             return true
         }
-        if (down) {
-            heldKeys.down(keyCode)
-        } else {
-            heldKeys.up(keyCode)
-        }
         return sendToCore(keyCode, event, down)
     }
 
-    /** True when the core took the key: a pad key of a numbered pad. */
     private fun sendToCore(
         keyCode: Int,
         event: KeyEvent,
         down: Boolean,
     ): Boolean {
+        val controllerNumber = event.device?.controllerNumber ?: 0
+        return sendKeyToCore(keyCode, controllerNumber, down)
+    }
+
+    /** Sends [keyCode] as the core wants it and records it as held; false when the core takes no such key. */
+    private fun sendKeyToCore(
+        keyCode: Int,
+        controllerNumber: Int,
+        down: Boolean,
+    ): Boolean {
         val view = retroView
-        val key = retroKeyOf(keyCode, event.device?.controllerNumber ?: 0)
-        if (view == null || key == null) {
+        if (view == null) {
+            return false
+        }
+        val key = heldKeys.key(keyCode, controllerNumber, down)
+        if (key == null) {
             return false
         }
         if (down) {
@@ -2201,7 +2206,8 @@ class GameActivity : ComponentActivity() {
         if (view == null) {
             return
         }
-        for (move in stickMovesOf(event.source, event.device?.controllerNumber ?: 0, event::getAxisValue)) {
+        val controllerNumber = event.device?.controllerNumber ?: 0
+        for (move in heldKeys.sticks(event.source, controllerNumber, event::getAxisValue)) {
             view.motion(move.stick, move.x, move.y, move.port)
         }
     }
@@ -2209,15 +2215,15 @@ class GameActivity : ComponentActivity() {
     /** An analog trigger acts as the key it stands for, routed by the pad that pulled it. */
     private fun readTriggers(event: MotionEvent) {
         val values = readTriggers(event::getAxisValue)
+        val controllerNumber = event.device?.controllerNumber ?: 0
         for (edge in analogTriggers.edges(event.deviceId, values.left, values.right)) {
             val current = padRouting.routeOf(event.device?.name, edge.keyCode)
             if (edge.pressed) {
-                runTrigger(
-                    pressedKeys.down(event.deviceId, edge.keyCode, false, usableNow(current, edge.keyCode)),
-                    true,
-                )
+                val route = pressedKeys.down(event.deviceId, edge.keyCode, false, usableNow(current, edge.keyCode))
+                runTrigger(route, true, controllerNumber)
             } else {
-                runTrigger(pressedKeys.up(event.deviceId, edge.keyCode) ?: current, false)
+                val route = pressedKeys.up(event.deviceId, edge.keyCode) ?: current
+                runTrigger(route, false, controllerNumber)
             }
         }
     }
@@ -2225,9 +2231,10 @@ class GameActivity : ComponentActivity() {
     private fun runTrigger(
         route: Route,
         pressed: Boolean,
+        controllerNumber: Int,
     ) {
         when (route) {
-            is Route.Game -> sendTriggerKey(route.button, pressed)
+            is Route.Game -> sendTriggerKey(route.button, pressed, controllerNumber)
             Route.Unmapped -> Unit
             Route.Pause, Route.FastForward, Route.Rewind, Route.DsScreen -> {
                 if (pressed) {
@@ -2242,25 +2249,11 @@ class GameActivity : ComponentActivity() {
     private fun sendTriggerKey(
         button: PadButton,
         pressed: Boolean,
+        controllerNumber: Int,
     ) {
-        val sent = keyCodeOf(button)
-        val view = retroView
-        if (sent != null && view != null && state.forwardsToCore()) {
-            triggerKey(view, sent, pressed)
-        }
-    }
-
-    private fun triggerKey(
-        view: CoreSession,
-        sent: Int,
-        pressed: Boolean,
-    ) {
-        if (pressed) {
-            heldKeys.down(sent)
-            view.key(KeyEvent.ACTION_DOWN, sent)
-        } else {
-            heldKeys.up(sent)
-            view.key(KeyEvent.ACTION_UP, sent)
+        val keyCode = keyCodeOf(button)
+        if (keyCode != null && state.forwardsToCore()) {
+            sendKeyToCore(keyCode, controllerNumber, pressed)
         }
     }
 

@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 - With rewind on, a game no longer takes more and more memory as it runs until it can crash: memory now stays level, whatever the console.
+- Holding a gamepad button while the game pauses no longer leaves a console button pressed after resuming: buttons and sticks are released as the console received them, on the player of the gamepad that pressed them, and an analog trigger on a second gamepad now presses L2/R2 for the second player.
 
 ### Added
 - PC Engine (`.pce`), Neo Geo Pocket (`.ngp`), Neo Geo Pocket Color (`.ngc`), WonderSwan (`.ws`) and WonderSwan Color (`.wsc`) games, or a `.zip` holding one, are listed under their console and play with sound, saves, save states and rewind; the emulators are included in the app and need no BIOS. A PC Engine dump with a 512-byte copier header is recognized like the original. Touch controls follow each console: D-pad, I, II, Select and Run on the PC Engine; D-pad, A, B and Option on the Neo Geo Pocket; on the WonderSwan, the X pad as D-pad, the Y1–Y4 pad, A, B and Start. PC Engine games show in 4:3 with the CRT look, the handhelds with the LCD look.
