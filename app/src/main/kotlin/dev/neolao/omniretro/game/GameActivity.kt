@@ -937,9 +937,11 @@ class GameActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             view.frames.first()
+            // First, while the save RAM still has the size it loaded with: a core such as mGBA settles its save type,
+            // and shrinks the save RAM, within the next frames.
+            val refused = saveRam != null && coreRefusedSave(view, saveRam)
             rememberDeclaredOptions(view, core.id)
             chooseController(view)
-            val refused = saveRam != null && coreRefusedSave(view, saveRam)
             if (resume != null && !unserialize(view, resume)) {
                 toast(R.string.resume_failed)
             }
