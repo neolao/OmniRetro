@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 - The emulator engine (LibretroDroid) is now built from OmniRetro's own copy, taken from its newest development version, so that OmniRetro can fix and improve it. Games play as before.
 
+### Fixed
+- With rewind on, a game no longer takes more and more memory as it runs until it can crash: memory now stays level, whatever the console.
+
 ### Added
 - PC Engine (`.pce`), Neo Geo Pocket (`.ngp`), Neo Geo Pocket Color (`.ngc`), WonderSwan (`.ws`) and WonderSwan Color (`.wsc`) games, or a `.zip` holding one, are listed under their console and play with sound, saves, save states and rewind; the emulators are included in the app and need no BIOS. A PC Engine dump with a 512-byte copier header is recognized like the original. Touch controls follow each console: D-pad, I, II, Select and Run on the PC Engine; D-pad, A, B and Option on the Neo Geo Pocket; on the WonderSwan, the X pad as D-pad, the Y1–Y4 pad, A, B and Start. PC Engine games show in 4:3 with the CRT look, the handhelds with the LCD look.
 - WonderSwan games played with the console held upright: **Console held** in the pause menu's **Game options** (WonderSwan games only) switches a game between **Horizontally** (the default) and **Vertically**. Vertically turns the picture upright and changes the touch controls to match (the Y pad becomes the D-pad, X1–X4 a button group, A and B on the side), at once; each way keeps its own touch layout, and the choice is kept per game (in the config folder too). On the **Gamepad** screen, each WonderSwan button shows both of its names. On the WonderSwan, fast forward and rewind have no gamepad button at first, since L2 and R2 are game buttons there; give them one on the Gamepad screen.
