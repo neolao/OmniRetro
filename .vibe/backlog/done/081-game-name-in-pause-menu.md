@@ -1,5 +1,5 @@
 ---
-status: todo
+status: done
 ---
 # Game Name In Pause Menu
 
