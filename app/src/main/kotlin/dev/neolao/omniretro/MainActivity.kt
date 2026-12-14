@@ -72,6 +72,8 @@ private const val LOG_TAG = "OmniRetro"
 
 private class Opened(
     val displayName: String,
+    /** The name shown to the player: the library title, or the file-derived name outside the library. */
+    val title: String,
     val resolution: RomResolution,
     /** The library key text of the game, null for a ROM opened from outside the library. */
     val gameKey: String? = null,
@@ -125,7 +127,7 @@ class MainActivity : ComponentActivity() {
             EdgeToEdgeBars(dark)
             OmniRetroTheme(dark) {
                 crashed?.let { marker ->
-                    CrashDialog(marker.gameName, onRestart = { restart(marker) }, onDismiss = ::dismissCrash)
+                    CrashDialog(marker.shownName, onRestart = { restart(marker) }, onDismiss = ::dismissCrash)
                 }
                 LibraryScreen(
                     state = state,
@@ -219,7 +221,7 @@ class MainActivity : ComponentActivity() {
     private fun openRom(uri: Uri) {
         open {
             val displayName = displayNameOf(uri)
-            Opened(displayName, prepare(uri, displayName))
+            Opened(displayName, gameName(displayName), prepare(uri, displayName))
         }
     }
 
@@ -253,6 +255,7 @@ class MainActivity : ComponentActivity() {
                                 this@MainActivity,
                                 resolution,
                                 name,
+                                opened.title,
                                 opened.gameKey,
                                 opened.displayName,
                             ),
@@ -294,7 +297,7 @@ class MainActivity : ComponentActivity() {
                     game.crc,
                 ) { Log.w(LOG_TAG, "Cannot read ROM ${game.fileName}", it) }
             }
-        return Opened(game.fileName, resolution, game.key.text)
+        return Opened(game.fileName, game.title, resolution, game.key.text)
     }
 
     // The BIOS files are copied to the system directory the core reads, so its content is what the game will see.

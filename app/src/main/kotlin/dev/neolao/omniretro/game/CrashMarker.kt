@@ -18,7 +18,13 @@ data class CrashMarker(
     val gameKey: String? = null,
     /** The library file name of the game (the zip for a zipped game), null for a game opened outside the library. */
     val romName: String? = null,
-)
+    /** Name shown to the player: library title, else the extension-less file name; null for a marker written before it. */
+    val gameTitle: String? = null,
+) {
+    /** [gameTitle], or [gameName] for a marker written before it. */
+    val shownName: String
+        get() = gameTitle ?: gameName
+}
 
 private const val MARKER_NAME = "game-running.properties"
 private const val SYSTEM = "system"
@@ -29,6 +35,7 @@ private const val LAUNCH_ID = "launch_id"
 private const val PID = "pid"
 private const val GAME_KEY = "game_key"
 private const val ROM_NAME = "rom_name"
+private const val GAME_TITLE = "game_title"
 
 fun crashMarkerFile(dir: File): File = File(dir, MARKER_NAME)
 
@@ -49,6 +56,9 @@ fun writeCrashMarker(
     }
     if (marker.romName != null) {
         properties.setProperty(ROM_NAME, marker.romName)
+    }
+    if (marker.gameTitle != null) {
+        properties.setProperty(GAME_TITLE, marker.gameTitle)
     }
     val temp = File(dir, "$MARKER_NAME.tmp")
     try {
@@ -94,6 +104,7 @@ fun readCrashMarker(dir: File): CrashMarker? {
         pid,
         properties.getProperty(GAME_KEY),
         properties.getProperty(ROM_NAME),
+        properties.getProperty(GAME_TITLE),
     )
 }
 

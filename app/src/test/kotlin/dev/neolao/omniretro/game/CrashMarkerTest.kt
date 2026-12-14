@@ -161,4 +161,43 @@ class CrashMarkerTest {
         writeCrashMarker(temp.root, marker)
         assertNull(readCrashMarker(temp.root)?.gameKey)
     }
+
+    private fun titled(title: String?) =
+        CrashMarker("arcade", "FBNEO", "/cache/rom/sf2ce.zip", "sf2ce", "launch-1", 7, "arcade:1", "sf2ce.zip", title)
+
+    @Test
+    fun `the library title survives the marker and is the shown name`() {
+        writeCrashMarker(temp.root, titled("Street Fighter II': Champion Edition (USA 920313)"))
+
+        val read = readCrashMarker(temp.root)
+
+        assertEquals("Street Fighter II': Champion Edition (USA 920313)", read?.gameTitle)
+        assertEquals("Street Fighter II': Champion Edition (USA 920313)", read?.shownName)
+    }
+
+    @Test
+    fun `an accented title survives the marker unchanged`() {
+        writeCrashMarker(temp.root, titled("Pokémon"))
+
+        assertEquals("Pokémon", readCrashMarker(temp.root)?.gameTitle)
+    }
+
+    @Test
+    fun `a marker written without a title reads none and shows the file name`() {
+        crashMarkerFile(temp.root).writeText(
+            "system=gba\ncore=MGBA\nrom_path=/cache/rom/Zelda.gba\ngame_name=Zelda\nlaunch_id=launch-1\n",
+        )
+
+        val read = readCrashMarker(temp.root)
+
+        assertNull(read?.gameTitle)
+        assertEquals("Zelda", read?.shownName)
+    }
+
+    @Test
+    fun `a marker missing a required field is ignored even with a title`() {
+        crashMarkerFile(temp.root).writeText("system=gba\ngame_title=Zelda\n")
+
+        assertNull(readCrashMarker(temp.root))
+    }
 }

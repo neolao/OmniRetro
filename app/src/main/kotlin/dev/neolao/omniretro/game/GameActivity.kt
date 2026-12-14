@@ -257,6 +257,9 @@ class GameActivity : ComponentActivity() {
     private val hdCapable by lazy { isHdCapable(this) }
     private var closing = false
     private lateinit var gameName: String
+
+    /** Shown to the player (library title, else [gameName]); [gameName] stays the file-derived name for saves and states. */
+    private lateinit var gameTitle: String
     private lateinit var saveName: String
     private lateinit var system: String
     private lateinit var gameKey: String
@@ -312,6 +315,12 @@ class GameActivity : ComponentActivity() {
             gameName = ""
         } else {
             gameName = name
+        }
+        val title = intent.getStringExtra(EXTRA_GAME_TITLE)
+        if (title == null) {
+            gameTitle = gameName
+        } else {
+            gameTitle = title
         }
         saveName = saveFileName(gameName)
         hideSystemBars()
@@ -465,7 +474,7 @@ class GameActivity : ComponentActivity() {
     private fun configGame(): GameId {
         val romName =
             configRomName(intent.getStringExtra(EXTRA_ROM_NAME), intent.getStringExtra(EXTRA_ROM_PATH).orEmpty())
-        return GameId(system, gameKey, romName, gameName, coreOfIntent()?.id.orEmpty())
+        return GameId(system, gameKey, romName, gameTitle, coreOfIntent()?.id.orEmpty())
     }
 
     /** Reads the settings of the system and the game fresh from the active store; the defaults when it cannot be reached. */
@@ -810,6 +819,7 @@ class GameActivity : ComponentActivity() {
             Process.myPid(),
             intent.getStringExtra(EXTRA_GAME_KEY),
             intent.getStringExtra(EXTRA_ROM_NAME),
+            gameTitle,
         )
 
     // Leaving for Home or opening the keyboard brings the bars back.
@@ -1198,7 +1208,7 @@ class GameActivity : ComponentActivity() {
                 is GameState.ChooseProgress -> ChooseProgressScreen(s)
                 is GameState.ConvertDsv ->
                     SaveProblemScreen(
-                        message = stringResource(R.string.dsv_convert_title, gameName),
+                        message = stringResource(R.string.dsv_convert_title, gameTitle),
                         actions =
                             listOf(
                                 stringResource(R.string.dsv_convert_yes) to { convertDsvThenStart(s) },
@@ -1208,7 +1218,7 @@ class GameActivity : ComponentActivity() {
                 GameState.Error -> ErrorScreen()
                 GameState.SaveUnreadable ->
                     SaveProblemScreen(
-                        message = stringResource(R.string.save_unreadable, gameName),
+                        message = stringResource(R.string.save_unreadable, gameTitle),
                         actions =
                             listOf(
                                 stringResource(R.string.save_play_without_saving) to { playWithoutSaving() },
@@ -1218,7 +1228,7 @@ class GameActivity : ComponentActivity() {
                 GameState.SaveWriteFailed -> SaveWriteFailedScreen()
                 GameState.FolderUnavailable ->
                     SaveProblemScreen(
-                        message = stringResource(R.string.save_folder_unavailable, gameName),
+                        message = stringResource(R.string.save_folder_unavailable, gameTitle),
                         actions =
                             listOf(
                                 stringResource(R.string.save_choose_folder) to { pickFolder(PickPurpose.Start) },
@@ -1229,12 +1239,12 @@ class GameActivity : ComponentActivity() {
                 is GameState.SaveRejected -> SaveRejectedScreen(s)
                 GameState.SaveConflict ->
                     SaveProblemScreen(
-                        message = stringResource(R.string.save_conflict, gameName),
+                        message = stringResource(R.string.save_conflict, gameTitle),
                         actions = listOf(stringResource(R.string.ok) to { dismissConflict() }),
                     )
                 GameState.SaveBackupFailed ->
                     SaveProblemScreen(
-                        message = stringResource(R.string.save_backup_failed, gameName),
+                        message = stringResource(R.string.save_backup_failed, gameTitle),
                         actions = listOf(stringResource(R.string.ok) to { dismissConflict() }),
                     )
             }
@@ -1305,7 +1315,7 @@ class GameActivity : ComponentActivity() {
         val quit = stringResource(R.string.save_quit_anyway) to { finish() }
         val choose = stringResource(R.string.save_choose_folder) to { pickFolder(PickPurpose.MoveSession) }
         SaveProblemScreen(
-            message = stringResource(R.string.save_write_failed, gameName),
+            message = stringResource(R.string.save_write_failed, gameTitle),
             actions = listOf(retry, choose, quit),
         )
     }
@@ -1314,7 +1324,7 @@ class GameActivity : ComponentActivity() {
     private fun SaveRejectedScreen(rejected: GameState.SaveRejected) {
         val message = if (rejected.wiped) R.string.save_wiped else R.string.save_not_taken
         SaveProblemScreen(
-            message = stringResource(message, gameName, rejected.fileSize, rejected.coreSize),
+            message = stringResource(message, gameTitle, rejected.fileSize, rejected.coreSize),
             actions =
                 listOf(
                     stringResource(R.string.save_quit) to { finish() },
@@ -1881,7 +1891,7 @@ class GameActivity : ComponentActivity() {
         if (id == profiles.defaultId(padId, landscape)) {
             profiles.unassign(padId, landscape, gameKey)
         } else {
-            profiles.assign(padId, landscape, gameKey, gameName, id)
+            profiles.assign(padId, landscape, gameKey, gameTitle, id)
         }
         touchLayoutVersion++
     }
@@ -1897,7 +1907,7 @@ class GameActivity : ComponentActivity() {
         if (fromUsed) {
             from = used
         }
-        profiles.createAssigned(padId, landscape, name, from, gameKey, gameName)
+        profiles.createAssigned(padId, landscape, name, from, gameKey, gameTitle)
         touchLayoutVersion++
     }
 
@@ -1918,7 +1928,7 @@ class GameActivity : ComponentActivity() {
         quick = quickRead,
         statesAvailable = statesAvailable,
         error = pauseError,
-        gameTitle = gameName,
+        gameTitle = gameTitle,
         system = system,
         loadSlots = { states?.slots() },
         onResume = { resumeWhenIdle() },
@@ -2316,6 +2326,7 @@ class GameActivity : ComponentActivity() {
         private const val EXTRA_CORE = "core"
         private const val EXTRA_SYSTEM = "system"
         private const val EXTRA_GAME_NAME = "game_name"
+        private const val EXTRA_GAME_TITLE = "game_title"
         private const val EXTRA_GAME_KEY = "game_key"
         private const val EXTRA_ROM_NAME = "rom_name"
         private const val EXTRA_FROM_AUTOSAVE = "from_autosave"
@@ -2327,6 +2338,7 @@ class GameActivity : ComponentActivity() {
             context: Context,
             rom: RomResolution.Prepared,
             gameName: String,
+            gameTitle: String,
             gameKey: String?,
             romName: String,
         ): Intent =
@@ -2337,6 +2349,7 @@ class GameActivity : ComponentActivity() {
                 .putExtra(EXTRA_CORE, rom.core.name)
                 .putExtra(EXTRA_SYSTEM, rom.system)
                 .putExtra(EXTRA_GAME_NAME, gameName)
+                .putExtra(EXTRA_GAME_TITLE, gameTitle)
 
         /** Starts the crashed game again, from its autosave when there is one. */
         fun restartIntent(
@@ -2349,6 +2362,7 @@ class GameActivity : ComponentActivity() {
                 .putExtra(EXTRA_CORE, marker.core)
                 .putExtra(EXTRA_SYSTEM, marker.system)
                 .putExtra(EXTRA_GAME_NAME, marker.gameName)
+                .putExtra(EXTRA_GAME_TITLE, marker.gameTitle)
                 .putExtra(EXTRA_GAME_KEY, marker.gameKey)
                 .putExtra(EXTRA_ROM_NAME, marker.romName)
     }
