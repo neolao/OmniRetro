@@ -3,9 +3,11 @@ package dev.neolao.omniretro.library
 import dev.neolao.omniretro.folder.CONFLICT_MARK
 import dev.neolao.omniretro.folder.ReadTree
 import dev.neolao.omniretro.folder.TreeNode
+import dev.neolao.omniretro.rom.ARCADE_SYSTEM
 import dev.neolao.omniretro.rom.ZipGame
 import dev.neolao.omniretro.rom.contentCrc
 import dev.neolao.omniretro.rom.folderNamesOf
+import dev.neolao.omniretro.rom.inArcadeFolder
 import dev.neolao.omniretro.rom.isZip
 import dev.neolao.omniretro.rom.mayHaveHeader
 import dev.neolao.omniretro.rom.platformOf
@@ -42,17 +44,20 @@ private const val NO_CRC = -1L
  * keeps its previous entries: a failed listing never means the files are gone.
  * [onEntry] gets each entry found or reused by this pass, not the ones carried over from a failed listing or read.
  * A file that is not a ROM candidate is also read and indexed (null system) when [alsoRead] accepts its name and size.
+ * A zip is an arcade game (ADR 033) when it sits under an arcade folder, or holds no playable ROM and [isArcadeGame]
+ * accepts its key (see [arcadeKey]); a corrupt zip is none.
  */
 fun scanLibrary(
     folders: List<RomFolderSource>,
     previous: LibraryIndex,
     alsoRead: (name: String, size: Long) -> Boolean = { _, _ -> false },
+    isArcadeGame: (key: Long) -> Boolean = { false },
     onEntry: (FoundEntry) -> Unit,
 ): LibraryIndex {
     val result = LinkedHashMap<String, FolderIndex>()
     for (folder in folders) {
         val before = previous.folders[folder.id]?.entries.orEmpty()
-        result[folder.id] = scanFolder(folder, before, alsoRead, onEntry)
+        result[folder.id] = scanFolder(folder, before, alsoRead, isArcadeGame, onEntry)
     }
     return LibraryIndex(result)
 }
@@ -61,6 +66,7 @@ private fun scanFolder(
     folder: RomFolderSource,
     before: Map<String, LibraryEntry>,
     alsoRead: (String, Long) -> Boolean,
+    isArcadeGame: (Long) -> Boolean,
     onEntry: (FoundEntry) -> Unit,
 ): FolderIndex {
     val tree = folder.tree
@@ -73,7 +79,7 @@ private fun scanFolder(
         } catch (e: IOException) {
             return FolderIndex(false, before)
         }
-    val scan = FolderScan(tree, folder.id, folder.rootName, before, alsoRead, onEntry)
+    val scan = FolderScan(tree, folder.id, folder.rootName, before, alsoRead, isArcadeGame, onEntry)
     scan.scanChildren(rootChildren, "")
     return FolderIndex(true, scan.entries)
 }
@@ -85,6 +91,7 @@ private class FolderScan(
     rootNameOf: () -> String,
     private val before: Map<String, LibraryEntry>,
     private val alsoRead: (String, Long) -> Boolean,
+    private val isArcadeGame: (Long) -> Boolean,
     private val onEntry: (FoundEntry) -> Unit,
 ) {
     private val rootName by lazy(rootNameOf)
@@ -133,7 +140,7 @@ private class FolderScan(
             return
         }
         try {
-            found(path, readEntry(tree, node, folderNamesOf(rootName, path)), read = true)
+            found(path, readEntry(tree, node, folderNamesOf(rootName, path), isArcadeGame), read = true)
         } catch (e: IOException) {
             // The previous entry stays: its size or date differ, so the next scan tries this file again.
             if (known != null) {
@@ -161,28 +168,37 @@ private fun readEntry(
     tree: ReadTree,
     node: TreeNode,
     folderNames: List<String>,
+    isArcadeGame: (Long) -> Boolean,
 ): LibraryEntry {
     if (isZip(node.name)) {
-        return tree.open(node.id).use { readZip(it, node, folderNames) }
+        return tree.open(node.id).use { readZip(it, node, folderNames, isArcadeGame) }
     }
     val platform = platformOf(node.name, folderNames)
     val crc = tree.open(node.id).use { contentCrc(it, platform?.system) }
     return LibraryEntry(node.size, node.lastModified, crc, platform?.system, node.name)
 }
 
-/** The game of a zip, chosen as the launch does; a corrupt zip or one without a game gets a null system. */
+/**
+ * The game of a zip, chosen as the launch does; a zip without a playable ROM is an arcade game when [isArcadeGame]
+ * knows it, and under an arcade folder every readable zip is one. A corrupt zip gets a null system.
+ */
 private fun readZip(
     input: InputStream,
     node: TreeNode,
     folderNames: List<String>,
+    isArcadeGame: (Long) -> Boolean,
 ): LibraryEntry {
+    val arcadeFolder = inArcadeFolder(folderNames)
     val outcome =
         readZipGame(input, { platformOf(it.name, folderNames) }) { entry, platform, zip ->
             val crc = zipEntryCrc(entry, platform.system, zip)
             LibraryEntry(node.size, node.lastModified, crc, platform.system, node.name)
         }
-    if (outcome is ZipGame.Found) {
+    if (outcome is ZipGame.Found && !arcadeFolder) {
         return outcome.value
+    }
+    if (outcome !is ZipGame.Corrupt && (arcadeFolder || isArcadeGame(arcadeKey(node.name)))) {
+        return LibraryEntry(node.size, node.lastModified, arcadeKey(node.name), ARCADE_SYSTEM, node.name)
     }
     return LibraryEntry(node.size, node.lastModified, 0, null, node.name)
 }

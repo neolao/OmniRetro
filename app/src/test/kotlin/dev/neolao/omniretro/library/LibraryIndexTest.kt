@@ -82,4 +82,11 @@ class LibraryIndexTest {
         assertEquals(LibraryIndex(), decodeLibraryIndex(good.replace("10\t20", "ten\t20")))
         assertEquals(LibraryIndex(), decodeLibraryIndex("omniretro-library\t5\nE\ta.gba\t1\t2\t00000001\tgba\ta.gba\n"))
     }
+
+    @Test
+    fun `gives an empty index for a version 5 index so the library is scanned again`() {
+        val version5 = encodeLibraryIndex(index).replaceFirst("omniretro-library\t6", "omniretro-library\t5")
+
+        assertEquals(LibraryIndex(), decodeLibraryIndex(version5))
+    }
 }

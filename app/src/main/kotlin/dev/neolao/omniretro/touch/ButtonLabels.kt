@@ -18,6 +18,16 @@ private val WONDERSWAN_VERTICAL_LABELS =
         PadButton.L to "A",
         PadButton.R to "B",
     )
+private val ARCADE_LABELS =
+    mapOf(
+        PadButton.B to "1",
+        PadButton.A to "2",
+        PadButton.Y to "3",
+        PadButton.X to "4",
+        PadButton.L to "5",
+        PadButton.R to "6",
+        PadButton.Select to "Coin",
+    )
 private val LYNX_LABELS = mapOf(PadButton.L to "Option 1", PadButton.R to "Option 2", PadButton.Start to "Pause")
 
 /** The labels of the buttons whose text is not their RetroPad name, per pad id (see [padOf]). */
@@ -36,6 +46,8 @@ internal val BUTTON_LABELS_BY_SYSTEM: Map<String, Map<PadButton, String>> =
         "wsc" to WONDERSWAN_LABELS,
         "ws_vertical" to WONDERSWAN_VERTICAL_LABELS,
         "wsc_vertical" to WONDERSWAN_VERTICAL_LABELS,
+        "arcade" to ARCADE_LABELS,
+        "arcade_vertical" to ARCADE_LABELS,
     )
 
 /** The text [button] shows to the player on [system]: its own label there, else its RetroPad name. */

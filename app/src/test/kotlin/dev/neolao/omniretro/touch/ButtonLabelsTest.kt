@@ -148,4 +148,15 @@ class ButtonLabelsTest {
         assertEquals(null, ownLabel("gba", PadButton.Start))
         assertEquals(null, ownLabel("lynx", PadButton.Select))
     }
+
+    @Test
+    fun `arcade pads number the six face buttons and name Select Coin`() {
+        for (padId in listOf("arcade", "arcade_vertical")) {
+            val labels = listOf(PadButton.B, PadButton.A, PadButton.Y, PadButton.X, PadButton.L, PadButton.R)
+            assertEquals(padId, listOf("1", "2", "3", "4", "5", "6"), labels.map { buttonLabel(padId, it) })
+            assertEquals(padId, "Coin", buttonLabel(padId, PadButton.Select))
+            assertEquals(padId, "Start", buttonLabel(padId, PadButton.Start))
+        }
+        assertEquals(listOf("1"), buttonNames("arcade", PadButton.B))
+    }
 }

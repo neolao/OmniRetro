@@ -77,4 +77,19 @@ class GamePathTest {
             assertEquals("cannot list 12", expected.message)
         }
     }
+
+    @Test
+    fun `siblings of a root file are the root children`() {
+        assertEquals(listOf("7", "12"), siblingsOf(tree, "top.gba").map { it.id })
+    }
+
+    @Test
+    fun `siblings of a nested file are the children of its folder`() {
+        assertEquals(listOf("31", "40"), siblingsOf(tree, "GBA/zelda.gba").map { it.id })
+    }
+
+    @Test
+    fun `a missing folder has no siblings`() {
+        assertEquals(emptyList<String>(), siblingsOf(tree, "GBA/Other/mario.gba"))
+    }
 }

@@ -799,4 +799,89 @@ class LibraryScanTest {
         assertEquals(payloadCrc, scannedCrcOf("Atari 7800/game.bin", header7800 + payload))
         assertEquals(0x2DEB8C76L, scannedCrcOf("Atari 2600/game.bin", header7800 + payload))
     }
+
+    private val arcadeNames = setOf(0xD16E4CC6L, 0x5B3E8E87L)
+
+    private fun scanArcade(
+        rootName: String,
+        tree: FakeReadTree,
+    ): Map<String, LibraryEntry> =
+        scanLibrary(
+            listOf(RomFolderSource("roms", tree) { rootName }),
+            LibraryIndex(),
+            isArcadeGame = { it in arcadeNames },
+        ) {}.folders.getValue("roms").entries
+
+    private val romSet = zipOf("gridlee.1" to known, "gridlee.2" to unknown)
+
+    @Test
+    fun `lists a zip under an arcade folder as arcade whatever it holds`() {
+        val tree =
+            FakeReadTree().apply {
+                put("Arcade/holds nes.zip", zipOf("game.nes" to known))
+                put("sets/FBNeo/other.zip", romSet)
+            }
+
+        val entries = scanArcade("ROMs", tree)
+
+        assertEquals("arcade", entries.getValue("Arcade/holds nes.zip").system)
+        assertEquals("arcade", entries.getValue("sets/FBNeo/other.zip").system)
+    }
+
+    @Test
+    fun `lists a zip as arcade when the rom folder itself is called fbneo`() {
+        val tree = FakeReadTree().apply { put("any name.zip", romSet) }
+
+        assertEquals("arcade", scanArcade("fbneo", tree).getValue("any name.zip").system)
+    }
+
+    @Test
+    fun `lists a zip without a playable rom as arcade when its name is in the list`() {
+        val tree = FakeReadTree().apply { put("gridlee.zip", romSet) }
+
+        assertEquals("arcade", scanArcade("ROMs", tree).getValue("gridlee.zip").system)
+    }
+
+    @Test
+    fun `keeps a zip holding another console's rom on that console even with an arcade name`() {
+        val tree = FakeReadTree().apply { put("vsduckhunt.zip", zipOf("vsduckhunt.nes" to known)) }
+
+        assertEquals("nes", scanArcade("ROMs", tree).getValue("vsduckhunt.zip").system)
+    }
+
+    @Test
+    fun `leaves a zip without a playable rom and an unknown name unlisted`() {
+        val tree = FakeReadTree().apply { put("mystery.zip", romSet) }
+
+        assertEquals(null, scanArcade("ROMs", tree).getValue("mystery.zip").system)
+    }
+
+    @Test
+    fun `does not list a corrupt zip as arcade even under an arcade folder`() {
+        val tree =
+            FakeReadTree().apply {
+                put("arcade/broken.zip", "not a zip at all".toByteArray())
+                put("gridlee.zip", "not a zip at all".toByteArray())
+            }
+
+        val entries = scanArcade("ROMs", tree)
+
+        assertEquals(null, entries.getValue("arcade/broken.zip").system)
+        assertEquals(null, entries.getValue("gridlee.zip").system)
+    }
+
+    @Test
+    fun `stores the crc of the lowercase romset name for an arcade zip`() {
+        val tree =
+            FakeReadTree().apply {
+                put("lower/gridlee.zip", romSet)
+                put("upper/Gridlee.ZIP", romSet)
+            }
+
+        val entries = scanArcade("arcade", tree)
+
+        // CRC32 of "gridlee" computed independently with python zlib.crc32.
+        assertEquals(0xD16E4CC6L, entries.getValue("lower/gridlee.zip").crc)
+        assertEquals(0xD16E4CC6L, entries.getValue("upper/Gridlee.ZIP").crc)
+    }
 }

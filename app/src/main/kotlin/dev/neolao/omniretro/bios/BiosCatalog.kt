@@ -3,11 +3,12 @@ package dev.neolao.omniretro.bios
 /**
  * A BIOS file a core looks for in the system directory: [fileName] is the name libretro expects. [crc] is an unsigned
  * CRC32; null when every console has its own file (a Nintendo DS firmware), which is then known by its name and size.
+ * [size] is null when the file differs from one version to the next (neogeo.zip), which is then known by its name only.
  */
 data class BiosEntry(
     val system: String,
     val fileName: String,
-    val size: Long,
+    val size: Long?,
     val crc: Long?,
     val required: Boolean,
 ) {
@@ -17,7 +18,7 @@ data class BiosEntry(
         size: Long,
         crc: Long,
     ): Boolean {
-        if (size != this.size) {
+        if (this.size != null && size != this.size) {
             return false
         }
         if (this.crc == null) {
@@ -45,6 +46,9 @@ data class BiosEntry(
     }
 }
 
+/** The Neo Geo BIOS romset zip, which the games of the Neo Geo need next to them or in the system directory. */
+const val NEOGEO_BIOS_FILE = "neogeo.zip"
+
 /** The BIOS files of the playable systems. */
 val BIOS_CATALOG: List<BiosEntry> =
     listOf(
@@ -62,6 +66,7 @@ val BIOS_CATALOG: List<BiosEntry> =
         BiosEntry("atari7800", "7800 BIOS (U).rom", 4096, 0x5D13730CL, required = false),
         BiosEntry("atari7800", "7800 BIOS (E).rom", 16384, 0xD5B61170L, required = false),
         BiosEntry("lynx", "lynxboot.img", 512, 0x0D973C9DL, required = false),
+        BiosEntry("arcade", NEOGEO_BIOS_FILE, null, null, required = true),
     )
 
 /** True when a file of this [name] and [size] is worth a look as a BIOS: it has a catalog size or a catalog name (any case). */

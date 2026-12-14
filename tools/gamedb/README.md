@@ -15,3 +15,11 @@ One file per system. The first line may be a `# source: ...; licence: ...` comme
 `CRC8HEX<TAB>title`: the ROM CRC32 as exactly 8 hexadecimal digits (leading zeros kept), a tab, then the title, in UTF-8.
 Lines starting with `#` are comments. The app (`GameDatabase`) ignores a line that does not fit this format,
 so `GameDatabaseTest` parses the shipped file and checks that no data line is dropped.
+
+## Arcade list
+
+`arcade.tsv` is not a No-Intro list: it comes from FinalBurn Neo's arcade dat (`dats/FinalBurn Neo (ClrMame Pro XML, Arcade only).dat`, https://github.com/libretro/FBNeo, non-commercial FBNeo licence), pinned at commit 6a9914e879aee2d269fd532b430df5d3e5ea4b01 (the dat file was downloaded from `master` on 2026-12-14; its version line reads 1.0.0.03).
+
+Regenerate: `python3 -I tools/gamedb/generate_arcade.py <arcade.dat> app/src/main/assets/gamedb/arcade.tsv "libretro/FBNeo@6a9914e879aee2d269fd532b430df5d3e5ea4b01 dats/FinalBurn Neo (ClrMame Pro XML, Arcade only).dat" "non-commercial FBNeo licence (https://github.com/finalburnneo/FBNeo/blob/master/src/license.txt)"`. It exits non-zero when two game names have the same CRC.
+
+One line per game that is not a BIOS set, with 8 tab-separated columns: the CRC32 of the lowercase romset name as 8 hexadecimal digits (ADR 033), the title, the romset name, the parent romset (empty for none), the BIOS romset the game needs by following its parents (empty for none, e.g. `neogeo`), the displayed picture width and height, and `h` or `v` for the orientation. The title is the second column, so `GameDatabase` reads it like the other lists; `ArcadeList` reads the other columns.

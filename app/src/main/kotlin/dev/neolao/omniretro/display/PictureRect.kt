@@ -78,17 +78,27 @@ data class PictureLayout(
     val buffer: PixelSize,
 )
 
-/** The width over height of the picture of [aspect] for a [game]; null for Stretch, which has none. */
+/**
+ * The width over height of the picture of [aspect] for a [game]; null for Stretch, which has none. Four to three is the
+ * 4:3 screen in the game's orientation: three to four for a game taller than wide.
+ */
 fun pictureAspect(
     aspect: AspectRatio,
     game: GameSize,
 ): Float? =
     when (aspect) {
         AspectRatio.Original -> game.aspect
-        AspectRatio.FourThree -> 4f / 3f
+        AspectRatio.FourThree -> fourThree(game)
         AspectRatio.SixteenNine -> 16f / 9f
         AspectRatio.Stretch -> null
     }
+
+private fun fourThree(game: GameSize): Float {
+    if (game.aspect < 1f) {
+        return 3f / 4f
+    }
+    return 4f / 3f
+}
 
 /**
  * Where the picture of [game] goes in a slot of [slotWidth] by [slotHeight] pixels: centred horizontally (the odd

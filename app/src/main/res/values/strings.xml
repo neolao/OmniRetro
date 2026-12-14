@@ -6,8 +6,11 @@
     <string name="error_corrupt_zip">%1$s is not a valid zip file.</string>
     <string name="error_empty">%1$s is empty.</string>
     <string name="error_unreadable">%1$s could not be read.</string>
+    <string name="error_missing_parent">%1$s needs %2$s. Put %2$s in the same ROM folder.</string>
+    <string name="error_missing_bios">%1$s needs %2$s. Add %2$s to the BIOS folder or a ROM folder.</string>
     <string name="game_loading">Loading…</string>
     <string name="game_error">The game could not be started.</string>
+    <string name="game_incomplete">This game is incomplete or is another version than the one FinalBurn Neo expects.</string>
     <string name="crash_message">%1$s stopped unexpectedly. Your in-game save and save states were kept.</string>
     <string name="crash_restart">Restart</string>
     <string name="crash_back_to_library">Back to library</string>
@@ -203,6 +206,7 @@
     <string name="system_ngc">Neo Geo Pocket Color</string>
     <string name="system_ws">WonderSwan</string>
     <string name="system_wsc">WonderSwan Color</string>
+    <string name="system_arcade">Arcade</string>
     <string name="settings_display">Display — %1$s</string>
     <string name="display_filter">Picture filter</string>
     <string name="display_filter_auto">Auto</string>

@@ -26,6 +26,7 @@ class ConsolesTest {
                 Console("ngc", R.string.system_ngc),
                 Console("ws", R.string.system_ws),
                 Console("wsc", R.string.system_wsc),
+                Console("arcade", R.string.system_arcade),
             ),
             consoles(),
         )

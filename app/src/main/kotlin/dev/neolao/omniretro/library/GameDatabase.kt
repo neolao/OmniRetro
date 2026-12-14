@@ -4,7 +4,7 @@ import java.io.InputStream
 
 private const val CRC_HEX_LENGTH = 8
 
-/** Game titles of one system by CRC32 (as an unsigned value). The file format is described in `tools/gamedb/README.md`. */
+/** Game titles of one system by CRC32 (as an unsigned value), read from the second column. The file format is described in `tools/gamedb/README.md`. */
 class GameDatabase(
     private val titles: Map<Long, String>,
 ) {
@@ -28,7 +28,7 @@ class GameDatabase(
             titles: MutableMap<Long, String>,
         ) {
             val crcText = line.substringBefore('\t')
-            val title = line.substringAfter('\t', "")
+            val title = line.substringAfter('\t', "").substringBefore('\t')
             if (crcText.length != CRC_HEX_LENGTH || title.isEmpty()) {
                 return
             }

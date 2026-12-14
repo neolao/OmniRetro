@@ -22,6 +22,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
+import dev.neolao.omniretro.bios.NEOGEO_BIOS_FILE
+import dev.neolao.omniretro.bios.systemDirectory
+import dev.neolao.omniretro.folder.ReadTree
+import dev.neolao.omniretro.folder.TreeNode
 import dev.neolao.omniretro.game.CrashMarker
 import dev.neolao.omniretro.game.GameActivity
 import dev.neolao.omniretro.game.GameExit
@@ -35,6 +39,9 @@ import dev.neolao.omniretro.home.UpdateModel
 import dev.neolao.omniretro.library.Game
 import dev.neolao.omniretro.library.findGame
 import dev.neolao.omniretro.library.key
+import dev.neolao.omniretro.library.prepareArcade
+import dev.neolao.omniretro.library.siblingsOf
+import dev.neolao.omniretro.rom.ARCADE_SYSTEM
 import dev.neolao.omniretro.rom.RomResolution
 import dev.neolao.omniretro.rom.prepareRom
 import dev.neolao.omniretro.save.FolderChoice
@@ -276,14 +283,42 @@ class MainActivity : ComponentActivity() {
             return null
         }
         val resolution =
-            prepareRom(
-                game.fileName,
-                { tree.open(file.id) },
-                File(cacheDir, "rom"),
-                game.system,
-                game.crc,
-            ) { Log.w(LOG_TAG, "Cannot read ROM ${game.fileName}", it) }
+            if (game.system == ARCADE_SYSTEM) {
+                prepareArcadeGame(game, tree, file)
+            } else {
+                prepareRom(
+                    game.fileName,
+                    { tree.open(file.id) },
+                    File(cacheDir, "rom"),
+                    game.system,
+                    game.crc,
+                ) { Log.w(LOG_TAG, "Cannot read ROM ${game.fileName}", it) }
+            }
         return Opened(game.fileName, resolution, game.key.text)
+    }
+
+    // The BIOS files are copied to the system directory the core reads, so its content is what the game will see.
+    private fun prepareArcadeGame(
+        game: Game,
+        tree: ReadTree,
+        file: TreeNode,
+    ): RomResolution {
+        val siblings =
+            try {
+                siblingsOf(tree, game.path)
+            } catch (e: IOException) {
+                Log.w(LOG_TAG, "Cannot list the folder of ${game.path}", e)
+                return RomResolution.Failure.Unreadable(game.fileName)
+            }
+        val biosPresent = File(systemDirectory(filesDir), NEOGEO_BIOS_FILE).isFile
+        return prepareArcade(
+            tree,
+            file,
+            siblings,
+            app.arcadeList.game(game.crc),
+            biosPresent,
+            File(cacheDir, "rom"),
+        ) { Log.w(LOG_TAG, "Cannot read ROM ${game.fileName}", it) }
     }
 
     // Leaving the screen (Back) while the ROM is being prepared cancels the launch.
@@ -331,6 +366,10 @@ class MainActivity : ComponentActivity() {
             is RomResolution.Failure.CorruptZip -> getString(R.string.error_corrupt_zip, failure.fileName)
             is RomResolution.Failure.Empty -> getString(R.string.error_empty, failure.fileName)
             is RomResolution.Failure.Unreadable -> getString(R.string.error_unreadable, failure.fileName)
+            is RomResolution.Failure.MissingParent ->
+                getString(R.string.error_missing_parent, failure.fileName, failure.parentFileName)
+            is RomResolution.Failure.MissingBios ->
+                getString(R.string.error_missing_bios, failure.fileName, failure.biosFileName)
         }
 
     private fun canInstall(): Boolean =

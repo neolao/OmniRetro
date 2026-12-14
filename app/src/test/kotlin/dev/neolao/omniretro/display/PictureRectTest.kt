@@ -347,4 +347,26 @@ class PictureRectTest {
             ),
         )
     }
+
+    @Test
+    fun `four to three is three to four for a game taller than wide`() {
+        assertEquals(0.75f, pictureAspect(AspectRatio.FourThree, GameSize(224, 256))!!, 0.0001f)
+    }
+
+    @Test
+    fun `four to three stays four to three for a game wider than tall`() {
+        assertEquals(4f / 3f, pictureAspect(AspectRatio.FourThree, GameSize(384, 224))!!, 0.0001f)
+    }
+
+    @Test
+    fun `original keeps the core aspect of a tall game`() {
+        assertEquals(224f / 256f, pictureAspect(AspectRatio.Original, GameSize(224, 256))!!, 0.0001f)
+    }
+
+    @Test
+    fun `a tall game at four to three is taller than wide in a portrait slot`() {
+        val rect = pictureRect(900, 1600, false, GameSize(224, 256), settings(AspectRatio.FourThree, false))
+
+        assertEquals(PictureRect(0, 200, 900, 1200), rect)
+    }
 }

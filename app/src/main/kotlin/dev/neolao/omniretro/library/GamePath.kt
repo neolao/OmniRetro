@@ -31,3 +31,20 @@ fun findGame(
     }
     return null
 }
+
+/** The files and folders next to the file at [path] (see [findGame]); empty when a folder of the path is missing. */
+@Throws(IOException::class)
+fun siblingsOf(
+    tree: ReadTree,
+    path: String,
+): List<TreeNode> {
+    var dirId = tree.rootId
+    for (name in path.split('/').dropLast(1)) {
+        val folder = tree.children(dirId).firstOrNull { it.name == name && it.isFolder }
+        if (folder == null) {
+            return emptyList()
+        }
+        dirId = folder.id
+    }
+    return tree.children(dirId)
+}

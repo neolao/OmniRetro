@@ -281,4 +281,90 @@ class BiosRefreshTest {
 
         assertEquals(mapOf(firmware to BiosStatus.Missing), outcome.statuses)
     }
+
+    private val neogeo = BiosEntry("arcade", "neogeo.zip", null, null, required = true)
+    private val neogeoBytes = "neo geo romset".toByteArray()
+
+    // The library keys an arcade file by romset name: this value is not the CRC of the file's bytes.
+    private val neogeoIndex =
+        LibraryIndex(
+            mapOf(
+                "roms" to
+                    FolderIndex(
+                        true,
+                        mapOf("arcade/neogeo.zip" to LibraryEntry(14, 1, 0x1234L, "arcade", "neogeo.zip")),
+                    ),
+            ),
+        )
+
+    private fun refreshNeogeo(index: LibraryIndex) =
+        refreshBios(listOf(neogeo), index, null, emptyMap(), system, biosOpener(biosTree) { romTree })
+
+    @Test
+    fun `a bios without crc found in a rom folder is copied once and kept on the next refresh`() {
+        romTree.put("arcade/neogeo.zip", neogeoBytes)
+
+        refreshNeogeo(neogeoIndex)
+        refreshNeogeo(neogeoIndex)
+
+        assertEquals(listOf("arcade/neogeo.zip"), romTree.opened)
+        assertTrue(neogeoBytes.contentEquals(File(system, "neogeo.zip").readBytes()))
+    }
+
+    @Test
+    fun `a bios without crc whose rom folder is gone is not reported as a failure`() {
+        romTree.put("arcade/neogeo.zip", neogeoBytes)
+        refreshNeogeo(neogeoIndex)
+        val gone = LibraryIndex(mapOf("roms" to neogeoIndex.folders.getValue("roms").copy(reachable = false)))
+        romTree.unreadable += "arcade/neogeo.zip"
+
+        val outcome = refreshNeogeo(gone)
+
+        assertEquals(emptySet<BiosEntry>(), outcome.copyFailed)
+        assertTrue(neogeoBytes.contentEquals(File(system, "neogeo.zip").readBytes()))
+    }
+
+    @Test
+    fun `an unreachable bios folder keeps found a bios without crc or size that is in the system directory`() {
+        File(system, "neogeo.zip").writeBytes(neogeoBytes)
+
+        val outcome =
+            refreshBios(
+                listOf(
+                    neogeo,
+                ),
+                LibraryIndex(emptyMap()),
+                BiosFolderPass.Unreachable,
+                emptyMap(),
+                system,
+                biosOpener(biosTree) {
+                    null
+                },
+            )
+
+        assertEquals(mapOf(neogeo to BiosStatus.Found(BiosSource.BiosFolder(null))), outcome.statuses)
+        assertTrue(neogeoBytes.contentEquals(File(system, "neogeo.zip").readBytes()))
+    }
+
+    @Test
+    fun `a bios without crc replaced in the bios folder is copied again`() {
+        val replaced = "replaced romset".toByteArray()
+        biosTree.put("neogeo.zip", neogeoBytes)
+        refreshBiosFolderNeogeo()
+        biosTree.put("neogeo.zip", replaced)
+
+        refreshBiosFolderNeogeo()
+
+        assertTrue(replaced.contentEquals(File(system, "neogeo.zip").readBytes()))
+    }
+
+    private fun refreshBiosFolderNeogeo() =
+        refreshBios(
+            listOf(neogeo),
+            LibraryIndex(emptyMap()),
+            scanBiosFolder(biosTree, listOf(neogeo)),
+            emptyMap(),
+            system,
+            biosOpener(biosTree) { null },
+        )
 }

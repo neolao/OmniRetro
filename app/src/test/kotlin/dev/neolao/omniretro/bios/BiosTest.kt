@@ -5,9 +5,12 @@ import dev.neolao.omniretro.library.FolderIndex
 import dev.neolao.omniretro.library.LibraryEntry
 import dev.neolao.omniretro.library.LibraryIndex
 import dev.neolao.omniretro.library.RomFolderSource
+import dev.neolao.omniretro.library.arcadeKey
 import dev.neolao.omniretro.library.scanLibrary
 import dev.neolao.omniretro.library.visibleGames
+import dev.neolao.omniretro.rom.crcOf
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -628,5 +631,66 @@ class BiosTest {
             emptyList<BiosCopy>(),
             planBiosSync(statuses, mapOf("firmware.bin" to 7L), sourceCrcs, true).copies,
         )
+    }
+
+    private val neogeo get() = BIOS_CATALOG.single { it.fileName == "neogeo.zip" }
+
+    @Test
+    fun `catalog holds the required neo geo bios under arcade`() {
+        assertEquals("arcade", neogeo.system)
+        assertTrue(neogeo.required)
+    }
+
+    @Test
+    fun `neogeo zip is accepted by name whatever its size and crc`() {
+        assertTrue(neogeo.accepts("neogeo.zip", 123456, 0x1234L))
+        assertTrue(neogeo.accepts("NeoGeo.zip", 7, 0x99L))
+    }
+
+    @Test
+    fun `another zip name is not the neo geo bios`() {
+        assertFalse(neogeo.accepts("neogeo2.zip", 123456, 0x1234L))
+        assertFalse(isBios(BIOS_CATALOG, "aes.zip", 123456, 0x1234L))
+    }
+
+    @Test
+    fun `neogeo zip is a bios so it is not listed as a game`() {
+        assertTrue(isBios(BIOS_CATALOG, "neogeo.zip", 98765, 0x5L))
+        assertTrue(mayBeBios(BIOS_CATALOG, "NEOGEO.ZIP", 98765))
+        val entry = LibraryEntry(98765, 1, arcadeKey("neogeo.zip"), "arcade", "neogeo.zip")
+        val index = LibraryIndex(mapOf("roms" to FolderIndex(true, mapOf("arcade/neogeo.zip" to entry))))
+
+        val games =
+            visibleGames(
+                index,
+                emptyMap(),
+                listOf("arcade"),
+            ) { name, size, crc -> isBios(BIOS_CATALOG, name, size, crc) }
+
+        assertEquals(emptyList<Any>(), games)
+    }
+
+    @Test
+    fun `a bios of the catalog with a size still needs that size`() {
+        val gba = BIOS_CATALOG.single { it.system == "gba" }
+
+        assertFalse(gba.accepts("gba_bios.bin", 16385, 0x81977335L))
+    }
+
+    @Test
+    fun `a neo geo bios copy is compared with its source and not by size`() {
+        assertTrue(neogeo.isCopiedAs(0xABL, 0xABL))
+        assertFalse(neogeo.isCopiedAs(0xABL, 0xACL))
+    }
+
+    @Test
+    fun `a neo geo bios of any size in the bios folder has its crc read`() {
+        val tree = FakeReadTree().apply { put("neogeo.zip", byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)) }
+
+        val pass = scanBiosFolder(tree, BIOS_CATALOG) as BiosFolderPass.Listed
+
+        val candidate = pass.candidates.single()
+        assertEquals(11L, candidate.size)
+        assertEquals(crcOf(tree.open("neogeo.zip")), candidate.crc)
     }
 }

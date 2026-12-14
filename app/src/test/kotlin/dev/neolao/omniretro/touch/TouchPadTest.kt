@@ -114,13 +114,14 @@ class TouchPadTest {
     }
 
     @Test
-    fun `only the WonderSwan consoles have a vertical pad`() {
+    fun `only the WonderSwan and arcade consoles have a vertical pad`() {
         for (system in KNOWN_SYSTEMS) {
-            assertEquals(system, system == "ws" || system == "wsc", padOf("${system}_vertical") != null)
+            assertEquals(system, system in setOf("ws", "wsc", "arcade"), padOf("${system}_vertical") != null)
         }
         assertNull(padOf("ws_vertical_vertical"))
         assertEquals(listOf("ws", "ws_vertical"), padIdsOf("ws"))
         assertEquals(listOf("wsc", "wsc_vertical"), padIdsOf("wsc"))
+        assertEquals(listOf("arcade", "arcade_vertical"), padIdsOf("arcade"))
         assertEquals(listOf("gba"), padIdsOf("gba"))
     }
 

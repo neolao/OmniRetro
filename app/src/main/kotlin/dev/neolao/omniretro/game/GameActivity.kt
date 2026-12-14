@@ -60,8 +60,10 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import com.swordfish.libretrodroid.ShaderConfig
+import dev.neolao.omniretro.OmniRetroApplication
 import dev.neolao.omniretro.R
 import dev.neolao.omniretro.bios.systemDirectory
+import dev.neolao.omniretro.display.ArcadeView
 import dev.neolao.omniretro.display.DS_SYSTEM
 import dev.neolao.omniretro.display.DisplaySettings
 import dev.neolao.omniretro.display.DsScreen
@@ -69,6 +71,7 @@ import dev.neolao.omniretro.display.DsView
 import dev.neolao.omniretro.display.PictureRect
 import dev.neolao.omniretro.display.SlotDp
 import dev.neolao.omniretro.display.WonderSwanView
+import dev.neolao.omniretro.display.arcadeView
 import dev.neolao.omniretro.display.dsOptionChanges
 import dev.neolao.omniretro.display.other
 import dev.neolao.omniretro.display.pictureAspect
@@ -84,6 +87,7 @@ import dev.neolao.omniretro.gamepad.PadMapping
 import dev.neolao.omniretro.gamepad.Route
 import dev.neolao.omniretro.gamepad.keyCodeOf
 import dev.neolao.omniretro.gamepad.readTriggers
+import dev.neolao.omniretro.library.arcadeKey
 import dev.neolao.omniretro.options.CoreOption
 import dev.neolao.omniretro.options.DisplayOverrides
 import dev.neolao.omniretro.options.GameOverrides
@@ -92,6 +96,7 @@ import dev.neolao.omniretro.options.listedOptions
 import dev.neolao.omniretro.options.optionRows
 import dev.neolao.omniretro.options.startOptionValues
 import dev.neolao.omniretro.options.withOption
+import dev.neolao.omniretro.rom.ARCADE_SYSTEM
 import dev.neolao.omniretro.rom.Core
 import dev.neolao.omniretro.rom.GameSize
 import dev.neolao.omniretro.rom.RomResolution
@@ -144,17 +149,20 @@ import dev.neolao.omniretro.touch.Rect
 import dev.neolao.omniretro.touch.StylusEvent
 import dev.neolao.omniretro.touch.StylusMotion
 import dev.neolao.omniretro.touch.TouchAction
+import dev.neolao.omniretro.touch.TouchControl
 import dev.neolao.omniretro.touch.TouchLayout
 import dev.neolao.omniretro.touch.TouchPlacement
 import dev.neolao.omniretro.touch.TouchProfile
+import dev.neolao.omniretro.touch.applyTo
 import dev.neolao.omniretro.touch.availableActions
+import dev.neolao.omniretro.touch.faceButtonsToHide
 import dev.neolao.omniretro.touch.hasGamepad
+import dev.neolao.omniretro.touch.hidingAll
 import dev.neolao.omniretro.touch.isGamepad
 import dev.neolao.omniretro.touch.lowerScreenRect
 import dev.neolao.omniretro.touch.newProfileName
 import dev.neolao.omniretro.touch.padOf
 import dev.neolao.omniretro.touch.playedLayout
-import dev.neolao.omniretro.touch.playedPlacement
 import dev.neolao.omniretro.touch.profileOptions
 import dev.neolao.omniretro.touch.splitScreen
 import dev.neolao.omniretro.touch.touchArea
@@ -213,6 +221,12 @@ private enum class PickPurpose {
 class GameActivity : ComponentActivity() {
     private var shownState by mutableStateOf<GameState>(GameState.Loading)
 
+    /** The core logged a load error for an arcade game: the error screen says why (see [isIncompleteGame]). */
+    private var incompleteGame = false
+
+    /** The face buttons the core does not use in this arcade game, known once it started; the touch pad hides them. */
+    private var unusedFaceButtons by mutableStateOf<Set<TouchControl.Default>>(emptySet())
+
     /** Every way out of Running goes through this setter, which lets go of the pad. */
     private var state: GameState
         get() = shownState
@@ -246,6 +260,12 @@ class GameActivity : ComponentActivity() {
     private lateinit var saveName: String
     private lateinit var system: String
     private lateinit var gameKey: String
+
+    /** The arcade list entry of the game zip, by its romset name; null when the list does not know it. */
+    private val arcadeGame by lazy {
+        val zip = File(intent.getStringExtra(EXTRA_ROM_PATH).orEmpty())
+        (application as OmniRetroApplication).arcadeList.game(arcadeKey(zip.name))
+    }
     private var configStore: ConfigStore? = null
     private var configReached by mutableStateOf(true)
     private val coreOptions by lazy { CoreOptionsStore(settingsFile(applicationContext)) }
@@ -936,6 +956,15 @@ class GameActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             view.frames.first()
+            if (isIncompleteGame(system, view.loadErrors())) {
+                incompleteGame = true
+                state = GameState.Error
+                rewind?.stop()
+                return@launch
+            }
+            if (system == ARCADE_SYSTEM) {
+                unusedFaceButtons = faceButtonsToHide(view.declaredButtons())
+            }
             // First, while the save RAM still has the size it loaded with: a core such as mGBA settles its save type,
             // and shrinks the save RAM, within the next frames.
             val refused = saveRam != null && coreRefusedSave(view, saveRam)
@@ -1059,14 +1088,15 @@ class GameActivity : ComponentActivity() {
             SideEffect { areaLandscape = landscape }
             val ds = dsView(landscape)
             val held = wonderSwan()
-            val padId = padIdOf(held)
+            val arcade = arcade()
+            val padId = padIdOf(held, arcade)
             val size = gameSize(landscape)
-            // A DS and a vertical WonderSwan keep their picture clear of the controls below it in portrait; in landscape they are drawn over the picture.
+            // A DS, a vertical WonderSwan and a vertical arcade game keep their picture clear of the controls below it in portrait; in landscape they are drawn over the picture.
             val touchLayout =
                 TouchLayout(
                     pictureAspect(display.aspect, size),
                     keepClear =
-                        ds != null || held?.keepClear == true,
+                        ds != null || held?.keepClear == true || arcade?.keepClear == true,
                 )
             // A system with no known pad has no touch controls: an empty pad draws and hits nothing.
             val pad = remember(padId) { padOf(padId).orEmpty() }
@@ -1082,7 +1112,13 @@ class GameActivity : ComponentActivity() {
                 }
             val saved = profile.layout
             val opacity = remember(profile) { profile.opacityOr(Settings(this@GameActivity).touchOpacity) }
-            val placement = remember(defaultPlacement, saved) { playedPlacement(defaultPlacement, saved, area) }
+            // The unused face buttons of an arcade game are hidden like the player's own hidden ones: the others stay in place.
+            val placement =
+                remember(defaultPlacement, saved, unusedFaceButtons) {
+                    playedLayout(defaultPlacement, saved, area)
+                        .hidingAll(unusedFaceButtons)
+                        .applyTo(defaultPlacement, area)
+                }
             val touch = !gamepadPresent
             val slot =
                 pictureSlot(
@@ -1488,6 +1524,10 @@ class GameActivity : ComponentActivity() {
         if (held != null) {
             return held.gameSize
         }
+        val arcade = arcade()
+        if (arcade != null) {
+            return arcade.gameSize
+        }
         // Unknown system: Game Boy Advance size.
         return gameSizeOf(system) ?: GameSize(240, 160)
     }
@@ -1503,12 +1543,26 @@ class GameActivity : ComponentActivity() {
     /** The WonderSwan view of this game as it is held now; null for any other system. */
     private fun wonderSwan(): WonderSwanView? = wonderSwanView(system, overrides.display.consoleHeld)
 
-    /** The id of the touch pad in force: the one of [held] on a WonderSwan, else the system's. */
-    private fun padIdOf(held: WonderSwanView?): String {
-        if (held == null) {
-            return system
+    /** The arcade view of this game; null for any other system. */
+    private fun arcade(): ArcadeView? {
+        if (system != ARCADE_SYSTEM) {
+            return null
         }
-        return held.padId
+        return arcadeView(arcadeGame)
+    }
+
+    /** The id of the touch pad in force: the one of [held] on a WonderSwan, of [arcade] on an arcade game, else the system's. */
+    private fun padIdOf(
+        held: WonderSwanView?,
+        arcade: ArcadeView?,
+    ): String {
+        if (held != null) {
+            return held.padId
+        }
+        if (arcade != null) {
+            return arcade.padId
+        }
+        return system
     }
 
     private fun appOptions(
@@ -1998,7 +2052,8 @@ class GameActivity : ComponentActivity() {
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(stringResource(R.string.game_error), style = MaterialTheme.typography.titleMedium)
+            val message = if (incompleteGame) R.string.game_incomplete else R.string.game_error
+            Text(stringResource(message), style = MaterialTheme.typography.titleMedium)
             AppButton(ButtonKind.Primary, { finish() }, Modifier.padding(top = 16.dp)) {
                 Text(stringResource(R.string.game_back))
             }

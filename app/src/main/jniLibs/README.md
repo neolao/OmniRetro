@@ -16,5 +16,6 @@ The cores are prebuilt binaries, vendored for `arm64-v8a` and `x86_64` only: fro
 | Mednafen PCE Fast | `libmednafen_pce_fast_libretro_android.so` | PC Engine | GPL-2.0 (not verified against the core sources); libretro buildbot nightly of 2026-12-12, not LemuroidCores |
 | Mednafen NGP | `libmednafen_ngp_libretro_android.so` | Neo Geo Pocket, Neo Geo Pocket Color | GPL-2.0 (not verified against the core sources); libretro buildbot nightly of 2026-12-12, not LemuroidCores |
 | Mednafen WonderSwan | `libmednafen_wswan_libretro_android.so` | WonderSwan, WonderSwan Color | GPL-2.0 (not verified against the core sources); libretro buildbot nightly of 2026-12-12, not LemuroidCores |
+| FinalBurn Neo | `libfbneo_libretro_android.so` | Arcade | non-commercial FBNeo licence (https://github.com/finalburnneo/FBNeo/blob/master/src/license.txt); libretro buildbot nightly of 2026-12-14, not LemuroidCores |
 
 A core of a new system is added here and to `Core` in `rom/RomResolver.kt`; `KnownSystemsTest` fails when a known system has no core in both folders.

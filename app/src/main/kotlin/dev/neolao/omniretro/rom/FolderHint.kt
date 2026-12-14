@@ -11,6 +11,9 @@ private val BIN_FOLDER_NAMES: Map<String, Set<String>> =
         "atari7800" to setOf("atari7800", "7800"),
     )
 
+/** The normalised folder names that place a zip under Arcade whatever it holds (ADR 033). */
+private val ARCADE_FOLDER_NAMES = setOf("arcade", "fbneo")
+
 /** The systems a `.bin` can be placed under by its folder. */
 internal val BIN_SYSTEMS: Set<String> = BIN_FOLDER_NAMES.keys
 
@@ -27,7 +30,7 @@ fun folderNamesOf(
 /** The system whose folder name comes first in [folderNames], whatever its case, spaces and punctuation; null when none does. */
 internal fun binSystemOf(folderNames: List<String>): String? {
     for (name in folderNames) {
-        val normalised = name.lowercase().filter { it.isLetterOrDigit() }
+        val normalised = normalisedFolderName(name)
         val system = BIN_FOLDER_NAMES.entries.firstOrNull { normalised in it.value }?.key
         if (system != null) {
             return system
@@ -35,3 +38,9 @@ internal fun binSystemOf(folderNames: List<String>): String? {
     }
     return null
 }
+
+/** True when one of [folderNames] is an arcade folder, whatever its case, spaces and punctuation. */
+internal fun inArcadeFolder(folderNames: List<String>): Boolean =
+    folderNames.any { normalisedFolderName(it) in ARCADE_FOLDER_NAMES }
+
+private fun normalisedFolderName(name: String): String = name.lowercase().filter { it.isLetterOrDigit() }

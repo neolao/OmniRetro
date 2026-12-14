@@ -700,6 +700,7 @@ class RomResolverTest {
                 "ngc",
                 "ws",
                 "wsc",
+                "arcade",
             ),
             KNOWN_SYSTEMS,
         )

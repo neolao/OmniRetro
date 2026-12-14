@@ -115,6 +115,7 @@ class RewindBufferTest {
                 "ngc" to 31 * 1024,
                 "ws" to 85 * 1024,
                 "wsc" to 85 * 1024,
+                "arcade" to 36 * 1024,
             ),
             REWIND_SNAPSHOT_BYTES,
         )

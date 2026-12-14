@@ -74,13 +74,23 @@ private fun collect(
     }
 }
 
-/** The CRC of the file; one that has no catalog size is not read, its size already proves it is no BIOS: [NO_CRC] matches nothing. */
+/** The CRC of the file; one that has no catalog size, nor the name of an entry without size, is not read, it is no BIOS: [NO_CRC] matches nothing. */
 private fun crcOfNode(
     tree: ReadTree,
     node: TreeNode,
     catalog: List<BiosEntry>,
 ): Long {
-    if (catalog.none { it.size == node.size }) {
+    if (catalog.none {
+            it.size == node.size ||
+                (
+                    it.size == null &&
+                        it.fileName.equals(
+                            node.name,
+                            ignoreCase = true,
+                        )
+                )
+        }
+    ) {
         return NO_CRC
     }
     return tree.open(node.id).use { crcOf(it) }

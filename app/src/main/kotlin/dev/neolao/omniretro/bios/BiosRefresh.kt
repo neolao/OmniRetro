@@ -74,7 +74,12 @@ private fun hasRightCopy(
     entry: BiosEntry,
     copyCrc: Long?,
     systemDir: File,
-): Boolean = entry.isCopiedAs(copyCrc, null) && File(systemDir, entry.fileName).length() == entry.size
+): Boolean {
+    if (!entry.isCopiedAs(copyCrc, null)) {
+        return false
+    }
+    return entry.size == null || File(systemDir, entry.fileName).length() == entry.size
+}
 
 /** The CRC32 of the file each found entry is copied from, by catalog file name. */
 private fun sourceCrcs(
@@ -85,7 +90,7 @@ private fun sourceCrcs(
     for ((entry, status) in statuses) {
         if (status is BiosStatus.Found) {
             val source = candidates.firstOrNull { it.source == status.source }
-            if (source != null) {
+            if (source != null && hasFileCrc(entry, source)) {
                 crcs[entry.fileName] = source.crc
             }
         }
@@ -175,3 +180,12 @@ fun indexForBios(
     }
     return LibraryIndex(folders)
 }
+
+/**
+ * False for a ROM-folder candidate of an entry known by name only (neogeo.zip): the library keys an arcade file by
+ * romset name, so its [BiosCandidate.crc] is not the CRC of the file and proves nothing about a copy.
+ */
+private fun hasFileCrc(
+    entry: BiosEntry,
+    candidate: BiosCandidate,
+): Boolean = candidate.source !is BiosSource.RomFolder || entry.size != null || entry.crc != null

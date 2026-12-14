@@ -25,6 +25,7 @@ enum class Core(
     MEDNAFEN_PCE_FAST("mednafen_pce_fast", "libmednafen_pce_fast_libretro_android.so"),
     MEDNAFEN_NGP("mednafen_ngp", "libmednafen_ngp_libretro_android.so"),
     MEDNAFEN_WSWAN("mednafen_wswan", "libmednafen_wswan_libretro_android.so"),
+    FBNEO("fbneo", "libfbneo_libretro_android.so"),
 }
 
 /** The kind of screen a system was played on; it decides the picture filter chosen by Auto. */
@@ -102,6 +103,15 @@ private val ws =
 private val wsc =
     Platform("wsc", Core.MEDNAFEN_WSWAN, ScreenKind.Handheld, GameSize(224, 144), "Bandai_-_WonderSwan_Color")
 
+/** The system of arcade games; no file extension places it: the library lists a zip there (ADR 033). */
+const val ARCADE_SYSTEM = "arcade"
+
+/** The picture size of an arcade game the arcade list does not know; each listed game has its own. */
+val ARCADE_DEFAULT_SIZE = GameSize(320, 224)
+
+private val arcade =
+    Platform(ARCADE_SYSTEM, Core.FBNEO, ScreenKind.Television, ARCADE_DEFAULT_SIZE, "FBNeo_-_Arcade_Games")
+
 /** Single table of what can be played: file extension (lowercase) to its platform. */
 private val PLATFORM_BY_EXTENSION =
     mapOf(
@@ -143,8 +153,10 @@ private val PLATFORM_BY_EXTENSION =
         "wsc" to wsc,
     )
 
+private val PLATFORMS: List<Platform> = PLATFORM_BY_EXTENSION.values.distinct() + arcade
+
 /** The system folder names of everything that can be played, each once. */
-val KNOWN_SYSTEMS: List<String> = PLATFORM_BY_EXTENSION.values.map { it.system }.distinct()
+val KNOWN_SYSTEMS: List<String> = PLATFORMS.map { it.system }.distinct()
 
 /** The screen kind of a system folder name; null when the system is not playable. */
 fun screenOf(system: String): ScreenKind? = platformOfSystem(system)?.screen
@@ -209,8 +221,7 @@ private fun platformPlayedAs(
     return platformOfSystem(listedSystem)
 }
 
-private fun platformOfSystem(system: String): Platform? =
-    PLATFORM_BY_EXTENSION.values.firstOrNull { it.system == system }
+private fun platformOfSystem(system: String): Platform? = PLATFORMS.firstOrNull { it.system == system }
 
 private fun extensionOf(fileName: String): String = fileName.substringAfterLast('.', "").lowercase()
 
@@ -238,6 +249,18 @@ sealed interface RomResolution {
 
         data class Unreadable(
             override val fileName: String,
+        ) : Failure
+
+        /** The arcade game [fileName] is a clone and its parent romset [parentFileName] is not in the same folder. */
+        data class MissingParent(
+            override val fileName: String,
+            val parentFileName: String,
+        ) : Failure
+
+        /** The arcade game [fileName] needs the BIOS file [biosFileName], which the BIOS files do not hold. */
+        data class MissingBios(
+            override val fileName: String,
+            val biosFileName: String,
         ) : Failure
     }
 }

@@ -17,6 +17,7 @@ import dev.neolao.omniretro.bios.mayBeBios
 import dev.neolao.omniretro.bios.refreshBios
 import dev.neolao.omniretro.bios.systemDirectory
 import dev.neolao.omniretro.cover.MissingCovers
+import dev.neolao.omniretro.library.ArcadeList
 import dev.neolao.omniretro.library.GameDatabase
 import dev.neolao.omniretro.library.GameRecordStore
 import dev.neolao.omniretro.library.Library
@@ -78,6 +79,8 @@ class OmniRetroApplication :
         KNOWN_SYSTEMS.associateWith { system -> assets.open("gamedb/$system.tsv").use { GameDatabase.parse(it) } }
     }
 
+    val arcadeList by lazy { assets.open("gamedb/arcade.tsv").use { ArcadeList.parse(it) } }
+
     private fun indexFile() = File(filesDir, "library/index.tsv")
 
     private fun romFolders() = Settings(this).romFolderUris.map { romFolderSource(contentResolver, it) }
@@ -102,7 +105,13 @@ class OmniRetroApplication :
                 previous,
                 onEntry,
                 ->
-                scanLibrary(folders, previous, { name, size -> mayBeBios(BIOS_CATALOG, name, size) }, onEntry)
+                scanLibrary(
+                    folders,
+                    previous,
+                    { name, size -> mayBeBios(BIOS_CATALOG, name, size) },
+                    { key -> arcadeList.game(key) != null },
+                    onEntry,
+                )
             },
             onError = { Log.w(LOG_TAG, "Cannot save the library index", it) },
         )

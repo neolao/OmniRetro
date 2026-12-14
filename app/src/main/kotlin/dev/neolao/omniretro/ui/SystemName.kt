@@ -24,6 +24,7 @@ val SYSTEM_NAMES: Map<String, Int> =
         "ngc" to R.string.system_ngc,
         "ws" to R.string.system_ws,
         "wsc" to R.string.system_wsc,
+        "arcade" to R.string.system_arcade,
     )
 
 /** The name of a system folder as the user knows it; a folder of no known system shows its own name. */

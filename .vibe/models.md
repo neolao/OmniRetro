@@ -8,6 +8,8 @@
 | Failure.CorruptZip | fileName | unreadable or truncated zip |
 | Failure.Empty | fileName | zero-byte file or entry |
 | Failure.Unreadable | fileName | the picked document could not be opened or read |
+| Failure.MissingParent | fileName, parentFileName | an arcade clone whose parent romset zip is not in the same folder |
+| Failure.MissingBios | fileName, biosFileName | an arcade game that needs `neogeo.zip`, absent from the system directory |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`
 
 ## Core
@@ -22,6 +24,10 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`
 | STELLA | id `stella`, plays `.a26` (and a `.bin` under an Atari 2600 folder); `libstella_libretro_android.so` |
 | PROSYSTEM | id `prosystem`, plays `.a78` (and a `.bin` under an Atari 7800 folder); `libprosystem_libretro_android.so` |
 | HANDY | id `handy`, plays `.lnx`, `.lyx`; `libhandy_libretro_android.so` |
+| MEDNAFEN_PCE_FAST | id `mednafen_pce_fast`, plays `.pce`; `libmednafen_pce_fast_libretro_android.so` |
+| MEDNAFEN_NGP | id `mednafen_ngp`, plays `.ngp`, `.ngc`; `libmednafen_ngp_libretro_android.so` |
+| MEDNAFEN_WSWAN | id `mednafen_wswan`, plays `.ws`, `.wsc`; `libmednafen_wswan_libretro_android.so` |
+| FBNEO | id `fbneo`, plays arcade zips (no extension, placed by the library, ADR 033); `libfbneo_libretro_android.so` |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`
 
 ## SaveRead
@@ -77,7 +83,7 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/game/GameSaves.kt`
 | Field | Type | Notes |
 |---|---|---|
 | folders | Map<String, FolderIndex> | by ROM folder id (`authority|treeDocumentId`) |
-Stored with the header `omniretro-library\t4`; another version reads as an empty index (full rescan).
+Stored with the header `omniretro-library\t6`; another version reads as an empty index (full rescan).
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryIndex.kt`
 
 ## FolderIndex
@@ -92,8 +98,8 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryIndex.kt`
 |---|---|---|
 | size | Long | bytes, as the provider reports it |
 | lastModified | Long | ms; with size, decides whether the file is read again |
-| crc | Long | unsigned CRC32 of the ROM content (of the game entry for a zip), after a SNES copier header, an Atari 7800 header or a Lynx header (ADR 025) |
-| system | String? | null for a zip without game, a corrupt zip, or a non-ROM file indexed for BIOS detection; a `.bin` is `md`, `atari2600` or `atari7800` only under a folder name of that system (folder hint, ADR 025) |
+| crc | Long | unsigned CRC32 of the ROM content (of the game entry for a zip), after a SNES copier header, an Atari 7800 header or a Lynx header (ADR 025); for an arcade zip, the CRC32 of its lowercase romset name (`arcadeKey`, ADR 033) |
+| system | String? | null for a zip without game, a corrupt zip, or a non-ROM file indexed for BIOS detection; a `.bin` is `md`, `atari2600` or `atari7800` only under a folder name of that system (folder hint, ADR 025); a zip is `arcade` under an `arcade` or `fbneo` folder, or when it holds no playable ROM and the arcade list knows its name |
 | fileName | String | the file's name, used for the save name |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryIndex.kt`
 
@@ -115,6 +121,35 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/Game.kt`
 | crc | Long | CRC32 of the content (the inner game's for a zip) |
 `text` = `system:crc8hex`, the stored form; a moved or renamed file keeps its key, two copies share it.
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/GameRecords.kt`
+
+## ArcadeGame
+| Field | Type | Notes |
+|---|---|---|
+| title | String | FBNeo title (`Metal Slug 3 (NGH-2560)`) |
+| name | String | romset name, the zip name without `.zip` |
+| parent | String | parent romset name of a clone, empty for none |
+| bios | String | BIOS romset the game needs through its parents (`neogeo`), empty for none |
+| width | Int | displayed picture width, already rotated for a vertical game |
+| height | Int | displayed picture height |
+| vertical | Boolean | `v` in the list: a game played upright |
+Read by `ArcadeList.parse` from `assets/gamedb/arcade.tsv` (8 tab-separated columns, the first the key CRC, `arcadeKey` of the romset name), looked up by `ArcadeList.game(crc)`.
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/ArcadeList.kt`
+
+## ArcadePlan
+| Variant | Fields | Notes |
+|---|---|---|
+| Ready | parent: TreeNode? | nothing missing; the sibling zip of the parent romset, null without one (or for a game the list does not know) |
+| MissingParent | fileName | the parent romset zip expected next to the game |
+| MissingBios | fileName | `neogeo.zip`, needed by a game whose BIOS romset is `neogeo` |
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/ArcadeLaunch.kt`
+
+## ArcadeView
+| Field | Type | Notes |
+|---|---|---|
+| gameSize | GameSize | the list's displayed size, `ARCADE_DEFAULT_SIZE` for an unknown game |
+| padId | String | `arcade`, or `arcade_vertical` for a vertical game |
+| keepClear | Boolean | true for a vertical game: the picture leaves room for the controls in portrait |
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/display/ArcadeView.kt`
 
 ## GameRecords
 | Field | Type | Notes |
@@ -160,7 +195,7 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryScan.kt`
 | screen | ScreenKind | Handheld or Television |
 | size | GameSize | native picture size |
 | thumbnails | String | libretro-thumbnails repository of its box art (`Nintendo_-_Game_Boy_Advance`) |
-One row per file extension in the single platform table (gba, nes, sfc and smc for snes, gb, gbc, md, gen and smd for md, sms, gg, nds, a26 for atari2600, a78 for atari7800, lnx and lyx for lynx); `.bin` has no row and is resolved to md, atari2600 or atari7800 by the folder hint or the listed system.
+One row per file extension in the single platform table (gba, nes, sfc and smc for snes, gb, gbc, md, gen and smd for md, sms, gg, nds, a26 for atari2600, a78 for atari7800, lnx and lyx for lynx, pce, ngp, ngc, ws, wsc); `.bin` has no row and is resolved to md, atari2600 or atari7800 by the folder hint or the listed system. `PLATFORMS` adds the arcade platform, which no extension reaches (FBNEO, Television, `ARCADE_DEFAULT_SIZE` 320x224, `FBNeo_-_Arcade_Games`).
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`
 
 ## RomFolderSource

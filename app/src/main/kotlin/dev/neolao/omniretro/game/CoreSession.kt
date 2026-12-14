@@ -230,6 +230,24 @@ class CoreSession(
         return controllersOf(ports, port)
     }
 
+    /** The RetroPad button ids the core declared for port 0, empty when it declared none. */
+    suspend fun declaredButtons(): Set<Int> {
+        val ids = callOrNull("Cannot read the declared buttons") { LibretroDroidSession.getDeclaredButtons() }
+        if (ids == null) {
+            return emptySet()
+        }
+        return ids.toSet()
+    }
+
+    /** The errors the core logged while loading the game. */
+    suspend fun loadErrors(): List<String> {
+        val errors = callOrNull("Cannot read the load errors") { LibretroDroidSession.getLoadErrors() }
+        if (errors == null) {
+            return emptyList()
+        }
+        return errors.toList()
+    }
+
     suspend fun setControllerType(
         port: Int,
         id: Int,

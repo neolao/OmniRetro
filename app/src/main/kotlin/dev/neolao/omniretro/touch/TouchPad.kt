@@ -32,6 +32,20 @@ private val WONDERSWAN_PAD =
 private val WONDERSWAN_VERTICAL_PAD =
     listOf(TouchControl.Dpad, TouchControl.Xpad, TouchControl.RoundL, TouchControl.RoundR, TouchControl.Start)
 
+/** Six face buttons (the RetroPad B, A, Y, X, L and R, drawn in that order), Select as Coin and Start. */
+private val ARCADE_PAD =
+    listOf(
+        TouchControl.Dpad,
+        TouchControl.B,
+        TouchControl.A,
+        TouchControl.Y,
+        TouchControl.X,
+        TouchControl.L,
+        TouchControl.R,
+        TouchControl.Start,
+        TouchControl.Select,
+    )
+
 private const val VERTICAL_SUFFIX = "_vertical"
 
 /** Stella reads the RetroPad B as the fire button, Start as Reset, Select as Select, and L and L2 as the left difficulty A and B. */
@@ -89,6 +103,7 @@ fun padOf(padId: String): List<TouchControl.Default>? =
         "lynx" -> LYNX_PAD
         "ws", "wsc" -> WONDERSWAN_PAD
         "ws$VERTICAL_SUFFIX", "wsc$VERTICAL_SUFFIX" -> WONDERSWAN_VERTICAL_PAD
+        "arcade", "arcade$VERTICAL_SUFFIX" -> ARCADE_PAD
         else -> null
     }
 
