@@ -1,12 +1,17 @@
 package dev.neolao.omniretro.game
 
+import android.content.BroadcastReceiver
 import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.hardware.input.InputManager
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -54,6 +59,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -227,7 +233,7 @@ class GameActivity : ComponentActivity() {
     /** The face buttons the core does not use in this arcade game, known once it started; the touch pad hides them. */
     private var unusedFaceButtons by mutableStateOf<Set<TouchControl.Default>>(emptySet())
 
-    /** Every way out of Running goes through this setter, which lets go of the pad. */
+    /** Every change of screen goes through this setter: it lets go of the pad and starts or stops the engine. */
     private var state: GameState
         get() = shownState
         set(next) {
@@ -235,7 +241,15 @@ class GameActivity : ComponentActivity() {
             if (view != null && releasesPad(shownState, next)) {
                 releaseGamepad(view)
             }
+            if (view != null && shownState != next) {
+                view.running = next.runsEngine()
+            }
             shownState = next
+            if (next == GameState.Running) {
+                listenToSound()
+            } else {
+                stopListeningToSound()
+            }
         }
     private val launchId = UUID.randomUUID().toString()
     private var retroView by mutableStateOf<CoreSession?>(null)
@@ -562,6 +576,85 @@ class GameActivity : ComponentActivity() {
             }
         }
 
+    private val focusListener =
+        AudioManager.OnAudioFocusChangeListener { change ->
+            if (pausesOnFocusChange(change, state)) {
+                openPause()
+            }
+        }
+
+    private val noisyReceiver =
+        object : BroadcastReceiver() {
+            override fun onReceive(
+                context: Context,
+                intent: Intent,
+            ) {
+                if (pausesOnNoisy(state)) {
+                    openPause()
+                }
+            }
+        }
+
+    private var focusRequest: AudioFocusRequest? = null
+    private var listeningToSound = false
+
+    // Lifecycle reads STARTED during onResume itself, so the screen keeps its own flag.
+    private var onScreen = false
+
+    /** While the game runs on screen: asks for the sound and listens for the headset going away. */
+    private fun listenToSound() {
+        if (listeningToSound || !onScreen) {
+            return
+        }
+        listeningToSound = true
+        val audio = getSystemService(AudioManager::class.java)
+        val focusResult: Int
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).build()
+            val request =
+                AudioFocusRequest
+                    .Builder(AudioManager.AUDIOFOCUS_GAIN)
+                    .setAudioAttributes(attributes)
+                    .setOnAudioFocusChangeListener(focusListener)
+                    .build()
+            focusRequest = request
+            focusResult = audio.requestAudioFocus(request)
+        } else {
+            // shortcut: no ducking below Android 8, the game keeps its volume under a short sound; revisit if reported.
+            @Suppress("DEPRECATION")
+            focusResult =
+                audio.requestAudioFocus(focusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)
+        }
+        val noisy = IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
+        ContextCompat.registerReceiver(this, noisyReceiver, noisy, ContextCompat.RECEIVER_NOT_EXPORTED)
+
+        // No focus listener is called for a refused request. The pause is posted: listenToSound runs inside the state
+        // setter, and opening the pause there would set the state again before the first assignment ends.
+        val granted = focusResult == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        window.decorView.post {
+            if (pausesOnFocusRequest(granted, state)) {
+                openPause()
+            }
+        }
+    }
+
+    private fun stopListeningToSound() {
+        if (!listeningToSound) {
+            return
+        }
+        listeningToSound = false
+        val audio = getSystemService(AudioManager::class.java)
+        val request = focusRequest
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && request != null) {
+            audio.abandonAudioFocusRequest(request)
+            focusRequest = null
+        } else {
+            @Suppress("DEPRECATION")
+            audio.abandonAudioFocus(focusListener)
+        }
+        unregisterReceiver(noisyReceiver)
+    }
+
     private fun toast(message: Int) {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
@@ -704,9 +797,6 @@ class GameActivity : ComponentActivity() {
                 return@launch
             }
             val autosaved = autosave(result.saveRam)
-            if (state == GameState.SaveWriteFailed) {
-                runAgain()
-            }
             if (autosaved is StateSaving.Failed) {
                 Log.w(LOG_TAG, "Cannot write the autosave of $gameName", autosaved.cause)
                 if (closing) {
@@ -720,6 +810,10 @@ class GameActivity : ComponentActivity() {
             if (outcome == SaveOutcome.ShowBackupFailed) {
                 state = GameState.SaveBackupFailed
                 return@launch
+            }
+            // The retry worked: the write failure screen gives way to the game, unless the screen is closing.
+            if (state == GameState.SaveWriteFailed && !closing) {
+                runAgain()
             }
             onSaved()
         }
@@ -749,6 +843,8 @@ class GameActivity : ComponentActivity() {
     // The save is taken before the view goes away: LibretroDroid only stops its emulation thread on destroy.
     // A finishing screen was already saved by Quit or Back on a problem screen, or the user chose to quit without saving.
     override fun onPause() {
+        onScreen = false
+        stopListeningToSound()
         saveTicker?.cancel()
         saveTicker = null
         rewind?.stop()
@@ -844,6 +940,7 @@ class GameActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        onScreen = true
         val settings = Settings(this)
         vibrateOnTouch = settings.vibrateOnTouch
         saveWrite = settings.saveWrite
@@ -852,6 +949,9 @@ class GameActivity : ComponentActivity() {
         updateRewind(settings)
         getSystemService(InputManager::class.java).registerInputDeviceListener(inputDeviceListener, null)
         refreshGamepadPresence()
+        if (state == GameState.Running) {
+            listenToSound()
+        }
     }
 
     /** Writes the save every [millis] while the game runs; none when [millis] is null. A rewind in progress skips the tick. */
@@ -953,6 +1053,7 @@ class GameActivity : ComponentActivity() {
                     saveRam = saveRam,
                     shader = currentShaderConfig(),
                     variables = variables,
+                    onAudioUnavailable = { toast(R.string.sound_unavailable) },
                 )
         } catch (failure: Exception) {
             Log.e(LOG_TAG, "Cannot start the game session", failure)
@@ -1074,7 +1175,6 @@ class GameActivity : ComponentActivity() {
         if (state != GameState.Running && state != GameState.Paused) {
             return
         }
-        retroView?.running = false
         state = shown
     }
 
@@ -1084,7 +1184,6 @@ class GameActivity : ComponentActivity() {
     ) {
         saves?.keepOriginal()
         rewind?.stop()
-        view.running = false
         state = rejected
     }
 
@@ -1370,7 +1469,6 @@ class GameActivity : ComponentActivity() {
         quickRead = null
         loadOptionLists()
         statesAvailable = states?.available == true
-        view.running = false
         state = GameState.Paused
         rewind?.stop()
         screenshot =
@@ -1395,7 +1493,6 @@ class GameActivity : ComponentActivity() {
 
     /** Back to the game: the emulation runs again and the touch controls come back. */
     private fun runAgain() {
-        retroView?.running = true
         screenshot = null
         state = GameState.Running
         applyFastForward()

@@ -9,6 +9,7 @@ import android.view.SurfaceView
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.coroutineScope
 import com.swordfish.libretrodroid.Controller
 import com.swordfish.libretrodroid.LibretroDroid
 import com.swordfish.libretrodroid.ShaderConfig
@@ -18,6 +19,7 @@ import com.swordfish.libretrodroid.session.SessionConfig
 import dev.neolao.omniretro.touch.StylusAction
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 private const val LOG_TAG = "OmniRetro"
@@ -104,7 +106,8 @@ internal suspend fun <T : Any> answerOrNull(
  * The only door of the game screen to the emulator, on the process-wide LibretroDroid session. A suspend call waits
  * for the emulation thread; one that fails is logged and answers null (a read) or false ([unserializeState], [reset]).
  * Keys, motions and touches are posted without waiting. A closed session answers nothing: the screen that owned it
- * is gone and the engine may already belong to another.
+ * is gone and the engine may already belong to another. [onAudioUnavailable] is called, on the main thread, when the
+ * sound did not come back after a start.
  */
 class CoreSession(
     context: Context,
@@ -116,6 +119,7 @@ class CoreSession(
     saveRam: ByteArray?,
     shader: ShaderConfig,
     variables: Array<Variable>,
+    private val onAudioUnavailable: () -> Unit,
 ) : RewindCore {
     val surface = SurfaceView(context)
 
@@ -248,6 +252,12 @@ class CoreSession(
         return errors.toList()
     }
 
+    /** False when the sound is not playing; true when the read failed, so a failed read never shows a message. */
+    suspend fun audioAvailable(): Boolean {
+        val available = callOrNull("Cannot read the audio status") { LibretroDroidSession.isAudioAvailable() }
+        return available != false
+    }
+
     suspend fun setControllerType(
         port: Int,
         id: Int,
@@ -307,6 +317,12 @@ class CoreSession(
                 engineRunning = change
                 if (change) {
                     LibretroDroidSession.start()
+                    // Read after the start was posted: the sound only reopens with it. The next start tries again.
+                    lifecycle.coroutineScope.launch {
+                        if (!audioAvailable()) {
+                            onAudioUnavailable()
+                        }
+                    }
                 } else {
                     LibretroDroidSession.stop()
                 }

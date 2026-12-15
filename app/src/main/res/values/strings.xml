@@ -420,4 +420,5 @@
     <string name="config_import_not_applied">Not applied (unknown to the core): %1$s</string>
     <string name="config_import_apply">Apply</string>
     <string name="config_import_done">Config applied to %1$s.</string>
+    <string name="sound_unavailable">Sound unavailable</string>
 </resources>

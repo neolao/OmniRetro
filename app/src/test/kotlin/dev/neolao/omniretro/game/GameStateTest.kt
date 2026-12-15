@@ -58,4 +58,30 @@ class GameStateTest {
     }
 
     private fun stateFile() = StateFile("core", 0L, null, null, ByteArray(0), ByteArray(0))
+
+    @Test
+    fun `the engine runs while the game runs or loads`() {
+        assertTrue(GameState.Running.runsEngine())
+        assertTrue(GameState.Loading.runsEngine())
+    }
+
+    @Test
+    fun `every screen that replaces the game freezes the engine`() {
+        val screens =
+            listOf(
+                GameState.Paused,
+                GameState.Error,
+                GameState.SaveUnreadable,
+                GameState.SaveWriteFailed,
+                GameState.FolderUnavailable,
+                GameState.SaveConflict,
+                GameState.SaveBackupFailed,
+                GameState.SaveRejected(wiped = false, fileSize = 1, coreSize = 2),
+                GameState.ChooseProgress(autosave = stateFile(), saveModified = null, loaded = null),
+                GameState.ConvertDsv(saves = FileFolder(File(".")), raw = ByteArray(0)),
+            )
+        for (state in screens) {
+            assertFalse("$state", state.runsEngine())
+        }
+    }
 }

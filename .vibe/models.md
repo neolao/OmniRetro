@@ -424,7 +424,7 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/update/UpdateFlow.kt`
 | SaveConflict | — | save changed on another device; session progress set aside |
 | SaveBackupFailed | — | |
 | SaveRejected | wiped: Boolean, fileSize: Int, coreSize: Int | the core refused the save or the game erased it; the original is kept |
-Leaving Running for any other state releases the pad (`releasesPad`).
+Leaving Running for any other state releases the pad (`releasesPad`). Only Running and Loading run the engine (`runsEngine`); the state setter applies it on every change, so every other screen leaves the game frozen and silent.
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/game/GameState.kt`
 
 ## Palette

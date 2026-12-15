@@ -56,3 +56,6 @@ internal fun releasesPad(
     from: GameState,
     to: GameState,
 ): Boolean = from.forwardsToCore() && !to.forwardsToCore()
+
+/** The engine renders and plays only for the game itself and while it loads; every screen that replaces it freezes it. */
+internal fun GameState.runsEngine(): Boolean = this == GameState.Running || this == GameState.Loading

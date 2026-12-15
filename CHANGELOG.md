@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The emulator engine (LibretroDroid) is now built from OmniRetro's own copy, taken from its newest development version, so that OmniRetro can fix and improve it. Games play as before.
 
 ### Fixed
+- The game's sound no longer stays lost after coming back to the app: when the phone's audio output went away in the meantime (headphones or Bluetooth disconnected, output changed), the game opens it again when it resumes; if the sound still cannot play, a short "Sound unavailable" message shows and the game tries again at the next resume. A phone call or music from another app now pauses the game (a game started or resumed during a call stays paused), a notification only lowers the game's sound for a moment (Android 8 and later), and unplugging headphones pauses the game. Every screen shown in place of the game (pause menu, save errors, incomplete arcade game) now leaves the game frozen and silent; before, the game kept playing behind the save failure screen.
 - With rewind on, a game no longer takes more and more memory as it runs until it can crash: memory now stays level, whatever the console.
 - Holding a gamepad button while the game pauses no longer leaves a console button pressed after resuming: buttons and sticks are released as the console received them, on the player of the gamepad that pressed them, and an analog trigger on a second gamepad now presses L2/R2 for the second player.
 
