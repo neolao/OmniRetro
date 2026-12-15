@@ -26,6 +26,7 @@ enum class Core(
     MEDNAFEN_NGP("mednafen_ngp", "libmednafen_ngp_libretro_android.so"),
     MEDNAFEN_WSWAN("mednafen_wswan", "libmednafen_wswan_libretro_android.so"),
     FBNEO("fbneo", "libfbneo_libretro_android.so"),
+    PCSX_REARMED("pcsx_rearmed", "libpcsx_rearmed_libretro_android.so"),
 }
 
 /** The kind of screen a system was played on; it decides the picture filter chosen by Auto. */
@@ -54,6 +55,8 @@ class Platform(
     val screen: ScreenKind,
     val size: GameSize,
     val thumbnails: String,
+    /** True for a disc system: a bare disc image is read in place, a zipped one is copied (see [discResolution]). */
+    val disc: Boolean = false,
 )
 
 private val snes =
@@ -102,6 +105,20 @@ private val ws =
 
 private val wsc =
     Platform("wsc", Core.MEDNAFEN_WSWAN, ScreenKind.Handheld, GameSize(224, 144), "Bandai_-_WonderSwan_Color")
+
+/** No extension places the discs: a `.chd` goes by its folder (see [folderSystemOf]). */
+private val psx =
+    Platform("psx", Core.PCSX_REARMED, ScreenKind.Television, GameSize(320, 240), "Sony_-_PlayStation", disc = true)
+
+private val segaCd =
+    Platform(
+        "segacd",
+        Core.GENESIS_PLUS_GX,
+        ScreenKind.Television,
+        GameSize(320, 224),
+        "Sega_-_Mega-CD_-_Sega_CD",
+        disc = true,
+    )
 
 /** The system of arcade games; no file extension places it: the library lists a zip there (ADR 033). */
 const val ARCADE_SYSTEM = "arcade"
@@ -153,7 +170,7 @@ private val PLATFORM_BY_EXTENSION =
         "wsc" to wsc,
     )
 
-private val PLATFORMS: List<Platform> = PLATFORM_BY_EXTENSION.values.distinct() + arcade
+private val PLATFORMS: List<Platform> = PLATFORM_BY_EXTENSION.values.distinct() + psx + segaCd + arcade
 
 /** The system folder names of everything that can be played, each once. */
 val KNOWN_SYSTEMS: List<String> = PLATFORMS.map { it.system }.distinct()
@@ -169,21 +186,19 @@ fun thumbnailsOf(system: String): String? = platformOfSystem(system)?.thumbnails
 
 private const val ZIP_EXTENSION = "zip"
 
-private const val BIN_EXTENSION = "bin"
-
 /**
  * The platform a file name plays on, from its extension; null when it cannot be played.
- * A `.bin` plays on the system whose folder name comes first in [folderNames] (see [folderNamesOf]).
+ * A file of a shared extension (`.bin`, `.chd`) plays on the system whose folder name comes first in [folderNames] (see [folderNamesOf]).
  */
 fun platformOf(
     fileName: String,
     folderNames: List<String>,
 ): Platform? {
     val extension = extensionOf(fileName)
-    if (extension != BIN_EXTENSION) {
+    if (!isSharedExtension(extension)) {
         return PLATFORM_BY_EXTENSION[extension]
     }
-    val system = binSystemOf(folderNames)
+    val system = folderSystemOf(extension, folderNames)
     if (system == null) {
         return null
     }
@@ -194,7 +209,7 @@ fun isZip(fileName: String): Boolean = extensionOf(fileName) == ZIP_EXTENSION
 
 /**
  * The platform of a file the launch resolves: the one of the system the library [listedSystem] it under
- * (a `.bin` counts as that system then); any platform for a file the user picked, where a `.bin` is refused.
+ * (a file of a shared extension counts as that system then); any platform for a file the user picked, where it is refused.
  */
 private fun platformListedAs(
     fileName: String,
@@ -212,10 +227,10 @@ private fun platformPlayedAs(
     listedSystem: String?,
 ): Platform? {
     val extension = extensionOf(fileName)
-    if (extension != BIN_EXTENSION) {
+    if (!isSharedExtension(extension)) {
         return PLATFORM_BY_EXTENSION[extension]
     }
-    if (listedSystem == null || listedSystem !in BIN_SYSTEMS) {
+    if (listedSystem == null || listedSystem !in systemsSharing(extension)) {
         return null
     }
     return platformOfSystem(listedSystem)
@@ -228,6 +243,14 @@ private fun extensionOf(fileName: String): String = fileName.substringAfterLast(
 sealed interface RomResolution {
     data class Prepared(
         val file: File,
+        val core: Core,
+        val system: String,
+    ) : RomResolution
+
+    /** A disc game the core reads in place from [documentUri], under the virtual path [fileName] (its extension picks the disc reader). */
+    data class Disc(
+        val documentUri: String,
+        val fileName: String,
         val core: Core,
         val system: String,
     ) : RomResolution
@@ -257,18 +280,48 @@ sealed interface RomResolution {
             val parentFileName: String,
         ) : Failure
 
-        /** The arcade game [fileName] needs the BIOS file [biosFileName], which the BIOS files do not hold. */
+        /** The game [fileName] needs one of the BIOS files [biosFileNames], which the BIOS files do not hold. */
         data class MissingBios(
             override val fileName: String,
-            val biosFileName: String,
+            val biosFileNames: List<String>,
+        ) : Failure
+
+        /** The game [fileName] needs one of the BIOS files [biosFileNames], which are not the right version. */
+        data class WrongVersionBios(
+            override val fileName: String,
+            val biosFileNames: List<String>,
         ) : Failure
     }
 }
 
 /**
+ * The in-place launch of the game [fileName] of [system] at the document [documentUri] gives; null when it is not
+ * a disc image of a disc system (a zipped disc is copied like any zipped ROM) or when the document is unknown.
+ * [documentUri] is only asked for a disc image.
+ */
+fun discResolution(
+    system: String,
+    fileName: String,
+    documentUri: () -> String?,
+): RomResolution.Disc? {
+    val platform = platformOfSystem(system)
+    if (platform == null || !platform.disc) {
+        return null
+    }
+    if (platform.system !in systemsSharing(extensionOf(fileName))) {
+        return null
+    }
+    val uri = documentUri()
+    if (uri == null) {
+        return null
+    }
+    return RomResolution.Disc(uri, fileName, platform.core, platform.system)
+}
+
+/**
  * Writes the game behind [displayName] into [targetDir] and says which core plays it.
  * Only the base name of a file or zip entry is used, so nothing is written outside [targetDir].
- * [listedSystem] is the system the library listed the game under, null for a file the user picked: it places a `.bin`.
+ * [listedSystem] is the system the library listed the game under, null for a file the user picked: it places a file of a shared extension.
  * When [expectedCrc] is set, a zip gives only an entry whose written content has that CRC (see [contentCrc]; a SNES
  * copier or console header is left out), a refused entry's file is deleted, and Unsupported is returned when none matches.
  * An [java.io.IOException] other than a corrupt zip is left to the caller.

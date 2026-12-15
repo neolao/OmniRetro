@@ -30,7 +30,7 @@ class CoverTest {
 
     @Test
     fun `has no url for an unknown system`() {
-        assertNull(coverUrl("psx", "Zelda"))
+        assertNull(coverUrl("dreamcast", "Zelda"))
     }
 
     @Test

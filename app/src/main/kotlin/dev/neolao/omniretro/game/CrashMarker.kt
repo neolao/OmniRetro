@@ -20,6 +20,8 @@ data class CrashMarker(
     val romName: String? = null,
     /** Name shown to the player: library title, else the extension-less file name; null for a marker written before it. */
     val gameTitle: String? = null,
+    /** The document a disc game is read from in place, null for a game copied to [romPath]. */
+    val romUri: String? = null,
 ) {
     /** [gameTitle], or [gameName] for a marker written before it. */
     val shownName: String
@@ -36,6 +38,7 @@ private const val PID = "pid"
 private const val GAME_KEY = "game_key"
 private const val ROM_NAME = "rom_name"
 private const val GAME_TITLE = "game_title"
+private const val ROM_URI = "rom_uri"
 
 fun crashMarkerFile(dir: File): File = File(dir, MARKER_NAME)
 
@@ -59,6 +62,9 @@ fun writeCrashMarker(
     }
     if (marker.gameTitle != null) {
         properties.setProperty(GAME_TITLE, marker.gameTitle)
+    }
+    if (marker.romUri != null) {
+        properties.setProperty(ROM_URI, marker.romUri)
     }
     val temp = File(dir, "$MARKER_NAME.tmp")
     try {
@@ -105,6 +111,7 @@ fun readCrashMarker(dir: File): CrashMarker? {
         properties.getProperty(GAME_KEY),
         properties.getProperty(ROM_NAME),
         properties.getProperty(GAME_TITLE),
+        properties.getProperty(ROM_URI),
     )
 }
 

@@ -74,6 +74,22 @@ private val LYNX_PAD =
         TouchControl.Start,
     )
 
+/** The PlayStation pad without sticks: the RetroPad B, A, Y and X are its cross, circle, square and triangle. */
+private val PSX_PAD =
+    listOf(
+        TouchControl.Dpad,
+        TouchControl.A,
+        TouchControl.B,
+        TouchControl.X,
+        TouchControl.Y,
+        TouchControl.L,
+        TouchControl.R,
+        TouchControl.L2,
+        TouchControl.R2,
+        TouchControl.Start,
+        TouchControl.Select,
+    )
+
 private val SNES_PAD =
     listOf(
         TouchControl.Dpad,
@@ -95,7 +111,8 @@ fun padOf(padId: String): List<TouchControl.Default>? =
     when (padId) {
         "gba" -> GBA_PAD
         "nes", "gb", "gbc", "pce" -> TWO_BUTTON_PAD
-        "md" -> MEGA_DRIVE_PAD
+        "md", "segacd" -> MEGA_DRIVE_PAD
+        "psx" -> PSX_PAD
         "sms", "gg", "ngp", "ngc" -> ONE_PILL_PAD
         "snes", "nds" -> SNES_PAD
         "atari2600" -> ATARI_2600_PAD

@@ -8,6 +8,8 @@
     <string name="error_unreadable">%1$s could not be read.</string>
     <string name="error_missing_parent">%1$s needs %2$s. Put %2$s in the same ROM folder.</string>
     <string name="error_missing_bios">%1$s needs %2$s. Add %2$s to the BIOS folder or a ROM folder.</string>
+    <string name="error_missing_one_bios">%1$s needs one of %2$s. Add one of them to the BIOS folder or a ROM folder.</string>
+    <string name="error_wrong_bios">%1$s cannot start: %2$s is not the right version. Replace it with an original in the BIOS folder or a ROM folder.</string>
     <string name="game_loading">Loading…</string>
     <string name="game_error">The game could not be started.</string>
     <string name="game_incomplete">This game is incomplete or is another version than the one FinalBurn Neo expects.</string>
@@ -99,6 +101,7 @@
     <string name="touch_l">L button</string>
     <string name="touch_r">R button</string>
     <string name="touch_l2">L2 button</string>
+    <string name="touch_r2">R2 button</string>
     <string name="touch_ypad">Y pad</string>
     <string name="touch_xpad">X pad</string>
     <string name="touch_start">Start</string>
@@ -124,7 +127,7 @@
     <string name="settings_bios_wrong_version">Not the right version — a file has this name but other content; replace it with an original dump</string>
     <string name="settings_bios_not_prepared">Found but could not be prepared for the games</string>
     <string name="setup_bios_title">BIOS folder</string>
-    <string name="setup_bios_explanation">Some systems run better with their original BIOS file. Choose the folder where yours are; OmniRetro only reads it. Without a choice, games still run.</string>
+    <string name="setup_bios_explanation">Some systems need their original BIOS file to start, others only run better with it. Choose the folder where yours are; OmniRetro only reads it.</string>
     <string name="setup_bios_note">You can check which BIOS files were found later in Settings.</string>
     <string name="setup_step">%1$d/%2$d</string>
     <string name="setup_rom_title">Your ROM folders</string>
@@ -195,6 +198,8 @@
     <string name="system_gb">Game Boy</string>
     <string name="system_gbc">Game Boy Color</string>
     <string name="system_md">Mega Drive</string>
+    <string name="system_segacd">Sega CD</string>
+    <string name="system_psx">PlayStation</string>
     <string name="system_sms">Master System</string>
     <string name="system_gg">Game Gear</string>
     <string name="system_nds">Nintendo DS</string>

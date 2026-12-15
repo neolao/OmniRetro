@@ -1,6 +1,15 @@
 package dev.neolao.omniretro.touch
 
 private val MEGA_DRIVE_LABELS = mapOf(PadButton.Y to "A", PadButton.B to "B", PadButton.A to "C")
+private val PLAYSTATION_LABELS =
+    mapOf(
+        PadButton.B to "\u2715",
+        PadButton.A to "\u25CB",
+        PadButton.Y to "\u25A1",
+        PadButton.X to "\u25B3",
+        PadButton.L to "L1",
+        PadButton.R to "R1",
+    )
 private val MASTER_SYSTEM_LABELS = mapOf(PadButton.B to "1", PadButton.A to "2")
 private val ATARI_2600_LABELS =
     mapOf(PadButton.B to "Fire", PadButton.Start to "Reset", PadButton.L to "Diff A", PadButton.L2 to "Diff B")
@@ -34,6 +43,8 @@ private val LYNX_LABELS = mapOf(PadButton.L to "Option 1", PadButton.R to "Optio
 internal val BUTTON_LABELS_BY_SYSTEM: Map<String, Map<PadButton, String>> =
     mapOf(
         "md" to MEGA_DRIVE_LABELS,
+        "segacd" to MEGA_DRIVE_LABELS,
+        "psx" to PLAYSTATION_LABELS,
         "sms" to MASTER_SYSTEM_LABELS,
         "gg" to MASTER_SYSTEM_LABELS,
         "atari2600" to ATARI_2600_LABELS,

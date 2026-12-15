@@ -283,9 +283,9 @@ class TouchPadTest {
     }
 
     @Test
-    fun `only the atari 2600 pad has the L2 control`() {
+    fun `only the atari 2600 and PlayStation pads have the L2 control`() {
         for (system in KNOWN_SYSTEMS) {
-            assertEquals(system, system == "atari2600", TouchControl.L2 in pad(system))
+            assertEquals(system, system in setOf("atari2600", "psx"), TouchControl.L2 in pad(system))
         }
     }
 
@@ -658,6 +658,47 @@ class TouchPadTest {
     fun `the nintendo ds has the super nintendo pad`() {
         assertEquals(names(pad("snes")), names(pad("nds")))
         assertEquals(listOf("Dpad", "A", "B", "X", "Y", "L", "R", "Start", "Select"), names(pad("nds")))
+    }
+
+    @Test
+    fun `the PlayStation pad has the diamond, four shoulders and no sticks`() {
+        assertEquals(
+            listOf("Dpad", "A", "B", "X", "Y", "L", "R", "L2", "R2", "Start", "Select"),
+            names(pad("psx")),
+        )
+    }
+
+    @Test
+    fun `the sega cd pad is the mega drive pad`() {
+        assertEquals(pad("md"), pad("segacd"))
+    }
+
+    @Test
+    fun `the PlayStation L2 and R2 sit above L and R, each over its own side`() {
+        for (content in SMALL_SCREENS) {
+            val controls = splitScreen(content, NO_INSETS, TouchLayout(4f / 3f), pad("psx")).controls
+            val l = controls.getValue(TouchControl.L).bounds
+            val r = controls.getValue(TouchControl.R).bounds
+            val l2 = controls.getValue(TouchControl.L2).bounds
+            val r2 = controls.getValue(TouchControl.R2).bounds
+            val dpad = controls.getValue(TouchControl.Dpad).bounds
+
+            assertEquals("$content", l.left, l2.left, DELTA)
+            assertEquals("$content", r.left, r2.left, DELTA)
+            assertTrue("$content L2 above L", l2.bottom <= l.top)
+            assertTrue("$content R2 above R", r2.bottom <= r.top)
+            assertTrue("$content shoulders above the D-pad", l.bottom <= dpad.top)
+        }
+    }
+
+    @Test
+    fun `a PlayStation layout survives the codec and a finger on R2 presses R2`() {
+        val placement = splitScreen(ContentSize(360f, 640f), NO_INSETS, TouchLayout(4f / 3f), pad("psx"))
+        val layout = customLayoutOf(placement, AREA)
+        val r2 = placement.controls.getValue(TouchControl.R2).center
+
+        assertEquals(layout, decodeCustomLayout(layout.encode(), pad("psx")))
+        assertEquals(setOf(PadButton.R2), pressedButtons(placement, listOf(r2)))
     }
 }
 

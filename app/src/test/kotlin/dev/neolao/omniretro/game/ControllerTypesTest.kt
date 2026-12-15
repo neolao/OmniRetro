@@ -34,4 +34,9 @@ class ControllerTypesTest {
             assertTrue("$system is not a known system", system in KNOWN_SYSTEMS)
         }
     }
+
+    @Test
+    fun `sega cd picks the id of the 6 button joypad like the mega drive`() {
+        assertEquals(5, controllerIdOf("segacd", GENESIS_PORT))
+    }
 }

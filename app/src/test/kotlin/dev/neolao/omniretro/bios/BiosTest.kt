@@ -29,7 +29,7 @@ class BiosTest {
     private val other = "other bios".toByteArray()
     private val otherCrc = 0xCEC26619L
     private val oldCopyCrc = 0x1EA54D39L
-    private val entry = BiosEntry("gba", "test_bios.bin", 9, goodCrc, required = false)
+    private val entry = BiosEntry("gba", "test_bios.bin", 9, setOf(goodCrc), required = false)
     private val catalog = listOf(entry)
 
     private val rom = BiosSource.RomFolder("roms", "dumps/x.bin")
@@ -50,7 +50,7 @@ class BiosTest {
 
         assertEquals("gba_bios.bin", gba.fileName)
         assertEquals(16384L, gba.size)
-        assertEquals(0x81977335L, gba.crc)
+        assertEquals(setOf(0x81977335L), gba.crcs)
         assertEquals(false, gba.required)
     }
 
@@ -392,8 +392,8 @@ class BiosTest {
         val gb = BIOS_CATALOG.single { it.system == "gb" }
         val gbc = BIOS_CATALOG.single { it.system == "gbc" }
 
-        assertEquals(BiosEntry("gb", "gb_bios.bin", 256, 0x59C8598EL, required = false), gb)
-        assertEquals(BiosEntry("gbc", "gbc_bios.bin", 2304, 0x41884E46L, required = false), gbc)
+        assertEquals(BiosEntry("gb", "gb_bios.bin", 256, setOf(0x59C8598EL), required = false), gb)
+        assertEquals(BiosEntry("gbc", "gbc_bios.bin", 2304, setOf(0x41884E46L), required = false), gbc)
     }
 
     @Test
@@ -421,11 +421,23 @@ class BiosTest {
 
     @Test
     fun `catalog holds the optional Sega bios`() {
-        assertEquals(BiosEntry("md", "bios_MD.bin", 2048, 0x3F888CF4L, required = false), biosOf("md", "bios_MD.bin"))
-        assertEquals(BiosEntry("sms", "bios_E.sms", 8192, 0x0072ED54L, required = false), biosOf("sms", "bios_E.sms"))
-        assertEquals(BiosEntry("sms", "bios_U.sms", 8192, 0x0072ED54L, required = false), biosOf("sms", "bios_U.sms"))
-        assertEquals(BiosEntry("sms", "bios_J.sms", 8192, 0x48D44A13L, required = false), biosOf("sms", "bios_J.sms"))
-        assertEquals(BiosEntry("gg", "bios.gg", 1024, 0x0EBEA9D4L, required = false), biosOf("gg", "bios.gg"))
+        assertEquals(
+            BiosEntry("md", "bios_MD.bin", 2048, setOf(0x3F888CF4L), required = false),
+            biosOf("md", "bios_MD.bin"),
+        )
+        assertEquals(
+            BiosEntry("sms", "bios_E.sms", 8192, setOf(0x0072ED54L), required = false),
+            biosOf("sms", "bios_E.sms"),
+        )
+        assertEquals(
+            BiosEntry("sms", "bios_U.sms", 8192, setOf(0x0072ED54L), required = false),
+            biosOf("sms", "bios_U.sms"),
+        )
+        assertEquals(
+            BiosEntry("sms", "bios_J.sms", 8192, setOf(0x48D44A13L), required = false),
+            biosOf("sms", "bios_J.sms"),
+        )
+        assertEquals(BiosEntry("gg", "bios.gg", 1024, setOf(0x0EBEA9D4L), required = false), biosOf("gg", "bios.gg"))
     }
 
     @Test
@@ -447,15 +459,15 @@ class BiosTest {
     @Test
     fun `catalog holds the optional Atari bios`() {
         assertEquals(
-            BiosEntry("atari7800", "7800 BIOS (U).rom", 4096, 0x5D13730CL, required = false),
+            BiosEntry("atari7800", "7800 BIOS (U).rom", 4096, setOf(0x5D13730CL), required = false),
             biosOf("atari7800", "7800 BIOS (U).rom"),
         )
         assertEquals(
-            BiosEntry("atari7800", "7800 BIOS (E).rom", 16384, 0xD5B61170L, required = false),
+            BiosEntry("atari7800", "7800 BIOS (E).rom", 16384, setOf(0xD5B61170L), required = false),
             biosOf("atari7800", "7800 BIOS (E).rom"),
         )
         assertEquals(
-            BiosEntry("lynx", "lynxboot.img", 512, 0x0D973C9DL, required = false),
+            BiosEntry("lynx", "lynxboot.img", 512, setOf(0x0D973C9DL), required = false),
             biosOf("lynx", "lynxboot.img"),
         )
     }
@@ -509,7 +521,7 @@ class BiosTest {
                 .CRC32()
                 .also { it.update(bios) }
                 .value
-        val catalog = listOf(BiosEntry("gg", "bios.gg", 1024, crc, required = false))
+        val catalog = listOf(BiosEntry("gg", "bios.gg", 1024, setOf(crc), required = false))
         val tree =
             FakeReadTree().apply {
                 put("gg/bios.gg", bios)
@@ -537,7 +549,7 @@ class BiosTest {
 
         assertEquals(listOf("bios7.bin", "bios9.bin", "firmware.bin"), entries.map { it.fileName })
         assertEquals(listOf(16384L, 4096L, 262144L), entries.map { it.size })
-        assertEquals(listOf<Long?>(0x1280F0D5L, 0x2AB23573L, null), entries.map { it.crc })
+        assertEquals(listOf(setOf(0x1280F0D5L), setOf(0x2AB23573L), emptySet()), entries.map { it.crcs })
         assertEquals(listOf(false, false, false), entries.map { it.required })
     }
 
@@ -692,5 +704,50 @@ class BiosTest {
         val candidate = pass.candidates.single()
         assertEquals(11L, candidate.size)
         assertEquals(crcOf(tree.open("neogeo.zip")), candidate.crc)
+    }
+
+    @Test
+    fun `catalog holds the optional PlayStation bios and the required Sega CD bios`() {
+        assertEquals(
+            BiosEntry("psx", "scph1001.bin", 524288, setOf(0x37157331L, 0x55847D8CL), required = false),
+            biosOf("psx", "scph1001.bin"),
+        )
+        assertEquals(setOf(0x171BDCECL), biosOf("psx", "scph101.bin").crcs)
+        assertEquals(setOf(0x502224B6L), biosOf("psx", "scph7001.bin").crcs)
+        assertEquals(setOf(0x8D8CB7E4L), biosOf("psx", "scph5501.bin").crcs)
+        assertEquals(
+            BiosEntry("segacd", "bios_CD_U.bin", 131072, setOf(0xC6D10268L, 0x9F6F6276L), required = true),
+            biosOf("segacd", "bios_CD_U.bin"),
+        )
+        assertEquals(setOf(0x529AC15AL), biosOf("segacd", "bios_CD_E.bin").crcs)
+        assertEquals(setOf(0x9D2DA8F2L), biosOf("segacd", "bios_CD_J.bin").crcs)
+        assertEquals(listOf(false), BIOS_CATALOG.filter { it.system == "psx" }.map { it.required }.distinct())
+        assertEquals(listOf(true), BIOS_CATALOG.filter { it.system == "segacd" }.map { it.required }.distinct())
+    }
+
+    @Test
+    fun `either known dump of a bios with several versions is found`() {
+        val scph1001 = biosOf("psx", "scph1001.bin")
+        for (crc in listOf(0x37157331L, 0x55847D8CL)) {
+            val statuses = matchBios(BIOS_CATALOG, listOf(BiosCandidate(rom, "scph1001.bin", 524288, crc)))
+
+            assertEquals(crc.toString(), BiosStatus.Found(rom), statuses.getValue(scph1001))
+        }
+    }
+
+    @Test
+    fun `a sega cd bios file with an unknown crc is a wrong version`() {
+        val statuses = matchBios(BIOS_CATALOG, listOf(BiosCandidate(rom, "bios_CD_U.bin", 131072, otherCrc)))
+
+        assertEquals(BiosStatus.WrongVersion, statuses.getValue(biosOf("segacd", "bios_CD_U.bin")))
+    }
+
+    @Test
+    fun `a copy of an older version of a bios is not the right file`() {
+        val scph1001 = biosOf("psx", "scph1001.bin")
+
+        assertTrue(scph1001.isCopiedAs(0x55847D8CL, null))
+        assertFalse(scph1001.isCopiedAs(otherCrc, null))
+        assertFalse(scph1001.isCopiedAs(null, null))
     }
 }

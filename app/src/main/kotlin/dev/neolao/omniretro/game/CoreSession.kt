@@ -3,6 +3,7 @@ package dev.neolao.omniretro.game
 import android.app.ActivityManager
 import android.content.Context
 import android.hardware.display.DisplayManager
+import android.os.ParcelFileDescriptor
 import android.util.Log
 import android.view.Display
 import android.view.SurfaceView
@@ -14,6 +15,7 @@ import com.swordfish.libretrodroid.Controller
 import com.swordfish.libretrodroid.LibretroDroid
 import com.swordfish.libretrodroid.ShaderConfig
 import com.swordfish.libretrodroid.Variable
+import com.swordfish.libretrodroid.VirtualFile
 import com.swordfish.libretrodroid.session.LibretroDroidSession
 import com.swordfish.libretrodroid.session.SessionConfig
 import dev.neolao.omniretro.touch.StylusAction
@@ -102,6 +104,17 @@ internal suspend fun <T : Any> answerOrNull(
     }
 }
 
+/** A game in a file the core opens by [gameFilePath], or one read through [gameDescriptor] under the virtual path [gameFilePath]. */
+private fun gameSourceOf(
+    gameFilePath: String,
+    gameDescriptor: ParcelFileDescriptor?,
+): SessionConfig.GameSource {
+    if (gameDescriptor == null) {
+        return SessionConfig.GameSource.Path(gameFilePath)
+    }
+    return SessionConfig.GameSource.VirtualFiles(listOf(VirtualFile(gameFilePath, gameDescriptor)))
+}
+
 /**
  * The only door of the game screen to the emulator, on the process-wide LibretroDroid session. A suspend call waits
  * for the emulation thread; one that fails is logged and answers null (a read) or false ([unserializeState], [reset]).
@@ -114,6 +127,7 @@ class CoreSession(
     private val lifecycle: Lifecycle,
     coreFilePath: String,
     gameFilePath: String,
+    gameDescriptor: ParcelFileDescriptor?,
     systemDirectory: String,
     savesDirectory: String,
     saveRam: ByteArray?,
@@ -152,10 +166,11 @@ class CoreSession(
     init {
         // One engine per process: a screen that starts a game while the previous one is still open takes it over.
         current?.close()
+        val gameSource = gameSourceOf(gameFilePath, gameDescriptor)
         val config =
             SessionConfig(
                 coreFilePath = coreFilePath,
-                game = SessionConfig.GameSource.Path(gameFilePath),
+                game = gameSource,
                 systemDirectory = systemDirectory,
                 savesDirectory = savesDirectory,
                 variables = variables,

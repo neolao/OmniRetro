@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- PlayStation and Sega CD games: put a game in CHD format (one file per disc) in a ROM folder named like the console ("PlayStation", "PSX", "PS1", "Sega CD", "Mega CD"…) and it plays with sound, saves, save states and rewind, read straight from the folder without a copy. The PlayStation BIOS is optional (games start without it, better compatibility with it); a Sega CD game needs the BIOS of its region, read from its name ("(USA)", "(Europe)", "(Japan)"; any of the three when the name gives none), and does not start without it, or with a file that is not the right version, with a message naming the file and where to put it. Settings › BIOS lists the BIOS of both consoles. The PlayStation gets its own touch controls (✕ ○ □ △, L1 R1 L2 R2, Start, Select); the Sega CD uses the Mega Drive ones. The game's name is its file name for now; other disc formats and multi-disc games come later.
+
 ### Changed
 - The emulator engine (LibretroDroid) is now built from OmniRetro's own copy, taken from its newest development version, so that OmniRetro can fix and improve it. Games play as before.
 

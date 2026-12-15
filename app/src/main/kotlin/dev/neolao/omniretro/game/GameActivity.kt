@@ -17,6 +17,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.ParcelFileDescriptor
 import android.os.Process
 import android.util.Log
 import android.view.KeyEvent
@@ -916,6 +917,7 @@ class GameActivity : ComponentActivity() {
             intent.getStringExtra(EXTRA_GAME_KEY),
             intent.getStringExtra(EXTRA_ROM_NAME),
             gameTitle,
+            intent.getStringExtra(EXTRA_ROM_URI),
         )
 
     // Leaving for Home or opening the keyboard brings the bars back.
@@ -1017,6 +1019,19 @@ class GameActivity : ComponentActivity() {
         gamepadPresent = hasGamepad(devices.map { InputDeviceInfo(it.sources, it.isVirtual) })
     }
 
+    /** The disc game opened read-only from its document, null for a copied game; fails with an exception when it cannot be opened. */
+    private fun openDisc(): ParcelFileDescriptor? {
+        val uri = intent.getStringExtra(EXTRA_ROM_URI)
+        if (uri == null) {
+            return null
+        }
+        val descriptor = contentResolver.openFileDescriptor(Uri.parse(uri), "r")
+        if (descriptor == null) {
+            throw IOException("Cannot open the disc $uri")
+        }
+        return descriptor
+    }
+
     private fun coreOfIntent(): Core? = intent.getStringExtra(EXTRA_CORE)?.let { Core.valueOf(it) }
 
     private fun buildRetroView(
@@ -1042,12 +1057,14 @@ class GameActivity : ComponentActivity() {
         val variables = startVariables(startOptionValues(catalog, system, systemOptionValues, overrides, appValues))
         val view: CoreSession
         try {
+            val descriptor = openDisc()
             view =
                 CoreSession(
                     context = this,
                     lifecycle = lifecycle,
                     coreFilePath = File(applicationInfo.nativeLibraryDir, core.libraryFileName).absolutePath,
                     gameFilePath = romPath,
+                    gameDescriptor = descriptor,
                     systemDirectory = systemDirectory(filesDir).apply { mkdirs() }.absolutePath,
                     savesDirectory = File(filesDir, "core-saves").apply { mkdirs() }.absolutePath,
                     saveRam = saveRam,
@@ -2420,6 +2437,7 @@ class GameActivity : ComponentActivity() {
 
     companion object {
         private const val EXTRA_ROM_PATH = "rom_path"
+        private const val EXTRA_ROM_URI = "rom_uri"
         private const val EXTRA_CORE = "core"
         private const val EXTRA_SYSTEM = "system"
         private const val EXTRA_GAME_NAME = "game_name"
@@ -2448,6 +2466,25 @@ class GameActivity : ComponentActivity() {
                 .putExtra(EXTRA_GAME_NAME, gameName)
                 .putExtra(EXTRA_GAME_TITLE, gameTitle)
 
+        /** Starts a disc game read in place: [EXTRA_ROM_PATH] holds only its file name, the game is read from its document. */
+        fun discIntent(
+            context: Context,
+            disc: RomResolution.Disc,
+            gameName: String,
+            gameTitle: String,
+            gameKey: String?,
+            romName: String,
+        ): Intent =
+            Intent(context, GameActivity::class.java)
+                .putExtra(EXTRA_GAME_KEY, gameKey)
+                .putExtra(EXTRA_ROM_NAME, romName)
+                .putExtra(EXTRA_ROM_PATH, disc.fileName)
+                .putExtra(EXTRA_ROM_URI, disc.documentUri)
+                .putExtra(EXTRA_CORE, disc.core.name)
+                .putExtra(EXTRA_SYSTEM, disc.system)
+                .putExtra(EXTRA_GAME_NAME, gameName)
+                .putExtra(EXTRA_GAME_TITLE, gameTitle)
+
         /** Starts the crashed game again, from its autosave when there is one. */
         fun restartIntent(
             context: Context,
@@ -2456,6 +2493,7 @@ class GameActivity : ComponentActivity() {
             Intent(context, GameActivity::class.java)
                 .putExtra(EXTRA_FROM_AUTOSAVE, true)
                 .putExtra(EXTRA_ROM_PATH, marker.romPath)
+                .putExtra(EXTRA_ROM_URI, marker.romUri)
                 .putExtra(EXTRA_CORE, marker.core)
                 .putExtra(EXTRA_SYSTEM, marker.system)
                 .putExtra(EXTRA_GAME_NAME, marker.gameName)

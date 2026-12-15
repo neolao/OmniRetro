@@ -4,12 +4,14 @@
 | Variant | Fields | Notes |
 |---|---|---|
 | Prepared | file: File, core: Core, system: String | ROM written in the target folder under its base name; system = save subfolder (`gba`) |
-| Failure.Unsupported | fileName | no bundled core for the extension, a picked `.bin`, a file whose platform is not the system the library listed, or zip without a supported entry |
+| Disc | documentUri: String, fileName: String, core: Core, system: String | a bare disc image of a disc system (`psx`, `segacd`), read in place from its ROM-folder document; fileName is the core's virtual path (its extension picks the disc reader); a zipped disc is `Prepared` |
+| Failure.Unsupported | fileName | no bundled core for the extension, a picked `.bin` or `.chd`, a file whose platform is not the system the library listed, or zip without a supported entry |
 | Failure.CorruptZip | fileName | unreadable or truncated zip |
 | Failure.Empty | fileName | zero-byte file or entry |
 | Failure.Unreadable | fileName | the picked document could not be opened or read |
 | Failure.MissingParent | fileName, parentFileName | an arcade clone whose parent romset zip is not in the same folder |
-| Failure.MissingBios | fileName, biosFileName | an arcade game that needs `neogeo.zip`, absent from the system directory |
+| Failure.MissingBios | fileName, biosFileNames: List<String> | none of these BIOS files is usable (one is enough): `neogeo.zip` for a Neo Geo arcade game, the region BIOS of a Sega CD game |
+| Failure.WrongVersionBios | fileName, biosFileNames: List<String> | a Sega CD game whose region BIOS is present under its name with other content |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`
 
 ## Core
@@ -19,7 +21,7 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`
 | FCEUMM | plays `.nes`; `libfceumm_libretro_android.so` |
 | SNES9X | plays `.sfc`, `.smc`; `libsnes9x_libretro_android.so` |
 | GAMBATTE | plays `.gb`, `.gbc`; `libgambatte_libretro_android.so` |
-| GENESIS_PLUS_GX | plays `.md`, `.gen`, `.smd` (and a `.bin` placed by the folder hint), `.sms`, `.gg`; `libgenesis_plus_gx_libretro_android.so` |
+| GENESIS_PLUS_GX | plays `.md`, `.gen`, `.smd` (and a `.bin` placed by the folder hint), `.sms`, `.gg`, and Sega CD discs (a `.chd` under a Sega CD folder); `libgenesis_plus_gx_libretro_android.so` |
 | MELONDS_DS | id `melondsds`, plays `.nds`; `libmelondsds_libretro_android.so` (libretro buildbot nightly, ADR 023) |
 | STELLA | id `stella`, plays `.a26` (and a `.bin` under an Atari 2600 folder); `libstella_libretro_android.so` |
 | PROSYSTEM | id `prosystem`, plays `.a78` (and a `.bin` under an Atari 7800 folder); `libprosystem_libretro_android.so` |
@@ -28,6 +30,7 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`
 | MEDNAFEN_NGP | id `mednafen_ngp`, plays `.ngp`, `.ngc`; `libmednafen_ngp_libretro_android.so` |
 | MEDNAFEN_WSWAN | id `mednafen_wswan`, plays `.ws`, `.wsc`; `libmednafen_wswan_libretro_android.so` |
 | FBNEO | id `fbneo`, plays arcade zips (no extension, placed by the library, ADR 033); `libfbneo_libretro_android.so` |
+| PCSX_REARMED | id `pcsx_rearmed`, plays PlayStation discs (a `.chd` under a PlayStation folder); `libpcsx_rearmed_libretro_android.so` |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`
 
 ## SaveRead
@@ -99,7 +102,7 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryIndex.kt`
 | size | Long | bytes, as the provider reports it |
 | lastModified | Long | ms; with size, decides whether the file is read again |
 | crc | Long | unsigned CRC32 of the ROM content (of the game entry for a zip), after a SNES copier header, an Atari 7800 header or a Lynx header (ADR 025); for an arcade zip, the CRC32 of its lowercase romset name (`arcadeKey`, ADR 033) |
-| system | String? | null for a zip without game, a corrupt zip, or a non-ROM file indexed for BIOS detection; a `.bin` is `md`, `atari2600` or `atari7800` only under a folder name of that system (folder hint, ADR 025); a zip is `arcade` under an `arcade` or `fbneo` folder, or when it holds no playable ROM and the arcade list knows its name |
+| system | String? | null for a zip without game, a corrupt zip, or a non-ROM file indexed for BIOS detection; a `.bin` is `md`, `atari2600` or `atari7800`, a `.chd` `psx` or `segacd`, only under a folder name of that system (folder hint, ADR 025); a zip is `arcade` under an `arcade` or `fbneo` folder, or when it holds no playable ROM and the arcade list knows its name |
 | fileName | String | the file's name, used for the save name |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryIndex.kt`
 
@@ -195,7 +198,8 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryScan.kt`
 | screen | ScreenKind | Handheld or Television |
 | size | GameSize | native picture size |
 | thumbnails | String | libretro-thumbnails repository of its box art (`Nintendo_-_Game_Boy_Advance`) |
-One row per file extension in the single platform table (gba, nes, sfc and smc for snes, gb, gbc, md, gen and smd for md, sms, gg, nds, a26 for atari2600, a78 for atari7800, lnx and lyx for lynx, pce, ngp, ngc, ws, wsc); `.bin` has no row and is resolved to md, atari2600 or atari7800 by the folder hint or the listed system. `PLATFORMS` adds the arcade platform, which no extension reaches (FBNEO, Television, `ARCADE_DEFAULT_SIZE` 320x224, `FBNeo_-_Arcade_Games`).
+| disc | Boolean | true for a disc system (`psx`, `segacd`): a bare disc image is read in place (`discResolution`); default false |
+One row per file extension in the single platform table (gba, nes, sfc and smc for snes, gb, gbc, md, gen and smd for md, sms, gg, nds, a26 for atari2600, a78 for atari7800, lnx and lyx for lynx, pce, ngp, ngc, ws, wsc); `.bin` and `.chd` have no row and are resolved by the folder hint or the listed system (`.bin` to md, atari2600 or atari7800; `.chd` to psx or segacd). `PLATFORMS` adds the platforms no extension reaches: PlayStation (PCSX_REARMED, Television, 320x240, `Sony_-_PlayStation`, disc), Sega CD (GENESIS_PLUS_GX, Television, 320x224, `Sega_-_Mega-CD_-_Sega_CD`, disc) and arcade (FBNEO, Television, `ARCADE_DEFAULT_SIZE` 320x224, `FBNeo_-_Arcade_Games`).
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`
 
 ## RomFolderSource
@@ -447,3 +451,35 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/ui/Palette.kt`
 | AUTOMATIC | `automatic` | the phone's dark mode; default, and read for a missing or unknown id |
 Stored as `theme` in the settings file; the game screen ignores it (always dark).
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/settings/ThemeChoice.kt`
+
+## BiosEntry
+| Field | Type | Notes |
+|---|---|---|
+| system | String | system the BIOS serves (`segacd`) |
+| fileName | String | name the core looks for in the system directory |
+| size | Long? | bytes; null for a file known by its name only (`neogeo.zip`) |
+| crcs | Set<Long> | unsigned CRC32 of each accepted version; empty for a file known by name and size (`firmware.bin`) |
+| required | Boolean | true when games do not start without it (Sega CD region BIOS, `neogeo.zip`) |
+One row per file in `BIOS_CATALOG`.
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/bios/BiosCatalog.kt`
+
+## BiosGate
+| Variant | Fields | Notes |
+|---|---|---|
+| Go | — | a BIOS of the game's region is usable in the system directory |
+| Missing | fileNames: List<String> | none of the region BIOS files is on the phone |
+| WrongVersion | fileNames: List<String> | a region BIOS is present under its name with other content; wins over Missing |
+Decided by `checkSegaCdBios` before a Sega CD launch.
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/bios/SegaCdGate.kt`
+
+## CrashMarker
+| Field | Type | Notes |
+|---|---|---|
+| system, core, romPath, gameName | String | what the game screen was started with |
+| launchId | String | tells the launches apart; a screen clears only its own marker |
+| pid | Int | the `:game` process that wrote it; 0 for an older marker |
+| gameKey, romName | String? | library key and file name; null outside the library |
+| gameTitle | String? | name shown to the player (`shownName` falls back to gameName) |
+| romUri | String? | document a disc game is read from in place; null for a copied game |
+Stored as `game-running.properties` while a core is loaded; read back to offer Restart after a crash.
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/game/CrashMarker.kt`

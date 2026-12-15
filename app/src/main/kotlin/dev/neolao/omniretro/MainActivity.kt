@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.util.Log
 import androidx.activity.ComponentActivity
@@ -22,8 +23,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
+import dev.neolao.omniretro.bios.BIOS_CATALOG
+import dev.neolao.omniretro.bios.BiosGate
+import dev.neolao.omniretro.bios.BiosStatus
 import dev.neolao.omniretro.bios.NEOGEO_BIOS_FILE
+import dev.neolao.omniretro.bios.SEGA_CD_SYSTEM
+import dev.neolao.omniretro.bios.checkSegaCdBios
 import dev.neolao.omniretro.bios.systemDirectory
+import dev.neolao.omniretro.bios.usableBios
 import dev.neolao.omniretro.folder.ReadTree
 import dev.neolao.omniretro.folder.TreeNode
 import dev.neolao.omniretro.game.CrashMarker
@@ -43,6 +50,7 @@ import dev.neolao.omniretro.library.prepareArcade
 import dev.neolao.omniretro.library.siblingsOf
 import dev.neolao.omniretro.rom.ARCADE_SYSTEM
 import dev.neolao.omniretro.rom.RomResolution
+import dev.neolao.omniretro.rom.discResolution
 import dev.neolao.omniretro.rom.prepareRom
 import dev.neolao.omniretro.save.FolderChoice
 import dev.neolao.omniretro.save.gameName
@@ -52,6 +60,7 @@ import dev.neolao.omniretro.settings.SetupActivity
 import dev.neolao.omniretro.settings.ThemeChoice
 import dev.neolao.omniretro.settings.chooseSaveFolder
 import dev.neolao.omniretro.settings.isDarkTheme
+import dev.neolao.omniretro.settings.romFolderId
 import dev.neolao.omniretro.settings.shouldShowSetup
 import dev.neolao.omniretro.ui.EdgeToEdgeBars
 import dev.neolao.omniretro.ui.OmniRetroTheme
@@ -261,6 +270,19 @@ class MainActivity : ComponentActivity() {
                             ),
                         )
                     }
+                    is RomResolution.Disc -> {
+                        onPrepared()
+                        startActivity(
+                            GameActivity.discIntent(
+                                this@MainActivity,
+                                resolution,
+                                gameName(opened.displayName),
+                                opened.title,
+                                opened.gameKey,
+                                opened.displayName,
+                            ),
+                        )
+                    }
                     is RomResolution.Failure -> message = failureMessage(resolution)
                 }
             }
@@ -285,8 +307,14 @@ class MainActivity : ComponentActivity() {
         if (file == null) {
             return null
         }
+        val biosFailure = segaCdBiosFailure(game)
+        val disc = discOf(game, file)
         val resolution =
-            if (game.system == ARCADE_SYSTEM) {
+            if (biosFailure != null) {
+                biosFailure
+            } else if (disc != null) {
+                disc
+            } else if (game.system == ARCADE_SYSTEM) {
                 prepareArcadeGame(game, tree, file)
             } else {
                 prepareRom(
@@ -298,6 +326,38 @@ class MainActivity : ComponentActivity() {
                 ) { Log.w(LOG_TAG, "Cannot read ROM ${game.fileName}", it) }
             }
         return Opened(game.fileName, game.title, resolution, game.key.text)
+    }
+
+    // A disc is too big to copy at each launch: the game process reads it from its document (null for a cartridge or a zipped disc).
+    private fun discOf(
+        game: Game,
+        file: TreeNode,
+    ): RomResolution.Disc? =
+        discResolution(game.system, game.fileName) {
+            val treeUri = Settings(this).romFolderUris.firstOrNull { romFolderId(it) == game.folderId }
+            if (treeUri == null) {
+                null
+            } else {
+                DocumentsContract.buildDocumentUriUsingTree(Uri.parse(treeUri), file.id).toString()
+            }
+        }
+
+    // Usable is judged on the copies the core will read; the BIOS check only tells a wrong version from a missing file.
+    private fun segaCdBiosFailure(game: Game): RomResolution.Failure? {
+        if (game.system != SEGA_CD_SYSTEM) {
+            return null
+        }
+        val usable = usableBios(BIOS_CATALOG, systemDirectory(filesDir))
+        val wrong =
+            app.bios.state.value.lines
+                .filter { it.status is BiosStatus.WrongVersion }
+                .map { it.entry.fileName }
+                .toSet()
+        return when (val gate = checkSegaCdBios(game.fileName, usable, wrong)) {
+            is BiosGate.Go -> null
+            is BiosGate.Missing -> RomResolution.Failure.MissingBios(game.fileName, gate.fileNames)
+            is BiosGate.WrongVersion -> RomResolution.Failure.WrongVersionBios(game.fileName, gate.fileNames)
+        }
     }
 
     // The BIOS files are copied to the system directory the core reads, so its content is what the game will see.
@@ -363,6 +423,21 @@ class MainActivity : ComponentActivity() {
         return uri.lastPathSegment.orEmpty()
     }
 
+    private fun missingBiosMessage(failure: RomResolution.Failure.MissingBios): String {
+        val names = namesText(failure.biosFileNames)
+        if (failure.biosFileNames.size == 1) {
+            return getString(R.string.error_missing_bios, failure.fileName, names)
+        }
+        return getString(R.string.error_missing_one_bios, failure.fileName, names)
+    }
+
+    private fun namesText(names: List<String>): String {
+        if (names.size == 1) {
+            return names.single()
+        }
+        return names.dropLast(1).joinToString(", ") + " or " + names.last()
+    }
+
     private fun failureMessage(failure: RomResolution.Failure): String =
         when (failure) {
             is RomResolution.Failure.Unsupported -> getString(R.string.error_unsupported, failure.fileName)
@@ -371,8 +446,9 @@ class MainActivity : ComponentActivity() {
             is RomResolution.Failure.Unreadable -> getString(R.string.error_unreadable, failure.fileName)
             is RomResolution.Failure.MissingParent ->
                 getString(R.string.error_missing_parent, failure.fileName, failure.parentFileName)
-            is RomResolution.Failure.MissingBios ->
-                getString(R.string.error_missing_bios, failure.fileName, failure.biosFileName)
+            is RomResolution.Failure.MissingBios -> missingBiosMessage(failure)
+            is RomResolution.Failure.WrongVersionBios ->
+                getString(R.string.error_wrong_bios, failure.fileName, namesText(failure.biosFileNames))
         }
 
     private fun canInstall(): Boolean =

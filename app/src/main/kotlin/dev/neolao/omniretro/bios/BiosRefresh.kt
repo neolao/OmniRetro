@@ -99,7 +99,7 @@ private fun sourceCrcs(
 }
 
 /** The CRC32 of each catalog file name present in [directory]; a file that cannot be read counts as absent. */
-private fun copyCrcs(
+internal fun copyCrcs(
     catalog: List<BiosEntry>,
     directory: File,
 ): Map<String, Long> {
@@ -188,4 +188,4 @@ fun indexForBios(
 private fun hasFileCrc(
     entry: BiosEntry,
     candidate: BiosCandidate,
-): Boolean = candidate.source !is BiosSource.RomFolder || entry.size != null || entry.crc != null
+): Boolean = candidate.source !is BiosSource.RomFolder || entry.size != null || entry.crcs.isNotEmpty()

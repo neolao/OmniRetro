@@ -210,6 +210,7 @@ internal fun descriptionOf(control: TouchControl): Int =
         TouchControl.L -> R.string.touch_l
         TouchControl.R -> R.string.touch_r
         TouchControl.L2 -> R.string.touch_l2
+        TouchControl.R2 -> R.string.touch_r2
         TouchControl.Start -> R.string.touch_start
         TouchControl.Select -> R.string.touch_select
         is TouchControl.Combo -> R.string.touch_combo

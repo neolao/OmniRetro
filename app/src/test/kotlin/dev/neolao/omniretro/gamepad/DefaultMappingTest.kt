@@ -2,6 +2,7 @@ package dev.neolao.omniretro.gamepad
 
 import dev.neolao.omniretro.touch.PadButton
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 private const val A = 96
@@ -166,5 +167,17 @@ class DefaultMappingTest {
     fun `directions are never mapped`() {
         val roles = mapping("snes").inputs.keys
         assertEquals(false, roles.any { it is Role.Game && it.button == PadButton.Up })
+    }
+
+    @Test
+    fun `a PlayStation pad maps L2 and R2 as game buttons`() {
+        val buttons =
+            mapping("psx")
+                .inputs.keys
+                .filterIsInstance<Role.Game>()
+                .map { it.button }
+
+        assertTrue(PadButton.L2 in buttons)
+        assertTrue(PadButton.R2 in buttons)
     }
 }

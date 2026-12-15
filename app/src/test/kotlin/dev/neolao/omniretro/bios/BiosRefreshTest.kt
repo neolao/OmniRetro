@@ -23,7 +23,7 @@ class BiosRefreshTest {
     private val good = "good bios".toByteArray()
     private val goodCrc = 0x05DA8C59L
     private val other = "other bios".toByteArray()
-    private val entry = BiosEntry("gba", "test_bios.bin", 9, goodCrc, required = false)
+    private val entry = BiosEntry("gba", "test_bios.bin", 9, setOf(goodCrc), required = false)
     private val catalog = listOf(entry)
 
     private val system: File by lazy { temp.newFolder("system") }
@@ -236,7 +236,7 @@ class BiosRefreshTest {
         )
     }
 
-    private val firmware = BiosEntry("nds", "firmware.bin", 4, null, required = false)
+    private val firmware = BiosEntry("nds", "firmware.bin", 4, emptySet(), required = false)
 
     private fun refreshFirmware(
         pass: BiosFolderPass?,
@@ -282,7 +282,7 @@ class BiosRefreshTest {
         assertEquals(mapOf(firmware to BiosStatus.Missing), outcome.statuses)
     }
 
-    private val neogeo = BiosEntry("arcade", "neogeo.zip", null, null, required = true)
+    private val neogeo = BiosEntry("arcade", "neogeo.zip", null, emptySet(), required = true)
     private val neogeoBytes = "neo geo romset".toByteArray()
 
     // The library keys an arcade file by romset name: this value is not the CRC of the file's bytes.

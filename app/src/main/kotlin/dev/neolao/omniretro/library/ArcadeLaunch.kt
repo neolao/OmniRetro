@@ -75,7 +75,7 @@ fun prepareArcade(
         return RomResolution.Failure.MissingParent(file.name, plan.fileName)
     }
     if (plan is ArcadePlan.MissingBios) {
-        return RomResolution.Failure.MissingBios(file.name, plan.fileName)
+        return RomResolution.Failure.MissingBios(file.name, listOf(plan.fileName))
     }
     val parent = (plan as ArcadePlan.Ready).parent
     try {

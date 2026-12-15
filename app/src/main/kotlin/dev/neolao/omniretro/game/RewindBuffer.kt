@@ -96,6 +96,8 @@ val REWIND_SNAPSHOT_BYTES: Map<String, Int> =
         "gb" to 35 * 1024,
         "gbc" to 83 * 1024,
         "md" to 1012 * 1024,
+        "segacd" to 1012 * 1024,
+        "psx" to 4352 * 1024,
         "sms" to 1012 * 1024,
         "gg" to 1012 * 1024,
         "atari2600" to 3 * 1024,

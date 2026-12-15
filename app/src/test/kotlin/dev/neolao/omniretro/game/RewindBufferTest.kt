@@ -115,6 +115,8 @@ class RewindBufferTest {
                 "ngc" to 31 * 1024,
                 "ws" to 85 * 1024,
                 "wsc" to 85 * 1024,
+                "segacd" to 1012 * 1024,
+                "psx" to 4352 * 1024,
                 "arcade" to 36 * 1024,
             ),
             REWIND_SNAPSHOT_BYTES,
@@ -122,8 +124,8 @@ class RewindBufferTest {
     }
 
     @Test
-    fun `the largest estimate is the mega drive one`() {
-        assertEquals(RewindEstimate("md", 1012 * 1024), largestRewindEstimate())
+    fun `the largest estimate is the playstation one`() {
+        assertEquals(RewindEstimate("psx", 4352 * 1024), largestRewindEstimate())
     }
 
     @Test
@@ -146,6 +148,8 @@ class RewindBufferTest {
             "ngc",
             "ws",
             "wsc",
+            "psx",
+            "segacd",
         )) {
             assertEquals(system, true, rewinds(system))
         }

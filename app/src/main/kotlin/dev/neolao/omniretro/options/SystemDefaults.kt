@@ -8,6 +8,7 @@ package dev.neolao.omniretro.options
 val SYSTEM_OPTION_DEFAULTS: Map<String, Map<String, String>> =
     mapOf(
         "md" to mapOf("genesis_plus_gx_bios" to "enabled"),
+        "segacd" to mapOf("genesis_plus_gx_bios" to "enabled"),
         "sms" to mapOf("genesis_plus_gx_bios" to "enabled"),
         "gg" to mapOf("genesis_plus_gx_bios" to "enabled"),
         "nds" to

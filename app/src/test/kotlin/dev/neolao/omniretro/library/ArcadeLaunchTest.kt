@@ -142,7 +142,7 @@ class ArcadeLaunchTest {
 
         val result = prepare(tree(), game(bios = "neogeo"), dir, biosPresent = false)
 
-        assertEquals(RomResolution.Failure.MissingBios("clone.zip", "neogeo.zip"), result)
+        assertEquals(RomResolution.Failure.MissingBios("clone.zip", listOf("neogeo.zip")), result)
     }
 
     @Test

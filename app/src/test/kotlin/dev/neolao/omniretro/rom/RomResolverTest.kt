@@ -43,14 +43,14 @@ class RomResolverTest {
     @Test
     fun `a gba game is on a handheld screen and an unknown system has none`() {
         assertEquals(ScreenKind.Handheld, screenOf("gba"))
-        assertNull(screenOf("psx"))
+        assertNull(screenOf("dreamcast"))
     }
 
     @Test
     fun `a gba game is 240 by 160 and an unknown system has no size`() {
         assertEquals(GameSize(240, 160), gameSizeOf("gba"))
         assertEquals(1.5f, GameSize(240, 160).aspect, 0.0001f)
-        assertNull(gameSizeOf("psx"))
+        assertNull(gameSizeOf("dreamcast"))
     }
 
     @Test
@@ -700,6 +700,8 @@ class RomResolverTest {
                 "ngc",
                 "ws",
                 "wsc",
+                "psx",
+                "segacd",
                 "arcade",
             ),
             KNOWN_SYSTEMS,
@@ -720,5 +722,106 @@ class RomResolverTest {
         val result = resolve("pack.zip", zipOf("readme.txt" to romBytes))
 
         assertEquals(RomResolution.Failure.Unsupported("pack.zip"), result)
+    }
+
+    @Test
+    fun `a chd file plays on the system whose folder above it is named like one`() {
+        for (folder in listOf("PlayStation", "PSX", "PS1", "Sony - PlayStation", "ps")) {
+            assertEquals(folder, "psx", platformOf("x.chd", listOf("Games", folder, "RPG"))?.system)
+        }
+        for (folder in listOf("Sega CD", "Mega CD", "Sega Mega-CD", "SCD", "Sega - Mega-CD - Sega CD")) {
+            assertEquals(folder, "segacd", platformOf("x.CHD", listOf("Games", folder))?.system)
+        }
+    }
+
+    @Test
+    fun `a chd under two disc system folders plays on the first one`() {
+        assertEquals("psx", platformOf("x.chd", listOf("PlayStation", "Sega CD"))?.system)
+        assertEquals("segacd", platformOf("x.chd", listOf("Sega CD", "PlayStation"))?.system)
+    }
+
+    @Test
+    fun `a chd file with no disc system folder is not a game`() {
+        assertNull(platformOf("x.chd", listOf("ROMs", "Games")))
+        assertNull(platformOf("x.chd", listOf("Genesis", "Atari 2600")))
+        assertNull(platformOf("x.chd", listOf("PlayStation Hacks", "Sega CD Extras")))
+        assertNull(platformOf("x.chd", emptyList()))
+    }
+
+    @Test
+    fun `a bin file is not placed by a disc system folder and a chd not by a cartridge one`() {
+        assertNull(platformOf("x.bin", listOf("PlayStation")))
+        assertNull(platformOf("x.chd", listOf("Genesis")))
+    }
+
+    @Test
+    fun `a chd listed as a disc system resolves and a picked chd is refused`() {
+        val psx = resolve("x.chd", romBytes, listedSystem = "psx") as RomResolution.Prepared
+        assertEquals("psx", psx.system)
+        assertEquals(Core.PCSX_REARMED, psx.core)
+        val segaCd = resolve("x.chd", romBytes, listedSystem = "segacd") as RomResolution.Prepared
+        assertEquals("segacd", segaCd.system)
+        assertEquals(Core.GENESIS_PLUS_GX, segaCd.core)
+        assertEquals(RomResolution.Failure.Unsupported("x.chd"), resolve("x.chd", romBytes))
+        assertEquals(RomResolution.Failure.Unsupported("x.chd"), resolve("x.chd", romBytes, listedSystem = "md"))
+    }
+
+    @Test
+    fun `the disc systems are known with their screen, size and thumbnails`() {
+        assertEquals(ScreenKind.Television, screenOf("psx"))
+        assertEquals(ScreenKind.Television, screenOf("segacd"))
+        assertEquals(GameSize(320, 240), gameSizeOf("psx"))
+        assertEquals(GameSize(320, 224), gameSizeOf("segacd"))
+        assertEquals("Sony_-_PlayStation", thumbnailsOf("psx"))
+        assertEquals("Sega_-_Mega-CD_-_Sega_CD", thumbnailsOf("segacd"))
+        assertTrue("psx" in KNOWN_SYSTEMS && "segacd" in KNOWN_SYSTEMS)
+    }
+
+    @Test
+    fun `a PlayStation game is launched in place by its document, keeping its file name`() {
+        val disc = discResolution("psx", "Mega Man 8 (Europe).chd") { "content://tree/document/MM8" }
+        assertEquals(
+            RomResolution.Disc("content://tree/document/MM8", "Mega Man 8 (Europe).chd", Core.PCSX_REARMED, "psx"),
+            disc,
+        )
+    }
+
+    @Test
+    fun `a Sega CD game is launched in place on its core`() {
+        val disc = discResolution("segacd", "Sonic CD.chd") { "content://tree/document/SCD" }
+        assertEquals(Core.GENESIS_PLUS_GX, disc?.core)
+        assertEquals("segacd", disc?.system)
+    }
+
+    @Test
+    fun `a cartridge system is not launched in place`() {
+        assertNull(discResolution("md", "Sonic.md") { "content://tree/document/S" })
+        assertNull(discResolution("arcade", "sf2.zip") { "content://tree/document/S" })
+    }
+
+    @Test
+    fun `a zipped disc is not launched in place`() {
+        assertNull(discResolution("psx", "Game.zip") { "content://tree/document/G" })
+        assertNull(discResolution("segacd", "Game.7z") { "content://tree/document/G" })
+    }
+
+    @Test
+    fun `a disc image in capitals is launched in place`() {
+        assertEquals("psx", discResolution("psx", "GAME.CHD") { "content://tree/document/G" }?.system)
+    }
+
+    @Test
+    fun `a cartridge launch does not ask for the document`() {
+        assertNull(discResolution("md", "Sonic.md") { error("document asked") })
+    }
+
+    @Test
+    fun `no disc is launched in place when its document is unknown`() {
+        assertNull(discResolution("psx", "Game.chd") { null })
+    }
+
+    @Test
+    fun `an unknown system is not launched in place`() {
+        assertNull(discResolution("dreamcast", "Game.chd") { "content://tree/document/G" })
     }
 }

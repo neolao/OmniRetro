@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit
 
 class BiosHolderTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val entry = BiosEntry("gba", "test_bios.bin", 9, 1, required = false)
+    private val entry = BiosEntry("gba", "test_bios.bin", 9, setOf(1), required = false)
     private val seen = CopyOnWriteArrayList<Map<BiosEntry, BiosStatus>>()
     private val errors = CopyOnWriteArrayList<Throwable>()
     private var statuses: BiosStatus = BiosStatus.Missing

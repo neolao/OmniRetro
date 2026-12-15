@@ -73,6 +73,8 @@ sealed class TouchControl(
 
     data object L2 : Default("L2", setOf(PadButton.L2), false, SHOULDER_WIDTH, SHOULDER_HEIGHT)
 
+    data object R2 : Default("R2", setOf(PadButton.R2), false, SHOULDER_WIDTH, SHOULDER_HEIGHT)
+
     /** The second cross of the WonderSwan: Up presses R2, Right R, Down L2 and Left L. */
     data object Ypad : Default("Ypad", YPAD_BUTTONS.values.toSet(), true, YPAD_SIZE, YPAD_SIZE)
 

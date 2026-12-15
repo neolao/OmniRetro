@@ -85,6 +85,9 @@ private fun abSpotOf(
 /** Whether the pad has the shoulder buttons: without them the stack has no top row. */
 private fun hasShoulders(pad: List<TouchControl.Default>): Boolean = TouchControl.L in pad
 
+/** Whether the pad has L2 and R2 as a second row of shoulders above L and R. */
+private fun hasTwoShoulderRows(pad: List<TouchControl.Default>): Boolean = TouchControl.R2 in pad
+
 /** Whether the pad has a second cross (Y or X pad): it takes the top row of the stack, above the face buttons. */
 private fun hasSecondCross(pad: List<TouchControl.Default>): Boolean =
     TouchControl.Ypad in pad || TouchControl.Xpad in pad
@@ -106,13 +109,16 @@ private fun faceHeight(pad: List<TouchControl.Default>): Float {
 /** The width of the column the D-pad and the face buttons need at scale 1. */
 private fun faceExtent(pad: List<TouchControl.Default>): Float = maxOf(faceHeight(pad), faceSide(1f, pad))
 
-/** The height of the stack at scale 1: shoulders or Y pad (if any), D-pad and face buttons, then Start and Select. */
+/** The height of the stack at scale 1: shoulders (one or two rows) or Y pad (if any), D-pad and face buttons, then Start and Select. */
 private fun stackHeight(pad: List<TouchControl.Default>): Float {
     var height = faceHeight(pad) + ROW_GAP + PILL_HEIGHT
     if (hasSecondCross(pad)) {
         height += YPAD_SIZE + ROW_GAP
     }
     if (hasShoulders(pad)) {
+        height += SHOULDER_HEIGHT + ROW_GAP
+    }
+    if (hasTwoShoulderRows(pad)) {
         height += SHOULDER_HEIGHT + ROW_GAP
     }
     return height
@@ -339,7 +345,13 @@ private fun place(
     val pillTop = bottom - PILL_HEIGHT * scale
     val rowBottom = pillTop - ROW_GAP * scale
     val abCenter = Point(columns.ab, rowBottom - faceSide(scale, pad) / 2)
-    val shoulderMiddle = top + SHOULDER_HEIGHT * scale / 2
+    val firstShoulderMiddle = top + SHOULDER_HEIGHT * scale / 2
+    var shoulderMiddle = firstShoulderMiddle
+    var l2 = Point(columns.r, shoulderMiddle)
+    if (hasTwoShoulderRows(pad)) {
+        shoulderMiddle += (SHOULDER_HEIGHT + ROW_GAP) * scale
+        l2 = Point(columns.l, firstShoulderMiddle)
+    }
     val crossMiddle = top + YPAD_SIZE * scale / 2
     val pillMiddle = pillTop + PILL_HEIGHT * scale / 2
     val faces = faceOffsets(scale, pad).mapValues { (_, offset) -> Point(abCenter.x + offset.x, abCenter.y + offset.y) }
@@ -349,7 +361,8 @@ private fun place(
                 TouchControl.Dpad to Point(columns.dpad, rowBottom - DPAD_SIZE / 2 * scale),
                 TouchControl.L to Point(columns.l, shoulderMiddle),
                 TouchControl.R to Point(columns.r, shoulderMiddle),
-                TouchControl.L2 to Point(columns.r, shoulderMiddle),
+                TouchControl.L2 to l2,
+                TouchControl.R2 to Point(columns.r, firstShoulderMiddle),
                 TouchControl.Ypad to Point(columns.ab, crossMiddle),
                 TouchControl.Xpad to Point(columns.ab, crossMiddle),
                 TouchControl.Start to Point(columns.start, pillMiddle),

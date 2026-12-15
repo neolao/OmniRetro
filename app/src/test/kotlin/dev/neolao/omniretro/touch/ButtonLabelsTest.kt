@@ -159,4 +159,23 @@ class ButtonLabelsTest {
         }
         assertEquals(listOf("1"), buttonNames("arcade", PadButton.B))
     }
+
+    @Test
+    fun `the playstation shows its face and shoulder buttons by their symbols`() {
+        assertEquals("\u2715", buttonLabel("psx", PadButton.B))
+        assertEquals("\u25CB", buttonLabel("psx", PadButton.A))
+        assertEquals("\u25A1", buttonLabel("psx", PadButton.Y))
+        assertEquals("\u25B3", buttonLabel("psx", PadButton.X))
+        assertEquals("L1", buttonLabel("psx", PadButton.L))
+        assertEquals("R1", buttonLabel("psx", PadButton.R))
+        assertEquals("L2", buttonLabel("psx", PadButton.L2))
+        assertEquals("R2", buttonLabel("psx", PadButton.R2))
+    }
+
+    @Test
+    fun `the sega cd shows the mega drive labels`() {
+        assertEquals("A", buttonLabel("segacd", PadButton.Y))
+        assertEquals("B", buttonLabel("segacd", PadButton.B))
+        assertEquals("C", buttonLabel("segacd", PadButton.A))
+    }
 }

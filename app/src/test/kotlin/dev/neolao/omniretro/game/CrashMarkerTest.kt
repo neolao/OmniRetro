@@ -25,6 +25,15 @@ class CrashMarkerTest {
     }
 
     @Test
+    fun `the document of a disc game survives the marker, none for a marker without one`() {
+        val disc = marker.copy(romPath = "Mega Man 8.chd", romUri = "content://tree/document/MM8%3Adisc")
+        writeCrashMarker(temp.root, disc)
+        assertEquals("content://tree/document/MM8%3Adisc", readCrashMarker(temp.root)?.romUri)
+        writeCrashMarker(temp.root, marker)
+        assertNull(readCrashMarker(temp.root)?.romUri)
+    }
+
+    @Test
     fun `reads back what was written, special characters included`() {
         writeCrashMarker(temp.root, marker)
 

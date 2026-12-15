@@ -1,7 +1,7 @@
 package dev.neolao.omniretro.game
 
 /** The libretro controller description each system plays with, when it is not the core's default (ADR 021). */
-val CONTROLLER_DESCRIPTIONS: Map<String, String> = mapOf("md" to "MD Joypad 6 Button")
+val CONTROLLER_DESCRIPTIONS: Map<String, String> = mapOf("md" to "MD Joypad 6 Button", "segacd" to "MD Joypad 6 Button")
 
 /** The id, among the controllers [offered] by the core as (id, description), of the one [system] plays with, or null. */
 fun controllerIdOf(
