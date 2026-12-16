@@ -235,7 +235,7 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/settings/RomFolderChoice.k
 | Field | Type | Notes |
 |---|---|---|
 | picture | Rect | where the game picture goes, in dp |
-| scale | Float | shared default control scale, 0.75..1 |
+| scale | Float | base default control scale, 0.75..1; the D-pad above a stick and the right stick at scale × YPAD_SIZE / DPAD_SIZE |
 | landscape | Boolean | content wider than tall |
 | overlapsPicture | Boolean | default controls cover part of the picture |
 | controls | Map<TouchControl, Shape> | one shape per control (Circle or Rect), draw and hit order |
@@ -245,7 +245,7 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/touch/ScreenSplit.kt`
 ## CustomLayout
 | Field | Type | Notes |
 |---|---|---|
-| spots | Map<TouchControl, ControlSpot> | every control; ControlSpot = x, y (fractions of the touch area) and size (factor of the nominal size, 0.375..2) |
+| spots | Map<TouchControl, ControlSpot> | every control; ControlSpot = x, y (fractions of the touch area) and size (factor of the nominal size, 0.25..2) |
 Stored as text `v2;Dpad:x:y:size;…;hide:L;combo:…;action:…` per system and orientation (v1 still read); decoded against the console's pad: a control the pad lacks or a missing one rejects the text. Defined in: `app/src/main/kotlin/dev/neolao/omniretro/touch/CustomLayout.kt`, `CustomLayoutCodec.kt`
 
 ## Guides
@@ -273,7 +273,16 @@ Done gives a `LayoutChange`: Keep, Clear or Store(layout). Defined in: `app/src/
 | ButtonUp | button: PadButton | sent before presses |
 | DpadMoved | axes: DpadAxes | x/y in -1, 0, 1, up is -1; only when an axis changes |
 | RightStickMoved | axes: DpadAxes | the right stick at full deflection from the `RightStick*` buttons (the Nintendo 64 C cross), same axes; only when an axis changes |
+| StickMoved | side: StickSide, axes: StickAxes | a touch analog stick's push, neutral once its finger lifts; only when the push changes |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/touch/PressDiff.kt`
+
+## StickHold
+| Field | Type | Notes |
+|---|---|---|
+| side | StickSide | Left or Right, each drawn as one `TouchControl` (`LeftStick`, `RightStick`) |
+| anchor | Point | where the finger landed: the stick's centre for this hold |
+| point | Point | where the finger is now |
+`StickHolds` = Map<Long, StickHold> by finger id; a finger keeps its stick until it lifts (ADR 035). `StickAxes(x, y)`: each axis -1..1, whole push at most 1 long, down positive. Defined in: `app/src/main/kotlin/dev/neolao/omniretro/touch/Sticks.kt`
 
 ## InputDeviceInfo
 | Field | Type | Notes |

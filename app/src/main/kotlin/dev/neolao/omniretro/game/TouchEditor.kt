@@ -193,7 +193,7 @@ data class TouchEditor(
             if (control == null) {
                 return 1f
             }
-            return layout.spots.getValue(control).size / defaultPlacement.scale
+            return layout.spots.getValue(control).size / defaultSizeOf(control)
         }
 
     /** The slider range: half to double of the default size, widened to hold the selected control's current size. */
@@ -213,14 +213,20 @@ data class TouchEditor(
         if (snap && magnet && control != null) {
             snapped = snapSize(relative, sizeCandidates(control))
         }
-        return resize(snapped * defaultPlacement.scale)
+        if (control == null) {
+            return this
+        }
+        return resize(snapped * defaultSizeOf(control))
     }
 
     /** 100% and the sizes, as shares of the default size, of the other shown controls of the same nominal shape. */
     private fun sizeCandidates(control: TouchControl): List<Float> {
         val sameShape = layout.spots.filterKeys { it != control && it.sameShapeAs(control) }
-        return listOf(1f) + sameShape.values.map { it.size / defaultPlacement.scale }
+        return listOf(1f) + sameShape.map { (other, spot) -> spot.size / defaultSizeOf(other) }
     }
+
+    /** The size [control] has in the default layout; an added button, absent from it, has the placement scale. */
+    private fun defaultSizeOf(control: TouchControl): Float = default.spots[control]?.size ?: defaultPlacement.scale
 
     private fun TouchControl.sameShapeAs(other: TouchControl): Boolean =
         round == other.round && width == other.width && height == other.height

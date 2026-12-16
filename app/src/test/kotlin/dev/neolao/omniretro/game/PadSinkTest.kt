@@ -4,6 +4,8 @@ import android.view.KeyEvent
 import dev.neolao.omniretro.touch.DpadAxes
 import dev.neolao.omniretro.touch.PadButton
 import dev.neolao.omniretro.touch.PadEvent
+import dev.neolao.omniretro.touch.StickAxes
+import dev.neolao.omniretro.touch.StickSide
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -11,11 +13,13 @@ class PadSinkTest {
     private val keys = mutableListOf<Pair<Int, Int>>()
     private val motions = mutableListOf<Pair<Float, Float>>()
     private val rightMotions = mutableListOf<Pair<Float, Float>>()
+    private val stickMotions = mutableListOf<Triple<Stick, Float, Float>>()
     private val sink =
         padSink(
             { action, code -> keys += action to code },
             { x, y -> motions += x to y },
             { x, y -> rightMotions += x to y },
+            { stick, x, y -> stickMotions += Triple(stick, x, y) },
         )
 
     @Test
@@ -61,6 +65,20 @@ class PadSinkTest {
         sink(PadEvent.RightStickMoved(DpadAxes(1, -1)))
 
         assertEquals(listOf(1f to -1f), rightMotions)
+        assertEquals(emptyList<Pair<Float, Float>>(), motions)
+        assertEquals(emptyList<Pair<Int, Int>>(), keys)
+    }
+
+    @Test
+    fun `a stick move becomes one motion of that stick with its analog axes`() {
+        sink(PadEvent.StickMoved(StickSide.Left, StickAxes(0.25f, -0.5f)))
+        sink(PadEvent.StickMoved(StickSide.Right, StickAxes(-1f, 0f)))
+
+        assertEquals(
+            listOf(Triple(Stick.Left, 0.25f, -0.5f), Triple(Stick.Right, -1f, 0f)),
+            stickMotions,
+        )
+        assertEquals(emptyList<Pair<Float, Float>>(), rightMotions)
         assertEquals(emptyList<Pair<Float, Float>>(), motions)
         assertEquals(emptyList<Pair<Int, Int>>(), keys)
     }

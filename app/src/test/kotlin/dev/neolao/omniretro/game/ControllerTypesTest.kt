@@ -39,4 +39,11 @@ class ControllerTypesTest {
     fun `sega cd picks the id of the 6 button joypad like the mega drive`() {
         assertEquals(5, controllerIdOf("segacd", GENESIS_PORT))
     }
+
+    @Test
+    fun `the playstation plays with the dualshock the core offers`() {
+        val offered = listOf(1 to "standard", 5 to "dualshock", 7 to "analog")
+
+        assertEquals(5, controllerIdOf("psx", offered))
+    }
 }

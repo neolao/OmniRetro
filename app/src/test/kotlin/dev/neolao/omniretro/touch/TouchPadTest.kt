@@ -661,9 +661,9 @@ class TouchPadTest {
     }
 
     @Test
-    fun `the PlayStation pad has the diamond, four shoulders and no sticks`() {
+    fun `the PlayStation pad has the diamond, four shoulders and both sticks`() {
         assertEquals(
-            listOf("Dpad", "A", "B", "X", "Y", "L", "R", "L2", "R2", "Start", "Select"),
+            listOf("Dpad", "LeftStick", "RightStick", "A", "B", "X", "Y", "L", "R", "L2", "R2", "Start", "Select"),
             names(pad("psx")),
         )
     }
@@ -702,14 +702,41 @@ class TouchPadTest {
     }
 
     @Test
-    fun `the PSP pad is the PlayStation pad without L2 and R2`() {
-        assertEquals(listOf("Dpad", "A", "B", "X", "Y", "L", "R", "Start", "Select"), names(pad("psp")))
-        assertEquals(names(pad("psx")) - setOf("L2", "R2"), names(pad("psp")))
+    fun `the PSP pad is the PlayStation pad without L2, R2 and the right stick`() {
+        assertEquals(
+            listOf("Dpad", "LeftStick", "A", "B", "X", "Y", "L", "R", "Start", "Select"),
+            names(pad("psp")),
+        )
+        assertEquals(names(pad("psx")) - setOf("L2", "R2", "RightStick"), names(pad("psp")))
     }
 
     @Test
-    fun `the nintendo 64 pad has the D-pad, A, B, Z, L, R, Start and the C cross, no stick`() {
-        assertEquals(listOf("Dpad", "Cpad", "Y", "B", "L2", "L", "R", "Start"), names(pad("n64")))
+    fun `the nintendo 64 pad has the D-pad, A, B, Z, L, R, Start, the C cross and the left stick`() {
+        assertEquals(listOf("Dpad", "LeftStick", "Cpad", "Y", "B", "L2", "L", "R", "Start"), names(pad("n64")))
+    }
+
+    @Test
+    fun `only the three analog consoles have a left stick and only the PlayStation a right stick`() {
+        for (system in KNOWN_SYSTEMS) {
+            assertEquals(system, system in setOf("n64", "psp", "psx"), TouchControl.LeftStick in pad(system))
+            assertEquals(system, system == "psx", TouchControl.RightStick in pad(system))
+        }
+    }
+
+    @Test
+    fun `no pad has both the C cross and the right stick as both drive the right stick`() {
+        for (id in KNOWN_PADS) {
+            val pad = pad(id)
+            assertTrue(id, TouchControl.Cpad !in pad || TouchControl.RightStick !in pad)
+        }
+    }
+
+    @Test
+    fun `the sticks press no button`() {
+        assertEquals(emptySet<PadButton>(), TouchControl.LeftStick.buttons)
+        assertEquals(emptySet<PadButton>(), TouchControl.RightStick.buttons)
+        assertEquals(DPAD_SIZE, TouchControl.LeftStick.width, DELTA)
+        assertTrue(TouchControl.RightStick.round)
     }
 
     @Test
@@ -758,7 +785,7 @@ class TouchPadTest {
     }
 
     @Test
-    fun `the nintendo 64 shoulders sit in two rows with the C cross below them and above the D-pad row`() {
+    fun `the nintendo 64 shoulders sit in two rows with the C cross and D-pad below them and above the stick`() {
         for (content in SMALL_SCREENS) {
             val controls = splitScreen(content, NO_INSETS, TouchLayout(4f / 3f), pad("n64")).controls
             val z = controls.getValue(TouchControl.L2).bounds
@@ -766,12 +793,93 @@ class TouchPadTest {
             val r = controls.getValue(TouchControl.R).bounds
             val c = controls.getValue(TouchControl.Cpad).bounds
             val dpad = controls.getValue(TouchControl.Dpad).bounds
+            val stick = controls.getValue(TouchControl.LeftStick).bounds
 
             assertTrue("$content Z above L", z.bottom <= l.top)
             assertEquals("$content", l.top, r.top, DELTA)
             assertTrue("$content C cross below the shoulders", l.bottom <= c.top)
-            assertTrue("$content C cross above the D-pad", c.bottom <= dpad.top)
+            assertTrue("$content D-pad below the shoulders", l.bottom <= dpad.top)
+            assertTrue("$content C cross above the stick", c.bottom <= stick.top)
+            assertTrue("$content D-pad above the stick", dpad.bottom <= stick.top)
         }
+    }
+
+    @Test
+    fun `the analog pads keep every control apart and inside the content, the stick below the D-pad`() {
+        val screens =
+            listOf(
+                ContentSize(360f, 640f),
+                ContentSize(411f, 891f),
+                ContentSize(320f, 568f),
+                ContentSize(891f, 411f),
+                ContentSize(800f, 400f),
+            )
+        for (id in listOf("n64", "psp", "psx")) {
+            for (content in screens + extraScreens(id)) {
+                val placement = splitScreen(content, NO_INSETS, TouchLayout(4f / 3f), pad(id))
+                assertEquals("$id $content", emptyList<String>(), overlappingPairs(placement))
+                for ((control, shape) in placement.controls) {
+                    val bounds = shape.bounds
+                    assertTrue("$id $content ${control.name}", bounds.left >= 0f && bounds.right <= content.width)
+                    assertTrue("$id $content ${control.name}", bounds.top >= 0f && bounds.bottom <= content.height)
+                }
+                val dpad = placement.controls.getValue(TouchControl.Dpad).bounds
+                val stick = placement.controls.getValue(TouchControl.LeftStick).bounds
+                assertTrue("$id $content", dpad.bottom <= stick.top)
+                assertTrue("$id $content D-pad smaller than the stick", dpad.width < stick.width)
+            }
+        }
+    }
+
+    private fun extraScreens(id: String): List<ContentSize> {
+        if (id == "psx") {
+            return emptyList()
+        }
+        return listOf(ContentSize(640f, 360f))
+    }
+
+    @Test
+    fun `the PlayStation right stick sits above the face buttons and clear of the left column`() {
+        for (content in listOf(ContentSize(360f, 640f), ContentSize(891f, 411f))) {
+            val controls = splitScreen(content, NO_INSETS, TouchLayout(4f / 3f), pad("psx")).controls
+            val right = controls.getValue(TouchControl.RightStick).bounds
+            val left = controls.getValue(TouchControl.LeftStick).bounds
+            val dpad = controls.getValue(TouchControl.Dpad).bounds
+            val faces = listOf(TouchControl.A, TouchControl.B, TouchControl.X, TouchControl.Y)
+
+            for (face in faces) {
+                assertTrue("$content $face", right.bottom <= controls.getValue(face).bounds.top)
+            }
+            assertTrue("$content", left.right <= right.left)
+            assertEquals(
+                "$content right stick as small as the D-pad above the left stick",
+                dpad.width,
+                right.width,
+                DELTA,
+            )
+        }
+    }
+
+    @Test
+    fun `a finger on a stick presses no button`() {
+        val placement = splitScreen(ContentSize(360f, 640f), NO_INSETS, TouchLayout(4f / 3f), pad("psx"))
+
+        for (stick in listOf(TouchControl.LeftStick, TouchControl.RightStick)) {
+            val centre = placement.controls.getValue(stick).center
+            assertEquals(stick.name, emptySet<PadButton>(), pressedButtons(placement, listOf(centre)))
+        }
+    }
+
+    @Test
+    fun `a default analog layout keeps the D-pad at its smaller size through the codec`() {
+        val placement = splitScreen(ContentSize(360f, 640f), NO_INSETS, TouchLayout(4f / 3f), pad("n64"))
+        val layout = customLayoutOf(placement, AREA)
+        val applied = layout.applyTo(placement, AREA)
+
+        val before = placement.controls.getValue(TouchControl.Dpad) as Circle
+        val after = applied.controls.getValue(TouchControl.Dpad) as Circle
+        assertEquals(before.radius, after.radius, DELTA)
+        assertEquals(layout, decodeCustomLayout(layout.encode(), pad("n64")))
     }
 
     @Test

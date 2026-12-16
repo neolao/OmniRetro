@@ -49,9 +49,10 @@ data class Insets(
 )
 
 /**
- * Where the picture and each control sit, in dp, in the content area. [scale] is the one factor shared by every
- * default control (1 down to 0.75); [overlapsPicture] tells that the controls did not fit beside or below the
- * picture and cover part of it. [abSpot] is where a finger presses both A and B: null while they are too far apart.
+ * Where the picture and each control sit, in dp, in the content area. [scale] is the base factor of the default
+ * controls (1 down to 0.75); the D-pad above a stick and the right stick are drawn at scale * YPAD_SIZE / DPAD_SIZE.
+ * [overlapsPicture] tells that the controls did not fit beside or below the picture and cover part of it. [abSpot] is
+ * where a finger presses both A and B: null while they are too far apart.
  */
 data class TouchPlacement(
     val picture: Rect,
@@ -89,9 +90,12 @@ private fun hasShoulders(pad: List<TouchControl.Default>): Boolean = TouchContro
 private fun hasTwoShoulderRows(pad: List<TouchControl.Default>): Boolean =
     TouchControl.R2 in pad || (TouchControl.L2 in pad && TouchControl.R in pad)
 
-/** Whether the pad has a second cross (Y, X or C pad): it takes the top row of the stack, above the face buttons. */
-private fun hasSecondCross(pad: List<TouchControl.Default>): Boolean =
-    TouchControl.Ypad in pad || TouchControl.Xpad in pad || TouchControl.Cpad in pad
+/**
+ * Whether the pad has a row above the face buttons: a second cross (Y, X or C pad), or a stick, which takes the D-pad's
+ * place and sends the D-pad up to that row at the cross size.
+ */
+private fun hasUpperRow(pad: List<TouchControl.Default>): Boolean =
+    TouchControl.Ypad in pad || TouchControl.Xpad in pad || TouchControl.Cpad in pad || TouchControl.LeftStick in pad
 
 /** Whether the face buttons are the four of a diamond (X top, Y left, A right, B bottom) rather than A and B. */
 private fun hasDiamond(pad: List<TouchControl.Default>): Boolean = TouchControl.X in pad
@@ -111,10 +115,10 @@ private fun faceHeight(pad: List<TouchControl.Default>): Float {
 /** The width of the column the D-pad and the face buttons need at scale 1. */
 private fun faceExtent(pad: List<TouchControl.Default>): Float = maxOf(faceHeight(pad), faceSide(1f, pad))
 
-/** The height of the stack at scale 1: shoulders (one or two rows) or Y pad (if any), D-pad and face buttons, then Start and Select. */
+/** The height of the stack at scale 1: shoulders (one or two rows), the row above the face buttons (if any), D-pad or stick and face buttons, then Start and Select. */
 private fun stackHeight(pad: List<TouchControl.Default>): Float {
     var height = faceHeight(pad) + ROW_GAP + PILL_HEIGHT
-    if (hasSecondCross(pad)) {
+    if (hasUpperRow(pad)) {
         height += YPAD_SIZE + ROW_GAP
     }
     if (hasShoulders(pad)) {
@@ -341,6 +345,33 @@ private fun faceOffsets(
     )
 }
 
+/** A stick takes the D-pad's place at the bottom and sends the D-pad to the row above it. */
+private fun dpadCenter(
+    columns: Columns,
+    rowBottom: Float,
+    crossMiddle: Float,
+    scale: Float,
+    pad: List<TouchControl.Default>,
+): Point {
+    if (TouchControl.LeftStick in pad) {
+        return Point(columns.dpad, crossMiddle)
+    }
+    return Point(columns.dpad, rowBottom - DPAD_SIZE / 2 * scale)
+}
+
+/** The size of [control] as a factor of its nominal size: the D-pad above a stick and the right stick are as small as a cross. */
+private fun sizeOf(
+    control: TouchControl.Default,
+    scale: Float,
+    pad: List<TouchControl.Default>,
+): Float {
+    val crossSized = control == TouchControl.Dpad || control == TouchControl.RightStick
+    if (crossSized && TouchControl.LeftStick in pad) {
+        return scale * YPAD_SIZE / DPAD_SIZE
+    }
+    return scale
+}
+
 private fun place(
     picture: Rect,
     scale: Float,
@@ -372,7 +403,9 @@ private fun place(
     val centers: Map<TouchControl.Default, Point> =
         faces +
             mapOf(
-                TouchControl.Dpad to Point(columns.dpad, rowBottom - DPAD_SIZE / 2 * scale),
+                TouchControl.Dpad to dpadCenter(columns, rowBottom, crossMiddle, scale, pad),
+                TouchControl.LeftStick to Point(columns.dpad, rowBottom - DPAD_SIZE / 2 * scale),
+                TouchControl.RightStick to Point(columns.ab, crossMiddle),
                 TouchControl.L to Point(columns.l, shoulderMiddle),
                 TouchControl.R to Point(columns.r, shoulderMiddle),
                 TouchControl.L2 to l2,
@@ -384,7 +417,10 @@ private fun place(
                 TouchControl.Select to Point(columns.select, pillMiddle),
             )
     val controls: Map<TouchControl, Shape> =
-        pad.associate { control -> control to control.shapeAround(centers.getValue(control), scale) }
+        pad.associate { control ->
+            val size = sizeOf(control, scale, pad)
+            control to control.shapeAround(centers.getValue(control), size)
+        }
     return TouchPlacement(
         picture = picture,
         scale = scale,

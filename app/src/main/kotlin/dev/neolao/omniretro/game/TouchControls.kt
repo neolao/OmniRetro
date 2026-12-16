@@ -44,6 +44,9 @@ import dev.neolao.omniretro.touch.PadButton
 import dev.neolao.omniretro.touch.Point
 import dev.neolao.omniretro.touch.Rect
 import dev.neolao.omniretro.touch.Shape
+import dev.neolao.omniretro.touch.StickAxes
+import dev.neolao.omniretro.touch.StickHolds
+import dev.neolao.omniretro.touch.StickSide
 import dev.neolao.omniretro.touch.StylusEvent
 import dev.neolao.omniretro.touch.StylusTracker
 import dev.neolao.omniretro.touch.TouchAction
@@ -58,11 +61,14 @@ import dev.neolao.omniretro.touch.crossButtons
 import dev.neolao.omniretro.touch.isOnControl
 import dev.neolao.omniretro.touch.isPressedIn
 import dev.neolao.omniretro.touch.nextActions
+import dev.neolao.omniretro.touch.nextSticks
 import dev.neolao.omniretro.touch.ownLabel
 import dev.neolao.omniretro.touch.ownLabelOf
 import dev.neolao.omniretro.touch.padChange
 import dev.neolao.omniretro.touch.padEvents
 import dev.neolao.omniretro.touch.pressedButtons
+import dev.neolao.omniretro.touch.stickAxes
+import dev.neolao.omniretro.touch.stickEvents
 
 private val NEUTRAL_FILL = Color(0xFF3A3F5C)
 private val NEUTRAL_PRESSED_FILL = Color(0xFF5A6190)
@@ -75,6 +81,7 @@ private const val DPAD_ARM_WIDTH = 48f
 private const val DPAD_ARM_LENGTH = 72f
 private const val LABEL_SIZE_SP = 14f
 private const val ARM_LABEL_FRACTION = 0.6f
+private const val KNOB_FRACTION = 0.45f
 
 /**
  * The system gesture insets still to keep controls out of, in dp, measured inside the safe drawing area the game
@@ -129,6 +136,7 @@ fun TouchControls(
     val vibrateNow by rememberUpdatedState(vibrate)
     val held = remember(placement, sink) { mutableStateOf(emptySet<PadButton>()) }
     val heldActions = remember(placement, sink) { mutableStateOf(emptySet<TouchAction>()) }
+    val sticks = remember(placement, sink) { mutableStateOf<StickHolds>(emptyMap()) }
     val latestOnActions by rememberUpdatedState(onActions)
     val latestLowerScreen by rememberUpdatedState(lowerScreen)
     val latestOnStylus by rememberUpdatedState(onStylus)
@@ -143,6 +151,13 @@ fun TouchControls(
             view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
         }
         held.value = next
+    }
+
+    fun setSticks(next: StickHolds) {
+        for (event in stickEvents(stickAxes(placement, sticks.value), stickAxes(placement, next))) {
+            sink(event)
+        }
+        sticks.value = next
     }
 
     fun setActions(next: Set<TouchAction>) {
@@ -161,6 +176,7 @@ fun TouchControls(
     DisposableEffect(held) {
         onDispose {
             setPressed(emptySet())
+            setSticks(emptyMap())
             setActions(emptySet())
             stylus.cancel()?.let { latestOnStylus(it) }
         }
@@ -174,13 +190,15 @@ fun TouchControls(
                     val fingers = event.changes.map { it.toFinger(density, onControl) }
                     stylus.update(fingers, latestLowerScreen)?.let { latestOnStylus(it) }
                     val controlFingers = fingers.filter { it.id !in stylus.excluded }
-                    setPressed(pressedButtons(placement, controlPoints(controlFingers)))
-                    setActions(nextActions(placement, controlFingers, heldActions.value))
+                    setSticks(nextSticks(placement, controlFingers, sticks.value))
+                    val buttonFingers = controlFingers.filter { it.id !in sticks.value }
+                    setPressed(pressedButtons(placement, controlPoints(buttonFingers)))
+                    setActions(nextActions(placement, buttonFingers, heldActions.value))
                 }
             }
         },
     ) {
-        ControlsCanvas(placement, system, held, opacity)
+        ControlsCanvas(placement, system, held, sticks, opacity)
         ControlDescriptions(placement, system)
     }
 }
@@ -201,6 +219,8 @@ internal fun descriptionOf(control: TouchControl): Int =
         TouchControl.Dpad -> R.string.touch_dpad
         TouchControl.Ypad -> R.string.touch_ypad
         TouchControl.Cpad -> R.string.touch_cpad
+        TouchControl.LeftStick -> R.string.touch_left_stick
+        TouchControl.RightStick -> R.string.touch_right_stick
         TouchControl.Xpad -> R.string.touch_xpad
         TouchControl.RoundL -> R.string.touch_l
         TouchControl.RoundR -> R.string.touch_r
@@ -277,6 +297,7 @@ internal fun ControlsCanvas(
     placement: TouchPlacement,
     system: String,
     held: State<Set<PadButton>>,
+    sticks: State<StickHolds>,
     opacity: Float,
 ) {
     val start = ownLabel(system, PadButton.Start) ?: stringResource(R.string.touch_start).uppercase()
@@ -284,6 +305,7 @@ internal fun ControlsCanvas(
     val paint = remember { labelPaint() }
     Canvas(Modifier.fillMaxSize().alpha(opacity)) {
         val pressed = held.value
+        val pushes = stickAxes(placement, sticks.value)
         for ((control, shape) in placement.controls) {
             var label = labelOf(control, system)
             if (control == TouchControl.Start) {
@@ -292,7 +314,7 @@ internal fun ControlsCanvas(
             if (control == TouchControl.Select) {
                 label = select
             }
-            drawControl(control, shape, pressed, label, system, paint)
+            drawControl(control, shape, pressed, pushes, label, system, paint)
         }
     }
 }
@@ -301,13 +323,14 @@ private fun DrawScope.drawControl(
     control: TouchControl,
     shape: Shape,
     pressed: Set<PadButton>,
+    pushes: Map<StickSide, StickAxes>,
     label: String,
     system: String,
     paint: Paint,
 ) {
     when (shape) {
         is Rect -> drawPill(shape, control.isPressedIn(pressed), label, paint)
-        is Circle -> drawCircleControl(control, shape, pressed, label, system, paint)
+        is Circle -> drawCircleControl(control, shape, pressed, pushes, label, system, paint)
     }
 }
 
@@ -315,10 +338,16 @@ private fun DrawScope.drawCircleControl(
     control: TouchControl,
     circle: Circle,
     pressed: Set<PadButton>,
+    pushes: Map<StickSide, StickAxes>,
     label: String,
     system: String,
     paint: Paint,
 ) {
+    val side = StickSide.entries.firstOrNull { it.control == control }
+    if (side != null) {
+        drawStick(circle, pushes[side])
+        return
+    }
     if (control == TouchControl.Dpad) {
         drawDpad(circle, pressed, emptyMap(), paint)
         return
@@ -364,6 +393,24 @@ private fun DrawScope.drawRound(
     drawCircle(fill, radius, center)
     drawCircle(rim(pressed), radius, center, style = Stroke(px(RIM_WIDTH_DP)))
     drawLabel(label, circle.center, paint)
+}
+
+/** A base ring with a knob at its centre, or, while a finger holds the stick, pushed by [axes] to at most the ring's edge. */
+private fun DrawScope.drawStick(
+    base: Circle,
+    axes: StickAxes?,
+) {
+    val center = Offset(px(base.center.x), px(base.center.y))
+    val radius = px(base.radius)
+    drawCircle(NEUTRAL_FILL, radius, center)
+    drawCircle(RIM, radius, center, style = Stroke(px(RIM_WIDTH_DP)))
+    val knobRadius = radius * KNOB_FRACTION
+    var knob = center
+    if (axes != null) {
+        knob = Offset(center.x + axes.x * (radius - knobRadius), center.y + axes.y * (radius - knobRadius))
+    }
+    drawCircle(ACCENT_FILL, knobRadius, knob)
+    drawCircle(rim(axes != null), knobRadius, knob, style = Stroke(px(RIM_WIDTH_DP)))
 }
 
 private fun DrawScope.drawPill(

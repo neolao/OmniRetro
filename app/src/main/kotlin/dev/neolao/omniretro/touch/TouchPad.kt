@@ -74,10 +74,12 @@ private val LYNX_PAD =
         TouchControl.Start,
     )
 
-/** The PlayStation pad without sticks: the RetroPad B, A, Y and X are its cross, circle, square and triangle. */
+/** The PlayStation pad with its two sticks: the RetroPad B, A, Y and X are its cross, circle, square and triangle. */
 private val PSX_PAD =
     listOf(
         TouchControl.Dpad,
+        TouchControl.LeftStick,
+        TouchControl.RightStick,
         TouchControl.A,
         TouchControl.B,
         TouchControl.X,
@@ -90,16 +92,17 @@ private val PSX_PAD =
         TouchControl.Select,
     )
 
-/** The PSP has no L2, R2 or sticks here: the PlayStation pad's other controls. */
-private val PSP_PAD = PSX_PAD - setOf(TouchControl.L2, TouchControl.R2)
+/** The PSP has one stick and no L2 or R2: the PlayStation pad's other controls. */
+private val PSP_PAD = PSX_PAD - setOf(TouchControl.RightStick, TouchControl.L2, TouchControl.R2)
 
 /**
  * The Nintendo 64 as Mupen64Plus-Next reads the RetroPad: its A is the RetroPad B, its B the RetroPad Y, Z is L2, and
- * the C cross pushes the right stick, which the core reads as the C buttons.
+ * the C cross pushes the right stick, which the core reads as the C buttons; the analog stick is the left one.
  */
 private val N64_PAD =
     listOf(
         TouchControl.Dpad,
+        TouchControl.LeftStick,
         TouchControl.Cpad,
         TouchControl.Y,
         TouchControl.B,

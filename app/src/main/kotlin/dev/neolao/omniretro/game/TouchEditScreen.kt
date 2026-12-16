@@ -61,6 +61,7 @@ import dev.neolao.omniretro.touch.PadButton
 import dev.neolao.omniretro.touch.Point
 import dev.neolao.omniretro.touch.Rect
 import dev.neolao.omniretro.touch.Shape
+import dev.neolao.omniretro.touch.StickHolds
 import dev.neolao.omniretro.touch.TouchAction
 import dev.neolao.omniretro.touch.TouchControl
 import dev.neolao.omniretro.touch.TouchPlacement
@@ -133,8 +134,9 @@ fun TouchEditScreen(
     val slop = LocalViewConfiguration.current.touchSlop
     val view = LocalView.current
     val idle = remember { mutableStateOf(emptySet<PadButton>()) }
+    val noSticks = remember { mutableStateOf<StickHolds>(emptyMap()) }
     Box(Modifier.fillMaxSize()) {
-        ControlsCanvas(placement, system, idle, editor.opacity)
+        ControlsCanvas(placement, system, idle, noSticks, editor.opacity)
         val outline = MaterialTheme.colorScheme.onSurface
         val selected = MaterialTheme.colorScheme.primary
         Canvas(Modifier.fillMaxSize()) { drawOutlines(placement, editor, outline, selected) }

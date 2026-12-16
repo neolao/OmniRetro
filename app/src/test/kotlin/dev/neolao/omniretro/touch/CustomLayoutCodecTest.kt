@@ -74,7 +74,7 @@ class CustomLayoutCodecTest {
     @Test
     fun `a size factor out of range decodes to no layout`() {
         assertNull(decodeCustomLayout(VALID.replaceFirst("1.5", "2.5"), GBA_PAD))
-        assertNull(decodeCustomLayout(VALID.replaceFirst("1.5", "0.3"), GBA_PAD))
+        assertNull(decodeCustomLayout(VALID.replaceFirst("1.5", "0.2"), GBA_PAD))
     }
 
     @Test
@@ -86,5 +86,16 @@ class CustomLayoutCodecTest {
     @Test
     fun `a value that is not a number decodes to no layout`() {
         assertNull(decodeCustomLayout(VALID.replaceFirst("0.5", "NaN"), GBA_PAD))
+    }
+
+    @Test
+    fun `a nintendo 64 layout stored before the sticks decodes to no layout while a GBA one still decodes`() {
+        val old =
+            "v2;Dpad:0.2:0.8:1;Cpad:0.8:0.3:1;Y:0.9:0.7:1;B:0.8:0.8:1;L2:0.1:0.1:1;L:0.1:0.2:1;R:0.9:0.2:1;Start:0.5:0.9:1"
+        val n64 = padOf("n64")!!
+
+        assertNull(decodeCustomLayout(old, n64))
+        assertNotNull(decodeCustomLayout(old.replace("Dpad:0.2:0.8:1;", "Dpad:0.2:0.8:1;LeftStick:0.1:0.9:1;"), n64))
+        assertNotNull(decodeCustomLayout(VALID, GBA_PAD))
     }
 }

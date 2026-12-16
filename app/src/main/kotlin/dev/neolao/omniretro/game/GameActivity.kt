@@ -1398,6 +1398,7 @@ class GameActivity : ComponentActivity() {
                 sendKey = { action, keyCode -> view.key(action, keyCode) },
                 sendDpad = { x, y -> view.motion(Stick.Dpad, x, y) },
                 sendRightStick = { x, y -> view.motion(Stick.Right, x, y) },
+                sendStick = { stick, x, y -> view.motion(stick, x, y) },
             )
         }
 

@@ -13,6 +13,7 @@ import dev.neolao.omniretro.touch.TouchAction
 import dev.neolao.omniretro.touch.TouchControl
 import dev.neolao.omniretro.touch.TouchLayout
 import dev.neolao.omniretro.touch.adding
+import dev.neolao.omniretro.touch.applyTo
 import dev.neolao.omniretro.touch.customLayoutOf
 import dev.neolao.omniretro.touch.decodeCustomLayout
 import dev.neolao.omniretro.touch.encode
@@ -93,7 +94,111 @@ private val CONTENT = ContentSize(360f, 800f)
 private val SNES_PLACEMENT = splitScreen(CONTENT, Insets(0f, 0f, 0f, 0f), TouchLayout(4f / 3f), padOf("snes")!!)
 private val NES_PLACEMENT = splitScreen(CONTENT, Insets(0f, 0f, 0f, 0f), TouchLayout(4f / 3f), padOf("nes")!!)
 
+private val N64_EDITOR_PLACEMENT = splitScreen(CONTENT, Insets(0f, 0f, 0f, 0f), TouchLayout(4f / 3f), padOf("n64")!!)
+private val PSX_EDITOR_PLACEMENT = splitScreen(CONTENT, Insets(0f, 0f, 0f, 0f), TouchLayout(4f / 3f), padOf("psx")!!)
+
+private fun defaultEditor(placement: dev.neolao.omniretro.touch.TouchPlacement) =
+    TouchEditor(placement, AREA, customLayoutOf(placement, AREA), 1f)
+
+private fun narrowEditor(id: String): TouchEditor {
+    val placement = splitScreen(ContentSize(220f, 800f), Insets(0f, 0f, 0f, 0f), TouchLayout(4f / 3f), padOf(id)!!)
+    return defaultEditor(placement)
+}
+
+private fun TouchEditor.sizeOf(control: TouchControl): Float = layout.spots.getValue(control).size
+
 class TouchEditorTest {
+    private fun assertSliderLowEnd(
+        id: String,
+        opened: TouchEditor,
+        control: TouchControl,
+        expectedSize: Float,
+    ) {
+        val resized = opened.select(control).resizeRelative(0.5f, true)
+
+        assertEquals(expectedSize, resized.sizeOf(control), DELTA)
+        assertEquals(0.5f, resized.selectedRelativeSize, DELTA)
+        assertEquals(resized.layout, decodeCustomLayout(resized.layout.encode(), padOf(id)!!))
+    }
+
+    @Test
+    fun `the n64 D-pad reaches half its size at the slider low end at scale 1`() {
+        assertSliderLowEnd("n64", defaultEditor(N64_EDITOR_PLACEMENT), TouchControl.Dpad, 0.33333f)
+    }
+
+    @Test
+    fun `the n64 D-pad reaches half its size at the slider low end at scale 0 75`() {
+        assertSliderLowEnd("n64", narrowEditor("n64"), TouchControl.Dpad, 0.25f)
+    }
+
+    @Test
+    fun `the PSX right stick reaches half its size at the slider low end at scale 1`() {
+        assertSliderLowEnd("psx", defaultEditor(PSX_EDITOR_PLACEMENT), TouchControl.RightStick, 0.33333f)
+    }
+
+    @Test
+    fun `the PSX right stick reaches half its size at the slider low end at scale 0 75`() {
+        assertSliderLowEnd("psx", narrowEditor("psx"), TouchControl.RightStick, 0.25f)
+    }
+
+    @Test
+    fun `snapping the PSX right stick near 1 5 follows its own default, not the left stick one`() {
+        val opened = defaultEditor(PSX_EDITOR_PLACEMENT)
+        val leftBig = opened.select(TouchControl.LeftStick).resizeRelative(1.5f, false)
+
+        val snapped = leftBig.select(TouchControl.RightStick).resizeRelative(1.48f, true)
+
+        assertEquals(1.5f, leftBig.selectedRelativeSize, DELTA)
+        assertEquals(1.5f * 0.66667f, snapped.sizeOf(TouchControl.RightStick), 0.0001f)
+    }
+
+    @Test
+    fun `an untouched D-pad on the n64 pad is at 100 percent of its default size`() {
+        val opened = defaultEditor(N64_EDITOR_PLACEMENT).select(TouchControl.Dpad)
+
+        assertEquals(1f, opened.selectedRelativeSize, DELTA)
+    }
+
+    @Test
+    fun `resizing the n64 D-pad to 100 percent keeps its default size`() {
+        val opened = defaultEditor(N64_EDITOR_PLACEMENT).select(TouchControl.Dpad)
+
+        val resized = opened.resizeRelative(1f, true)
+
+        assertEquals(
+            opened.default.spots
+                .getValue(TouchControl.Dpad)
+                .size,
+            resized.layout.spots
+                .getValue(TouchControl.Dpad)
+                .size,
+            DELTA,
+        )
+    }
+
+    @Test
+    fun `resizing the PSX right stick to 100 percent keeps its default size`() {
+        val opened = defaultEditor(PSX_EDITOR_PLACEMENT).select(TouchControl.RightStick)
+
+        val resized = opened.resizeRelative(1f, true)
+
+        assertEquals(1f, opened.selectedRelativeSize, DELTA)
+        assertEquals(
+            opened.default.spots
+                .getValue(TouchControl.RightStick)
+                .size,
+            resized.layout.spots
+                .getValue(TouchControl.RightStick)
+                .size,
+            DELTA,
+        )
+    }
+
+    @Test
+    fun `a GBA control is at 100 percent when untouched`() {
+        assertEquals(1f, defaultEditor(PLACEMENT).select(TouchControl.A).selectedRelativeSize, DELTA)
+    }
+
     @Test
     fun `a fresh editor has nothing selected and no change`() {
         val fresh = editor()
@@ -167,7 +272,7 @@ class TouchEditorTest {
     }
 
     @Test
-    fun `resizing is limited to 0 375 and twice the nominal size`() {
+    fun `resizing is limited to 0 25 and twice the nominal size`() {
         val selected = editor().select(TouchControl.A)
 
         assertEquals(
@@ -180,7 +285,7 @@ class TouchEditorTest {
             DELTA,
         )
         assertEquals(
-            0.375f,
+            0.25f,
             selected
                 .resize(0.1f)
                 .layout.spots
@@ -286,7 +391,8 @@ class TouchEditorTest {
         factor: Float,
         scale: Float,
     ): TouchEditor {
-        val placement = PLACEMENT.copy(scale = scale)
+        val rescaled = CustomLayout(DEFAULT.spots.mapValues { (_, spot) -> spot.copy(size = scale) })
+        val placement = rescaled.applyTo(PLACEMENT, AREA).copy(scale = scale)
         val saved = DEFAULT.at(TouchControl.A, 0.5f, 0.5f, factor)
         return TouchEditor(placement, AREA, saved, 1f).select(TouchControl.A)
     }

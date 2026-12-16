@@ -39,6 +39,12 @@ sealed interface PadEvent {
     data class RightStickMoved(
         val axes: DpadAxes,
     ) : PadEvent
+
+    /** An analog stick moved: its axes run from -1 to 1, up being -1; neutral when the finger lifted. */
+    data class StickMoved(
+        val side: StickSide,
+        val axes: StickAxes,
+    ) : PadEvent
 }
 
 /**

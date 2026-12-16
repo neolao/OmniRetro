@@ -131,12 +131,12 @@ class CustomLayoutTest {
     }
 
     @Test
-    fun `a size factor is limited to 0 375 and 2`() {
+    fun `a size factor is limited to 0 25 and 2`() {
         val big = BASE.resized(TouchControl.Start, 5f, AREA)
         val small = BASE.resized(TouchControl.Start, 0.1f, AREA)
 
         assertEquals(2f, big.spots.getValue(TouchControl.Start).size, DELTA)
-        assertEquals(0.375f, small.spots.getValue(TouchControl.Start).size, DELTA)
+        assertEquals(0.25f, small.spots.getValue(TouchControl.Start).size, DELTA)
     }
 
     @Test

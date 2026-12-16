@@ -107,6 +107,8 @@
     <string name="touch_l2">L2 button</string>
     <string name="touch_r2">R2 button</string>
     <string name="touch_cpad">C buttons</string>
+    <string name="touch_left_stick">Left stick</string>
+    <string name="touch_right_stick">Right stick</string>
     <string name="touch_ypad">Y pad</string>
     <string name="touch_xpad">X pad</string>
     <string name="touch_start">Start</string>

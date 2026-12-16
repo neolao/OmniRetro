@@ -4,8 +4,11 @@ package dev.neolao.omniretro.touch
 const val MIN_RELATIVE_SIZE = 0.5f
 const val MAX_RELATIVE_SIZE = 2f
 
-/** The factors the slider can produce, over every default scale; the codec accepts exactly these. */
-const val MIN_SIZE_FACTOR = MIN_RELATIVE_SIZE * MIN_SCALE
+/**
+ * The factors the slider can produce, over every default scale and size (a cross-sized control being YPAD_SIZE / DPAD_SIZE
+ * of the nominal); the codec accepts exactly these.
+ */
+const val MIN_SIZE_FACTOR = MIN_RELATIVE_SIZE * MIN_SCALE * YPAD_SIZE / DPAD_SIZE
 const val MAX_SIZE_FACTOR = MAX_RELATIVE_SIZE * MAX_SCALE
 const val MIN_TOUCH_OPACITY = 0.1f
 const val MAX_TOUCH_OPACITY = 1f
@@ -73,11 +76,14 @@ fun touchArea(
     insets: Insets,
 ): Rect = Rect(insets.left, insets.top, content.width - insets.right, content.height - insets.bottom)
 
-/** The layout that puts every control where the default [placement] has it, each at the placement's scale. */
+/** The layout that puts every control where the default [placement] has it, each sized by its own shape's width. */
 fun customLayoutOf(
     placement: TouchPlacement,
     area: Rect,
-): CustomLayout = CustomLayout(placement.controls.mapValues { (_, shape) -> spotOf(shape, placement.scale, area) })
+): CustomLayout =
+    CustomLayout(
+        placement.controls.mapValues { (control, shape) -> spotOf(shape, shape.bounds.width / control.width, area) },
+    )
 
 /** The layout editing starts from: the [saved] one as it is, else the default [placement]'s. */
 fun playedLayout(

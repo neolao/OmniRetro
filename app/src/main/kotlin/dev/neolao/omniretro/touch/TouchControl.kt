@@ -87,6 +87,12 @@ sealed class TouchControl(
     /** The second cross of the WonderSwan: Up presses R2, Right R, Down L2 and Left L. */
     data object Ypad : Default("Ypad", YPAD_BUTTONS.values.toSet(), true, YPAD_SIZE, YPAD_SIZE)
 
+    /** The analog stick every analog console has: it centres where the finger lands (see [nextSticks]). */
+    data object LeftStick : Default("LeftStick", emptySet(), true, DPAD_SIZE, DPAD_SIZE)
+
+    /** The second analog stick of the PlayStation. */
+    data object RightStick : Default("RightStick", emptySet(), true, DPAD_SIZE, DPAD_SIZE)
+
     /** The C buttons of the Nintendo 64: each arm pushes the right stick that way, as the core reads it. */
     data object Cpad : Default("Cpad", CPAD_BUTTONS.values.toSet(), true, YPAD_SIZE, YPAD_SIZE)
 
