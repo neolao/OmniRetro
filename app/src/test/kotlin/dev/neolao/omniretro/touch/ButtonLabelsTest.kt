@@ -178,4 +178,29 @@ class ButtonLabelsTest {
         assertEquals("B", buttonLabel("segacd", PadButton.B))
         assertEquals("C", buttonLabel("segacd", PadButton.A))
     }
+
+    @Test
+    fun `the nintendo 64 shows A, B, Z and the C arms`() {
+        assertEquals("A", buttonLabel("n64", PadButton.B))
+        assertEquals("B", buttonLabel("n64", PadButton.Y))
+        assertEquals("Z", buttonLabel("n64", PadButton.L2))
+        for (arm in listOf(
+            PadButton.RightStickUp,
+            PadButton.RightStickDown,
+            PadButton.RightStickLeft,
+            PadButton.RightStickRight,
+        )) {
+            assertEquals("C", buttonLabel("n64", arm))
+        }
+    }
+
+    @Test
+    fun `the psp shows the playstation symbols and plain L and R`() {
+        assertEquals("\u2715", buttonLabel("psp", PadButton.B))
+        assertEquals("\u25CB", buttonLabel("psp", PadButton.A))
+        assertEquals("\u25A1", buttonLabel("psp", PadButton.Y))
+        assertEquals("\u25B3", buttonLabel("psp", PadButton.X))
+        assertEquals("L", buttonLabel("psp", PadButton.L))
+        assertEquals("R", buttonLabel("psp", PadButton.R))
+    }
 }

@@ -18,5 +18,9 @@ The cores are prebuilt binaries, vendored for `arm64-v8a` and `x86_64` only: fro
 | Mednafen WonderSwan | `libmednafen_wswan_libretro_android.so` | WonderSwan, WonderSwan Color | GPL-2.0 (not verified against the core sources); libretro buildbot nightly of 2026-12-12, not LemuroidCores |
 | FinalBurn Neo | `libfbneo_libretro_android.so` | Arcade | non-commercial FBNeo licence (https://github.com/finalburnneo/FBNeo/blob/master/src/license.txt); libretro buildbot nightly of 2026-12-14, not LemuroidCores |
 | PCSX ReARMed | `libpcsx_rearmed_libretro_android.so` | PlayStation | GPL-2.0 (not verified against the core sources); version "PCSX-ReARMed r25l-80-g228c14e1" |
+| Mupen64Plus-Next (GLES3) | `libmupen64plus_next_gles3_libretro_android.so` | Nintendo 64 | GPL-2.0 (not verified against the core sources); version "2.8-Vulkan 222acbd" |
+| PPSSPP | `libppsspp_libretro_android.so` | PSP | GPL-2.0 (not verified against the core sources); libretro buildbot nightly of 2026-12-15, not LemuroidCores |
 
 A core of a new system is added here and to `Core` in `rom/RomResolver.kt`; `KnownSystemsTest` fails when a known system has no core in both folders.
+
+The PSP core reads fonts and a compatibility list from `PPSSPP/` in its system directory: `../assets/ppsspp.zip` is the libretro buildbot `assets/system/PPSSPP.zip` of 2026-12-16 (sha256 `4c4c4fad...df90`, 181 entries under a top-level `PPSSPP/` folder), unpacked at the first PSP launch.

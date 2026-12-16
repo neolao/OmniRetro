@@ -85,18 +85,20 @@ private fun abSpotOf(
 /** Whether the pad has the shoulder buttons: without them the stack has no top row. */
 private fun hasShoulders(pad: List<TouchControl.Default>): Boolean = TouchControl.L in pad
 
-/** Whether the pad has L2 and R2 as a second row of shoulders above L and R. */
-private fun hasTwoShoulderRows(pad: List<TouchControl.Default>): Boolean = TouchControl.R2 in pad
+/** Whether the pad has a second row of shoulders above L and R: R2, or L2 beside R (the Nintendo 64 Z). */
+private fun hasTwoShoulderRows(pad: List<TouchControl.Default>): Boolean =
+    TouchControl.R2 in pad || (TouchControl.L2 in pad && TouchControl.R in pad)
 
-/** Whether the pad has a second cross (Y or X pad): it takes the top row of the stack, above the face buttons. */
+/** Whether the pad has a second cross (Y, X or C pad): it takes the top row of the stack, above the face buttons. */
 private fun hasSecondCross(pad: List<TouchControl.Default>): Boolean =
-    TouchControl.Ypad in pad || TouchControl.Xpad in pad
+    TouchControl.Ypad in pad || TouchControl.Xpad in pad || TouchControl.Cpad in pad
 
 /** Whether the face buttons are the four of a diamond (X top, Y left, A right, B bottom) rather than A and B. */
 private fun hasDiamond(pad: List<TouchControl.Default>): Boolean = TouchControl.X in pad
 
 /** Whether the face buttons are the three of the Mega Drive in a row (Y, B, A from the left). */
-private fun hasFaceButtonRow(pad: List<TouchControl.Default>): Boolean = TouchControl.Y in pad && !hasDiamond(pad)
+private fun hasFaceButtonRow(pad: List<TouchControl.Default>): Boolean =
+    TouchControl.Y in pad && TouchControl.B in pad && TouchControl.A in pad && !hasDiamond(pad)
 
 /** The height of the row the D-pad and the face buttons need at scale 1. */
 private fun faceHeight(pad: List<TouchControl.Default>): Float {
@@ -324,6 +326,13 @@ private fun faceOffsets(
         )
     }
     val half = offset / 2
+    if (TouchControl.Y in pad) {
+        // The Nintendo 64's two buttons (its A is the pad's B, its B the pad's Y) sit as the A and B of a two button pad.
+        return mapOf(
+            TouchControl.B to Point(half, -half),
+            TouchControl.Y to Point(-half, half),
+        )
+    }
     return mapOf(
         TouchControl.A to Point(half, -half),
         TouchControl.B to Point(-half, half),
@@ -348,11 +357,16 @@ private fun place(
     val firstShoulderMiddle = top + SHOULDER_HEIGHT * scale / 2
     var shoulderMiddle = firstShoulderMiddle
     var l2 = Point(columns.r, shoulderMiddle)
+    var shoulderRows = 0
+    if (hasShoulders(pad)) {
+        shoulderRows = 1
+    }
     if (hasTwoShoulderRows(pad)) {
         shoulderMiddle += (SHOULDER_HEIGHT + ROW_GAP) * scale
         l2 = Point(columns.l, firstShoulderMiddle)
+        shoulderRows = 2
     }
-    val crossMiddle = top + YPAD_SIZE * scale / 2
+    val crossMiddle = top + shoulderRows * (SHOULDER_HEIGHT + ROW_GAP) * scale + YPAD_SIZE * scale / 2
     val pillMiddle = pillTop + PILL_HEIGHT * scale / 2
     val faces = faceOffsets(scale, pad).mapValues { (_, offset) -> Point(abCenter.x + offset.x, abCenter.y + offset.y) }
     val centers: Map<TouchControl.Default, Point> =
@@ -365,6 +379,7 @@ private fun place(
                 TouchControl.R2 to Point(columns.r, firstShoulderMiddle),
                 TouchControl.Ypad to Point(columns.ab, crossMiddle),
                 TouchControl.Xpad to Point(columns.ab, crossMiddle),
+                TouchControl.Cpad to Point(columns.ab, crossMiddle),
                 TouchControl.Start to Point(columns.start, pillMiddle),
                 TouchControl.Select to Point(columns.select, pillMiddle),
             )

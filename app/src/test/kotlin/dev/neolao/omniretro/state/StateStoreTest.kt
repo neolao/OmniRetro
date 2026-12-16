@@ -39,6 +39,8 @@ class StateStoreTest {
 
     private fun marker(read: StateRead): Long = (read as StateRead.Loaded).file.takenAt
 
+    private fun takenAt(listing: StateListing): Long = (listing as StateListing.Present).summary.takenAt
+
     @Test
     fun `names the files after the game and the kind`() {
         assertEquals("Game.slot3.omstate", stateFileName("Game", StateKind.Slot(3)))
@@ -122,13 +124,13 @@ class StateStoreTest {
         File(tmp.root, ".syncthing.omniretro-12345678.new").writeBytes(encodeStateFile(stateOf(6)))
         writeState(dir, "Game.slot1", StateKind.Quick, stateOf(8))
 
-        val slots = listSlots(dir, "Game")
+        val slots = listSlots(dir, "Game", "mgba")
 
         assertEquals(STATE_SLOT_COUNT, slots.size)
-        assertEquals(StateRead.Missing, slots[0])
-        assertEquals(2L, marker(slots[1]))
-        assertTrue(slots[2] is StateRead.Unreadable)
-        assertEquals(StateRead.Missing, slots[3])
+        assertEquals(StateListing.Missing, slots[0])
+        assertEquals(2L, takenAt(slots[1]))
+        assertTrue(slots[2] is StateListing.Unreadable)
+        assertEquals(StateListing.Missing, slots[3])
     }
 
     @Test
@@ -148,7 +150,7 @@ class StateStoreTest {
         File(tmp.root, completeName(name)).writeBytes(encodeStateFile(stateOf(9)))
         File(tmp.root, tempName(name)).writeBytes(byteArrayOf(1))
         File(tmp.root, previousName(name)).writeBytes(byteArrayOf(1))
-        assertEquals(1L, marker(listSlots(dir, "Game")[0]))
+        assertEquals(1L, takenAt(listSlots(dir, "Game", "mgba")[0]))
     }
 
     // Listing and deleting for the library
@@ -172,34 +174,82 @@ class StateStoreTest {
         val listed = listStates(dir, "Game", "mgba")
 
         assertEquals(allKinds, listed.map { it.kind })
-        assertEquals(StateRead.Missing, listed[0].read)
-        assertEquals(2L, marker(listed[1].read))
-        assertEquals(StateRead.Missing, listed[4].read)
-        assertEquals(6L, marker(listed[5].read))
+        assertEquals(StateListing.Missing, listed[0].listing)
+        assertEquals(2L, takenAt(listed[1].listing))
+        assertEquals(StateListing.Missing, listed[4].listing)
+        assertEquals(6L, takenAt(listed[5].listing))
+    }
+
+    @Test
+    fun `lists slot quick and auto with their core, time and screenshot but no state`() {
+        val dir = FileFolder(tmp.root)
+        val kinds = listOf(StateKind.Slot(3), StateKind.Quick, StateKind.Auto)
+        for ((index, kind) in kinds.withIndex()) {
+            val file = StateFile("mgba", 100L + index, null, null, byteArrayOf(9, index.toByte()), byteArrayOf(5, 5, 5))
+            writeState(dir, "Game", kind, file)
+        }
+
+        val listed = listStates(dir, "Game", "mgba")
+
+        val summaries = listOf(listed[2], listed[4], listed[5]).map { (it.listing as StateListing.Present).summary }
+        assertEquals(listOf(100L, 101L, 102L), summaries.map { it.takenAt })
+        assertEquals(listOf("mgba", "mgba", "mgba"), summaries.map { it.coreId })
+        assertEquals(
+            listOf(listOf<Byte>(9, 0), listOf<Byte>(9, 1), listOf<Byte>(9, 2)),
+            summaries.map { it.png.toList() },
+        )
+    }
+
+    @Test
+    fun `lists a state with a corrupt checksum as unreadable`() {
+        val dir = FileFolder(tmp.root)
+        writeState(dir, "Game", StateKind.Slot(1), stateOf(1))
+        val file = File(tmp.root, "Game.slot1.omstate")
+        val bytes = file.readBytes()
+        bytes[bytes.size - 40] = (bytes[bytes.size - 40] + 1).toByte()
+        file.writeBytes(bytes)
+
+        assertTrue(listStates(dir, "Game", "mgba")[0].listing is StateListing.Unreadable)
+    }
+
+    @Test
+    fun `loading a slot still restores the whole state`() {
+        val dir = FileFolder(tmp.root)
+        writeState(
+            dir,
+            "Game",
+            StateKind.Slot(2),
+            StateFile("mgba", 4L, null, null, byteArrayOf(1), byteArrayOf(7, 8, 9)),
+        )
+
+        val loaded = (readState(dir, "Game", StateKind.Slot(2)) as StateRead.Loaded).file
+
+        assertArrayEquals(byteArrayOf(7, 8, 9), loaded.state)
+        assertArrayEquals(byteArrayOf(1), loaded.png)
     }
 
     @Test
     fun `lists nothing but empty states in an empty folder`() {
         val listed = listStates(FileFolder(tmp.root), "Game", "mgba")
         assertEquals(6, listed.size)
-        assertTrue(listed.all { it.read == StateRead.Missing })
+        assertTrue(listed.all { it.listing == StateListing.Missing })
     }
 
     @Test
     fun `lists unreadable bytes as unreadable`() {
         File(tmp.root, "Game.quick.omstate").writeBytes(byteArrayOf(1, 2, 3))
         val listed = listStates(FileFolder(tmp.root), "Game", "mgba")
-        assertTrue(listed[4].read is StateRead.Unreadable)
-        assertEquals(StateRead.Missing, listed[5].read)
+        assertTrue(listed[4].listing is StateListing.Unreadable)
+        assertEquals(StateListing.Missing, listed[5].listing)
     }
 
     @Test
     fun `lists a state of another core as unreadable`() {
         writeState(FileFolder(tmp.root), "Game", StateKind.Slot(1), stateOf(1))
         val listed = listStates(FileFolder(tmp.root), "Game", "snes9x")
-        val read = listed[0].read
-        assertTrue(read is StateRead.Unreadable)
-        assertEquals("State of core mgba, not snes9x", (read as StateRead.Unreadable).cause.message)
+        val listing = listed[0].listing
+        assertTrue(listing is StateListing.Unreadable)
+        assertEquals("State of core mgba, not snes9x", (listing as StateListing.Unreadable).cause.message)
     }
 
     @Test

@@ -5,9 +5,9 @@
 
 Regenerate: `python3 -I tools/gamedb/generate.py "metadat/no-intro/Nintendo - Game Boy Advance.dat" app/src/main/assets/gamedb/gba.tsv "libretro/libretro-database@ede7f0e392cc58af98e9755363bafa3e0bc6bc01 metadat/no-intro/Nintendo - Game Boy Advance.dat" CC-BY-SA-4.0`
 
-The other systems use the same command with their dat (`Nintendo - Nintendo Entertainment System`, `Nintendo - Super Nintendo Entertainment System`, `Nintendo - Game Boy`, `Nintendo - Game Boy Color`, `Sega - Mega Drive - Genesis`, `Sega - Master System - Mark III`, `Sega - Game Gear`, `Nintendo - Nintendo DS`, `Atari - 2600`, `Atari - 7800`, `Atari - Lynx`, `NEC - PC Engine - TurboGrafx 16`, `SNK - Neo Geo Pocket`, `SNK - Neo Geo Pocket Color`, `Bandai - WonderSwan`, `Bandai - WonderSwan Color`) and output `nes`, `snes`, `gb`, `gbc`, `md`, `sms`, `gg`, `nds`, `atari2600`, `atari7800`, `lynx`, `pce`, `ngp`, `ngc`, `ws`, `wsc`.
+The other cartridge systems use the same command with their dat (`Nintendo - Nintendo Entertainment System`, `Nintendo - Super Nintendo Entertainment System`, `Nintendo - Game Boy`, `Nintendo - Game Boy Color`, `Sega - Mega Drive - Genesis`, `Sega - Master System - Mark III`, `Sega - Game Gear`, `Nintendo - Nintendo DS`, `Atari - 2600`, `Atari - 7800`, `Atari - Lynx`, `NEC - PC Engine - TurboGrafx 16`, `SNK - Neo Geo Pocket`, `SNK - Neo Geo Pocket Color`, `Bandai - WonderSwan`, `Bandai - WonderSwan Color`, `Nintendo - Nintendo 64`) and output `nes`, `snes`, `gb`, `gbc`, `md`, `sms`, `gg`, `nds`, `atari2600`, `atari7800`, `lynx`, `pce`, `ngp`, `ngc`, `ws`, `wsc`, `n64`.
 The NES dat lists each game headered (`.nes`, the CRC of the whole file, as the library computes it) and headerless (`.unh`).
-The Atari 7800 and Lynx dats also list headered files; the library leaves their header out of the CRC (ADR 025), so only the headerless entries match. The PC Engine dat lists headerless dumps; the library leaves a 512-byte copier header out of the CRC.
+The Atari 7800 and Lynx dats also list headered files; the library leaves their header out of the CRC (ADR 025), so only the headerless entries match. The PC Engine dat lists headerless dumps; the library leaves a 512-byte copier header out of the CRC. The Nintendo 64 dat lists the big-endian `.z64` dumps: a `.v64` or `.n64` file (other byte order) has another CRC and shows its file name.
 
 ## Format
 
@@ -15,6 +15,10 @@ One file per system. The first line may be a `# source: ...; licence: ...` comme
 `CRC8HEX<TAB>title`: the ROM CRC32 as exactly 8 hexadecimal digits (leading zeros kept), a tab, then the title, in UTF-8.
 Lines starting with `#` are comments. The app (`GameDatabase`) ignores a line that does not fit this format,
 so `GameDatabaseTest` parses the shipped file and checks that no data line is dropped.
+
+## Disc lists
+
+`psx.tsv`, `segacd.tsv` and `psp.tsv` are header-only: they hold the comment line and no data line, so a disc game is titled by its file name. Looking a disc up by its serial is backlog item 034.
 
 ## Arcade list
 

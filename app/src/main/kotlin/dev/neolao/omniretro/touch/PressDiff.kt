@@ -34,11 +34,17 @@ sealed interface PadEvent {
     data class DpadMoved(
         val axes: DpadAxes,
     ) : PadEvent
+
+    /** The right stick moved: each axis is -1, 0 or 1, up being -1. */
+    data class RightStickMoved(
+        val axes: DpadAxes,
+    ) : PadEvent
 }
 
 /**
  * The events that take the game from [previous] to [current]: releases first, then presses, then the D-pad when
- * one of its axes changed. Directions travel only as [PadEvent.DpadMoved].
+ * one of its axes changed, then the right stick likewise. Directions travel only as [PadEvent.DpadMoved] and
+ * [PadEvent.RightStickMoved].
  */
 fun padEvents(
     previous: Set<PadButton>,
@@ -55,15 +61,35 @@ fun padEvents(
     if (dpadAxes(previous) != dpadAxes(current)) {
         events += PadEvent.DpadMoved(dpadAxes(current))
     }
+    if (rightStickAxes(previous) != rightStickAxes(current)) {
+        events += PadEvent.RightStickMoved(rightStickAxes(current))
+    }
     return events
 }
 
-private fun isDirection(button: PadButton): Boolean =
-    button == PadButton.Up || button == PadButton.Down || button == PadButton.Left || button == PadButton.Right
+private val DIRECTIONS =
+    setOf(
+        PadButton.Up,
+        PadButton.Down,
+        PadButton.Left,
+        PadButton.Right,
+        PadButton.RightStickUp,
+        PadButton.RightStickDown,
+        PadButton.RightStickLeft,
+        PadButton.RightStickRight,
+    )
+
+private fun isDirection(button: PadButton): Boolean = button in DIRECTIONS
 
 fun dpadAxes(pressed: Set<PadButton>): DpadAxes {
     val x = axis(PadButton.Right in pressed, PadButton.Left in pressed)
     val y = axis(PadButton.Down in pressed, PadButton.Up in pressed)
+    return DpadAxes(x, y)
+}
+
+fun rightStickAxes(pressed: Set<PadButton>): DpadAxes {
+    val x = axis(PadButton.RightStickRight in pressed, PadButton.RightStickLeft in pressed)
+    val y = axis(PadButton.RightStickDown in pressed, PadButton.RightStickUp in pressed)
     return DpadAxes(x, y)
 }
 

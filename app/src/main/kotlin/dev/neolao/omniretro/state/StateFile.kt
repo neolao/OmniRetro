@@ -1,7 +1,5 @@
 package dev.neolao.omniretro.state
 
-import java.io.ByteArrayOutputStream
-import java.io.DataOutputStream
 import java.nio.ByteBuffer
 import java.security.MessageDigest
 
@@ -18,6 +16,23 @@ class StateFile(
     val png: ByteArray,
     val state: ByteArray,
 )
+
+/** What a list of states shows of a [StateFile]: everything but the emulator state, which can weigh tens of megabytes. */
+class StateSummary(
+    val coreId: String,
+    val takenAt: Long,
+    val png: ByteArray,
+)
+
+sealed interface StateSummaryDecode {
+    data class Valid(
+        val summary: StateSummary,
+    ) : StateSummaryDecode
+
+    data class Invalid(
+        val reason: String,
+    ) : StateSummaryDecode
+}
 
 sealed interface StateDecode {
     data class Valid(
@@ -42,63 +57,110 @@ fun saveRamHash(bytes: ByteArray): ByteArray = MessageDigest.getInstance("SHA-25
  * the SHA-256 of everything before it.
  */
 fun encodeStateFile(file: StateFile): ByteArray {
-    val bytes = ByteArrayOutputStream()
-    val out = DataOutputStream(bytes)
-    out.write(MAGIC.toByteArray(Charsets.US_ASCII))
-    out.writeShort(VERSION)
     val core = file.coreId.toByteArray(Charsets.UTF_8)
-    out.writeShort(core.size)
-    out.write(core)
-    out.writeLong(file.takenAt)
-    writeHash(out, file.srmAtStart)
-    writeHash(out, file.srmAtWrite)
-    out.writeInt(file.png.size)
-    out.write(file.png)
-    out.writeInt(file.state.size)
-    out.write(file.state)
-    val body = bytes.toByteArray()
-    return body + saveRamHash(body)
+    val bodySize =
+        MAGIC.length + Short.SIZE_BYTES + Short.SIZE_BYTES + core.size + Long.SIZE_BYTES +
+            hashFieldSize(file.srmAtStart) + hashFieldSize(file.srmAtWrite) +
+            Int.SIZE_BYTES + file.png.size + Int.SIZE_BYTES + file.state.size
+    val bytes = ByteArray(bodySize + HASH_SIZE)
+    val out = ByteBuffer.wrap(bytes)
+    out.put(MAGIC.toByteArray(Charsets.US_ASCII))
+    out.putShort(VERSION.toShort())
+    out.putShort(core.size.toShort())
+    out.put(core)
+    out.putLong(file.takenAt)
+    putHash(out, file.srmAtStart)
+    putHash(out, file.srmAtWrite)
+    out.putInt(file.png.size)
+    out.put(file.png)
+    out.putInt(file.state.size)
+    out.put(file.state)
+    val digest = MessageDigest.getInstance("SHA-256")
+    digest.update(bytes, 0, bodySize)
+    digest.digest(bytes, bodySize, HASH_SIZE)
+    return bytes
 }
 
-private fun writeHash(
-    out: DataOutputStream,
+private fun hashFieldSize(hash: ByteArray?): Int {
+    if (hash == null) {
+        return Byte.SIZE_BYTES
+    }
+    return Byte.SIZE_BYTES + HASH_SIZE
+}
+
+private fun putHash(
+    out: ByteBuffer,
     hash: ByteArray?,
 ) {
     if (hash == null) {
-        out.writeByte(0)
+        out.put(0)
         return
     }
-    out.writeByte(HASH_SIZE)
-    out.write(hash)
+    out.put(HASH_SIZE.toByte())
+    out.put(hash)
 }
 
 /** The state in [bytes], or [StateDecode.Invalid] for anything that is not a whole, known container. */
 fun decodeStateFile(bytes: ByteArray): StateDecode {
+    val parsed = parse(bytes, keepState = true)
+    if (parsed is Parsed.Bad) {
+        return StateDecode.Invalid(parsed.reason)
+    }
+    return StateDecode.Valid((parsed as Parsed.Good).file)
+}
+
+/** Checks [bytes] like [decodeStateFile] but copies out only what a list shows, never the state. */
+fun decodeStateSummary(bytes: ByteArray): StateSummaryDecode {
+    val parsed = parse(bytes, keepState = false)
+    if (parsed is Parsed.Bad) {
+        return StateSummaryDecode.Invalid(parsed.reason)
+    }
+    val file = (parsed as Parsed.Good).file
+    return StateSummaryDecode.Valid(StateSummary(file.coreId, file.takenAt, file.png))
+}
+
+private sealed interface Parsed {
+    /** [file] holds an empty state when the parse skipped it. */
+    class Good(
+        val file: StateFile,
+    ) : Parsed
+
+    class Bad(
+        val reason: String,
+    ) : Parsed
+}
+
+private fun parse(
+    bytes: ByteArray,
+    keepState: Boolean,
+): Parsed {
     if (bytes.size < MAGIC.length + HASH_SIZE) {
-        return StateDecode.Invalid("too short")
+        return Parsed.Bad("too short")
     }
     val bodySize = bytes.size - HASH_SIZE
-    val footer = bytes.copyOfRange(bodySize, bytes.size)
-    if (!MessageDigest.isEqual(footer, saveRamHash(bytes.copyOf(bodySize)))) {
-        return StateDecode.Invalid("checksum mismatch")
+    val digest = MessageDigest.getInstance("SHA-256")
+    digest.update(bytes, 0, bodySize)
+    val footerMatches = MessageDigest.isEqual(digest.digest(), bytes.copyOfRange(bodySize, bytes.size))
+    if (!footerMatches) {
+        return Parsed.Bad("checksum mismatch")
     }
     val cursor = Cursor(ByteBuffer.wrap(bytes, 0, bodySize))
     if (!cursor.take(MAGIC.length).contentEquals(MAGIC.toByteArray(Charsets.US_ASCII))) {
-        return StateDecode.Invalid("not a state file")
+        return Parsed.Bad("not a state file")
     }
     if (cursor.unsigned(Short.SIZE_BYTES) != VERSION) {
-        return StateDecode.Invalid("unknown version")
+        return Parsed.Bad("unknown version")
     }
     val coreId = cursor.take(cursor.unsigned(Short.SIZE_BYTES)).toString(Charsets.UTF_8)
     val takenAt = cursor.long()
     val srmAtStart = cursor.hash()
     val srmAtWrite = cursor.hash()
     val png = cursor.take(cursor.unsigned(Int.SIZE_BYTES))
-    val state = cursor.take(cursor.unsigned(Int.SIZE_BYTES))
+    val state = cursor.take(cursor.unsigned(Int.SIZE_BYTES), keep = keepState)
     if (!cursor.endedExactly()) {
-        return StateDecode.Invalid("bad lengths")
+        return Parsed.Bad("bad lengths")
     }
-    return StateDecode.Valid(StateFile(coreId, takenAt, srmAtStart, srmAtWrite, png, state))
+    return Parsed.Good(StateFile(coreId, takenAt, srmAtStart, srmAtWrite, png, state))
 }
 
 /**
@@ -110,9 +172,17 @@ private class Cursor(
 ) {
     private var failed = false
 
-    fun take(length: Int): ByteArray {
+    /** The next [length] bytes; with [keep] false they are stepped over and an empty array comes back. */
+    fun take(
+        length: Int,
+        keep: Boolean = true,
+    ): ByteArray {
         if (length < 0 || length > body.remaining()) {
             failed = true
+            return ByteArray(0)
+        }
+        if (!keep) {
+            body.position(body.position() + length)
             return ByteArray(0)
         }
         val bytes = ByteArray(length)

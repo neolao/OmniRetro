@@ -4,9 +4,9 @@ import dev.neolao.omniretro.home.StateContent
 import dev.neolao.omniretro.home.StateEntry
 import dev.neolao.omniretro.home.mentionsInGameSave
 import dev.neolao.omniretro.state.ListedState
-import dev.neolao.omniretro.state.StateFile
 import dev.neolao.omniretro.state.StateKind
-import dev.neolao.omniretro.state.StateRead
+import dev.neolao.omniretro.state.StateListing
+import dev.neolao.omniretro.state.StateSummary
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -27,11 +27,11 @@ class StateRowsTest {
             StateKind.Auto,
         )
 
-    private fun file(takenAt: Long) = StateFile("mgba", takenAt, null, null, byteArrayOf(7, 8), byteArrayOf(1))
+    private fun summary(takenAt: Long) = StateSummary("mgba", takenAt, byteArrayOf(7, 8))
 
     @Test
     fun `rows keep the six states in order`() {
-        val rows = stateRows(kinds.map { ListedState(it, StateRead.Missing) }) { "" }
+        val rows = stateRows(kinds.map { ListedState(it, StateListing.Missing) }) { "" }
         assertEquals(
             listOf(
                 StateEntry.Slot1,
@@ -50,8 +50,8 @@ class StateRowsTest {
         val rows =
             stateRows(
                 listOf(
-                    ListedState(StateKind.Slot(1), StateRead.Missing),
-                    ListedState(StateKind.Slot(2), StateRead.Unreadable(IOException("bad"))),
+                    ListedState(StateKind.Slot(1), StateListing.Missing),
+                    ListedState(StateKind.Slot(2), StateListing.Unreadable(IOException("bad"))),
                 ),
             ) { "" }
         assertEquals(StateContent.Empty, rows[0].content)
@@ -60,7 +60,7 @@ class StateRowsTest {
 
     @Test
     fun `a loaded state carries its screenshot and formatted date`() {
-        val rows = stateRows(listOf(ListedState(StateKind.Quick, StateRead.Loaded(file(5000))))) { "at $it" }
+        val rows = stateRows(listOf(ListedState(StateKind.Quick, StateListing.Present(summary(5000))))) { "at $it" }
         val content = rows[0].content as StateContent.Filled
         assertArrayEquals(byteArrayOf(7, 8), content.png)
         assertEquals("at 5000", content.date)

@@ -9,6 +9,8 @@ val SYSTEM_OPTION_DEFAULTS: Map<String, Map<String, String>> =
     mapOf(
         "md" to mapOf("genesis_plus_gx_bios" to "enabled"),
         "segacd" to mapOf("genesis_plus_gx_bios" to "enabled"),
+        "n64" to mapOf("mupen64plus-43screensize" to "320x240", "mupen64plus-FrameDuping" to "True"),
+        "psp" to mapOf("ppsspp_frame_duplication" to "enabled"),
         "sms" to mapOf("genesis_plus_gx_bios" to "enabled"),
         "gg" to mapOf("genesis_plus_gx_bios" to "enabled"),
         "nds" to

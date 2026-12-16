@@ -90,6 +90,25 @@ private val PSX_PAD =
         TouchControl.Select,
     )
 
+/** The PSP has no L2, R2 or sticks here: the PlayStation pad's other controls. */
+private val PSP_PAD = PSX_PAD - setOf(TouchControl.L2, TouchControl.R2)
+
+/**
+ * The Nintendo 64 as Mupen64Plus-Next reads the RetroPad: its A is the RetroPad B, its B the RetroPad Y, Z is L2, and
+ * the C cross pushes the right stick, which the core reads as the C buttons.
+ */
+private val N64_PAD =
+    listOf(
+        TouchControl.Dpad,
+        TouchControl.Cpad,
+        TouchControl.Y,
+        TouchControl.B,
+        TouchControl.L2,
+        TouchControl.L,
+        TouchControl.R,
+        TouchControl.Start,
+    )
+
 private val SNES_PAD =
     listOf(
         TouchControl.Dpad,
@@ -113,6 +132,8 @@ fun padOf(padId: String): List<TouchControl.Default>? =
         "nes", "gb", "gbc", "pce" -> TWO_BUTTON_PAD
         "md", "segacd" -> MEGA_DRIVE_PAD
         "psx" -> PSX_PAD
+        "psp" -> PSP_PAD
+        "n64" -> N64_PAD
         "sms", "gg", "ngp", "ngc" -> ONE_PILL_PAD
         "snes", "nds" -> SNES_PAD
         "atari2600" -> ATARI_2600_PAD

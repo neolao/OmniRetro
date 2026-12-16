@@ -18,6 +18,7 @@ fun keyCodeOf(button: PadButton): Int? =
         PadButton.Start -> KeyEvent.KEYCODE_BUTTON_START
         PadButton.Select -> KeyEvent.KEYCODE_BUTTON_SELECT
         PadButton.Up, PadButton.Down, PadButton.Left, PadButton.Right -> null
+        PadButton.RightStickUp, PadButton.RightStickDown, PadButton.RightStickLeft, PadButton.RightStickRight -> null
     }
 
 /** The motion axes an analog trigger is reported on, by pad model: the left trigger first, then the right one. */

@@ -129,8 +129,10 @@ class RewindBufferTest {
     }
 
     @Test
-    fun `the nintendo ds does not rewind while the other systems do`() {
+    fun `the nintendo ds, the nintendo 64 and the psp do not rewind while the other systems do`() {
         assertEquals(false, rewinds("nds"))
+        assertEquals(false, rewinds("n64"))
+        assertEquals(false, rewinds("psp"))
         for (system in listOf(
             "gba",
             "nes",
@@ -158,5 +160,7 @@ class RewindBufferTest {
     @Test
     fun `a system that does not rewind has no snapshot estimate`() {
         assertEquals(null, REWIND_SNAPSHOT_BYTES["nds"])
+        assertEquals(null, REWIND_SNAPSHOT_BYTES["n64"])
+        assertEquals(null, REWIND_SNAPSHOT_BYTES["psp"])
     }
 }

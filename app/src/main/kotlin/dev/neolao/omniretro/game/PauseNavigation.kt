@@ -1,6 +1,6 @@
 package dev.neolao.omniretro.game
 
-import dev.neolao.omniretro.state.StateRead
+import dev.neolao.omniretro.state.StateListing
 
 enum class SlotMode {
     Save,
@@ -11,11 +11,11 @@ enum class SlotMode {
     fun asksConfirmation(occupied: Boolean): Boolean = this == SlotMode.Load || occupied
 
     /** Saving fits any slot; loading needs a state that can be read. */
-    fun actionable(read: StateRead?): Boolean = this == SlotMode.Save || read is StateRead.Loaded
+    fun actionable(listing: StateListing?): Boolean = this == SlotMode.Save || listing is StateListing.Present
 }
 
 /** A slot holds a state when a file is there, even one that cannot be read: saving over it loses it. */
-fun isOccupied(read: StateRead?): Boolean = read is StateRead.Loaded || read is StateRead.Unreadable
+fun isOccupied(listing: StateListing?): Boolean = listing is StateListing.Present || listing is StateListing.Unreadable
 
 /** Where the pause panel is. */
 sealed interface PauseScreen {

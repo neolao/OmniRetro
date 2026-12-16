@@ -84,6 +84,26 @@ class StateFileTest {
     }
 
     @Test
+    fun `summarizes core, time and picture of a whole container`() {
+        val summary = (decodeStateSummary(encodeStateFile(file)) as StateSummaryDecode.Valid).summary
+        assertEquals("mgba", summary.coreId)
+        assertEquals(1_700_000_000_123L, summary.takenAt)
+        assertArrayEquals(byteArrayOf(9, 8, 7), summary.png)
+    }
+
+    @Test
+    fun `rejects for a summary what a decode rejects`() {
+        val bytes = encodeStateFile(file)
+        for (index in bytes.indices) {
+            val flipped = bytes.copyOf()
+            flipped[index] = (flipped[index].toInt() xor 0x01).toByte()
+            assertTrue("index $index", decodeStateSummary(flipped) is StateSummaryDecode.Invalid)
+        }
+        assertTrue(decodeStateSummary(bytes.copyOf(bytes.size - 1)) is StateSummaryDecode.Invalid)
+        assertTrue(decodeStateSummary(ByteArray(0)) is StateSummaryDecode.Invalid)
+    }
+
+    @Test
     fun `rejects a wrong magic even with a valid footer`() {
         val body = encodeStateFile(file).copyOf(encodeStateFile(file).size - 32)
         body[0] = 'X'.code.toByte()
@@ -123,5 +143,43 @@ class StateFileTest {
         // SHA-256 of the three bytes "abc"
         val expected = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         assertEquals(expected, saveRamHash("abc".toByteArray()).joinToString("") { "%02x".format(it) })
+    }
+
+    private val stateSize = 8_000_000
+
+    /** Bytes the current thread allocates in [action]; the JVM management API is not in the Android stubs, so by reflection. */
+    private fun allocatedBy(action: () -> Unit): Long {
+        val factory = Class.forName("java.lang.management.ManagementFactory")
+        val threads = factory.getMethod("getThreadMXBean").invoke(null)
+        val allocated =
+            Class
+                .forName(
+                    "com.sun.management.ThreadMXBean",
+                ).getMethod("getThreadAllocatedBytes", Long::class.java)
+        val id = Thread.currentThread().id
+        val before = allocated.invoke(threads, id) as Long
+        action()
+        return (allocated.invoke(threads, id) as Long) - before
+    }
+
+    @Test
+    fun `round-trips a state of several megabytes`() {
+        val big = StateFile("ppsspp", 5L, null, write, byteArrayOf(1, 2), ByteArray(stateSize) { (it * 31).toByte() })
+        val decoded = decodeStateFile(encodeStateFile(big)) as StateDecode.Valid
+        assertArrayEquals(big.state, decoded.file.state)
+        assertArrayEquals(big.png, decoded.file.png)
+        assertArrayEquals(write, decoded.file.srmAtWrite)
+    }
+
+    @Test
+    fun `encodes a large state with one copy of it`() {
+        val big = StateFile("ppsspp", 5L, null, null, ByteArray(0), ByteArray(stateSize))
+        assertTrue(allocatedBy { encodeStateFile(big) } < stateSize * 1.2)
+    }
+
+    @Test
+    fun `decodes a large state with one copy of it`() {
+        val bytes = encodeStateFile(StateFile("ppsspp", 5L, null, null, ByteArray(0), ByteArray(stateSize)))
+        assertTrue(allocatedBy { decodeStateFile(bytes) } < stateSize * 1.2)
     }
 }

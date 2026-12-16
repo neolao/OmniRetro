@@ -4,7 +4,7 @@
 | Variant | Fields | Notes |
 |---|---|---|
 | Prepared | file: File, core: Core, system: String | ROM written in the target folder under its base name; system = save subfolder (`gba`) |
-| Disc | documentUri: String, fileName: String, core: Core, system: String | a bare disc image of a disc system (`psx`, `segacd`), read in place from its ROM-folder document; fileName is the core's virtual path (its extension picks the disc reader); a zipped disc is `Prepared` |
+| Disc | documentUri: String, fileName: String, core: Core, system: String | a bare image of an extension in its platform's `inPlaceExtensions` (`.chd` for `psx` and `segacd`, `.iso` and `.cso` for `psp`), read in place from its ROM-folder document; fileName is the core's virtual path (its extension picks the disc reader); a zipped disc or a `.pbp` is `Prepared` |
 | Failure.Unsupported | fileName | no bundled core for the extension, a picked `.bin` or `.chd`, a file whose platform is not the system the library listed, or zip without a supported entry |
 | Failure.CorruptZip | fileName | unreadable or truncated zip |
 | Failure.Empty | fileName | zero-byte file or entry |
@@ -12,6 +12,8 @@
 | Failure.MissingParent | fileName, parentFileName | an arcade clone whose parent romset zip is not in the same folder |
 | Failure.MissingBios | fileName, biosFileNames: List<String> | none of these BIOS files is usable (one is enough): `neogeo.zip` for a Neo Geo arcade game, the region BIOS of a Sega CD game |
 | Failure.WrongVersionBios | fileName, biosFileNames: List<String> | a Sega CD game whose region BIOS is present under its name with other content |
+| Failure.NeedsGles3 | fileName, system: String | the game's core needs OpenGL ES 3 and the phone lacks it (`CoreGate.NeedsGles3`, ADR 034) |
+| Failure.CoreFilesFailed | fileName, system: String, reason: AssetsFailure | the core's bundled files could not be put in place (`CoreGate.AssetsFailed`); `AssetsFailure` is NoSpace, Rejected (an archive entry would leave the scratch folder) or Io |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`
 
 ## Core
@@ -31,6 +33,8 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`
 | MEDNAFEN_WSWAN | id `mednafen_wswan`, plays `.ws`, `.wsc`; `libmednafen_wswan_libretro_android.so` |
 | FBNEO | id `fbneo`, plays arcade zips (no extension, placed by the library, ADR 033); `libfbneo_libretro_android.so` |
 | PCSX_REARMED | id `pcsx_rearmed`, plays PlayStation discs (a `.chd` under a PlayStation folder); `libpcsx_rearmed_libretro_android.so` |
+| MUPEN64PLUS_NEXT | id `mupen64plus_next_gles3`, plays `.z64`, `.n64`, `.v64`; `libmupen64plus_next_gles3_libretro_android.so`; needs OpenGL ES 3 (`CORE_REQUIREMENTS`) |
+| PPSSPP | id `ppsspp`, plays `.iso`, `.cso`, `.pbp`; `libppsspp_libretro_android.so`; needs OpenGL ES 3 and its bundled `ppsspp.zip` unpacked into `PPSSPP/` of the system directory |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`
 
 ## SaveRead
@@ -86,7 +90,7 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/game/GameSaves.kt`
 | Field | Type | Notes |
 |---|---|---|
 | folders | Map<String, FolderIndex> | by ROM folder id (`authority|treeDocumentId`) |
-Stored with the header `omniretro-library\t6`; another version reads as an empty index (full rescan).
+Stored with the header `omniretro-library\t7`; another version reads as an empty index (full rescan).
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryIndex.kt`
 
 ## FolderIndex
@@ -198,8 +202,8 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryScan.kt`
 | screen | ScreenKind | Handheld or Television |
 | size | GameSize | native picture size |
 | thumbnails | String | libretro-thumbnails repository of its box art (`Nintendo_-_Game_Boy_Advance`) |
-| disc | Boolean | true for a disc system (`psx`, `segacd`): a bare disc image is read in place (`discResolution`); default false |
-One row per file extension in the single platform table (gba, nes, sfc and smc for snes, gb, gbc, md, gen and smd for md, sms, gg, nds, a26 for atari2600, a78 for atari7800, lnx and lyx for lynx, pce, ngp, ngc, ws, wsc); `.bin` and `.chd` have no row and are resolved by the folder hint or the listed system (`.bin` to md, atari2600 or atari7800; `.chd` to psx or segacd). `PLATFORMS` adds the platforms no extension reaches: PlayStation (PCSX_REARMED, Television, 320x240, `Sony_-_PlayStation`, disc), Sega CD (GENESIS_PLUS_GX, Television, 320x224, `Sega_-_Mega-CD_-_Sega_CD`, disc) and arcade (FBNEO, Television, `ARCADE_DEFAULT_SIZE` 320x224, `FBNeo_-_Arcade_Games`).
+| inPlaceExtensions | Set<String> | extensions of the images read in place (`discResolution`): `chd` for `psx` and `segacd`, `iso` and `cso` for `psp`; anything else, zipped or not, is copied; default empty |
+One row per file extension in the single platform table (gba, nes, sfc and smc for snes, gb, gbc, md, gen and smd for md, sms, gg, nds, a26 for atari2600, a78 for atari7800, lnx and lyx for lynx, pce, ngp, ngc, ws, wsc, z64, n64 and v64 for n64 (MUPEN64PLUS_NEXT, Television, 320x240, `Nintendo_-_Nintendo_64`), iso, cso and pbp for psp (PPSSPP, Handheld, 480x272, `Sony_-_PlayStation_Portable`)); `.bin` and `.chd` have no row and are resolved by the folder hint or the listed system (`.bin` to md, atari2600 or atari7800; `.chd` to psx or segacd). `PLATFORMS` adds the platforms no extension reaches: PlayStation (PCSX_REARMED, Television, 320x240, `Sony_-_PlayStation`, `chd` in place), Sega CD (GENESIS_PLUS_GX, Television, 320x224, `Sega_-_Mega-CD_-_Sega_CD`, `chd` in place) and arcade (FBNEO, Television, `ARCADE_DEFAULT_SIZE` 320x224, `FBNeo_-_Arcade_Games`).
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`
 
 ## RomFolderSource
@@ -268,6 +272,7 @@ Done gives a `LayoutChange`: Keep, Clear or Store(layout). Defined in: `app/src/
 | ButtonDown | button: PadButton | never a direction |
 | ButtonUp | button: PadButton | sent before presses |
 | DpadMoved | axes: DpadAxes | x/y in -1, 0, 1, up is -1; only when an axis changes |
+| RightStickMoved | axes: DpadAxes | the right stick at full deflection from the `RightStick*` buttons (the Nintendo 64 C cross), same axes; only when an axis changes |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/touch/PressDiff.kt`
 
 ## InputDeviceInfo
@@ -293,7 +298,7 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/game/GameSaves.kt`
 | srmAtWrite | ByteArray? | SHA-256 of the save RAM written with this state |
 | png | ByteArray | screenshot, empty when none |
 | state | ByteArray | emulator state |
-Encoded as magic `OMNISTATE`, version, length-prefixed fields, SHA-256 footer. Defined in: `app/src/main/kotlin/dev/neolao/omniretro/state/StateFile.kt`
+Encoded as magic `OMNISTATE`, version, length-prefixed fields, SHA-256 footer, into one array sized up front (no intermediate copy). Defined in: `app/src/main/kotlin/dev/neolao/omniretro/state/StateFile.kt`
 
 ## StateRead
 | Variant | Notes |
@@ -301,6 +306,24 @@ Encoded as magic `OMNISTATE`, version, length-prefixed fields, SHA-256 footer. D
 | Loaded(file) | decoded state |
 | Missing | no file |
 | Unreadable(cause) | file present but not decodable; never treated as Missing |
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/state/StateStore.kt`
+
+## StateSummary
+| Field | Type | Notes |
+|---|---|---|
+| coreId | String | core that made the state |
+| takenAt | Long | epoch ms, display only |
+| png | ByteArray | screenshot, empty when none |
+What a list shows of a `StateFile`, without the emulator state (tens of megabytes for a PSP state); `decodeStateSummary` checks the footer like `decodeStateFile` but steps over the state bytes (`StateSummaryDecode`: `Valid(summary)`, `Invalid(reason)`).
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/state/StateFile.kt`
+
+## StateListing
+| Variant | Notes |
+|---|---|
+| Present(summary) | a valid state of this core, as a list row shows it |
+| Missing | no file |
+| Unreadable(cause) | file present but not decodable or of another core; never treated as Missing |
+Given by `listState`, `listSlots` and `listStates` (pause slots, quick load hint, the library's Save states screen); loading still goes through `StateRead`.
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/state/StateStore.kt`
 
 ## ResumeDecision
@@ -471,6 +494,23 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/bios/BiosCatalog.kt`
 | WrongVersion | fileNames: List<String> | a region BIOS is present under its name with other content; wins over Missing |
 Decided by `checkSegaCdBios` before a Sega CD launch.
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/bios/SegaCdGate.kt`
+
+## CoreRequirement
+| Variant | Fields | Notes |
+|---|---|---|
+| Gles3 | — | the phone must do OpenGL ES 3 |
+| BundledAssets | archive: String, folder: String, version: String, unpackedBytes: Long | the APK asset `archive` holding the top-level `folder`, unpacked into `<system directory>/<folder>`; `version` is the archive's SHA-256 prefix, written last as the `.assets-version` marker; `unpackedBytes` is the free space needed |
+`CORE_REQUIREMENTS` gives the list per core (ADR 034): MUPEN64PLUS_NEXT needs Gles3; PPSSPP needs Gles3 and `BundledAssets("ppsspp.zip", "PPSSPP", "4c4c4fad", 17125388)`; other cores have no row.
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/bios/CoreGate.kt`
+
+## CoreGate
+| Variant | Fields | Notes |
+|---|---|---|
+| Go | — | every requirement of the core is met |
+| NeedsGles3 | — | the core needs OpenGL ES 3 and the phone lacks it; the assets are not prepared |
+| AssetsFailed | reason: AssetsFailure | `prepareAssets` could not put the bundled files in place (NoSpace, Rejected, Io) |
+Decided by `checkCore(core, gles3, prepareAssets)` in `MainActivity.open()` for library and picker launches alike (ADR 034); mapped to `RomResolution.Failure.NeedsGles3` or `CoreFilesFailed`.
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/bios/CoreGate.kt`
 
 ## CrashMarker
 | Field | Type | Notes |

@@ -112,14 +112,14 @@ class RomResolverTest {
 
     @Test
     fun `refuses an unsupported extension naming the file`() {
-        val result = resolve("mario.n64", romBytes)
+        val result = resolve("mario.dsk", romBytes)
 
-        assertEquals(RomResolution.Failure.Unsupported("mario.n64"), result)
+        assertEquals(RomResolution.Failure.Unsupported("mario.dsk"), result)
     }
 
     @Test
     fun `refuses a zip without gba entry naming the zip`() {
-        val result = resolve("pack.zip", zipOf("mario.n64" to romBytes))
+        val result = resolve("pack.zip", zipOf("mario.dsk" to romBytes))
 
         assertEquals(RomResolution.Failure.Unsupported("pack.zip"), result)
     }
@@ -700,6 +700,8 @@ class RomResolverTest {
                 "ngc",
                 "ws",
                 "wsc",
+                "n64",
+                "psp",
                 "psx",
                 "segacd",
                 "arcade",
@@ -823,5 +825,84 @@ class RomResolverTest {
     @Test
     fun `an unknown system is not launched in place`() {
         assertNull(discResolution("dreamcast", "Game.chd") { "content://tree/document/G" })
+    }
+
+    @Test
+    fun `a nintendo 64 game in any byte order resolves to the mupen core`() {
+        for (name in listOf("Game.z64", "Game.n64", "Game.v64", "GAME.Z64")) {
+            val result = resolve(name, romBytes) as RomResolution.Prepared
+            assertEquals(name, "n64", result.system)
+            assertEquals(name, Core.MUPEN64PLUS_NEXT, result.core)
+            assertEquals(name, "mupen64plus_next_gles3", result.core.id)
+        }
+    }
+
+    @Test
+    fun `a zipped nintendo 64 game is extracted for the mupen core`() {
+        val result = resolve("pack.zip", zipOf("Game.z64" to romBytes)) as RomResolution.Prepared
+
+        assertEquals("n64", result.system)
+        assertEquals("Game.z64", result.file.name)
+    }
+
+    @Test
+    fun `the nintendo 64 is a television of 320 by 240 with its thumbnails`() {
+        assertEquals(ScreenKind.Television, screenOf("n64"))
+        assertEquals(GameSize(320, 240), gameSizeOf("n64"))
+        assertEquals("Nintendo_-_Nintendo_64", thumbnailsOf("n64"))
+        assertNull(discResolution("n64", "Game.z64") { "content://tree/document/G" })
+    }
+
+    @Test
+    fun `a psp image is placed by its extension on the ppsspp core`() {
+        for (name in listOf("Game.iso", "Game.cso", "Game.pbp", "GAME.ISO")) {
+            assertEquals(name, "psp", platformOf(name, emptyList())?.system)
+            assertEquals(name, Core.PPSSPP, platformOf(name, emptyList())?.core)
+        }
+        assertEquals("ppsspp", Core.PPSSPP.id)
+    }
+
+    @Test
+    fun `the psp is a handheld of 480 by 272 with its thumbnails`() {
+        assertEquals(ScreenKind.Handheld, screenOf("psp"))
+        assertEquals(GameSize(480, 272), gameSizeOf("psp"))
+        assertEquals("Sony_-_PlayStation_Portable", thumbnailsOf("psp"))
+    }
+
+    @Test
+    fun `a psp disc image is launched in place by its document`() {
+        for (name in listOf("Game.iso", "Game.cso")) {
+            assertEquals(
+                name,
+                RomResolution.Disc("content://tree/document/P", name, Core.PPSSPP, "psp"),
+                discResolution("psp", name) { "content://tree/document/P" },
+            )
+        }
+    }
+
+    @Test
+    fun `a psp pbp is copied and launched by path, not in place`() {
+        assertNull(discResolution("psp", "PFP Flappy.pbp") { "content://tree/document/P" })
+        val result = resolve("PFP Flappy.pbp", romBytes) as RomResolution.Prepared
+
+        assertEquals("PFP Flappy.pbp", result.file.name)
+        assertEquals(Core.PPSSPP, result.core)
+        assertEquals("psp", result.system)
+    }
+
+    @Test
+    fun `a zipped psp image is extracted, not launched in place`() {
+        assertNull(discResolution("psp", "Game.zip") { "content://tree/document/P" })
+        val result = resolve("pack.zip", zipOf("Game.iso" to romBytes)) as RomResolution.Prepared
+
+        assertEquals("psp", result.system)
+        assertEquals(Core.PPSSPP, result.core)
+        assertEquals("Game.iso", result.file.name)
+    }
+
+    @Test
+    fun `a file of an unknown extension is still unsupported`() {
+        assertEquals(RomResolution.Failure.Unsupported("Game.n65"), resolve("Game.n65", romBytes))
+        assertEquals(RomResolution.Failure.Unsupported("pack.zip"), resolve("pack.zip", zipOf("Game.txt" to romBytes)))
     }
 }

@@ -99,6 +99,21 @@ class SystemDefaultsTest {
     }
 
     @Test
+    fun `the first launch of a Nintendo 64 game sends the 4 3 screen size and frame duplication`() {
+        assertEquals(
+            mapOf("mupen64plus-43screensize" to "320x240", "mupen64plus-FrameDuping" to "True"),
+            started("n64", emptyList()),
+        )
+    }
+
+    @Test
+    fun `the first launch of a PSP game sends frame duplication and a stored value wins`() {
+        assertEquals(mapOf("ppsspp_frame_duplication" to "enabled"), started("psp", emptyList()))
+        val stored = mapOf("ppsspp_frame_duplication" to "disabled")
+        assertEquals(stored, started("psp", emptyList(), stored))
+    }
+
+    @Test
     fun `a system without a default sends nothing for an untouched catalog`() {
         assertEquals(emptyMap<String, String>(), started("gb", CATALOG))
         assertEquals(emptyMap<String, String>(), started("gb", emptyList()))

@@ -10,6 +10,10 @@
     <string name="error_missing_bios">%1$s needs %2$s. Add %2$s to the BIOS folder or a ROM folder.</string>
     <string name="error_missing_one_bios">%1$s needs one of %2$s. Add one of them to the BIOS folder or a ROM folder.</string>
     <string name="error_wrong_bios">%1$s cannot start: %2$s is not the right version. Replace it with an original in the BIOS folder or a ROM folder.</string>
+    <string name="error_needs_gles3">This phone cannot run %1$s games.</string>
+    <string name="error_core_files_no_space">%1$s files could not be prepared: not enough free space. Free some space and start the game again.</string>
+    <string name="error_core_files_rejected">%1$s files could not be prepared: the bundled archive was refused.</string>
+    <string name="error_core_files_io">%1$s files could not be prepared: a storage error occurred. Start the game again.</string>
     <string name="game_loading">Loading…</string>
     <string name="game_error">The game could not be started.</string>
     <string name="game_incomplete">This game is incomplete or is another version than the one FinalBurn Neo expects.</string>
@@ -102,6 +106,7 @@
     <string name="touch_r">R button</string>
     <string name="touch_l2">L2 button</string>
     <string name="touch_r2">R2 button</string>
+    <string name="touch_cpad">C buttons</string>
     <string name="touch_ypad">Y pad</string>
     <string name="touch_xpad">X pad</string>
     <string name="touch_start">Start</string>
@@ -200,6 +205,8 @@
     <string name="system_md">Mega Drive</string>
     <string name="system_segacd">Sega CD</string>
     <string name="system_psx">PlayStation</string>
+    <string name="system_n64">Nintendo 64</string>
+    <string name="system_psp">PSP</string>
     <string name="system_sms">Master System</string>
     <string name="system_gg">Game Gear</string>
     <string name="system_nds">Nintendo DS</string>

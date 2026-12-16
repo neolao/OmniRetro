@@ -26,9 +26,12 @@ import androidx.lifecycle.lifecycleScope
 import dev.neolao.omniretro.bios.BIOS_CATALOG
 import dev.neolao.omniretro.bios.BiosGate
 import dev.neolao.omniretro.bios.BiosStatus
+import dev.neolao.omniretro.bios.CoreGate
 import dev.neolao.omniretro.bios.NEOGEO_BIOS_FILE
 import dev.neolao.omniretro.bios.SEGA_CD_SYSTEM
+import dev.neolao.omniretro.bios.checkCore
 import dev.neolao.omniretro.bios.checkSegaCdBios
+import dev.neolao.omniretro.bios.prepareAssets
 import dev.neolao.omniretro.bios.systemDirectory
 import dev.neolao.omniretro.bios.usableBios
 import dev.neolao.omniretro.folder.ReadTree
@@ -39,6 +42,7 @@ import dev.neolao.omniretro.game.GameExit
 import dev.neolao.omniretro.game.clearCrashMarker
 import dev.neolao.omniretro.game.readCrashMarker
 import dev.neolao.omniretro.game.showCrashScreen
+import dev.neolao.omniretro.game.supportsGles3
 import dev.neolao.omniretro.home.CrashDialog
 import dev.neolao.omniretro.home.LibraryScreen
 import dev.neolao.omniretro.home.UpdateDialog
@@ -49,6 +53,8 @@ import dev.neolao.omniretro.library.key
 import dev.neolao.omniretro.library.prepareArcade
 import dev.neolao.omniretro.library.siblingsOf
 import dev.neolao.omniretro.rom.ARCADE_SYSTEM
+import dev.neolao.omniretro.rom.AssetsFailure
+import dev.neolao.omniretro.rom.Core
 import dev.neolao.omniretro.rom.RomResolution
 import dev.neolao.omniretro.rom.discResolution
 import dev.neolao.omniretro.rom.prepareRom
@@ -64,6 +70,7 @@ import dev.neolao.omniretro.settings.romFolderId
 import dev.neolao.omniretro.settings.shouldShowSetup
 import dev.neolao.omniretro.ui.EdgeToEdgeBars
 import dev.neolao.omniretro.ui.OmniRetroTheme
+import dev.neolao.omniretro.ui.SYSTEM_NAMES
 import dev.neolao.omniretro.update.CheckOrigin
 import dev.neolao.omniretro.update.UpdateEvent
 import dev.neolao.omniretro.update.UpdateState
@@ -249,7 +256,7 @@ class MainActivity : ComponentActivity() {
             lifecycleScope.launch {
                 // The copy is blocking: wait for the previous one so two copies never write the same file.
                 previous?.cancelAndJoin()
-                val opened = withContext(Dispatchers.IO) { prepareOpened() }
+                val opened = withContext(Dispatchers.IO) { prepareOpened()?.let(::gateCore) }
                 if (opened == null) {
                     message = getString(R.string.game_unavailable)
                     library.requestScan()
@@ -287,6 +294,42 @@ class MainActivity : ComponentActivity() {
                 }
             }
     }
+
+    /** Stops a prepared game whose core cannot run here or whose bundled files cannot be put in place. */
+    private fun gateCore(opened: Opened): Opened {
+        val resolution = opened.resolution
+        val core: Core
+        val system: String
+        if (resolution is RomResolution.Prepared) {
+            core = resolution.core
+            system = resolution.system
+        } else if (resolution is RomResolution.Disc) {
+            core = resolution.core
+            system = resolution.system
+        } else {
+            return opened
+        }
+        val gate =
+            checkCore(core, supportsGles3(this)) { bundled ->
+                prepareAssets(bundled, systemDirectory(filesDir), { assets.open(bundled.archive) })
+            }
+        val failure = coreFailure(gate, opened.displayName, system)
+        if (failure == null) {
+            return opened
+        }
+        return Opened(opened.displayName, opened.title, failure, opened.gameKey)
+    }
+
+    private fun coreFailure(
+        gate: CoreGate,
+        fileName: String,
+        system: String,
+    ): RomResolution.Failure? =
+        when (gate) {
+            CoreGate.Go -> null
+            CoreGate.NeedsGles3 -> RomResolution.Failure.NeedsGles3(fileName, system)
+            is CoreGate.AssetsFailed -> RomResolution.Failure.CoreFilesFailed(fileName, system, gate.reason)
+        }
 
     private fun prepareGame(game: Game): Opened? {
         val folder = app.romFolder(game.folderId)
@@ -449,7 +492,27 @@ class MainActivity : ComponentActivity() {
             is RomResolution.Failure.MissingBios -> missingBiosMessage(failure)
             is RomResolution.Failure.WrongVersionBios ->
                 getString(R.string.error_wrong_bios, failure.fileName, namesText(failure.biosFileNames))
+            is RomResolution.Failure.NeedsGles3 ->
+                getString(R.string.error_needs_gles3, systemNameOf(failure.system))
+            is RomResolution.Failure.CoreFilesFailed -> coreFilesMessage(failure)
         }
+
+    private fun systemNameOf(system: String): String {
+        val name = SYSTEM_NAMES[system]
+        if (name == null) {
+            return system
+        }
+        return getString(name)
+    }
+
+    private fun coreFilesMessage(failure: RomResolution.Failure.CoreFilesFailed): String {
+        val system = systemNameOf(failure.system)
+        return when (failure.reason) {
+            AssetsFailure.NoSpace -> getString(R.string.error_core_files_no_space, system)
+            AssetsFailure.Rejected -> getString(R.string.error_core_files_rejected, system)
+            AssetsFailure.Io -> getString(R.string.error_core_files_io, system)
+        }
+    }
 
     private fun canInstall(): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls()

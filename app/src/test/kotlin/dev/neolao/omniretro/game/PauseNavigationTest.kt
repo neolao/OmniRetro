@@ -1,7 +1,7 @@
 package dev.neolao.omniretro.game
 
-import dev.neolao.omniretro.state.StateFile
-import dev.neolao.omniretro.state.StateRead
+import dev.neolao.omniretro.state.StateListing
+import dev.neolao.omniretro.state.StateSummary
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.io.IOException
@@ -47,22 +47,22 @@ class PauseNavigationTest {
 
     @Test
     fun `loading needs a readable state while saving fits any slot`() {
-        val loaded = StateRead.Loaded(StateFile("mgba", 1, null, null, byteArrayOf(), byteArrayOf()))
-        val unreadable = StateRead.Unreadable(IOException("bad"))
+        val loaded = StateListing.Present(StateSummary("mgba", 1, byteArrayOf()))
+        val unreadable = StateListing.Unreadable(IOException("bad"))
         assertEquals(true, SlotMode.Load.actionable(loaded))
         assertEquals(false, SlotMode.Load.actionable(unreadable))
-        assertEquals(false, SlotMode.Load.actionable(StateRead.Missing))
+        assertEquals(false, SlotMode.Load.actionable(StateListing.Missing))
         assertEquals(false, SlotMode.Load.actionable(null))
-        assertEquals(true, SlotMode.Save.actionable(StateRead.Missing))
+        assertEquals(true, SlotMode.Save.actionable(StateListing.Missing))
         assertEquals(true, SlotMode.Save.actionable(unreadable))
     }
 
     @Test
     fun `a slot holding a state is occupied even when it cannot be read`() {
-        val loaded = StateRead.Loaded(StateFile("mgba", 1, null, null, byteArrayOf(), byteArrayOf()))
+        val loaded = StateListing.Present(StateSummary("mgba", 1, byteArrayOf()))
         assertEquals(true, isOccupied(loaded))
-        assertEquals(true, isOccupied(StateRead.Unreadable(IOException("bad"))))
-        assertEquals(false, isOccupied(StateRead.Missing))
+        assertEquals(true, isOccupied(StateListing.Unreadable(IOException("bad"))))
+        assertEquals(false, isOccupied(StateListing.Missing))
         assertEquals(false, isOccupied(null))
     }
 

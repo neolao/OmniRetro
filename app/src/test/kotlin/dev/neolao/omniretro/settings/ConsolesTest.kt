@@ -26,6 +26,8 @@ class ConsolesTest {
                 Console("ngc", R.string.system_ngc),
                 Console("ws", R.string.system_ws),
                 Console("wsc", R.string.system_wsc),
+                Console("n64", R.string.system_n64),
+                Console("psp", R.string.system_psp),
                 Console("psx", R.string.system_psx),
                 Console("segacd", R.string.system_segacd),
                 Console("arcade", R.string.system_arcade),

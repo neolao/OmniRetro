@@ -5,9 +5,11 @@ import dev.neolao.omniretro.save.SaveWrite
 import dev.neolao.omniretro.save.saveLock
 import dev.neolao.omniretro.state.StateFile
 import dev.neolao.omniretro.state.StateKind
+import dev.neolao.omniretro.state.StateListing
 import dev.neolao.omniretro.state.StateRead
 import dev.neolao.omniretro.state.checkedCore
 import dev.neolao.omniretro.state.listSlots
+import dev.neolao.omniretro.state.listState
 import dev.neolao.omniretro.state.readState
 import dev.neolao.omniretro.state.saveRamHash
 import dev.neolao.omniretro.state.writeState
@@ -150,14 +152,22 @@ class GameStates(
         return checkedCore(read, coreId)
     }
 
-    /** The numbered slots in order; null without a folder. */
-    suspend fun slots(): List<StateRead>? {
+    /** The state [kind] as a list shows it, without the emulator state; null without a folder. */
+    suspend fun listing(kind: StateKind): StateListing? {
         val source = folder
         if (source == null) {
             return null
         }
-        val reads = withContext(Dispatchers.IO) { saveLock.withLock { listSlots(source, gameName) } }
-        return reads.map { checkedCore(it, coreId) }
+        return withContext(Dispatchers.IO) { saveLock.withLock { listState(source, gameName, kind, coreId) } }
+    }
+
+    /** The numbered slots in order, without their emulator states; null without a folder. */
+    suspend fun slots(): List<StateListing>? {
+        val source = folder
+        if (source == null) {
+            return null
+        }
+        return withContext(Dispatchers.IO) { saveLock.withLock { listSlots(source, gameName, coreId) } }
     }
 
     suspend fun load(kind: StateKind): StateLoading {

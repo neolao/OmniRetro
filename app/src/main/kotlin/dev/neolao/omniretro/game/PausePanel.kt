@@ -43,7 +43,7 @@ import dev.neolao.omniretro.rom.GameSize
 import dev.neolao.omniretro.rom.ScreenKind
 import dev.neolao.omniretro.settings.DisplayControls
 import dev.neolao.omniretro.state.STATE_SLOT_COUNT
-import dev.neolao.omniretro.state.StateRead
+import dev.neolao.omniretro.state.StateListing
 import dev.neolao.omniretro.ui.AppButton
 import dev.neolao.omniretro.ui.ButtonKind
 import dev.neolao.omniretro.ui.FOCUS_RING_ROOM
@@ -74,12 +74,12 @@ private const val SLOTS_PER_ROW = 2
  * [screen] and [gameSize].
  */
 class PauseActions(
-    val quick: StateRead?,
+    val quick: StateListing?,
     val statesAvailable: Boolean,
     val error: String?,
     val gameTitle: String,
     val system: String,
-    val loadSlots: suspend () -> List<StateRead>?,
+    val loadSlots: suspend () -> List<StateListing>?,
     val onResume: () -> Unit,
     val fastForward: FastForward,
     val onFastForward: () -> Unit,
@@ -108,7 +108,7 @@ class PauseActions(
 @Composable
 fun PausePanel(actions: PauseActions) {
     var screen by remember { mutableStateOf<PauseScreen>(PauseScreen.Menu) }
-    var slots by remember { mutableStateOf<List<StateRead>?>(null) }
+    var slots by remember { mutableStateOf<List<StateListing>?>(null) }
     var editor by remember { mutableStateOf(actions.touchEdit.newEditor()) }
 
     fun goBack() {
@@ -234,7 +234,7 @@ fun PausePanel(actions: PauseActions) {
 private fun pick(
     mode: SlotMode,
     number: Int,
-    slots: List<StateRead>?,
+    slots: List<StateListing>?,
     actions: PauseActions,
     show: (PauseScreen) -> Unit,
 ) {
@@ -360,7 +360,7 @@ private fun entryEnabled(
 ): Boolean =
     when (entry) {
         PauseEntry.QuickSave, PauseEntry.SaveSlot, PauseEntry.LoadSlot -> actions.statesAvailable
-        PauseEntry.QuickLoad -> actions.statesAvailable && actions.quick is StateRead.Loaded
+        PauseEntry.QuickLoad -> actions.statesAvailable && actions.quick is StateListing.Present
         else -> true
     }
 
@@ -394,10 +394,10 @@ private fun entryHint(
     if (entry != PauseEntry.QuickLoad || !actions.statesAvailable) {
         return null
     }
-    if (actions.quick is StateRead.Missing) {
+    if (actions.quick is StateListing.Missing) {
         return stringResource(R.string.pause_no_quick_save)
     }
-    if (actions.quick is StateRead.Unreadable) {
+    if (actions.quick is StateListing.Unreadable) {
         return stringResource(R.string.pause_quick_unreadable)
     }
     return null
@@ -414,7 +414,7 @@ private fun fastForwardLabel(fastForward: FastForward): String {
 @Composable
 private fun Grid(
     mode: SlotMode,
-    slots: List<StateRead>?,
+    slots: List<StateListing>?,
     onBack: () -> Unit,
     onPick: (Int) -> Unit,
 ) {
@@ -448,7 +448,7 @@ private fun Grid(
 @Composable
 private fun Slot(
     number: Int,
-    read: StateRead?,
+    read: StateListing?,
     actionable: Boolean,
     modifier: Modifier,
     onClick: () -> Unit,
@@ -462,10 +462,10 @@ private fun Slot(
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(stringResource(R.string.pause_slot, number))
-            if (read is StateRead.Loaded) {
-                Picture(read.file.png)
-                Text(formatDate(read.file.takenAt), style = MaterialTheme.typography.bodySmall)
-            } else if (read is StateRead.Unreadable) {
+            if (read is StateListing.Present) {
+                Picture(read.summary.png)
+                Text(formatDate(read.summary.takenAt), style = MaterialTheme.typography.bodySmall)
+            } else if (read is StateListing.Unreadable) {
                 Text(stringResource(R.string.pause_slot_unreadable), style = MaterialTheme.typography.bodySmall)
             } else {
                 Text(stringResource(R.string.pause_slot_empty), style = MaterialTheme.typography.bodySmall)
@@ -488,15 +488,15 @@ private fun Picture(png: ByteArray) {
 @Composable
 private fun Confirmation(
     screen: PauseScreen.Confirm,
-    slots: List<StateRead>?,
+    slots: List<StateListing>?,
     actions: PauseActions,
     onCancel: () -> Unit,
 ) {
     val read = slots?.getOrNull(screen.slot - 1)
-    val date = if (read is StateRead.Loaded) formatDate(read.file.takenAt) else ""
+    val date = if (read is StateListing.Present) formatDate(read.summary.takenAt) else ""
     if (screen.mode == SlotMode.Save) {
         var message = stringResource(R.string.pause_overwrite_message, date)
-        if (read is StateRead.Unreadable) {
+        if (read is StateListing.Unreadable) {
             message = stringResource(R.string.pause_overwrite_unreadable_message)
         }
         ConfirmPage(

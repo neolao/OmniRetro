@@ -27,6 +27,8 @@ enum class Core(
     MEDNAFEN_WSWAN("mednafen_wswan", "libmednafen_wswan_libretro_android.so"),
     FBNEO("fbneo", "libfbneo_libretro_android.so"),
     PCSX_REARMED("pcsx_rearmed", "libpcsx_rearmed_libretro_android.so"),
+    MUPEN64PLUS_NEXT("mupen64plus_next_gles3", "libmupen64plus_next_gles3_libretro_android.so"),
+    PPSSPP("ppsspp", "libppsspp_libretro_android.so"),
 }
 
 /** The kind of screen a system was played on; it decides the picture filter chosen by Auto. */
@@ -55,8 +57,8 @@ class Platform(
     val screen: ScreenKind,
     val size: GameSize,
     val thumbnails: String,
-    /** True for a disc system: a bare disc image is read in place, a zipped one is copied (see [discResolution]). */
-    val disc: Boolean = false,
+    /** Extensions of the images a disc system reads in place; anything else, zipped or not, is copied (see [discResolution]). */
+    val inPlaceExtensions: Set<String> = emptySet(),
 )
 
 private val snes =
@@ -106,9 +108,30 @@ private val ws =
 private val wsc =
     Platform("wsc", Core.MEDNAFEN_WSWAN, ScreenKind.Handheld, GameSize(224, 144), "Bandai_-_WonderSwan_Color")
 
+private val n64 =
+    Platform("n64", Core.MUPEN64PLUS_NEXT, ScreenKind.Television, GameSize(320, 240), "Nintendo_-_Nintendo_64")
+
+/** A PSP disc image is read in place (see [discResolution]); a `.pbp` is a directory-based executable PPSSPP opens by path. */
+private val psp =
+    Platform(
+        "psp",
+        Core.PPSSPP,
+        ScreenKind.Handheld,
+        GameSize(480, 272),
+        "Sony_-_PlayStation_Portable",
+        inPlaceExtensions = setOf("iso", "cso"),
+    )
+
 /** No extension places the discs: a `.chd` goes by its folder (see [folderSystemOf]). */
 private val psx =
-    Platform("psx", Core.PCSX_REARMED, ScreenKind.Television, GameSize(320, 240), "Sony_-_PlayStation", disc = true)
+    Platform(
+        "psx",
+        Core.PCSX_REARMED,
+        ScreenKind.Television,
+        GameSize(320, 240),
+        "Sony_-_PlayStation",
+        inPlaceExtensions = setOf("chd"),
+    )
 
 private val segaCd =
     Platform(
@@ -117,7 +140,7 @@ private val segaCd =
         ScreenKind.Television,
         GameSize(320, 224),
         "Sega_-_Mega-CD_-_Sega_CD",
-        disc = true,
+        inPlaceExtensions = setOf("chd"),
     )
 
 /** The system of arcade games; no file extension places it: the library lists a zip there (ADR 033). */
@@ -168,6 +191,12 @@ private val PLATFORM_BY_EXTENSION =
         "ngc" to ngc,
         "ws" to ws,
         "wsc" to wsc,
+        "z64" to n64,
+        "n64" to n64,
+        "v64" to n64,
+        "iso" to psp,
+        "cso" to psp,
+        "pbp" to psp,
     )
 
 private val PLATFORMS: List<Platform> = PLATFORM_BY_EXTENSION.values.distinct() + psx + segaCd + arcade
@@ -291,12 +320,25 @@ sealed interface RomResolution {
             override val fileName: String,
             val biosFileNames: List<String>,
         ) : Failure
+
+        /** The game [fileName] of [system] needs a core the phone cannot run (it lacks OpenGL ES 3). */
+        data class NeedsGles3(
+            override val fileName: String,
+            val system: String,
+        ) : Failure
+
+        /** The files the core of the game [fileName] of [system] needs could not be put in place, for [reason]. */
+        data class CoreFilesFailed(
+            override val fileName: String,
+            val system: String,
+            val reason: AssetsFailure,
+        ) : Failure
     }
 }
 
 /**
  * The in-place launch of the game [fileName] of [system] at the document [documentUri] gives; null when it is not
- * a disc image of a disc system (a zipped disc is copied like any zipped ROM) or when the document is unknown.
+ * an in-place image of a disc system (a zipped disc is copied like any zipped ROM) or when the document is unknown.
  * [documentUri] is only asked for a disc image.
  */
 fun discResolution(
@@ -305,10 +347,7 @@ fun discResolution(
     documentUri: () -> String?,
 ): RomResolution.Disc? {
     val platform = platformOfSystem(system)
-    if (platform == null || !platform.disc) {
-        return null
-    }
-    if (platform.system !in systemsSharing(extensionOf(fileName))) {
+    if (platform == null || extensionOf(fileName) !in platform.inPlaceExtensions) {
         return null
     }
     val uri = documentUri()
@@ -512,3 +551,6 @@ internal fun baseName(path: String): String = path.substringAfterLast('/').subst
 
 /** The core playing a system folder name; null when the system is not playable. */
 fun coreOf(system: String): Core? = platformOfSystem(system)?.core
+
+/** Why a core's bundled files are not in place. */
+enum class AssetsFailure { NoSpace, Rejected, Io }

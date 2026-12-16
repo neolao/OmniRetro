@@ -20,6 +20,15 @@ val XPAD_BUTTONS: Map<PadButton, PadButton> =
         PadButton.Left to PadButton.B,
     )
 
+/** The right stick direction each arm of the C cross presses, by the direction of the arm. */
+val CPAD_BUTTONS: Map<PadButton, PadButton> =
+    mapOf(
+        PadButton.Up to PadButton.RightStickUp,
+        PadButton.Right to PadButton.RightStickRight,
+        PadButton.Down to PadButton.RightStickDown,
+        PadButton.Left to PadButton.RightStickLeft,
+    )
+
 /** The game buttons a combination can press, over every console: the face and shoulder buttons and the pills, never the D-pad. */
 val COMBO_BUTTONS: Set<PadButton> =
     setOf(
@@ -78,6 +87,9 @@ sealed class TouchControl(
     /** The second cross of the WonderSwan: Up presses R2, Right R, Down L2 and Left L. */
     data object Ypad : Default("Ypad", YPAD_BUTTONS.values.toSet(), true, YPAD_SIZE, YPAD_SIZE)
 
+    /** The C buttons of the Nintendo 64: each arm pushes the right stick that way, as the core reads it. */
+    data object Cpad : Default("Cpad", CPAD_BUTTONS.values.toSet(), true, YPAD_SIZE, YPAD_SIZE)
+
     /** The second cross of the WonderSwan held vertically: Up presses Y, Right X, Down A and Left B. */
     data object Xpad : Default("Xpad", XPAD_BUTTONS.values.toSet(), true, YPAD_SIZE, YPAD_SIZE)
 
@@ -115,11 +127,12 @@ sealed class TouchControl(
     }
 }
 
-/** The button each arm of this control presses by the direction of the arm, when it is a second cross; else null. */
+/** The button each arm of this control presses by the direction of the arm, when it is a second cross or the C cross; else null. */
 fun TouchControl.crossButtons(): Map<PadButton, PadButton>? =
     when (this) {
         TouchControl.Ypad -> YPAD_BUTTONS
         TouchControl.Xpad -> XPAD_BUTTONS
+        TouchControl.Cpad -> CPAD_BUTTONS
         else -> null
     }
 

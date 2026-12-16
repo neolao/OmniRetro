@@ -73,6 +73,45 @@ fun readState(
     return StateRead.Loaded((decoded as StateDecode.Valid).file)
 }
 
+/** What a list shows of one state file: [Present] carries no emulator state, only what a row needs. */
+sealed interface StateListing {
+    data class Present(
+        val summary: StateSummary,
+    ) : StateListing
+
+    data object Missing : StateListing
+
+    /** The file exists but cannot be read, decoded, or loaded by this core: it must never be treated as [Missing]. */
+    data class Unreadable(
+        val cause: Exception,
+    ) : StateListing
+}
+
+/** [kind] as a list shows it: a state of a core other than [coreId] is unreadable. The state itself is not kept. */
+fun listState(
+    dir: Folder,
+    gameName: String,
+    kind: StateKind,
+    coreId: String,
+): StateListing {
+    val read = readSave(dir, stateFileName(gameName, kind))
+    if (read is SaveRead.Missing) {
+        return StateListing.Missing
+    }
+    if (read is SaveRead.Unreadable) {
+        return StateListing.Unreadable(read.cause)
+    }
+    val decoded = decodeStateSummary((read as SaveRead.Loaded).bytes)
+    if (decoded is StateSummaryDecode.Invalid) {
+        return StateListing.Unreadable(IOException("Not a valid state: ${decoded.reason}"))
+    }
+    val summary = (decoded as StateSummaryDecode.Valid).summary
+    if (summary.coreId != coreId) {
+        return StateListing.Unreadable(IOException("State of core ${summary.coreId}, not $coreId"))
+    }
+    return StateListing.Present(summary)
+}
+
 fun writeState(
     dir: Folder,
     gameName: String,
@@ -84,12 +123,13 @@ fun writeState(
 fun listSlots(
     dir: Folder,
     gameName: String,
-): List<StateRead> = (1..STATE_SLOT_COUNT).map { readState(dir, gameName, StateKind.Slot(it)) }
+    coreId: String,
+): List<StateListing> = (1..STATE_SLOT_COUNT).map { listState(dir, gameName, StateKind.Slot(it), coreId) }
 
 /** One of a game's six states with what its file holds. */
 data class ListedState(
     val kind: StateKind,
-    val read: StateRead,
+    val listing: StateListing,
 )
 
 /** Slots 1..[STATE_SLOT_COUNT], then quick, then auto; a state of a core other than [coreId] is unreadable. */
@@ -99,7 +139,7 @@ fun listStates(
     coreId: String,
 ): List<ListedState> {
     val kinds = (1..STATE_SLOT_COUNT).map { StateKind.Slot(it) } + StateKind.Quick + StateKind.Auto
-    return kinds.map { ListedState(it, checkedCore(readState(dir, gameName, it), coreId)) }
+    return kinds.map { ListedState(it, listState(dir, gameName, it, coreId)) }
 }
 
 /** [read] unless it is a state written by a core other than [coreId], which cannot be loaded. */

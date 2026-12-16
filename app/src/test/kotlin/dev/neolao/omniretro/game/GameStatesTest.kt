@@ -2,10 +2,11 @@ package dev.neolao.omniretro.game
 
 import dev.neolao.omniretro.folder.FaultyFolder
 import dev.neolao.omniretro.folder.FileFolder
+import dev.neolao.omniretro.state.STATE_SLOT_COUNT
 import dev.neolao.omniretro.state.StateFile
 import dev.neolao.omniretro.state.StateKind
+import dev.neolao.omniretro.state.StateListing
 import dev.neolao.omniretro.state.StateRead
-import dev.neolao.omniretro.state.listSlots
 import dev.neolao.omniretro.state.readState
 import dev.neolao.omniretro.state.writeState
 import kotlinx.coroutines.delay
@@ -157,9 +158,9 @@ class GameStatesTest {
             val states = started()
             states.write(StateKind.Slot(3), png, ram) { state }
             val slots = states.slots()!!
-            assertEquals(listSlots(FileFolder(dir("main")), "game").size, slots.size)
-            assertTrue(slots[0] is StateRead.Missing)
-            assertTrue(slots[2] is StateRead.Loaded)
+            assertEquals(STATE_SLOT_COUNT, slots.size)
+            assertTrue(slots[0] is StateListing.Missing)
+            assertTrue(slots[2] is StateListing.Present)
         }
 
     @Test

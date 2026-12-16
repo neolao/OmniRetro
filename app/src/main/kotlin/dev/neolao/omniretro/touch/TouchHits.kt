@@ -80,7 +80,11 @@ private fun buttonsOf(
     }
     val arms = control.crossButtons()
     if (arms != null) {
-        return dpadDirections(shape, point).map { arms.getValue(it) }.toSet()
+        val directions = dpadDirections(shape, point)
+        if (control == TouchControl.Cpad && directions.size > 1) {
+            return emptySet()
+        }
+        return directions.map { arms.getValue(it) }.toSet()
     }
     return control.buttons
 }

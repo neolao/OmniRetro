@@ -10,7 +10,13 @@ import org.junit.Test
 class PadSinkTest {
     private val keys = mutableListOf<Pair<Int, Int>>()
     private val motions = mutableListOf<Pair<Float, Float>>()
-    private val sink = padSink({ action, code -> keys += action to code }, { x, y -> motions += x to y })
+    private val rightMotions = mutableListOf<Pair<Float, Float>>()
+    private val sink =
+        padSink(
+            { action, code -> keys += action to code },
+            { x, y -> motions += x to y },
+            { x, y -> rightMotions += x to y },
+        )
 
     @Test
     fun `each button goes down and up as its libretro key`() {
@@ -47,6 +53,15 @@ class PadSinkTest {
     fun `a direction button sends no key`() {
         sink(PadEvent.ButtonDown(PadButton.Up))
 
+        assertEquals(emptyList<Pair<Int, Int>>(), keys)
+    }
+
+    @Test
+    fun `a right stick move becomes one right stick motion and no D-pad motion`() {
+        sink(PadEvent.RightStickMoved(DpadAxes(1, -1)))
+
+        assertEquals(listOf(1f to -1f), rightMotions)
+        assertEquals(emptyList<Pair<Float, Float>>(), motions)
         assertEquals(emptyList<Pair<Int, Int>>(), keys)
     }
 }

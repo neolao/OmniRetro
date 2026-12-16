@@ -144,6 +144,7 @@ import dev.neolao.omniretro.settings.tickMillis
 import dev.neolao.omniretro.settings.writesOn
 import dev.neolao.omniretro.state.ResumeDecision
 import dev.neolao.omniretro.state.StateKind
+import dev.neolao.omniretro.state.StateListing
 import dev.neolao.omniretro.state.StateRead
 import dev.neolao.omniretro.state.decideRestart
 import dev.neolao.omniretro.state.decideResume
@@ -259,7 +260,7 @@ class GameActivity : ComponentActivity() {
     private var saveTicker: Job? = null
     private var states: GameStates? = null
     private var statesAvailable by mutableStateOf(false)
-    private var quickRead by mutableStateOf<StateRead?>(null)
+    private var quickRead by mutableStateOf<StateListing?>(null)
     private var pauseError by mutableStateOf<String?>(null)
     private var screenshot: Deferred<ByteArray>? = null
     private var stateBusy = false
@@ -841,6 +842,8 @@ class GameActivity : ComponentActivity() {
         return current.autosave(enabled, saveRam) { view.serializeState() }
     }
 
+    private val leaveSave = LeaveSave()
+
     // The save is taken before the view goes away: LibretroDroid only stops its emulation thread on destroy.
     // A finishing screen was already saved by Quit or Back on a problem screen, or the user chose to quit without saving.
     override fun onPause() {
@@ -854,7 +857,7 @@ class GameActivity : ComponentActivity() {
             if (pendingPick == null) {
                 closing = false
             }
-            if (writesOn(saveWrite, SaveEvent.LEAVE)) {
+            if (writesOn(saveWrite, SaveEvent.LEAVE) && leaveSave.claim()) {
                 saveThen { }
             }
         }
@@ -874,7 +877,7 @@ class GameActivity : ComponentActivity() {
         super.onStop()
         rewind?.stop()
         if (!isFinishing) {
-            if (writesOn(saveWrite, SaveEvent.LEAVE)) {
+            if (writesOn(saveWrite, SaveEvent.LEAVE) && leaveSave.claim()) {
                 saveThen { }
             }
             clearOwnCrashMarker(filesDir, launchId)
@@ -943,6 +946,7 @@ class GameActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         onScreen = true
+        leaveSave.shown()
         val settings = Settings(this)
         vibrateOnTouch = settings.vibrateOnTouch
         saveWrite = settings.saveWrite
@@ -1393,6 +1397,7 @@ class GameActivity : ComponentActivity() {
             padSink(
                 sendKey = { action, keyCode -> view.key(action, keyCode) },
                 sendDpad = { x, y -> view.motion(Stick.Dpad, x, y) },
+                sendRightStick = { x, y -> view.motion(Stick.Right, x, y) },
             )
         }
 
@@ -1493,7 +1498,7 @@ class GameActivity : ComponentActivity() {
                 rewind?.stopAndJoin()
                 screenshotPng(view)
             }
-        lifecycleScope.launch { quickRead = states?.read(StateKind.Quick) ?: StateRead.Missing }
+        lifecycleScope.launch { quickRead = states?.listing(StateKind.Quick) ?: StateListing.Missing }
     }
 
     private fun releaseGamepad(view: CoreSession) {

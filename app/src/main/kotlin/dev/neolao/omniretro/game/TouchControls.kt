@@ -200,6 +200,7 @@ internal fun descriptionOf(control: TouchControl): Int =
     when (control) {
         TouchControl.Dpad -> R.string.touch_dpad
         TouchControl.Ypad -> R.string.touch_ypad
+        TouchControl.Cpad -> R.string.touch_cpad
         TouchControl.Xpad -> R.string.touch_xpad
         TouchControl.RoundL -> R.string.touch_l
         TouchControl.RoundR -> R.string.touch_r

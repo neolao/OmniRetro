@@ -59,4 +59,31 @@ class PadEventsTest {
 
         assertEquals(listOf(PadEvent.ButtonUp(PadButton.Start), PadEvent.DpadMoved(DpadAxes(0, 0))), events)
     }
+
+    @Test
+    fun `the C cross moves the right stick at full deflection and not the D-pad`() {
+        assertEquals(
+            listOf(PadEvent.RightStickMoved(DpadAxes(0, -1))),
+            padEvents(emptySet(), setOf(PadButton.RightStickUp)),
+        )
+        assertEquals(
+            listOf(PadEvent.RightStickMoved(DpadAxes(1, 0))),
+            padEvents(emptySet(), setOf(PadButton.RightStickRight)),
+        )
+    }
+
+    @Test
+    fun `releasing the C cross centres the right stick`() {
+        assertEquals(
+            listOf(PadEvent.RightStickMoved(DpadAxes(0, 0))),
+            padEvents(setOf(PadButton.RightStickLeft), emptySet()),
+        )
+    }
+
+    @Test
+    fun `the right stick and the D-pad move independently`() {
+        val events = padEvents(setOf(PadButton.Up), setOf(PadButton.Up, PadButton.RightStickDown))
+
+        assertEquals(listOf(PadEvent.RightStickMoved(DpadAxes(0, 1))), events)
+    }
 }

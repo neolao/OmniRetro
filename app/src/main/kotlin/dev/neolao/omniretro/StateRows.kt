@@ -5,7 +5,7 @@ import dev.neolao.omniretro.home.StateEntry
 import dev.neolao.omniretro.home.StateRow
 import dev.neolao.omniretro.state.ListedState
 import dev.neolao.omniretro.state.StateKind
-import dev.neolao.omniretro.state.StateRead
+import dev.neolao.omniretro.state.StateListing
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -32,16 +32,16 @@ fun StateEntry.kind(): StateKind =
 fun stateRows(
     listed: List<ListedState>,
     formatDate: (Long) -> String,
-): List<StateRow> = listed.map { StateRow(it.kind.entry(), contentOf(it.read, formatDate)) }
+): List<StateRow> = listed.map { StateRow(it.kind.entry(), contentOf(it.listing, formatDate)) }
 
 private fun contentOf(
-    read: StateRead,
+    listing: StateListing,
     formatDate: (Long) -> String,
 ): StateContent {
-    if (read is StateRead.Loaded) {
-        return StateContent.Filled(read.file.png, formatDate(read.file.takenAt))
+    if (listing is StateListing.Present) {
+        return StateContent.Filled(listing.summary.png, formatDate(listing.summary.takenAt))
     }
-    if (read is StateRead.Unreadable) {
+    if (listing is StateListing.Unreadable) {
         return StateContent.Unreadable
     }
     return StateContent.Empty

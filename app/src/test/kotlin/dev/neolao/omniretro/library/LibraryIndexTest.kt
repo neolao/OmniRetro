@@ -85,8 +85,15 @@ class LibraryIndexTest {
 
     @Test
     fun `gives an empty index for a version 5 index so the library is scanned again`() {
-        val version5 = encodeLibraryIndex(index).replaceFirst("omniretro-library\t6", "omniretro-library\t5")
+        val version5 = encodeLibraryIndex(index).replaceFirst("omniretro-library\t7", "omniretro-library\t5")
 
         assertEquals(LibraryIndex(), decodeLibraryIndex(version5))
+    }
+
+    @Test
+    fun `gives an empty index for a version 6 index written before Nintendo 64 and PSP zips were read`() {
+        val version6 = encodeLibraryIndex(index).replaceFirst("omniretro-library\t7", "omniretro-library\t6")
+
+        assertEquals(LibraryIndex(), decodeLibraryIndex(version6))
     }
 }
