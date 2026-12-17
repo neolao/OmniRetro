@@ -10,6 +10,7 @@ enum class PauseEntry {
     SaveSlot,
     LoadSlot,
     SwitchScreen,
+    ChangeDisc,
     Display,
     GameOptions,
     TouchControls,
@@ -20,15 +21,19 @@ enum class PauseEntry {
 
 /**
  * The menu entries in groups: Resume; fast forward and states; settings (the touch profile only when [hasProfiles],
- * the screen switch only when [oneScreen]); Restart and Quit.
+ * the screen switch only when [oneScreen], the disc change only from two discs, [discCount]); Restart and Quit.
  */
 fun pauseGroups(
     hasProfiles: Boolean,
     oneScreen: Boolean,
+    discCount: Int,
 ): List<List<PauseEntry>> {
     val settings = mutableListOf<PauseEntry>()
     if (oneScreen) {
         settings.add(PauseEntry.SwitchScreen)
+    }
+    if (discCount >= 2) {
+        settings.add(PauseEntry.ChangeDisc)
     }
     settings.addAll(listOf(PauseEntry.Display, PauseEntry.GameOptions, PauseEntry.TouchControls))
     if (hasProfiles) {

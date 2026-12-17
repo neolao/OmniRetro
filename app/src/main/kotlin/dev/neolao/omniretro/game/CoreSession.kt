@@ -104,15 +104,19 @@ internal suspend fun <T : Any> answerOrNull(
     }
 }
 
-/** A game in a file the core opens by [gameFilePath], or one read through [gameDescriptor] under the virtual path [gameFilePath]. */
+/** A game in a file the core opens by [gameFilePath], or the files of [discDescriptors] (virtual path to descriptor), the first being the game. */
 private fun gameSourceOf(
     gameFilePath: String,
-    gameDescriptor: ParcelFileDescriptor?,
+    discDescriptors: List<Pair<String, ParcelFileDescriptor>>,
 ): SessionConfig.GameSource {
-    if (gameDescriptor == null) {
+    if (discDescriptors.isEmpty()) {
         return SessionConfig.GameSource.Path(gameFilePath)
     }
-    return SessionConfig.GameSource.VirtualFiles(listOf(VirtualFile(gameFilePath, gameDescriptor)))
+    return SessionConfig.GameSource.VirtualFiles(
+        discDescriptors.map { (path, descriptor) ->
+            VirtualFile(path, descriptor)
+        },
+    )
 }
 
 /**
@@ -127,7 +131,7 @@ class CoreSession(
     private val lifecycle: Lifecycle,
     coreFilePath: String,
     gameFilePath: String,
-    gameDescriptor: ParcelFileDescriptor?,
+    discDescriptors: List<Pair<String, ParcelFileDescriptor>>,
     systemDirectory: String,
     savesDirectory: String,
     saveRam: ByteArray?,
@@ -166,7 +170,7 @@ class CoreSession(
     init {
         // One engine per process: a screen that starts a game while the previous one is still open takes it over.
         current?.close()
-        val gameSource = gameSourceOf(gameFilePath, gameDescriptor)
+        val gameSource = gameSourceOf(gameFilePath, discDescriptors)
         val config =
             SessionConfig(
                 coreFilePath = coreFilePath,
@@ -239,6 +243,22 @@ class CoreSession(
 
     /** False when closed or the call failed. */
     suspend fun reset(): Boolean = callOrNull("Cannot reset the core") { LibretroDroidSession.reset() } != null
+
+    /** How many discs the core reports; 0 when it has no disk control or does not answer. */
+    suspend fun discCount(): Int {
+        val count = callOrNull("Cannot read the disc count") { LibretroDroidSession.getAvailableDisks() }
+        return count ?: 0
+    }
+
+    /** The index of the disc in the drive; 0 when the core does not answer. */
+    suspend fun currentDisc(): Int {
+        val index = callOrNull("Cannot read the current disc") { LibretroDroidSession.getCurrentDisk() }
+        return index ?: 0
+    }
+
+    /** False when closed or the call failed. */
+    suspend fun changeDisc(index: Int): Boolean =
+        callOrNull("Cannot change the disc") { LibretroDroidSession.changeDisk(index) } != null
 
     /** The controllers port [port] offers, as id and description. */
     suspend fun offeredControllers(port: Int): List<Pair<Int, String>> {

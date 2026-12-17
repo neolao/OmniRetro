@@ -884,4 +884,177 @@ class LibraryScanTest {
         assertEquals(0xD16E4CC6L, entries.getValue("lower/gridlee.zip").crc)
         assertEquals(0xD16E4CC6L, entries.getValue("upper/Gridlee.ZIP").crc)
     }
+
+    private val cueText = "FILE \"Bushido Blade 2.bin\" BINARY\n"
+
+    // CRC32 values computed independently with python zlib.crc32.
+    private val cueCrc = 0x218F583CL
+    private val discOneCrc = 0x5996FA31L
+
+    private fun discGames(index: LibraryIndex) =
+        visibleGames(index, emptyMap(), listOf("psx", "psp")) { _, _, _ -> false }
+
+    private fun scanDiscs(tree: FakeReadTree) = scan(LibraryIndex(), "roms" to tree)
+
+    @Test
+    fun `lists a cue with its bin as one game whose crc is the cue file crc`() {
+        val tree =
+            FakeReadTree().apply {
+                put("PlayStation/Bushido Blade 2.cue", cueText.toByteArray())
+                put("PlayStation/Bushido Blade 2.bin", ByteArray(5000) { 7 })
+            }
+
+        val games = discGames(scanDiscs(tree))
+
+        assertEquals(listOf("Bushido Blade 2"), games.map { it.title })
+        assertEquals(cueCrc, games.single().crc)
+        assertEquals("psx", games.single().system)
+        assertTrue("PlayStation/Bushido Blade 2.bin" !in tree.opened)
+    }
+
+    @Test
+    fun `lists Disc N chd files as one game named without the disc and keyed by disc 1`() {
+        val tree =
+            FakeReadTree().apply {
+                put("PlayStation/FF7 (Disc 1).chd", "disc one".toByteArray())
+                put("PlayStation/FF7 (Disc 2).chd", "disc two".toByteArray())
+            }
+
+        val games = discGames(scanDiscs(tree))
+
+        assertEquals(listOf("FF7"), games.map { it.title })
+        assertEquals("FF7 (Disc 1).chd", games.single().fileName)
+        assertEquals(discOneCrc, games.single().crc)
+    }
+
+    @Test
+    fun `lists an m3u set once under the m3u name keyed by its first disc`() {
+        val tree =
+            FakeReadTree().apply {
+                put("PlayStation/Saga.m3u", "Saga B.chd\nSaga A.chd\n".toByteArray())
+                put("PlayStation/Saga A.chd", "disc two".toByteArray())
+                put("PlayStation/Saga B.chd", "disc one".toByteArray())
+            }
+
+        val games = discGames(scanDiscs(tree))
+
+        assertEquals(listOf("Saga"), games.map { it.title })
+        assertEquals(discOneCrc, games.single().crc)
+    }
+
+    @Test
+    fun `an m3u decides over the Disc N names and the disc it does not cite is its own game`() {
+        val tree =
+            FakeReadTree().apply {
+                put("PlayStation/G.m3u", "G (Disc 1).chd\nG (Disc 2).chd\n".toByteArray())
+                put("PlayStation/G (Disc 1).chd", "disc one".toByteArray())
+                put("PlayStation/G (Disc 2).chd", "disc two".toByteArray())
+                put("PlayStation/G (Disc 3).chd", "disc three".toByteArray())
+            }
+
+        val games = discGames(scanDiscs(tree))
+
+        assertEquals(listOf("G", "G (Disc 3)"), games.map { it.title })
+    }
+
+    @Test
+    fun `a lone Disc 1 stays a game under its own name`() {
+        val tree = FakeReadTree().apply { put("PlayStation/Solo (Disc 1).chd", "disc one".toByteArray()) }
+
+        assertEquals(listOf("Solo (Disc 1)"), discGames(scanDiscs(tree)).map { it.title })
+    }
+
+    @Test
+    fun `a pbp is PSP outside a PlayStation folder and PlayStation inside one`() {
+        val tree =
+            FakeReadTree().apply {
+                put("Games/a.pbp", "a".toByteArray())
+                put("PS1/b.pbp", "b".toByteArray())
+            }
+
+        val systems = discGames(scanDiscs(tree)).associate { it.title to it.system }
+
+        assertEquals(mapOf("a" to "psp", "b" to "psx"), systems)
+    }
+
+    @Test
+    fun `a cue inside a zip is not a game`() {
+        val tree =
+            FakeReadTree().apply {
+                put("PlayStation/pack.zip", zipOf("x.cue" to cueText.toByteArray(), "x.bin" to ByteArray(10)))
+            }
+
+        assertEquals(emptyList<String>(), discGames(scanDiscs(tree)).map { it.title })
+    }
+
+    @Test
+    fun `does not open an unchanged cue again`() {
+        val tree = FakeReadTree().apply { put("PlayStation/a.cue", cueText.toByteArray()) }
+        val first = scanDiscs(tree)
+        tree.opened.clear()
+
+        val second = scan(first, "roms" to tree)
+
+        assertEquals(emptyList<String>(), tree.opened)
+        assertEquals(first, second)
+    }
+
+    @Test
+    fun `reads a changed cue again and follows its new bins`() {
+        val tree =
+            FakeReadTree().apply {
+                put("PlayStation/a (Disc 1).cue", "FILE \"one.bin\" BINARY\n".toByteArray())
+                put("PlayStation/a (Disc 2).cue", "FILE \"two.bin\" BINARY\n".toByteArray())
+                put("PlayStation/two.bin", ByteArray(3))
+            }
+        val first = scanDiscs(tree)
+        tree.put("PlayStation/a (Disc 2).cue", "FILE \"other.bin\" BINARY\n".toByteArray(), lastModified = 9L)
+
+        val second = scan(first, "roms" to tree)
+
+        assertEquals(
+            listOf("other.bin"),
+            second.folders
+                .getValue("roms")
+                .entries
+                .getValue("PlayStation/a (Disc 2).cue")
+                .references,
+        )
+    }
+
+    @Test
+    fun `keeps the previous entry of a cue that cannot be read`() {
+        val tree = FakeReadTree().apply { put("PlayStation/a.cue", cueText.toByteArray()) }
+        val first = scanDiscs(tree)
+        tree.put("PlayStation/a.cue", "FILE \"b.bin\" BINARY\n".toByteArray(), lastModified = 5L)
+        tree.unreadable += "PlayStation/a.cue"
+
+        val second = scan(first, "roms" to tree)
+
+        assertEquals(first, second)
+    }
+
+    @Test
+    fun `leaves out a new cue that cannot be read and one larger than the sheet limit`() {
+        val tree =
+            FakeReadTree().apply {
+                put("PlayStation/a.cue", cueText.toByteArray())
+                put("PlayStation/huge.cue", ByteArray(1024 * 1024) { 'x'.code.toByte() })
+            }
+        tree.unreadable += "PlayStation/a.cue"
+
+        assertEquals(emptyList<String>(), discGames(scanDiscs(tree)).map { it.title })
+    }
+
+    @Test
+    fun `lists a cue naming a missing bin and a garbage cue`() {
+        val tree =
+            FakeReadTree().apply {
+                put("PlayStation/missing.cue", "FILE \"gone.bin\" BINARY\n".toByteArray())
+                put("PlayStation/garbage.cue", byteArrayOf(0, 1, 2, -1))
+                put("PlayStation/empty.cue", ByteArray(0))
+            }
+
+        assertEquals(listOf("empty", "garbage", "missing"), discGames(scanDiscs(tree)).map { it.title })
+    }
 }

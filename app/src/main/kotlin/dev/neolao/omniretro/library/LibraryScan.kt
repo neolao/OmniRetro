@@ -1,19 +1,22 @@
 package dev.neolao.omniretro.library
 
-import dev.neolao.omniretro.folder.CONFLICT_MARK
 import dev.neolao.omniretro.folder.ReadTree
 import dev.neolao.omniretro.folder.TreeNode
 import dev.neolao.omniretro.rom.ARCADE_SYSTEM
+import dev.neolao.omniretro.rom.Platform
 import dev.neolao.omniretro.rom.ZipGame
 import dev.neolao.omniretro.rom.contentCrc
 import dev.neolao.omniretro.rom.folderNamesOf
 import dev.neolao.omniretro.rom.inArcadeFolder
+import dev.neolao.omniretro.rom.isDiscSheet
 import dev.neolao.omniretro.rom.isZip
 import dev.neolao.omniretro.rom.mayHaveHeader
 import dev.neolao.omniretro.rom.platformOf
 import dev.neolao.omniretro.rom.readZipGame
+import dev.neolao.omniretro.rom.sheetReferences
 import java.io.IOException
 import java.io.InputStream
+import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 
 /**
@@ -35,6 +38,7 @@ class FoundEntry(
 )
 
 private const val NO_CRC = -1L
+private const val MAX_SHEET_SIZE = 64 * 1024
 
 /**
  * Scans every folder of [folders] and returns the new index; a folder absent from [folders] is dropped.
@@ -102,7 +106,7 @@ private class FolderScan(
         prefix: String,
     ) {
         for (node in children) {
-            if (isIgnored(node.name)) {
+            if (isIgnoredName(node.name)) {
                 continue
             }
             val path = prefix + node.name
@@ -174,8 +178,44 @@ private fun readEntry(
         return tree.open(node.id).use { readZip(it, node, folderNames, isArcadeGame) }
     }
     val platform = platformOf(node.name, folderNames)
+    if (isDiscSheet(node.name)) {
+        return tree.open(node.id).use { readSheet(it, node, platform?.system) }
+    }
     val crc = tree.open(node.id).use { contentCrc(it, platform?.system) }
     return LibraryEntry(node.size, node.lastModified, crc, platform?.system, node.name)
+}
+
+/** The entry of a `.cue` or `.m3u`: its CRC is the one of the sheet itself, whose bins and discs are never read. */
+private fun readSheet(
+    input: InputStream,
+    node: TreeNode,
+    system: String?,
+): LibraryEntry {
+    val bytes = readSheetBytes(input, node.name)
+    val crc = CRC32().apply { update(bytes) }.value
+    val references = sheetReferences(node.name, String(bytes, Charsets.UTF_8))
+    return LibraryEntry(node.size, node.lastModified, crc, system, node.name, references)
+}
+
+/** The bytes of the disc sheet [name]; a file larger than a sheet can be is refused. */
+@Throws(IOException::class)
+fun readSheetBytes(
+    input: InputStream,
+    name: String,
+): ByteArray {
+    val buffer = ByteArray(MAX_SHEET_SIZE + 1)
+    var size = 0
+    while (size < buffer.size) {
+        val count = input.read(buffer, size, buffer.size - size)
+        if (count < 0) {
+            break
+        }
+        size += count
+    }
+    if (size > MAX_SHEET_SIZE) {
+        throw IOException("$name is larger than a disc sheet")
+    }
+    return buffer.copyOf(size)
 }
 
 /**
@@ -190,7 +230,7 @@ private fun readZip(
 ): LibraryEntry {
     val arcadeFolder = inArcadeFolder(folderNames)
     val outcome =
-        readZipGame(input, { platformOf(it.name, folderNames) }) { entry, platform, zip ->
+        readZipGame(input, { zipEntryPlatform(it, folderNames) }) { entry, platform, zip ->
             val crc = zipEntryCrc(entry, platform.system, zip)
             LibraryEntry(node.size, node.lastModified, crc, platform.system, node.name)
         }
@@ -201,6 +241,17 @@ private fun readZip(
         return LibraryEntry(node.size, node.lastModified, arcadeKey(node.name), ARCADE_SYSTEM, node.name)
     }
     return LibraryEntry(node.size, node.lastModified, 0, null, node.name)
+}
+
+/** The platform of a zip entry; a zipped disc sheet is not a game, its files are not read from a zip. */
+private fun zipEntryPlatform(
+    entry: ZipEntry,
+    folderNames: List<String>,
+): Platform? {
+    if (isDiscSheet(entry.name)) {
+        return null
+    }
+    return platformOf(entry.name, folderNames)
 }
 
 /** The stored CRC of a zip entry, usable only for a system that never has a header; otherwise streamed. */
@@ -214,5 +265,3 @@ private fun zipEntryCrc(
     }
     return contentCrc(zip, system)
 }
-
-private fun isIgnored(name: String): Boolean = name.startsWith(".") || name == "@eaDir" || name.contains(CONFLICT_MARK)

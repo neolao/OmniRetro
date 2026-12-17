@@ -20,30 +20,58 @@ class PauseMenuTest {
                 listOf(PauseEntry.Display, PauseEntry.GameOptions, PauseEntry.TouchControls, PauseEntry.TouchProfile),
                 listOf(PauseEntry.Restart, PauseEntry.Quit),
             )
-        assertEquals(expected, pauseGroups(hasProfiles = true, oneScreen = false))
+        assertEquals(expected, pauseGroups(hasProfiles = true, oneScreen = false, discCount = 0))
     }
 
     @Test
     fun `groups leave out the touch profile when there are no profiles and keep the other entries`() {
-        val settings = pauseGroups(hasProfiles = false, oneScreen = false)[2]
+        val settings = pauseGroups(hasProfiles = false, oneScreen = false, discCount = 0)[2]
         assertEquals(listOf(PauseEntry.Display, PauseEntry.GameOptions, PauseEntry.TouchControls), settings)
-        assertEquals(4, pauseGroups(hasProfiles = false, oneScreen = false).size)
+        assertEquals(4, pauseGroups(hasProfiles = false, oneScreen = false, discCount = 0).size)
         assertEquals(
             listOf(PauseEntry.Restart, PauseEntry.Quit),
-            pauseGroups(hasProfiles = false, oneScreen = false).last(),
+            pauseGroups(hasProfiles = false, oneScreen = false, discCount = 0).last(),
         )
     }
 
     @Test
     fun `groups offer the screen switch first among the settings only on one screen`() {
-        val withSwitch = pauseGroups(hasProfiles = false, oneScreen = true)
+        val withSwitch = pauseGroups(hasProfiles = false, oneScreen = true, discCount = 0)
 
         assertEquals(
             listOf(PauseEntry.SwitchScreen, PauseEntry.Display, PauseEntry.GameOptions, PauseEntry.TouchControls),
             withSwitch[2],
         )
         assertEquals(4, withSwitch.size)
-        assertFalse(pauseGroups(hasProfiles = true, oneScreen = false).flatten().contains(PauseEntry.SwitchScreen))
+        val entries = pauseGroups(hasProfiles = true, oneScreen = false, discCount = 0).flatten()
+        assertFalse(entries.contains(PauseEntry.SwitchScreen))
+    }
+
+    @Test
+    fun `groups offer the disc change after the screen switch only with two discs or more`() {
+        val two = pauseGroups(hasProfiles = false, oneScreen = true, discCount = 2)
+        val three = pauseGroups(hasProfiles = false, oneScreen = false, discCount = 3)
+
+        assertEquals(
+            listOf(
+                PauseEntry.SwitchScreen,
+                PauseEntry.ChangeDisc,
+                PauseEntry.Display,
+                PauseEntry.GameOptions,
+                PauseEntry.TouchControls,
+            ),
+            two[2],
+        )
+        assertEquals(PauseEntry.ChangeDisc, three[2].first())
+        assertEquals(4, three.size)
+    }
+
+    @Test
+    fun `groups leave out the disc change with one disc and with none`() {
+        for (count in listOf(0, 1)) {
+            val entries = pauseGroups(hasProfiles = true, oneScreen = false, discCount = count).flatten()
+            assertFalse(entries.contains(PauseEntry.ChangeDisc))
+        }
     }
 
     @Test

@@ -3,7 +3,9 @@ package dev.neolao.omniretro.library
 import dev.neolao.omniretro.folder.ReadTree
 import dev.neolao.omniretro.folder.TreeNode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import java.io.ByteArrayInputStream
@@ -91,5 +93,17 @@ class GamePathTest {
     @Test
     fun `a missing folder has no siblings`() {
         assertEquals(emptyList<String>(), siblingsOf(tree, "GBA/Other/mario.gba"))
+    }
+
+    @Test
+    fun `ignores a Syncthing conflict copy, a dot file and an eaDir folder`() {
+        assertTrue(isIgnoredName("Game.sync-conflict-20260101-120000-ABCDEFG.m3u"))
+        assertTrue(isIgnoredName(".Game.m3u"))
+        assertTrue(isIgnoredName("@eaDir"))
+    }
+
+    @Test
+    fun `keeps a normal disc list name`() {
+        assertFalse(isIgnoredName("Game.m3u"))
     }
 }

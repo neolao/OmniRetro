@@ -1,5 +1,6 @@
 package dev.neolao.omniretro.library
 
+import dev.neolao.omniretro.folder.CONFLICT_MARK
 import dev.neolao.omniretro.folder.ReadTree
 import dev.neolao.omniretro.folder.TreeNode
 import java.io.IOException
@@ -48,3 +49,6 @@ fun siblingsOf(
     }
     return tree.children(dirId)
 }
+
+/** Whether the library skips [name]: a hidden file, a Synology `@eaDir`, or a Syncthing conflict copy. */
+fun isIgnoredName(name: String): Boolean = name.startsWith(".") || name == "@eaDir" || name.contains(CONFLICT_MARK)

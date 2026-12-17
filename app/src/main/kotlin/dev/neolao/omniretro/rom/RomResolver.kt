@@ -122,7 +122,7 @@ private val psp =
         inPlaceExtensions = setOf("iso", "cso"),
     )
 
-/** No extension places the discs: a `.chd` goes by its folder (see [folderSystemOf]). */
+/** No extension places the discs: a `.chd`, `.cue`, `.m3u` or `.pbp` goes by its folder (see [folderSystemOf]). */
 private val psx =
     Platform(
         "psx",
@@ -130,7 +130,7 @@ private val psx =
         ScreenKind.Television,
         GameSize(320, 240),
         "Sony_-_PlayStation",
-        inPlaceExtensions = setOf("chd"),
+        inPlaceExtensions = setOf("chd", "cue", "pbp", "m3u"),
     )
 
 private val segaCd =
@@ -140,7 +140,7 @@ private val segaCd =
         ScreenKind.Television,
         GameSize(320, 224),
         "Sega_-_Mega-CD_-_Sega_CD",
-        inPlaceExtensions = setOf("chd"),
+        inPlaceExtensions = setOf("chd", "cue", "m3u"),
     )
 
 /** The system of arcade games; no file extension places it: the library lists a zip there (ADR 033). */
@@ -196,7 +196,6 @@ private val PLATFORM_BY_EXTENSION =
         "v64" to n64,
         "iso" to psp,
         "cso" to psp,
-        "pbp" to psp,
     )
 
 private val PLATFORMS: List<Platform> = PLATFORM_BY_EXTENSION.values.distinct() + psx + segaCd + arcade
@@ -227,7 +226,7 @@ fun platformOf(
     if (!isSharedExtension(extension)) {
         return PLATFORM_BY_EXTENSION[extension]
     }
-    val system = folderSystemOf(extension, folderNames)
+    val system = folderSystemOf(extension, folderNames) ?: defaultSystemOf(extension)
     if (system == null) {
         return null
     }
@@ -259,15 +258,18 @@ private fun platformPlayedAs(
     if (!isSharedExtension(extension)) {
         return PLATFORM_BY_EXTENSION[extension]
     }
-    if (listedSystem == null || listedSystem !in systemsSharing(extension)) {
+    if (listedSystem == null) {
+        return defaultSystemOf(extension)?.let { platformOfSystem(it) }
+    }
+    if (listedSystem !in systemsSharing(extension)) {
         return null
     }
     return platformOfSystem(listedSystem)
 }
 
-private fun platformOfSystem(system: String): Platform? = PLATFORMS.firstOrNull { it.system == system }
+internal fun platformOfSystem(system: String): Platform? = PLATFORMS.firstOrNull { it.system == system }
 
-private fun extensionOf(fileName: String): String = fileName.substringAfterLast('.', "").lowercase()
+internal fun extensionOf(fileName: String): String = fileName.substringAfterLast('.', "").lowercase()
 
 sealed interface RomResolution {
     data class Prepared(
@@ -276,12 +278,18 @@ sealed interface RomResolution {
         val system: String,
     ) : RomResolution
 
-    /** A disc game the core reads in place from [documentUri], under the virtual path [fileName] (its extension picks the disc reader). */
+    /**
+     * A disc game the core reads in place from the documents of [files], in order, each under its virtual path (the extension
+     * of the first picks the disc reader). [discNames] are the disc entries as their sheet spells them, in disc order, one per
+     * disc. [generatedM3u] lists the discs of a set that has no `.m3u`: the app writes it and
+     * sends it before [files].
+     */
     data class Disc(
-        val documentUri: String,
-        val fileName: String,
+        val files: List<DiscFile>,
         val core: Core,
         val system: String,
+        val discNames: List<String>,
+        val generatedM3u: DiscM3u? = null,
     ) : RomResolution
 
     sealed interface Failure : RomResolution {
@@ -307,6 +315,12 @@ sealed interface RomResolution {
         data class MissingParent(
             override val fileName: String,
             val parentFileName: String,
+        ) : Failure
+
+        /** The disc game [fileName] needs [missingFileName], which its `.cue` or `.m3u` lists and the folder does not hold. */
+        data class MissingDiscFile(
+            override val fileName: String,
+            val missingFileName: String,
         ) : Failure
 
         /** The game [fileName] needs one of the BIOS files [biosFileNames], which the BIOS files do not hold. */
@@ -336,10 +350,21 @@ sealed interface RomResolution {
     }
 }
 
+/** True when the game [fileName] of [system] is a disc image its platform reads in place (a zipped disc is copied like any zipped ROM). */
+fun readsInPlace(
+    system: String,
+    fileName: String,
+): Boolean {
+    val platform = platformOfSystem(system)
+    if (platform == null) {
+        return false
+    }
+    return extensionOf(fileName) in platform.inPlaceExtensions
+}
+
 /**
- * The in-place launch of the game [fileName] of [system] at the document [documentUri] gives; null when it is not
- * an in-place image of a disc system (a zipped disc is copied like any zipped ROM) or when the document is unknown.
- * [documentUri] is only asked for a disc image.
+ * The in-place launch of the lone image [fileName] of [system] at the document [documentUri] gives; null when it is not
+ * read in place or when the document is unknown. [documentUri] is only asked for a disc image.
  */
 fun discResolution(
     system: String,
@@ -347,14 +372,14 @@ fun discResolution(
     documentUri: () -> String?,
 ): RomResolution.Disc? {
     val platform = platformOfSystem(system)
-    if (platform == null || extensionOf(fileName) !in platform.inPlaceExtensions) {
+    if (platform == null || !readsInPlace(system, fileName)) {
         return null
     }
     val uri = documentUri()
     if (uri == null) {
         return null
     }
-    return RomResolution.Disc(uri, fileName, platform.core, platform.system)
+    return RomResolution.Disc(listOf(DiscFile(fileName, uri)), platform.core, platform.system, listOf(fileName))
 }
 
 /**

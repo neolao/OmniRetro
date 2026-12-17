@@ -7,6 +7,7 @@
     <string name="error_empty">%1$s is empty.</string>
     <string name="error_unreadable">%1$s could not be read.</string>
     <string name="error_missing_parent">%1$s needs %2$s. Put %2$s in the same ROM folder.</string>
+    <string name="error_missing_disc_file">%1$s needs %2$s. Put %2$s in the same folder.</string>
     <string name="error_missing_bios">%1$s needs %2$s. Add %2$s to the BIOS folder or a ROM folder.</string>
     <string name="error_missing_one_bios">%1$s needs one of %2$s. Add one of them to the BIOS folder or a ROM folder.</string>
     <string name="error_wrong_bios">%1$s cannot start: %2$s is not the right version. Replace it with an original in the BIOS folder or a ROM folder.</string>
@@ -336,6 +337,12 @@
     <string name="pause_restart_title">Restart from the beginning?</string>
     <string name="pause_restart_message">Unsaved progress will be lost. Your in-game save is kept.</string>
     <string name="pause_switch_screen">Switch screen</string>
+    <string name="pause_change_disc">Change disc</string>
+    <string name="pause_change_disc_title">Insert a disc</string>
+    <string name="pause_disc">Disc %1$d</string>
+    <string name="pause_disc_named">Disc %1$d — %2$s</string>
+    <string name="pause_disc_inserted">Disc %1$d inserted</string>
+    <string name="pause_disc_failed">Cannot change the disc</string>
     <string name="pause_fast_forward_off">Fast forward: Off</string>
     <string name="pause_fast_forward_on">Fast forward: On (×%1$d)</string>
     <string name="fast_forward_indicator">▶▶ ×%1$d</string>
@@ -371,6 +378,7 @@
     <string name="resume_choose_left_off">Where I left off (%1$s)</string>
     <string name="resume_choose_save">Save from %1$s</string>
     <string name="resume_choose_latest_save">Latest save</string>
+    <string name="disc_save_takeover_failed">The save of disc 1 could not be copied for the whole game. The game starts without it.</string>
     <string name="dsv_convert_title">A DeSmuME save of %1$s was found. Use it in OmniRetro? The DeSmuME file stays as it is.</string>
     <string name="dsv_convert_yes">Use the DeSmuME save</string>
     <string name="dsv_convert_no">Start without it</string>

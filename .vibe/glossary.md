@@ -1,7 +1,7 @@
 # Ubiquitous Language
 
 ## ROM
-A game file (`.gba`, `.nes`, `.sfc`/`.smc`, `.gb`, `.gbc`, `.md`/`.gen`/`.smd`, `.sms`, `.gg`, `.nds`, `.a26`, `.a78`, `.lnx`/`.lyx`, `.z64`/`.n64`/`.v64`, the PSP `.iso`/`.cso`/`.pbp`, a `.bin` under a Mega Drive, Atari 2600 or Atari 7800 folder, a `.chd` disc image under a PlayStation or Sega CD folder, a `.zip` holding one, or an arcade romset zip), picked by the user or found in a ROM folder. It is copied into the app's cache before a core runs it, except a bare disc image (a `.chd`, a PSP `.iso` or `.cso`), read in place.
+A game file (`.gba`, `.nes`, `.sfc`/`.smc`, `.gb`, `.gbc`, `.md`/`.gen`/`.smd`, `.sms`, `.gg`, `.nds`, `.a26`, `.a78`, `.lnx`/`.lyx`, `.z64`/`.n64`/`.v64`, the PSP `.iso`/`.cso`/`.pbp`, a `.bin` under a Mega Drive, Atari 2600 or Atari 7800 folder, a `.chd`, `.cue` or `.m3u` disc game under a PlayStation or Sega CD folder (a `.pbp` under a PlayStation folder), a `.zip` holding one, or an arcade romset zip), picked by the user or found in a ROM folder. It is copied into the app's cache before a core runs it, except a bare disc image (a `.chd`, a PSP `.iso` or `.cso`), read in place.
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`, `app/src/main/kotlin/dev/neolao/omniretro/MainActivity.kt`, `app/src/main/kotlin/dev/neolao/omniretro/library/ArcadeLaunch.kt`_
 
 ## Core
@@ -189,9 +189,19 @@ _Sources: `app/src/main/kotlin/dev/neolao/omniretro/library/ArcadeLaunch.kt`, `a
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/bios/BiosCatalog.kt`, `app/src/main/kotlin/dev/neolao/omniretro/library/ArcadeLaunch.kt`, `app/src/main/kotlin/dev/neolao/omniretro/MainActivity.kt`_
 
 ## Disc image (disc system)
-A game of a disc console: PlayStation and Sega CD, stored as one `.chd` file placed by the folder hint, and PSP, an `.iso` or `.cso` placed by its extension. Too big to copy at each launch, a bare disc image is read in place from its ROM folder; a zipped one, and a PSP `.pbp` (an executable the core opens by path), is copied like any ROM. The game database knows no disc game yet, so the library shows it by its file name.
+A game of a disc console: PlayStation and Sega CD, stored as a `.chd`, a `.cue` with its `.bin` tracks, or (PlayStation) a `.pbp`, placed by the folder hint (a `.pbp` no folder places is a PSP game), and PSP, an `.iso` or `.cso` placed by its extension. Too big to copy at each launch, a bare disc image and the files of its disc set are read in place from its ROM folder; a zipped one, and a PSP `.pbp` (an executable the core opens by path), is copied like any ROM. The game database knows no disc game yet, so the library shows it by its file name, or a disc set by its name.
 **Do not confuse with:** ROM (a cartridge file, copied before the core runs it).
-_Sources: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`, `app/src/main/kotlin/dev/neolao/omniretro/rom/FolderHint.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/CoreSession.kt`, `app/src/main/kotlin/dev/neolao/omniretro/MainActivity.kt`, `app/src/main/assets/gamedb/psp.tsv`_
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`, `app/src/main/kotlin/dev/neolao/omniretro/rom/FolderHint.kt`, `app/src/main/kotlin/dev/neolao/omniretro/rom/DiscLaunch.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/CoreSession.kt`, `app/src/main/kotlin/dev/neolao/omniretro/MainActivity.kt`, `app/src/main/assets/gamedb/psp.tsv`_
+
+## Disc set
+One game made of several disc files: a `.cue` and its `.bin` tracks, or several discs listed by an `.m3u` or named alike but for "(Disc 1)", "(Disc 2)"… (the `.m3u` decides when they disagree). The library lists it once, keyed by its disc 1 (a `.cue`'s CRC is the `.cue` file's); its save and save states are named after the set, and its save takes over disc 1's when it has none. The core gets every file of the set, with an `.m3u` (the player's or a generated one) when there are several discs; the pause panel's **Change disc** swaps them.
+**Do not confuse with:** Disc image (one file of a set), Disc sheet (the text file that lists the set's files).
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/rom/DiscSet.kt`, `app/src/main/kotlin/dev/neolao/omniretro/rom/DiscLaunch.kt`, `app/src/main/kotlin/dev/neolao/omniretro/library/Game.kt`, `app/src/main/kotlin/dev/neolao/omniretro/save/DiscSaveTakeover.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/DiscChoice.kt`_
+
+## Disc sheet
+A small text file that lists a disc game's files: a `.cue` names its `.bin` tracks on its FILE lines, an `.m3u` names one disc per line. The library reads it (64 KiB at most) and stores the names it lists in the index; a zipped sheet is not read.
+**Do not confuse with:** Disc image (holds the game data; a sheet only points to it).
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/rom/DiscSet.kt`, `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryScan.kt`, `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryIndex.kt`_
 
 ## Region BIOS (Sega CD)
 The Sega CD BIOS of one region (`bios_CD_U.bin` USA, `bios_CD_E.bin` Europe, `bios_CD_J.bin` Japan), required: a Sega CD game starts only when a BIOS of a region in its file name's tags ("(USA, Europe)"; any of the three without a region tag or for World) is usable. Otherwise the launch is refused, naming the files, and a file with the right name but other content is reported as not the right version.

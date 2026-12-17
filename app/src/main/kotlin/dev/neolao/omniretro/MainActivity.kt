@@ -49,15 +49,20 @@ import dev.neolao.omniretro.home.UpdateDialog
 import dev.neolao.omniretro.home.UpdateModel
 import dev.neolao.omniretro.library.Game
 import dev.neolao.omniretro.library.findGame
+import dev.neolao.omniretro.library.isIgnoredName
 import dev.neolao.omniretro.library.key
 import dev.neolao.omniretro.library.prepareArcade
+import dev.neolao.omniretro.library.readSheetBytes
 import dev.neolao.omniretro.library.siblingsOf
 import dev.neolao.omniretro.rom.ARCADE_SYSTEM
 import dev.neolao.omniretro.rom.AssetsFailure
 import dev.neolao.omniretro.rom.Core
+import dev.neolao.omniretro.rom.DiscFile
 import dev.neolao.omniretro.rom.RomResolution
-import dev.neolao.omniretro.rom.discResolution
+import dev.neolao.omniretro.rom.discLaunch
 import dev.neolao.omniretro.rom.prepareRom
+import dev.neolao.omniretro.rom.readsInPlace
+import dev.neolao.omniretro.rom.sheetReferences
 import dev.neolao.omniretro.save.FolderChoice
 import dev.neolao.omniretro.save.gameName
 import dev.neolao.omniretro.save.saveLock
@@ -90,6 +95,8 @@ private class Opened(
     val displayName: String,
     /** The name shown to the player: the library title, or the file-derived name outside the library. */
     val title: String,
+    /** The name the game's saves and save states carry: the set's name for a disc set, the file's base name otherwise. */
+    val saveBaseName: String,
     val resolution: RomResolution,
     /** The library key text of the game, null for a ROM opened from outside the library. */
     val gameKey: String? = null,
@@ -237,7 +244,8 @@ class MainActivity : ComponentActivity() {
     private fun openRom(uri: Uri) {
         open {
             val displayName = displayNameOf(uri)
-            Opened(displayName, gameName(displayName), prepare(uri, displayName))
+            val name = gameName(displayName)
+            Opened(displayName, name, name, prepare(uri, displayName))
         }
     }
 
@@ -265,12 +273,11 @@ class MainActivity : ComponentActivity() {
                 when (val resolution = opened.resolution) {
                     is RomResolution.Prepared -> {
                         onPrepared()
-                        val name = gameName(opened.displayName)
                         startActivity(
                             GameActivity.intent(
                                 this@MainActivity,
                                 resolution,
-                                name,
+                                opened.saveBaseName,
                                 opened.title,
                                 opened.gameKey,
                                 opened.displayName,
@@ -283,7 +290,7 @@ class MainActivity : ComponentActivity() {
                             GameActivity.discIntent(
                                 this@MainActivity,
                                 resolution,
-                                gameName(opened.displayName),
+                                opened.saveBaseName,
                                 opened.title,
                                 opened.gameKey,
                                 opened.displayName,
@@ -317,7 +324,7 @@ class MainActivity : ComponentActivity() {
         if (failure == null) {
             return opened
         }
-        return Opened(opened.displayName, opened.title, failure, opened.gameKey)
+        return Opened(opened.displayName, opened.title, opened.saveBaseName, failure, opened.gameKey)
     }
 
     private fun coreFailure(
@@ -351,7 +358,7 @@ class MainActivity : ComponentActivity() {
             return null
         }
         val biosFailure = segaCdBiosFailure(game)
-        val disc = discOf(game, file)
+        val disc = discOf(game, tree)
         val resolution =
             if (biosFailure != null) {
                 biosFailure
@@ -368,22 +375,85 @@ class MainActivity : ComponentActivity() {
                     game.crc,
                 ) { Log.w(LOG_TAG, "Cannot read ROM ${game.fileName}", it) }
             }
-        return Opened(game.fileName, game.title, resolution, game.key.text)
+        return Opened(game.fileName, game.title, game.saveBaseName(), resolution, game.key.text)
     }
 
-    // A disc is too big to copy at each launch: the game process reads it from its document (null for a cartridge or a zipped disc).
+    // A disc is too big to copy at each launch: the game process reads its files from their documents (null for a cartridge or a zipped disc).
     private fun discOf(
         game: Game,
-        file: TreeNode,
-    ): RomResolution.Disc? =
-        discResolution(game.system, game.fileName) {
-            val treeUri = Settings(this).romFolderUris.firstOrNull { romFolderId(it) == game.folderId }
-            if (treeUri == null) {
-                null
-            } else {
-                DocumentsContract.buildDocumentUriUsingTree(Uri.parse(treeUri), file.id).toString()
-            }
+        tree: ReadTree,
+    ): RomResolution? {
+        if (!readsInPlace(game.system, game.fileName)) {
+            return null
         }
+        val treeUri = Settings(this).romFolderUris.firstOrNull { romFolderId(it) == game.folderId }
+        if (treeUri == null) {
+            return null
+        }
+        val siblings =
+            try {
+                siblingsOf(tree, game.path)
+            } catch (e: IOException) {
+                Log.w(LOG_TAG, "Cannot list the folder of ${game.path}", e)
+                return RomResolution.Failure.Unreadable(game.fileName)
+            }
+        val nodes = siblings.filter { !it.isFolder && !isIgnoredName(it.name) }.associateBy { it.name }
+        val indexedReferences = app.indexedReferences(game)
+        val resolution =
+            try {
+                discLaunch(
+                    game.system,
+                    game.fileName,
+                    nodes.keys.toList(),
+                    indexedReferences,
+                    { sheetReferencesOf(tree, nodes.getValue(it)) },
+                    { name, failure -> Log.w(LOG_TAG, "Skipped the unreadable disc list $name", failure) },
+                ) { name ->
+                    nodes[name]?.let {
+                        DocumentsContract
+                            .buildDocumentUriUsingTree(
+                                Uri.parse(treeUri),
+                                it.id,
+                            ).toString()
+                    }
+                }
+            } catch (e: IOException) {
+                Log.w(LOG_TAG, "Cannot read the disc sheets of ${game.path}", e)
+                return RomResolution.Failure.Unreadable(game.fileName)
+            }
+        if (resolution is RomResolution.Disc) {
+            return withGeneratedM3u(resolution, game.fileName)
+        }
+        return resolution
+    }
+
+    private fun sheetReferencesOf(
+        tree: ReadTree,
+        sheet: TreeNode,
+    ): List<String> =
+        tree.open(sheet.id).use {
+            sheetReferences(sheet.name, String(readSheetBytes(it, sheet.name), Charsets.UTF_8))
+        }
+
+    // The generated .m3u is a file of the cache, sent to the core like any disc file.
+    private fun withGeneratedM3u(
+        disc: RomResolution.Disc,
+        fileName: String,
+    ): RomResolution {
+        val m3u = disc.generatedM3u
+        if (m3u == null) {
+            return disc
+        }
+        val file = File(File(cacheDir, "disc").apply { mkdirs() }, "generated.m3u")
+        try {
+            file.writeText(m3u.text)
+        } catch (e: IOException) {
+            Log.w(LOG_TAG, "Cannot write the disc list of $fileName", e)
+            return RomResolution.Failure.Unreadable(fileName)
+        }
+        val listing = DiscFile(m3u.virtualPath, Uri.fromFile(file).toString())
+        return disc.copy(files = listOf(listing) + disc.files, generatedM3u = null)
+    }
 
     // Usable is judged on the copies the core will read; the BIOS check only tells a wrong version from a missing file.
     private fun segaCdBiosFailure(game: Game): RomResolution.Failure? {
@@ -489,6 +559,8 @@ class MainActivity : ComponentActivity() {
             is RomResolution.Failure.Unreadable -> getString(R.string.error_unreadable, failure.fileName)
             is RomResolution.Failure.MissingParent ->
                 getString(R.string.error_missing_parent, failure.fileName, failure.parentFileName)
+            is RomResolution.Failure.MissingDiscFile ->
+                getString(R.string.error_missing_disc_file, failure.fileName, failure.missingFileName)
             is RomResolution.Failure.MissingBios -> missingBiosMessage(failure)
             is RomResolution.Failure.WrongVersionBios ->
                 getString(R.string.error_wrong_bios, failure.fileName, namesText(failure.biosFileNames))

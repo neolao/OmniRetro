@@ -18,6 +18,7 @@ import dev.neolao.omniretro.bios.refreshBios
 import dev.neolao.omniretro.bios.systemDirectory
 import dev.neolao.omniretro.cover.MissingCovers
 import dev.neolao.omniretro.library.ArcadeList
+import dev.neolao.omniretro.library.Game
 import dev.neolao.omniretro.library.GameDatabase
 import dev.neolao.omniretro.library.GameRecordStore
 import dev.neolao.omniretro.library.Library
@@ -26,6 +27,7 @@ import dev.neolao.omniretro.library.countPlayable
 import dev.neolao.omniretro.library.decodeRecords
 import dev.neolao.omniretro.library.encodeRecords
 import dev.neolao.omniretro.library.readIndexFile
+import dev.neolao.omniretro.library.referencesBeside
 import dev.neolao.omniretro.library.scanLibrary
 import dev.neolao.omniretro.library.visibleGames
 import dev.neolao.omniretro.library.writeIndexFile
@@ -170,6 +172,9 @@ class OmniRetroApplication :
             onError = { Log.w(LOG_TAG, "Cannot load or save the game records", it) },
         )
     }
+
+    /** What the sheets next to [game] list, as the stored index has them; blocking, call off the main thread. */
+    fun indexedReferences(game: Game) = readIndexFile(indexFile()).referencesBeside(game.folderId, game.path)
 
     /** The ROM folder [folderId], null when it is no longer one; blocking, call off the main thread. */
     fun romFolder(folderId: String) = romFolders().firstOrNull { it.id == folderId }

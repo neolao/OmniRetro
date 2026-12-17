@@ -62,17 +62,30 @@ class GameStatesTest {
     fun `a slot written then loaded gives back the state bytes`() =
         runBlocking {
             val states = started()
-            assertEquals(StateSaving.Saved, states.write(StateKind.Slot(2), png, ram) { state })
+            assertEquals(StateSaving.Saved, states.write(StateKind.Slot(2), png, ram, null) { state })
             val loaded = states.load(StateKind.Slot(2))
             assertArrayEquals(state, (loaded as StateLoading.Loaded).state)
             assertArrayEquals(png, readBack(StateKind.Slot(2)).png)
         }
 
     @Test
+    fun `a write records the disc in the drive, a state without one records none`() =
+        runBlocking {
+            val states = started()
+            states.write(StateKind.Slot(1), png, ram, 1) { state }
+            states.write(StateKind.Slot(2), png, ram, null) { state }
+            states.autosave(true, ram, 0) { state }
+
+            assertEquals(1, (states.load(StateKind.Slot(1)) as StateLoading.Loaded).disc)
+            assertNull((states.load(StateKind.Slot(2)) as StateLoading.Loaded).disc)
+            assertEquals(0, (states.load(StateKind.Auto) as StateLoading.Loaded).disc)
+        }
+
+    @Test
     fun `a write records the time, the core and the save RAM hashes of the start and of the write`() =
         runBlocking {
             val states = started(saved = byteArrayOf(1, 2))
-            states.write(StateKind.Quick, png, ram) { state }
+            states.write(StateKind.Quick, png, ram, null) { state }
             val file = readBack(StateKind.Quick)
             assertEquals(NOW, file.takenAt)
             assertEquals("mgba", file.coreId)
@@ -84,7 +97,7 @@ class GameStatesTest {
     fun `no save RAM at start or at write records no hash`() =
         runBlocking {
             val states = started(saved = null)
-            states.write(StateKind.Quick, png, byteArrayOf()) { state }
+            states.write(StateKind.Quick, png, byteArrayOf(), null) { state }
             val file = readBack(StateKind.Quick)
             assertNull(file.srmAtStart)
             assertNull(file.srmAtWrite)
@@ -93,7 +106,7 @@ class GameStatesTest {
     @Test
     fun `a core that does not answer in time fails the write and writes nothing`() =
         runBlocking {
-            val outcome = started().write(StateKind.Quick, png, ram) { delay(Long.MAX_VALUE).let { state } }
+            val outcome = started().write(StateKind.Quick, png, ram, null) { delay(Long.MAX_VALUE).let { state } }
             assertTrue(outcome is StateSaving.Failed)
             assertTrue(dir("main").list()!!.isEmpty())
         }
@@ -101,7 +114,7 @@ class GameStatesTest {
     @Test
     fun `a core that gives no state fails the write and writes nothing`() =
         runBlocking {
-            val outcome = started().write(StateKind.Quick, png, ram) { null }
+            val outcome = started().write(StateKind.Quick, png, ram, null) { null }
             assertTrue(outcome is StateSaving.Failed)
             assertTrue(dir("main").list()!!.isEmpty())
         }
@@ -109,7 +122,7 @@ class GameStatesTest {
     @Test
     fun `a core that throws fails the write with its error`() =
         runBlocking {
-            val outcome = started().write(StateKind.Quick, png, ram) { throw IllegalStateException("core gone") }
+            val outcome = started().write(StateKind.Quick, png, ram, null) { throw IllegalStateException("core gone") }
             assertEquals("core gone", (outcome as StateSaving.Failed).cause.message)
         }
 
@@ -120,7 +133,7 @@ class GameStatesTest {
             writeState(FileFolder(dir("main")), "game", StateKind.Quick, old)
             val states = states()
             states.start(FaultyFolder(FileFolder(dir("main")), failAt = 2), null)
-            val outcome = states.write(StateKind.Quick, png, ram) { state }
+            val outcome = states.write(StateKind.Quick, png, ram, null) { state }
             assertTrue(outcome is StateSaving.Failed)
             assertArrayEquals(byteArrayOf(1), readBack(StateKind.Quick).state)
         }
@@ -145,7 +158,7 @@ class GameStatesTest {
         runBlocking {
             val states = states()
             states.playWithoutSaving()
-            assertEquals(StateSaving.Unavailable, states.write(StateKind.Quick, png, ram) { state })
+            assertEquals(StateSaving.Unavailable, states.write(StateKind.Quick, png, ram, null) { state })
             assertEquals(StateLoading.Unavailable, states.load(StateKind.Quick))
             assertNull(states.read(StateKind.Auto))
             assertNull(states.slots())
@@ -156,7 +169,7 @@ class GameStatesTest {
     fun `the slots list their state or their absence`() =
         runBlocking {
             val states = started()
-            states.write(StateKind.Slot(3), png, ram) { state }
+            states.write(StateKind.Slot(3), png, ram, null) { state }
             val slots = states.slots()!!
             assertEquals(STATE_SLOT_COUNT, slots.size)
             assertTrue(slots[0] is StateListing.Missing)
@@ -167,9 +180,9 @@ class GameStatesTest {
     fun `an autosave is written only when asked`() =
         runBlocking {
             val states = started()
-            assertEquals(StateSaving.Skipped, states.autosave(false, ram) { state })
+            assertEquals(StateSaving.Skipped, states.autosave(false, ram, null) { state })
             assertTrue(dir("main").list()!!.isEmpty())
-            assertEquals(StateSaving.Saved, states.autosave(true, ram) { state })
+            assertEquals(StateSaving.Saved, states.autosave(true, ram, null) { state })
             val file = readBack(StateKind.Auto)
             assertEquals(0, file.png.size)
             assertArrayEquals(state, file.state)
@@ -180,7 +193,7 @@ class GameStatesTest {
         runBlocking {
             val states = started()
             states.moveTo(FileFolder(dir("other")))
-            states.write(StateKind.Quick, png, ram) { state }
+            states.write(StateKind.Quick, png, ram, null) { state }
             assertTrue(dir("main").list()!!.isEmpty())
             assertEquals(1, dir("other").list()!!.size)
         }

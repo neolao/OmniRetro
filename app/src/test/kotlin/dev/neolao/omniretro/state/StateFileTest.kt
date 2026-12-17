@@ -30,13 +30,47 @@ class StateFileTest {
         val minimal = StateFile("c", 1L, null, null, ByteArray(0), byteArrayOf(0x7F))
         val body =
             "OMNISTATE".toByteArray() +
-                byteArrayOf(0, 1) + // version
+                byteArrayOf(0, 2) + // version
                 byteArrayOf(0, 1, 'c'.code.toByte()) + // core id
                 byteArrayOf(0, 0, 0, 0, 0, 0, 0, 1) + // takenAt
                 byteArrayOf(0, 0) + // no hashes
                 byteArrayOf(0, 0, 0, 0) + // png length
-                byteArrayOf(0, 0, 0, 1, 0x7F) // state
+                byteArrayOf(0, 0, 0, 1, 0x7F) + // state
+                byteArrayOf(0, 0) // no disc
         assertArrayEquals(withFooter(body), encodeStateFile(minimal))
+    }
+
+    @Test
+    fun `encodes the disc in the drive as its index plus one`() {
+        val second = StateFile("c", 1L, null, null, ByteArray(0), byteArrayOf(0x7F), disc = 1)
+        val body = encodeStateFile(second).let { it.copyOf(it.size - 32) }
+        assertArrayEquals(byteArrayOf(0, 2), body.copyOfRange(body.size - 2, body.size))
+    }
+
+    @Test
+    fun `round trips the disc, the first one included, and no disc`() {
+        for (disc in listOf(null, 0, 1, 3)) {
+            val withDisc = StateFile("c", 1L, null, null, ByteArray(0), byteArrayOf(1), disc)
+            val decoded = (decodeStateFile(encodeStateFile(withDisc)) as StateDecode.Valid).file
+            assertEquals(disc, decoded.disc)
+        }
+    }
+
+    @Test
+    fun `reads a file written before the disc field existed as holding no disc`() {
+        val body =
+            "OMNISTATE".toByteArray() +
+                byteArrayOf(0, 1) + // version 1
+                byteArrayOf(0, 1, 'c'.code.toByte()) +
+                byteArrayOf(0, 0, 0, 0, 0, 0, 0, 1) +
+                byteArrayOf(0, 0) +
+                byteArrayOf(0, 0, 0, 0) +
+                byteArrayOf(0, 0, 0, 1, 0x7F)
+
+        val decoded = (decodeStateFile(withFooter(body)) as StateDecode.Valid).file
+
+        assertNull(decoded.disc)
+        assertArrayEquals(byteArrayOf(0x7F), decoded.state)
     }
 
     @Test
@@ -113,7 +147,7 @@ class StateFileTest {
     @Test
     fun `rejects an unknown version even with a valid footer`() {
         val body = encodeStateFile(file).copyOf(encodeStateFile(file).size - 32)
-        body[10] = 2
+        body[10] = 3
         assertTrue(invalid(withFooter(body)))
     }
 

@@ -783,7 +783,12 @@ class RomResolverTest {
     fun `a PlayStation game is launched in place by its document, keeping its file name`() {
         val disc = discResolution("psx", "Mega Man 8 (Europe).chd") { "content://tree/document/MM8" }
         assertEquals(
-            RomResolution.Disc("content://tree/document/MM8", "Mega Man 8 (Europe).chd", Core.PCSX_REARMED, "psx"),
+            RomResolution.Disc(
+                listOf(DiscFile("Mega Man 8 (Europe).chd", "content://tree/document/MM8")),
+                Core.PCSX_REARMED,
+                "psx",
+                listOf("Mega Man 8 (Europe).chd"),
+            ),
             disc,
         )
     }
@@ -872,9 +877,10 @@ class RomResolverTest {
     @Test
     fun `a psp disc image is launched in place by its document`() {
         for (name in listOf("Game.iso", "Game.cso")) {
+            val files = listOf(DiscFile(name, "content://tree/document/P"))
             assertEquals(
                 name,
-                RomResolution.Disc("content://tree/document/P", name, Core.PPSSPP, "psp"),
+                RomResolution.Disc(files, Core.PPSSPP, "psp", listOf(name)),
                 discResolution("psp", name) { "content://tree/document/P" },
             )
         }
@@ -904,5 +910,41 @@ class RomResolverTest {
     fun `a file of an unknown extension is still unsupported`() {
         assertEquals(RomResolution.Failure.Unsupported("Game.n65"), resolve("Game.n65", romBytes))
         assertEquals(RomResolution.Failure.Unsupported("pack.zip"), resolve("pack.zip", zipOf("Game.txt" to romBytes)))
+    }
+
+    @Test
+    fun `a cue or m3u plays on the disc system of its folder and is not a game elsewhere`() {
+        assertEquals("psx", platformOf("x.cue", listOf("Games", "PlayStation"))?.system)
+        assertEquals("segacd", platformOf("x.M3U", listOf("Games", "Sega CD"))?.system)
+        assertNull(platformOf("x.cue", listOf("ROMs", "Games")))
+        assertNull(platformOf("x.cue", listOf("Genesis")))
+    }
+
+    @Test
+    fun `a pbp is a PlayStation game in a PlayStation folder and a PSP game anywhere else`() {
+        assertEquals("psx", platformOf("x.pbp", listOf("ROMs", "PS1"))?.system)
+        assertEquals("psp", platformOf("x.pbp", listOf("ROMs", "Games"))?.system)
+        assertEquals("psp", platformOf("x.pbp", listOf("ROMs", "PSP"))?.system)
+        assertEquals("psp", platformOf("x.pbp", emptyList())?.system)
+    }
+
+    @Test
+    fun `a picked pbp still plays as a PSP game and a pbp listed as PlayStation resolves`() {
+        assertEquals(Core.PPSSPP, (resolve("x.pbp", romBytes) as RomResolution.Prepared).core)
+        assertEquals(
+            Core.PCSX_REARMED,
+            (resolve("x.pbp", romBytes, listedSystem = "psx") as RomResolution.Prepared).core,
+        )
+    }
+
+    @Test
+    fun `sheets and pbp discs are read in place on the systems that read them`() {
+        for (name in listOf("G.cue", "G.pbp", "G.m3u")) {
+            assertEquals(name, "psx", discResolution("psx", name) { "content://d" }?.system)
+        }
+        for (name in listOf("G.cue", "G.m3u")) {
+            assertEquals(name, "segacd", discResolution("segacd", name) { "content://d" }?.system)
+        }
+        assertNull(discResolution("segacd", "G.pbp") { "content://d" })
     }
 }

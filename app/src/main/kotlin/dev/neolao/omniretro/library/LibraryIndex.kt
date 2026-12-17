@@ -3,6 +3,7 @@ package dev.neolao.omniretro.library
 /**
  * What the scan knows of one ROM file. [system] is null for a zip that holds no game: it is kept so
  * that an unchanged zip is not read again. [crc] is an unsigned CRC32; the title is never stored.
+ * [references] are the file names a `.cue` or `.m3u` lists, empty for any other file.
  */
 data class LibraryEntry(
     val size: Long,
@@ -10,6 +11,7 @@ data class LibraryEntry(
     val crc: Long,
     val system: String?,
     val fileName: String,
+    val references: List<String> = emptyList(),
 )
 
 /** The entries of one ROM folder by path relative to it; [reachable] false when the last scan could not read it. */
@@ -23,7 +25,22 @@ data class LibraryIndex(
     val folders: Map<String, FolderIndex> = emptyMap(),
 )
 
-private const val HEADER = "omniretro-library\t7"
+/** The file names each `.cue` or `.m3u` next to the file at [path] of folder [folderId] lists, by sheet name, as the index stored them. */
+fun LibraryIndex.referencesBeside(
+    folderId: String,
+    path: String,
+): Map<String, List<String>> {
+    val directory = path.substringBeforeLast('/', "")
+    val entries = folders[folderId]?.entries.orEmpty()
+    return entries
+        .filter { (entryPath, entry) ->
+            entryPath.substringBeforeLast('/', "") == directory &&
+                entry.references.isNotEmpty()
+        }.values
+        .associate { it.fileName to it.references }
+}
+
+private const val HEADER = "omniretro-library\t8"
 private const val FOLDER_LINE = "F"
 private const val ENTRY_LINE = "E"
 private const val CRC_DIGITS = 8
@@ -59,7 +76,11 @@ fun encodeLibraryIndex(index: LibraryIndex): String {
             val fields = listOf(ENTRY_LINE, escape(path), "${entry.size}", "${entry.lastModified}", crc)
             text.append(fields.joinToString("\t"))
             text.append('\t').append(escape(entry.system.orEmpty()))
-            text.append('\t').append(escape(entry.fileName)).append('\n')
+            text.append('\t').append(escape(entry.fileName))
+            for (reference in entry.references) {
+                text.append('\t').append(escape(reference))
+            }
+            text.append('\n')
         }
     }
     return text.toString()
@@ -97,7 +118,7 @@ fun decodeLibraryIndex(text: String): LibraryIndex {
 }
 
 private fun decodeEntry(fields: List<String>): LibraryEntry? {
-    if (fields.size != 7) {
+    if (fields.size < 7) {
         return null
     }
     val size = fields[2].toLongOrNull()
@@ -107,7 +128,7 @@ private fun decodeEntry(fields: List<String>): LibraryEntry? {
         return null
     }
     val system = unescape(fields[5]).ifEmpty { null }
-    return LibraryEntry(size, lastModified, crc, system, unescape(fields[6]))
+    return LibraryEntry(size, lastModified, crc, system, unescape(fields[6]), fields.drop(7).map(::unescape))
 }
 
 private fun escape(value: String): String =

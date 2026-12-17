@@ -7,6 +7,7 @@ import java.security.MessageDigest
  * One save state: the emulator [state] with its [png] screenshot (empty when none), taken at [takenAt]
  * (epoch milliseconds) by core [coreId]. [srmAtStart] and [srmAtWrite] are the SHA-256 of the save RAM
  * when the session started and when this state was written; null when there was no save RAM.
+ * [disc] is the index of the disc in the drive when the core had several, else null.
  */
 class StateFile(
     val coreId: String,
@@ -15,6 +16,7 @@ class StateFile(
     val srmAtWrite: ByteArray?,
     val png: ByteArray,
     val state: ByteArray,
+    val disc: Int? = null,
 )
 
 /** What a list of states shows of a [StateFile]: everything but the emulator state, which can weigh tens of megabytes. */
@@ -45,7 +47,10 @@ sealed interface StateDecode {
 }
 
 private const val MAGIC = "OMNISTATE"
-private const val VERSION = 1
+private const val VERSION = 2
+
+/** The version before the disc field, still read. */
+private const val VERSION_WITHOUT_DISC = 1
 private const val HASH_SIZE = 32
 
 /** SHA-256 of save RAM bytes, as stored in a [StateFile]. */
@@ -53,15 +58,15 @@ fun saveRamHash(bytes: ByteArray): ByteArray = MessageDigest.getInstance("SHA-25
 
 /**
  * Layout, big-endian: magic, u16 version, u16 core id length + UTF-8 core id, i64 takenAt, then for
- * each hash a u8 length (0 or 32) and the hash, u32 png length + png, u32 state length + state, and
- * the SHA-256 of everything before it.
+ * each hash a u8 length (0 or 32) and the hash, u32 png length + png, u32 state length + state, u16 disc
+ * (0 for none, else the disc index plus one; absent from version 1), and the SHA-256 of everything before it.
  */
 fun encodeStateFile(file: StateFile): ByteArray {
     val core = file.coreId.toByteArray(Charsets.UTF_8)
     val bodySize =
         MAGIC.length + Short.SIZE_BYTES + Short.SIZE_BYTES + core.size + Long.SIZE_BYTES +
             hashFieldSize(file.srmAtStart) + hashFieldSize(file.srmAtWrite) +
-            Int.SIZE_BYTES + file.png.size + Int.SIZE_BYTES + file.state.size
+            Int.SIZE_BYTES + file.png.size + Int.SIZE_BYTES + file.state.size + Short.SIZE_BYTES
     val bytes = ByteArray(bodySize + HASH_SIZE)
     val out = ByteBuffer.wrap(bytes)
     out.put(MAGIC.toByteArray(Charsets.US_ASCII))
@@ -75,10 +80,25 @@ fun encodeStateFile(file: StateFile): ByteArray {
     out.put(file.png)
     out.putInt(file.state.size)
     out.put(file.state)
+    out.putShort(discField(file.disc).toShort())
     val digest = MessageDigest.getInstance("SHA-256")
     digest.update(bytes, 0, bodySize)
     digest.digest(bytes, bodySize, HASH_SIZE)
     return bytes
+}
+
+private fun discField(disc: Int?): Int {
+    if (disc == null) {
+        return 0
+    }
+    return disc + 1
+}
+
+private fun discOfField(field: Int): Int? {
+    if (field <= 0) {
+        return null
+    }
+    return field - 1
 }
 
 private fun hashFieldSize(hash: ByteArray?): Int {
@@ -148,7 +168,8 @@ private fun parse(
     if (!cursor.take(MAGIC.length).contentEquals(MAGIC.toByteArray(Charsets.US_ASCII))) {
         return Parsed.Bad("not a state file")
     }
-    if (cursor.unsigned(Short.SIZE_BYTES) != VERSION) {
+    val version = cursor.unsigned(Short.SIZE_BYTES)
+    if (version != VERSION && version != VERSION_WITHOUT_DISC) {
         return Parsed.Bad("unknown version")
     }
     val coreId = cursor.take(cursor.unsigned(Short.SIZE_BYTES)).toString(Charsets.UTF_8)
@@ -157,10 +178,14 @@ private fun parse(
     val srmAtWrite = cursor.hash()
     val png = cursor.take(cursor.unsigned(Int.SIZE_BYTES))
     val state = cursor.take(cursor.unsigned(Int.SIZE_BYTES), keep = keepState)
+    var disc: Int? = null
+    if (version == VERSION) {
+        disc = discOfField(cursor.unsigned(Short.SIZE_BYTES))
+    }
     if (!cursor.endedExactly()) {
         return Parsed.Bad("bad lengths")
     }
-    return Parsed.Good(StateFile(coreId, takenAt, srmAtStart, srmAtWrite, png, state))
+    return Parsed.Good(StateFile(coreId, takenAt, srmAtStart, srmAtWrite, png, state, disc))
 }
 
 /**

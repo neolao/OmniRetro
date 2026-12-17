@@ -10,7 +10,6 @@ import dev.neolao.omniretro.library.Game
 import dev.neolao.omniretro.rom.coreOf
 import dev.neolao.omniretro.save.StateDeletion
 import dev.neolao.omniretro.save.StatesOpening
-import dev.neolao.omniretro.save.gameName
 import dev.neolao.omniretro.save.openStatesFolder
 import dev.neolao.omniretro.save.saveLock
 import dev.neolao.omniretro.settings.saveRoot
@@ -38,7 +37,7 @@ class LibraryStates(
                             StateEntry.entries.map { StateRow(it, StateContent.Empty) },
                         )
                     is StatesOpening.Ready -> {
-                        val listed = listStates(opening.folder, gameName(game.fileName), core.id)
+                        val listed = listStates(opening.folder, game.saveBaseName(), core.id)
                         StatesLoad.Rows(stateRows(listed) { formatTakenAt(it) })
                     }
                 }
@@ -56,7 +55,7 @@ class LibraryStates(
                     is StatesOpening.Unreachable -> false
                     StatesOpening.NoStates -> true
                     is StatesOpening.Ready -> {
-                        val result = deleteState(opening.folder, gameName(game.fileName), entry.kind())
+                        val result = deleteState(opening.folder, game.saveBaseName(), entry.kind())
                         result == StateDeletion.Deleted || result == StateDeletion.Missing
                     }
                 }

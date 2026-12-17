@@ -41,6 +41,7 @@ import dev.neolao.omniretro.R
 import dev.neolao.omniretro.display.DisplaySettings
 import dev.neolao.omniretro.rom.GameSize
 import dev.neolao.omniretro.rom.ScreenKind
+import dev.neolao.omniretro.settings.ChoiceDialog
 import dev.neolao.omniretro.settings.DisplayControls
 import dev.neolao.omniretro.state.STATE_SLOT_COUNT
 import dev.neolao.omniretro.state.StateListing
@@ -86,6 +87,11 @@ class PauseActions(
     /** Whether a Nintendo DS game draws one screen, so the other can be switched to. */
     val oneScreen: Boolean,
     val onSwitchScreen: () -> Unit,
+    /** The discs of the game when the core reports two or more, else empty. */
+    val discs: List<DiscChoice>,
+    /** The index of the disc in the drive, read when the panel opened. */
+    val currentDisc: Int,
+    val onChangeDisc: (Int) -> Unit,
     val onQuickSave: () -> Unit,
     val onQuickLoad: () -> Unit,
     val onSaveSlot: (Int) -> Unit,
@@ -110,6 +116,7 @@ fun PausePanel(actions: PauseActions) {
     var screen by remember { mutableStateOf<PauseScreen>(PauseScreen.Menu) }
     var slots by remember { mutableStateOf<List<StateListing>?>(null) }
     var editor by remember { mutableStateOf(actions.touchEdit.newEditor()) }
+    var choosingDisc by remember { mutableStateOf(false) }
 
     fun goBack() {
         val back = screen.back(touchEditDirty = editor.dirty)
@@ -174,6 +181,7 @@ fun PausePanel(actions: PauseActions) {
                         PauseEntry.SaveSlot -> screen = PauseScreen.Grid(SlotMode.Save)
                         PauseEntry.LoadSlot -> screen = PauseScreen.Grid(SlotMode.Load)
                         PauseEntry.SwitchScreen -> actions.onSwitchScreen()
+                        PauseEntry.ChangeDisc -> choosingDisc = true
                         PauseEntry.Display -> screen = PauseScreen.Display
                         PauseEntry.GameOptions -> screen = PauseScreen.GameOptions
                         PauseEntry.TouchControls -> {
@@ -229,6 +237,37 @@ fun PausePanel(actions: PauseActions) {
             PauseScreen.TouchEdit, PauseScreen.ConfirmDiscard -> Unit
         }
     }
+    if (choosingDisc) {
+        DiscDialog(actions, onClose = { choosingDisc = false })
+    }
+}
+
+@Composable
+private fun DiscDialog(
+    actions: PauseActions,
+    onClose: () -> Unit,
+) {
+    val labels =
+        actions.discs.map { disc ->
+            val name = disc.name
+            if (name == null) {
+                stringResource(R.string.pause_disc, disc.number)
+            } else {
+                stringResource(R.string.pause_disc_named, disc.number, name)
+            }
+        }
+    ChoiceDialog(
+        title = stringResource(R.string.pause_change_disc_title),
+        labels = labels,
+        selected = actions.currentDisc,
+        onPick = { index ->
+            onClose()
+            if (index != actions.currentDisc) {
+                actions.onChangeDisc(index)
+            }
+        },
+        onDismiss = onClose,
+    )
 }
 
 private fun pick(
@@ -275,7 +314,12 @@ private fun Menu(
 ) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { first.requestFocus() }
-    val groups = pauseGroups(hasProfiles = actions.profiles != null, oneScreen = actions.oneScreen)
+    val groups =
+        pauseGroups(
+            hasProfiles = actions.profiles != null,
+            oneScreen = actions.oneScreen,
+            discCount = actions.discs.size,
+        )
     val columns = windowColumns(groups.size)
     MenuTitle(actions.gameTitle, actions.system)
     if (columns == 1) {
@@ -377,6 +421,7 @@ private fun entryLabel(
         PauseEntry.SaveSlot -> stringResource(R.string.pause_save_slot)
         PauseEntry.LoadSlot -> stringResource(R.string.pause_load_slot)
         PauseEntry.SwitchScreen -> stringResource(R.string.pause_switch_screen)
+        PauseEntry.ChangeDisc -> stringResource(R.string.pause_change_disc)
         PauseEntry.Display -> stringResource(R.string.pause_display)
         PauseEntry.GameOptions -> stringResource(R.string.pause_game_options)
         PauseEntry.TouchControls -> stringResource(R.string.pause_touch_controls)

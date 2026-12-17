@@ -69,7 +69,7 @@ class GameSavesTest {
             val states = GameStates("game", "mgba") { 1_700_000_000_000L }
             states.start(main, null)
             val taken = saves.save { first }
-            states.autosave(true, taken.saveRam) { byteArrayOf(9) }
+            states.autosave(true, taken.saveRam, null) { byteArrayOf(9) }
             val autosave = states.read(StateKind.Auto)!!
             assertEquals(
                 ResumeDecision.Resume((autosave as StateRead.Loaded).file),

@@ -9,7 +9,6 @@ import dev.neolao.omniretro.library.Game
 import dev.neolao.omniretro.save.SaveOpening
 import dev.neolao.omniretro.save.SaveRestore
 import dev.neolao.omniretro.save.backupsFolder
-import dev.neolao.omniretro.save.gameName
 import dev.neolao.omniretro.save.listBackups
 import dev.neolao.omniretro.save.openSaveFolder
 import dev.neolao.omniretro.save.restoreSave
@@ -33,7 +32,7 @@ class LibraryBackups(
                     if (folder == null) {
                         BackupsLoad.Rows(emptyList())
                     } else {
-                        val listed = listBackups(folder, saveFileName(gameName(game.fileName)))
+                        val listed = listBackups(folder, saveFileName(game.saveBaseName()))
                         BackupsLoad.Rows(listed.map { BackupRow(it.name, formatTakenAt(it.takenAt), it.size) })
                     }
                 } catch (e: IOException) {
@@ -54,7 +53,7 @@ class LibraryBackups(
         game: Game,
         backupName: String,
     ): RestoreOutcome {
-        val saveName = saveFileName(gameName(game.fileName))
+        val saveName = saveFileName(game.saveBaseName())
         val opening = openSaveFolder(saveRoot(context), game.system, saveName)
         if (opening !is SaveOpening.Ready) {
             return RestoreOutcome.Unreachable

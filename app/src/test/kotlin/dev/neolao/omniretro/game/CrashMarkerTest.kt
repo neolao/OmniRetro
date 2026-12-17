@@ -1,5 +1,6 @@
 package dev.neolao.omniretro.game
 
+import dev.neolao.omniretro.rom.DiscFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -25,12 +26,26 @@ class CrashMarkerTest {
     }
 
     @Test
-    fun `the document of a disc game survives the marker, none for a marker without one`() {
-        val disc = marker.copy(romPath = "Mega Man 8.chd", romUri = "content://tree/document/MM8%3Adisc")
-        writeCrashMarker(temp.root, disc)
-        assertEquals("content://tree/document/MM8%3Adisc", readCrashMarker(temp.root)?.romUri)
+    fun `the files of a disc game survive the marker in order, none for a marker without one`() {
+        val files =
+            listOf(
+                DiscFile("/disc/G.m3u", "file:///cache/disc/G.m3u"),
+                DiscFile("/disc/G (Disc 1).chd", "content://tree/document/MM8%3Adisc\n1"),
+                DiscFile("/disc/G (Disc 2).chd", "content://tree/document/MM8%3Adisc2"),
+            )
+        writeCrashMarker(temp.root, marker.copy(romPath = "/disc/G.m3u", discFiles = files))
+        assertEquals(files, readCrashMarker(temp.root)?.discFiles)
         writeCrashMarker(temp.root, marker)
-        assertNull(readCrashMarker(temp.root)?.romUri)
+        assertEquals(emptyList<DiscFile>(), readCrashMarker(temp.root)?.discFiles)
+    }
+
+    @Test
+    fun `the disc names of a disc game survive the marker in order, none for a marker without them`() {
+        val names = listOf("G (Disc 2).cue", "Dr. G\u00e9 (Disc 1).chd")
+        writeCrashMarker(temp.root, marker.copy(discNames = names))
+        assertEquals(names, readCrashMarker(temp.root)?.discNames)
+        writeCrashMarker(temp.root, marker)
+        assertEquals(emptyList<String>(), readCrashMarker(temp.root)?.discNames)
     }
 
     @Test
@@ -93,7 +108,7 @@ class CrashMarkerTest {
         val tempPath = temp.root.resolve("game-running.properties.tmp")
         tempPath.mkdir()
 
-        assertThrows(IOException::class.java) { writeCrashMarker(temp.root, marker.copy(gameName = "Other")) }
+        assertThrows(IOException::class.java) { writeCrashMarker(temp.root, marker.copy(saveBaseName = "Other")) }
 
         assertEquals(marker, readCrashMarker(temp.root))
         assertEquals(listOf("game-running.properties"), temp.root.list()!!.toList())

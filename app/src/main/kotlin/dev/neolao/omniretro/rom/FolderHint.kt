@@ -1,5 +1,13 @@
 package dev.neolao.omniretro.rom
 
+private val PSX_FOLDER_NAMES = setOf("psx", "playstation", "ps1", "sonyplaystation", "ps")
+
+private val DISC_FOLDER_NAMES =
+    mapOf(
+        "psx" to PSX_FOLDER_NAMES,
+        "segacd" to setOf("segacd", "megacd", "segamegacd", "segacdmegacd", "segamegacdsegacd", "scd"),
+    )
+
 /**
  * The normalised folder names (lowercase letters and digits only) that place a file of a shared extension, per
  * extension then per system (ADR 021, 025). The Atari entries read "Atari - 2600" and "Atari - 7800" as the
@@ -13,12 +21,21 @@ private val FOLDER_NAMES_BY_EXTENSION: Map<String, Map<String, Set<String>>> =
                 "atari2600" to setOf("atari2600", "2600", "vcs", "atarivcs"),
                 "atari7800" to setOf("atari7800", "7800"),
             ),
-        "chd" to
+        "chd" to DISC_FOLDER_NAMES,
+        "cue" to DISC_FOLDER_NAMES,
+        "m3u" to DISC_FOLDER_NAMES,
+        "pbp" to
             mapOf(
-                "psx" to setOf("psx", "playstation", "ps1", "sonyplaystation", "ps"),
-                "segacd" to setOf("segacd", "megacd", "segamegacd", "segacdmegacd", "segamegacdsegacd", "scd"),
+                "psx" to PSX_FOLDER_NAMES,
+                "psp" to setOf("psp", "playstationportable", "sonypsp", "sonyplaystationportable"),
             ),
     )
+
+/** The system a file of a shared extension plays on when no folder names one; none for the others. */
+private val DEFAULT_SYSTEM_BY_EXTENSION = mapOf("pbp" to "psp")
+
+/** The system of a file of the shared [extension] that no folder places: the one it used to play on, if any. */
+internal fun defaultSystemOf(extension: String): String? = DEFAULT_SYSTEM_BY_EXTENSION[extension]
 
 /** The normalised folder names that place a zip under Arcade whatever it holds (ADR 033). */
 private val ARCADE_FOLDER_NAMES = setOf("arcade", "fbneo")

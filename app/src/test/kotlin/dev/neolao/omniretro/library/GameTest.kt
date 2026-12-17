@@ -92,4 +92,105 @@ class GameTest {
         )
         assertEquals(2, countPlayable(index, listOf("gg"), isBios))
     }
+
+    private fun discIndex() =
+        LibraryIndex(
+            mapOf(
+                "A" to
+                    FolderIndex(
+                        true,
+                        mapOf(
+                            "d/Game (Disc 1).chd" to LibraryEntry(1, 1, 11, "psx", "Game (Disc 1).chd"),
+                            "d/Game (Disc 2).chd" to LibraryEntry(1, 1, 22, "psx", "Game (Disc 2).chd"),
+                            "e/Game (Disc 2).chd" to LibraryEntry(1, 1, 33, "psx", "Game (Disc 2).chd"),
+                        ),
+                    ),
+            ),
+        )
+
+    private fun pbpIndex(system: String) =
+        LibraryIndex(
+            mapOf(
+                "A" to
+                    FolderIndex(
+                        true,
+                        mapOf(
+                            "G (Disc 1).pbp" to LibraryEntry(1, 1, 11, system, "G (Disc 1).pbp"),
+                            "G (Disc 2).pbp" to LibraryEntry(1, 1, 22, system, "G (Disc 2).pbp"),
+                        ),
+                    ),
+            ),
+        )
+
+    @Test
+    fun `keeps Disc N pbp files of a PSP folder as two games`() {
+        val games = visibleGames(pbpIndex("psp"), emptyMap(), listOf("psp")) { _, _, _ -> false }
+
+        assertEquals(listOf("G (Disc 1)", "G (Disc 2)"), games.map { it.title })
+    }
+
+    @Test
+    fun `groups Disc N pbp files of a PlayStation folder into one game`() {
+        val games = visibleGames(pbpIndex("psx"), emptyMap(), listOf("psx")) { _, _, _ -> false }
+
+        assertEquals(listOf("G"), games.map { it.title })
+    }
+
+    @Test
+    fun `shows a disc set once under disc 1 key, named by the set or by the database`() {
+        val games = visibleGames(discIndex(), emptyMap(), listOf("psx")) { _, _, _ -> false }
+
+        assertEquals(listOf("Game", "Game (Disc 2)"), games.map { it.title })
+        assertEquals(listOf(11L, 33L), games.map { it.crc })
+
+        val named =
+            visibleGames(
+                discIndex(),
+                mapOf("psx" to GameDatabase(mapOf(11L to "Game (USA)"))),
+                listOf("psx"),
+            ) { _, _, _ -> false }
+        assertEquals(listOf("Game (Disc 2)", "Game (USA)"), named.map { it.title })
+    }
+
+    @Test
+    fun `counts a disc set once`() {
+        assertEquals(2, countPlayable(discIndex(), listOf("psx")) { _, _, _ -> false })
+    }
+
+    @Test
+    fun `names the save of a disc set after the set, not its database title, and of a file after itself`() {
+        val named =
+            visibleGames(
+                discIndex(),
+                mapOf("psx" to GameDatabase(mapOf(11L to "Game (USA)"))),
+                listOf("psx"),
+            ) { _, _, _ -> false }
+        val set = named.first { it.title == "Game (USA)" }
+        val single = named.first { it.title == "Game (Disc 2)" }
+
+        assertEquals("Game", set.saveBaseName())
+        assertEquals("Game (Disc 2)", single.saveBaseName())
+    }
+
+    @Test
+    fun `names the save of a game started by an m3u after the m3u`() {
+        val index =
+            LibraryIndex(
+                mapOf(
+                    "A" to
+                        FolderIndex(
+                            true,
+                            mapOf(
+                                "Saga.m3u" to LibraryEntry(1, 1, 5, "psx", "Saga.m3u", listOf("First.chd")),
+                                "First.chd" to LibraryEntry(1, 1, 6, "psx", "First.chd"),
+                            ),
+                        ),
+                ),
+            )
+
+        val game = visibleGames(index, emptyMap(), listOf("psx")) { _, _, _ -> false }.single()
+
+        assertEquals("First.chd", game.fileName)
+        assertEquals("Saga", game.saveBaseName())
+    }
 }

@@ -46,6 +46,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -105,11 +106,13 @@ import dev.neolao.omniretro.options.startOptionValues
 import dev.neolao.omniretro.options.withOption
 import dev.neolao.omniretro.rom.ARCADE_SYSTEM
 import dev.neolao.omniretro.rom.Core
+import dev.neolao.omniretro.rom.DiscFile
 import dev.neolao.omniretro.rom.GameSize
 import dev.neolao.omniretro.rom.RomResolution
 import dev.neolao.omniretro.rom.ScreenKind
 import dev.neolao.omniretro.rom.gameSizeOf
 import dev.neolao.omniretro.rom.screenOf
+import dev.neolao.omniretro.save.DiscSaveTakeover
 import dev.neolao.omniretro.save.DsvFind
 import dev.neolao.omniretro.save.DsvWrite
 import dev.neolao.omniretro.save.FolderChoice
@@ -122,6 +125,7 @@ import dev.neolao.omniretro.save.openSaveFolder
 import dev.neolao.omniretro.save.saveFileName
 import dev.neolao.omniretro.save.saveLock
 import dev.neolao.omniretro.save.setAsideFolder
+import dev.neolao.omniretro.save.takeOverDiscSave
 import dev.neolao.omniretro.settings.ConfigResult
 import dev.neolao.omniretro.settings.ConfigStore
 import dev.neolao.omniretro.settings.CoreOptionsStore
@@ -143,6 +147,7 @@ import dev.neolao.omniretro.settings.settingsFile
 import dev.neolao.omniretro.settings.tickMillis
 import dev.neolao.omniretro.settings.writesOn
 import dev.neolao.omniretro.state.ResumeDecision
+import dev.neolao.omniretro.state.StateFile
 import dev.neolao.omniretro.state.StateKind
 import dev.neolao.omniretro.state.StateListing
 import dev.neolao.omniretro.state.StateRead
@@ -199,6 +204,7 @@ import kotlin.math.max
 import kotlin.math.min
 import dev.neolao.omniretro.display.coreOptions as dsCoreOptions
 import dev.neolao.omniretro.display.gameSize as dsGameSize
+import dev.neolao.omniretro.save.gameName as fileGameName
 
 private const val LOG_TAG = "OmniRetro"
 
@@ -262,6 +268,12 @@ class GameActivity : ComponentActivity() {
     private var statesAvailable by mutableStateOf(false)
     private var quickRead by mutableStateOf<StateListing?>(null)
     private var pauseError by mutableStateOf<String?>(null)
+
+    /** The discs the core reports, read when the pause opens; empty for a game of fewer than two discs. */
+    private var pauseDiscs by mutableStateOf<List<DiscChoice>>(emptyList())
+
+    /** The index of the disc in the drive, read when the pause opens. */
+    private var currentDisc by mutableIntStateOf(0)
     private var screenshot: Deferred<ByteArray>? = null
     private var stateBusy = false
     private var display by mutableStateOf(DisplaySettings.DEFAULT)
@@ -272,11 +284,15 @@ class GameActivity : ComponentActivity() {
     private var appliedPicture by mutableStateOf<AppliedPicture?>(null)
     private val hdCapable by lazy { isHdCapable(this) }
     private var closing = false
-    private lateinit var gameName: String
 
-    /** Shown to the player (library title, else [gameName]); [gameName] stays the file-derived name for saves and states. */
+    /** The name the saves and states carry: the set's name for a disc set, the file's base name otherwise. */
+    private lateinit var saveBaseName: String
+
+    /** Shown to the player (library title, else [saveBaseName]). */
     private lateinit var gameTitle: String
-    private lateinit var saveName: String
+
+    /** The save file's name, from [saveBaseName]. */
+    private lateinit var saveFile: String
     private lateinit var system: String
     private lateinit var gameKey: String
 
@@ -328,17 +344,17 @@ class GameActivity : ComponentActivity() {
         val name = intent.getStringExtra(EXTRA_GAME_NAME)
         if (name == null) {
             state = GameState.Error
-            gameName = ""
+            saveBaseName = ""
         } else {
-            gameName = name
+            saveBaseName = name
         }
         val title = intent.getStringExtra(EXTRA_GAME_TITLE)
         if (title == null) {
-            gameTitle = gameName
+            gameTitle = saveBaseName
         } else {
             gameTitle = title
         }
-        saveName = saveFileName(gameName)
+        saveFile = saveFileName(saveBaseName)
         hideSystemBars()
         setContent {
             OmniRetroTheme(dark = true) {
@@ -373,8 +389,8 @@ class GameActivity : ComponentActivity() {
         val backups = openAppFolder("backups") { backupsFolder(filesDir, system, create = true) }
         val core = coreOfIntent()
         if (name != null && aside != null && backups != null && core != null) {
-            saves = GameSaves(saveName, aside, backups)
-            states = GameStates(gameName, core.id)
+            saves = GameSaves(saveFile, aside, backups)
+            states = GameStates(saveBaseName, core.id)
             loadSaveThenStart()
         } else {
             state = GameState.Error
@@ -397,9 +413,15 @@ class GameActivity : ComponentActivity() {
         }
     }
 
-    /** Resolves the save root and reads the game's save from it. Blocking: off the main thread, under the save lock. */
-    private fun openSaves(): SaveOpening {
-        val opening = openSaveFolder(saveRoot(this), system, saveName)
+    /**
+     * Resolves the save root and reads the game's save from it; a disc set without a save first takes over the save of its
+     * disc 1 (ADR 036) when [takeOver] is set, which only a start asks for. Blocking: off the main thread, under the save lock.
+     */
+    private fun openSaves(takeOver: Boolean): SaveOpening {
+        val opening = openSaveFolder(saveRoot(this), system, saveFile)
+        if (takeOver && opening is SaveOpening.Ready) {
+            return takingOverDiscSave(opening)
+        }
         val cause =
             when (opening) {
                 is SaveOpening.Unreachable -> opening.cause
@@ -408,6 +430,19 @@ class GameActivity : ComponentActivity() {
             }
         if (cause != null) {
             Log.w(LOG_TAG, "Cannot open the save folder of $system", cause)
+        }
+        return opening
+    }
+
+    private fun takingOverDiscSave(opening: SaveOpening.Ready): SaveOpening {
+        val discName = fileGameName(intent.getStringExtra(EXTRA_ROM_NAME).orEmpty())
+        when (val takeover = takeOverDiscSave(opening.saves, saveBaseName, discName)) {
+            DiscSaveTakeover.Copied -> return openSaveFolder(saveRoot(this), system, saveFile)
+            DiscSaveTakeover.NotNeeded -> Unit
+            is DiscSaveTakeover.Failed -> {
+                Log.w(LOG_TAG, "Cannot take over the save of $discName for $saveBaseName", takeover.cause)
+                runOnUiThread { toastLong(R.string.disc_save_takeover_failed) }
+            }
         }
         return opening
     }
@@ -430,7 +465,7 @@ class GameActivity : ComponentActivity() {
 
     /** The save folder opened, with what it offers of a DeSmuME save read at the same moment. Blocking, under the save lock. */
     private fun openWithDsv(): Pair<SaveOpening, DsvFind> {
-        val opening = openSaves()
+        val opening = openSaves(takeOver = true)
         if (opening !is SaveOpening.Ready) {
             return opening to DsvFind.None
         }
@@ -442,7 +477,7 @@ class GameActivity : ComponentActivity() {
         if (dsvAnswered || !looksForDsv(system, opening.read)) {
             return DsvFind.None
         }
-        return findDsv(opening.saves, gameName)
+        return findDsv(opening.saves, saveBaseName)
     }
 
     private fun offerDsvOrStart(
@@ -458,7 +493,7 @@ class GameActivity : ComponentActivity() {
                 startFrom(opening)
             }
             is DsvFind.Unreadable -> {
-                Log.w(LOG_TAG, "Cannot read the DeSmuME save of $gameName", dsvFind.cause)
+                Log.w(LOG_TAG, "Cannot read the DeSmuME save of $saveBaseName", dsvFind.cause)
                 toastLong(R.string.dsv_unreadable)
                 startFrom(opening)
             }
@@ -471,9 +506,9 @@ class GameActivity : ComponentActivity() {
         state = GameState.Loading
         lifecycleScope.launch {
             val write =
-                withContext(Dispatchers.IO) { saveLock.withLock { convertDsv(choice.saves, gameName, choice.raw) } }
+                withContext(Dispatchers.IO) { saveLock.withLock { convertDsv(choice.saves, saveBaseName, choice.raw) } }
             if (write is DsvWrite.Failed) {
-                Log.w(LOG_TAG, "Cannot write the converted save of $gameName", write.cause)
+                Log.w(LOG_TAG, "Cannot write the converted save of $saveBaseName", write.cause)
                 toastLong(R.string.dsv_convert_failed)
             }
             openThenStart()
@@ -529,7 +564,7 @@ class GameActivity : ComponentActivity() {
             return
         }
         if (read is SaveRead.Unreadable) {
-            Log.w(LOG_TAG, "Cannot read save $saveName", read.cause)
+            Log.w(LOG_TAG, "Cannot read save $saveFile", read.cause)
             state = GameState.SaveUnreadable
             return
         }
@@ -552,7 +587,7 @@ class GameActivity : ComponentActivity() {
             }
         when (decision) {
             ResumeDecision.StartFromSave -> startGame(loaded)
-            is ResumeDecision.Resume -> startGame(loaded, decision.file.state)
+            is ResumeDecision.Resume -> startGame(loaded, decision.file)
             ResumeDecision.AutosaveUnreadable -> {
                 toast(R.string.resume_failed)
                 startGame(loaded)
@@ -570,9 +605,9 @@ class GameActivity : ComponentActivity() {
         withContext(Dispatchers.IO) {
             saveLock.withLock {
                 try {
-                    opening.saves.find(saveName)?.modified
+                    opening.saves.find(saveFile)?.modified
                 } catch (e: IOException) {
-                    Log.w(LOG_TAG, "Cannot date save $saveName", e)
+                    Log.w(LOG_TAG, "Cannot date save $saveFile", e)
                     null
                 }
             }
@@ -706,7 +741,7 @@ class GameActivity : ComponentActivity() {
         tree: Uri,
         purpose: PickPurpose,
     ): Pair<SaveOpening?, DsvFind> {
-        val opening = chooseThenOpen(tree)
+        val opening = chooseThenOpen(tree, takeOver = purpose == PickPurpose.Start)
         if (purpose != PickPurpose.Start || opening !is SaveOpening.Ready) {
             return opening to DsvFind.None
         }
@@ -714,11 +749,14 @@ class GameActivity : ComponentActivity() {
     }
 
     /** Null when the picked folder failed the write probe. */
-    private fun chooseThenOpen(tree: Uri): SaveOpening? {
+    private fun chooseThenOpen(
+        tree: Uri,
+        takeOver: Boolean,
+    ): SaveOpening? {
         if (chooseSaveFolder(this, tree) == FolderChoice.Refused) {
             return null
         }
-        return openSaves()
+        return openSaves(takeOver)
     }
 
     private fun useNewFolder(
@@ -735,7 +773,7 @@ class GameActivity : ComponentActivity() {
     private fun moveSessionTo(opening: SaveOpening.Ready) {
         val read = opening.read
         if (read is SaveRead.Unreadable) {
-            Log.w(LOG_TAG, "Cannot read save $saveName", read.cause)
+            Log.w(LOG_TAG, "Cannot read save $saveFile", read.cause)
             folderMessage = getString(R.string.folder_not_usable)
             return
         }
@@ -750,7 +788,7 @@ class GameActivity : ComponentActivity() {
     /** [resume] is the autosave to go back to once the game rendered its first frame. */
     private fun startGame(
         saveRam: ByteArray?,
-        resume: ByteArray? = null,
+        resume: StateFile? = null,
     ) {
         state = GameState.Loading
         retroView = buildRetroView(saveRam, resume)
@@ -779,7 +817,7 @@ class GameActivity : ComponentActivity() {
             val result = writeSaveRam()
             val outcome = result.outcome
             if (outcome is SaveOutcome.ShowWriteFailed) {
-                Log.w(LOG_TAG, "Cannot write save $saveName", outcome.cause)
+                Log.w(LOG_TAG, "Cannot write save $saveFile", outcome.cause)
                 state = GameState.SaveWriteFailed
                 return@launch
             }
@@ -800,7 +838,7 @@ class GameActivity : ComponentActivity() {
             }
             val autosaved = autosave(result.saveRam)
             if (autosaved is StateSaving.Failed) {
-                Log.w(LOG_TAG, "Cannot write the autosave of $gameName", autosaved.cause)
+                Log.w(LOG_TAG, "Cannot write the autosave of $saveBaseName", autosaved.cause)
                 if (closing) {
                     toast(R.string.pause_autosave_failed)
                 }
@@ -839,7 +877,7 @@ class GameActivity : ComponentActivity() {
             return StateSaving.Skipped
         }
         val enabled = currentSaves.started && Settings(this).resumeWhereLeft
-        return current.autosave(enabled, saveRam) { view.serializeState() }
+        return current.autosave(enabled, saveRam, discInDrive(view)) { view.serializeState() }
     }
 
     private val leaveSave = LeaveSave()
@@ -905,7 +943,7 @@ class GameActivity : ComponentActivity() {
         try {
             writeCrashMarker(filesDir, crashMarker())
         } catch (failure: IOException) {
-            Log.w(LOG_TAG, "Cannot write the crash marker of $gameName", failure)
+            Log.w(LOG_TAG, "Cannot write the crash marker of $saveBaseName", failure)
         }
     }
 
@@ -914,13 +952,14 @@ class GameActivity : ComponentActivity() {
             system,
             intent.getStringExtra(EXTRA_CORE).orEmpty(),
             intent.getStringExtra(EXTRA_ROM_PATH).orEmpty(),
-            gameName,
+            saveBaseName,
             launchId,
             Process.myPid(),
             intent.getStringExtra(EXTRA_GAME_KEY),
             intent.getStringExtra(EXTRA_ROM_NAME),
             gameTitle,
-            intent.getStringExtra(EXTRA_ROM_URI),
+            discFilesOfIntent(),
+            discNamesOfIntent(),
         )
 
     // Leaving for Home or opening the keyboard brings the bars back.
@@ -1023,24 +1062,39 @@ class GameActivity : ComponentActivity() {
         gamepadPresent = hasGamepad(devices.map { InputDeviceInfo(it.sources, it.isVirtual) })
     }
 
-    /** The disc game opened read-only from its document, null for a copied game; fails with an exception when it cannot be opened. */
-    private fun openDisc(): ParcelFileDescriptor? {
-        val uri = intent.getStringExtra(EXTRA_ROM_URI)
-        if (uri == null) {
-            return null
+    /** One entry per disc, in disc order, as the sheet spells it; empty for a copied game. */
+    private fun discNamesOfIntent(): List<String> = intent.getStringArrayExtra(EXTRA_DISC_NAMES).orEmpty().toList()
+
+    /** The files of a disc game, as the intent carries them; empty for a copied game. */
+    private fun discFilesOfIntent(): List<DiscFile> {
+        val paths = intent.getStringArrayExtra(EXTRA_DISC_PATHS).orEmpty()
+        val uris = intent.getStringArrayExtra(EXTRA_DISC_URIS).orEmpty()
+        return paths.zip(uris).map { (path, uri) -> DiscFile(path, uri) }
+    }
+
+    /** The files of a disc game opened read-only from their documents, in order; fails with an exception when one cannot be opened. */
+    private fun openDiscs(): List<Pair<String, ParcelFileDescriptor>> {
+        val opened = ArrayList<Pair<String, ParcelFileDescriptor>>()
+        try {
+            for (file in discFilesOfIntent()) {
+                val descriptor = contentResolver.openFileDescriptor(Uri.parse(file.documentUri), "r")
+                if (descriptor == null) {
+                    throw IOException("Cannot open the disc file ${file.documentUri}")
+                }
+                opened += file.virtualPath to descriptor
+            }
+        } catch (failure: Exception) {
+            opened.forEach { it.second.close() }
+            throw failure
         }
-        val descriptor = contentResolver.openFileDescriptor(Uri.parse(uri), "r")
-        if (descriptor == null) {
-            throw IOException("Cannot open the disc $uri")
-        }
-        return descriptor
+        return opened
     }
 
     private fun coreOfIntent(): Core? = intent.getStringExtra(EXTRA_CORE)?.let { Core.valueOf(it) }
 
     private fun buildRetroView(
         saveRam: ByteArray?,
-        resume: ByteArray?,
+        resume: StateFile?,
     ): CoreSession? {
         val romPath = intent.getStringExtra(EXTRA_ROM_PATH)
         val core = coreOfIntent()
@@ -1061,14 +1115,14 @@ class GameActivity : ComponentActivity() {
         val variables = startVariables(startOptionValues(catalog, system, systemOptionValues, overrides, appValues))
         val view: CoreSession
         try {
-            val descriptor = openDisc()
+            val discDescriptors = openDiscs()
             view =
                 CoreSession(
                     context = this,
                     lifecycle = lifecycle,
                     coreFilePath = File(applicationInfo.nativeLibraryDir, core.libraryFileName).absolutePath,
                     gameFilePath = romPath,
-                    gameDescriptor = descriptor,
+                    discDescriptors = discDescriptors,
                     systemDirectory = systemDirectory(filesDir).apply { mkdirs() }.absolutePath,
                     savesDirectory = File(filesDir, "core-saves").apply { mkdirs() }.absolutePath,
                     saveRam = saveRam,
@@ -1102,7 +1156,7 @@ class GameActivity : ComponentActivity() {
             val refused = saveRam != null && coreRefusedSave(view, saveRam)
             rememberDeclaredOptions(view, core.id)
             chooseController(view)
-            if (resume != null && !unserialize(view, resume)) {
+            if (resume != null && !restore(view, resume.state, resume.disc)) {
                 toast(R.string.resume_failed)
             }
             saves?.markStarted()
@@ -1477,7 +1531,7 @@ class GameActivity : ComponentActivity() {
             message = stringResource(R.string.resume_choose_title),
             actions =
                 listOf(
-                    left to { startGame(choice.loaded, choice.autosave.state) },
+                    left to { startGame(choice.loaded, choice.autosave) },
                     saved to { startGame(choice.loaded) },
                 ),
         )
@@ -1500,6 +1554,32 @@ class GameActivity : ComponentActivity() {
                 screenshotPng(view)
             }
         lifecycleScope.launch { quickRead = states?.listing(StateKind.Quick) ?: StateListing.Missing }
+        lifecycleScope.launch { readDiscs(view) }
+    }
+
+    private suspend fun readDiscs(view: CoreSession) {
+        val count = readFromCore { view.discCount() } ?: 0
+        if (count < 2) {
+            pauseDiscs = emptyList()
+            return
+        }
+        currentDisc = readFromCore { view.currentDisc() } ?: 0
+        pauseDiscs = discChoices(count, discNamesOfIntent())
+    }
+
+    /** Inserts the disc at [index]; the game stays paused and a notice says it, or the panel says it failed. */
+    private fun changeDisc(index: Int) {
+        stateAction {
+            val view = retroView
+            val changed = view != null && readFromCore { view.changeDisc(index) } == true
+            if (changed) {
+                currentDisc = index
+                rewind?.clear()
+                toast(getString(R.string.pause_disc_inserted, index + 1))
+            } else {
+                pauseError = getString(R.string.pause_disc_failed)
+            }
+        }
     }
 
     private fun releaseGamepad(view: CoreSession) {
@@ -1884,7 +1964,7 @@ class GameActivity : ComponentActivity() {
                 snapshot = { readFromCore { view.serializeState() } },
                 applyDisplay = { applyDisplay(view, value) },
                 drawFrame = { view.drawFrame(REDRAW_TIMEOUT_MS) },
-                restore = { unserialize(view, it) },
+                restore = { unserialize(view, it) == RestoreOutcome.Restored },
             )
         when (result) {
             PausedRedraw.Redrawn -> Unit
@@ -2056,6 +2136,9 @@ class GameActivity : ComponentActivity() {
         onFastForward = { fastForwardAndResume() },
         oneScreen = isOneScreen(),
         onSwitchScreen = { switchDsScreen() },
+        discs = pauseDiscs,
+        currentDisc = currentDisc,
+        onChangeDisc = { changeDisc(it) },
         onQuickSave = { saveState(StateKind.Quick, getString(R.string.pause_quick_saved)) },
         onQuickLoad = { loadState(StateKind.Quick, getString(R.string.pause_quick_loaded)) },
         onSaveSlot = { saveState(StateKind.Slot(it), getString(R.string.pause_slot_saved, it)) },
@@ -2118,9 +2201,9 @@ class GameActivity : ComponentActivity() {
                 return@stateAction
             }
             val png = statePicture(view)
-            val outcome = current.write(kind, png, saveRamNow(view)) { view.serializeState() }
+            val outcome = current.write(kind, png, saveRamNow(view), discInDrive(view)) { view.serializeState() }
             if (outcome is StateSaving.Failed) {
-                Log.w(LOG_TAG, "Cannot write the state of $gameName", outcome.cause)
+                Log.w(LOG_TAG, "Cannot write the state of $saveBaseName", outcome.cause)
             }
             afterStateAction(outcome == StateSaving.Saved, message, R.string.pause_save_failed)
         }
@@ -2141,7 +2224,8 @@ class GameActivity : ComponentActivity() {
         stateAction {
             val view = retroView
             val loading = states?.load(kind)
-            val loaded = view != null && loading is StateLoading.Loaded && unserialize(view, loading.state)
+            val loaded =
+                view != null && loading is StateLoading.Loaded && restore(view, loading.state, loading.disc)
             if (loaded) {
                 rewind?.clear()
             }
@@ -2169,11 +2253,72 @@ class GameActivity : ComponentActivity() {
 
     private suspend fun saveRamNow(view: CoreSession): ByteArray? = readFromCore { view.serializeSram() }
 
-    /** False when the core refuses the state or does not answer in time. */
+    /** The disc in the drive when the core has several, null otherwise: a state records it. */
+    private suspend fun discInDrive(view: CoreSession): Int? {
+        val count = readFromCore { view.discCount() } ?: 0
+        if (count < 2) {
+            return null
+        }
+        return readFromCore { view.currentDisc() }
+    }
+
+    /**
+     * Puts the disc a state was taken with in the drive, then restores it; false when the core refuses it or does not answer.
+     * When the core refuses it, the disc that was in the drive is put back; with no answer nothing is queued, as the core may still take it.
+     */
+    private suspend fun restore(
+        view: CoreSession,
+        bytes: ByteArray,
+        disc: Int?,
+    ): Boolean {
+        val previous = readFromCore { view.currentDisc() } ?: 0
+        var inserted: Int? = null
+        if (disc != null) {
+            inserted = insertDisc(view, disc)
+        }
+        val outcome = unserialize(view, bytes)
+        val putBack = discToPutBack(previous, inserted, outcome)
+        if (putBack != null && readFromCore { view.changeDisc(putBack) } == true) {
+            currentDisc = putBack
+        }
+        return outcome == RestoreOutcome.Restored
+    }
+
+    /**
+     * The disc put in the drive, null when none was needed or the core refused it. A core that does not answer in time may
+     * still insert it, so the drive counts as holding the requested disc.
+     */
+    private suspend fun insertDisc(
+        view: CoreSession,
+        disc: Int,
+    ): Int? {
+        val count = readFromCore { view.discCount() } ?: 0
+        val current = readFromCore { view.currentDisc() } ?: 0
+        val index = discToInsert(disc, count, current)
+        if (index == null) {
+            return null
+        }
+        val answer = readFromCore { view.changeDisc(index) }
+        if (answer == false) {
+            return null
+        }
+        currentDisc = index
+        return index
+    }
+
     private suspend fun unserialize(
         view: CoreSession,
         bytes: ByteArray,
-    ): Boolean = readFromCore { view.unserializeState(bytes) } == true
+    ): RestoreOutcome {
+        val answer = readFromCore { view.unserializeState(bytes) }
+        if (answer == null) {
+            return RestoreOutcome.NoAnswer
+        }
+        if (answer) {
+            return RestoreOutcome.Restored
+        }
+        return RestoreOutcome.Refused
+    }
 
     @Composable
     private fun ErrorScreen() {
@@ -2443,7 +2588,9 @@ class GameActivity : ComponentActivity() {
 
     companion object {
         private const val EXTRA_ROM_PATH = "rom_path"
-        private const val EXTRA_ROM_URI = "rom_uri"
+        private const val EXTRA_DISC_PATHS = "disc_paths"
+        private const val EXTRA_DISC_URIS = "disc_uris"
+        private const val EXTRA_DISC_NAMES = "disc_names"
         private const val EXTRA_CORE = "core"
         private const val EXTRA_SYSTEM = "system"
         private const val EXTRA_GAME_NAME = "game_name"
@@ -2458,7 +2605,7 @@ class GameActivity : ComponentActivity() {
         fun intent(
             context: Context,
             rom: RomResolution.Prepared,
-            gameName: String,
+            saveBaseName: String,
             gameTitle: String,
             gameKey: String?,
             romName: String,
@@ -2469,14 +2616,14 @@ class GameActivity : ComponentActivity() {
                 .putExtra(EXTRA_ROM_PATH, rom.file.absolutePath)
                 .putExtra(EXTRA_CORE, rom.core.name)
                 .putExtra(EXTRA_SYSTEM, rom.system)
-                .putExtra(EXTRA_GAME_NAME, gameName)
+                .putExtra(EXTRA_GAME_NAME, saveBaseName)
                 .putExtra(EXTRA_GAME_TITLE, gameTitle)
 
-        /** Starts a disc game read in place: [EXTRA_ROM_PATH] holds only its file name, the game is read from its document. */
+        /** Starts a disc game read in place: [EXTRA_ROM_PATH] holds the virtual path of its first file, the files are read from their documents. */
         fun discIntent(
             context: Context,
             disc: RomResolution.Disc,
-            gameName: String,
+            saveBaseName: String,
             gameTitle: String,
             gameKey: String?,
             romName: String,
@@ -2484,12 +2631,17 @@ class GameActivity : ComponentActivity() {
             Intent(context, GameActivity::class.java)
                 .putExtra(EXTRA_GAME_KEY, gameKey)
                 .putExtra(EXTRA_ROM_NAME, romName)
-                .putExtra(EXTRA_ROM_PATH, disc.fileName)
-                .putExtra(EXTRA_ROM_URI, disc.documentUri)
+                .putExtra(EXTRA_ROM_PATH, disc.files.first().virtualPath)
+                .putDiscFiles(disc.files)
+                .putExtra(EXTRA_DISC_NAMES, disc.discNames.toTypedArray())
                 .putExtra(EXTRA_CORE, disc.core.name)
                 .putExtra(EXTRA_SYSTEM, disc.system)
-                .putExtra(EXTRA_GAME_NAME, gameName)
+                .putExtra(EXTRA_GAME_NAME, saveBaseName)
                 .putExtra(EXTRA_GAME_TITLE, gameTitle)
+
+        private fun Intent.putDiscFiles(files: List<DiscFile>): Intent =
+            putExtra(EXTRA_DISC_PATHS, files.map { it.virtualPath }.toTypedArray())
+                .putExtra(EXTRA_DISC_URIS, files.map { it.documentUri }.toTypedArray())
 
         /** Starts the crashed game again, from its autosave when there is one. */
         fun restartIntent(
@@ -2499,10 +2651,11 @@ class GameActivity : ComponentActivity() {
             Intent(context, GameActivity::class.java)
                 .putExtra(EXTRA_FROM_AUTOSAVE, true)
                 .putExtra(EXTRA_ROM_PATH, marker.romPath)
-                .putExtra(EXTRA_ROM_URI, marker.romUri)
+                .putDiscFiles(marker.discFiles)
+                .putExtra(EXTRA_DISC_NAMES, marker.discNames.toTypedArray())
                 .putExtra(EXTRA_CORE, marker.core)
                 .putExtra(EXTRA_SYSTEM, marker.system)
-                .putExtra(EXTRA_GAME_NAME, marker.gameName)
+                .putExtra(EXTRA_GAME_NAME, marker.saveBaseName)
                 .putExtra(EXTRA_GAME_TITLE, marker.gameTitle)
                 .putExtra(EXTRA_GAME_KEY, marker.gameKey)
                 .putExtra(EXTRA_ROM_NAME, marker.romName)

@@ -37,6 +37,8 @@ sealed interface StateSaving {
 sealed interface StateLoading {
     class Loaded(
         val state: ByteArray,
+        /** The disc that was in the drive, null when the state holds none. */
+        val disc: Int?,
     ) : StateLoading
 
     data object Missing : StateLoading
@@ -88,12 +90,13 @@ class GameStates(
 
     /**
      * Takes the state from [readState] and writes it as [kind] with [png], whatever the main thread does
-     * meanwhile. [saveRamNow] is the save RAM at this moment.
+     * meanwhile. [saveRamNow] is the save RAM at this moment and [disc] the disc in the drive, null for a game of one disc.
      */
     suspend fun write(
         kind: StateKind,
         png: ByteArray,
         saveRamNow: ByteArray?,
+        disc: Int?,
         readState: suspend () -> ByteArray?,
     ): StateSaving {
         val target = folder
@@ -101,19 +104,20 @@ class GameStates(
             return StateSaving.Unavailable
         }
         // Not cancellable: the activity may be destroyed while the state is being taken.
-        return withContext(NonCancellable) { takeAndWrite(target, kind, png, saveRamNow, readState) }
+        return withContext(NonCancellable) { takeAndWrite(target, kind, png, saveRamNow, disc, readState) }
     }
 
     /** The autosave, without screenshot; nothing happens unless [enabled]. */
     suspend fun autosave(
         enabled: Boolean,
         saveRamNow: ByteArray?,
+        disc: Int?,
         readState: suspend () -> ByteArray?,
     ): StateSaving {
         if (!enabled) {
             return StateSaving.Skipped
         }
-        return write(StateKind.Auto, ByteArray(0), saveRamNow, readState)
+        return write(StateKind.Auto, ByteArray(0), saveRamNow, disc, readState)
     }
 
     private suspend fun takeAndWrite(
@@ -121,6 +125,7 @@ class GameStates(
         kind: StateKind,
         png: ByteArray,
         saveRamNow: ByteArray?,
+        disc: Int?,
         readState: suspend () -> ByteArray?,
     ): StateSaving {
         try {
@@ -128,7 +133,7 @@ class GameStates(
             if (state == null) {
                 return StateSaving.Failed(IOException("Timed out reading the state from the core"))
             }
-            val file = StateFile(coreId, clock(), srmAtStart, hashOrNull(saveRamNow), png, state)
+            val file = StateFile(coreId, clock(), srmAtStart, hashOrNull(saveRamNow), png, state, disc)
             val result =
                 withContext(Dispatchers.IO) { saveLock.withLock { writeState(target, gameName, kind, file) } }
             if (result is SaveWrite.Failed) {
@@ -176,7 +181,7 @@ class GameStates(
             null -> StateLoading.Unavailable
             StateRead.Missing -> StateLoading.Missing
             is StateRead.Unreadable -> StateLoading.Unreadable(read.cause)
-            is StateRead.Loaded -> StateLoading.Loaded(read.file.state)
+            is StateRead.Loaded -> StateLoading.Loaded(read.file.state, read.file.disc)
         }
     }
 }

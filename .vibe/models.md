@@ -4,9 +4,10 @@
 | Variant | Fields | Notes |
 |---|---|---|
 | Prepared | file: File, core: Core, system: String | ROM written in the target folder under its base name; system = save subfolder (`gba`) |
-| Disc | documentUri: String, fileName: String, core: Core, system: String | a bare image of an extension in its platform's `inPlaceExtensions` (`.chd` for `psx` and `segacd`, `.iso` and `.cso` for `psp`), read in place from its ROM-folder document; fileName is the core's virtual path (its extension picks the disc reader); a zipped disc or a `.pbp` is `Prepared` |
+| Disc | files: List<DiscFile>, core: Core, system: String, discNames: List<String>, generatedM3u: DiscM3u? | a game of an extension in its platform's `inPlaceExtensions` (`.chd`, `.cue`, `.m3u` for `psx` and `segacd`, `.pbp` for `psx` too, `.iso` and `.cso` for `psp`), read in place from its ROM-folder documents: every file of its disc set (ADR 036), in order, the first being the game (its extension picks the disc reader); discNames are the disc entries as their sheet spells them, one per disc; generatedM3u lists the discs of a set with no `.m3u`, written to the cache and sent first by the launcher; a zipped disc or a PSP `.pbp` is `Prepared` |
 | Failure.Unsupported | fileName | no bundled core for the extension, a picked `.bin` or `.chd`, a file whose platform is not the system the library listed, or zip without a supported entry |
 | Failure.CorruptZip | fileName | unreadable or truncated zip |
+| Failure.MissingDiscFile | fileName, missingFileName | a disc game whose `.cue` or `.m3u` lists a file its folder does not hold |
 | Failure.Empty | fileName | zero-byte file or entry |
 | Failure.Unreadable | fileName | the picked document could not be opened or read |
 | Failure.MissingParent | fileName, parentFileName | an arcade clone whose parent romset zip is not in the same folder |
@@ -15,6 +16,21 @@
 | Failure.NeedsGles3 | fileName, system: String | the game's core needs OpenGL ES 3 and the phone lacks it (`CoreGate.NeedsGles3`, ADR 034) |
 | Failure.CoreFilesFailed | fileName, system: String, reason: AssetsFailure | the core's bundled files could not be put in place (`CoreGate.AssetsFailed`); `AssetsFailure` is NoSpace, Rejected (an archive entry would leave the scratch folder) or Io |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`
+
+## DiscFile
+| Field | Type | Notes |
+|---|---|---|
+| virtualPath | String | path the core sees, under `/disc/`, named as the sheet spells it |
+| documentUri | String | the ROM-folder document read in place (a file URI for a generated `.m3u`) |
+`DiscM3u(virtualPath, text)` is the `.m3u` the app generates for several discs with no player `.m3u`. Defined in: `app/src/main/kotlin/dev/neolao/omniretro/rom/DiscLaunch.kt`
+
+## DiscSet
+| Field | Type | Notes |
+|---|---|---|
+| name | String | the `.m3u`'s or `.cue`'s base name, or the shared name without "(Disc N)"; the save name and the title when the database names nothing |
+| discs | List<String> | file names to start from, in disc order (a `.cue`, `.chd` or `.pbp` each); the first is the game the library lists |
+| hidden | Set<String> | the later discs, the bins of a cue and the `.m3u`, not listed on their own |
+Built by `discSetsOf(names, references, readsInPlace)` over one folder; when an `.m3u` and "(Disc N)" names disagree, the `.m3u` decides. Defined in: `app/src/main/kotlin/dev/neolao/omniretro/rom/DiscSet.kt`
 
 ## Core
 | Value | Notes |
@@ -108,6 +124,7 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryIndex.kt`
 | crc | Long | unsigned CRC32 of the ROM content (of the game entry for a zip), after a SNES copier header, an Atari 7800 header or a Lynx header (ADR 025); for an arcade zip, the CRC32 of its lowercase romset name (`arcadeKey`, ADR 033) |
 | system | String? | null for a zip without game, a corrupt zip, or a non-ROM file indexed for BIOS detection; a `.bin` is `md`, `atari2600` or `atari7800`, a `.chd` `psx` or `segacd`, only under a folder name of that system (folder hint, ADR 025); a zip is `arcade` under an `arcade` or `fbneo` folder, or when it holds no playable ROM and the arcade list knows its name |
 | fileName | String | the file's name, used for the save name |
+| references | List<String> | the file names a `.cue` (FILE lines) or `.m3u` (disc lines) lists, empty for any other file; stored after fileName in index v8; a sheet's crc is the CRC32 of the sheet itself |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryIndex.kt`
 
 ## Game
@@ -119,6 +136,8 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryIndex.kt`
 | fileName | String | names the save |
 | system | String | e.g. `gba` |
 | crc | Long | content CRC32 from the index; with system, makes the game's `GameKey`; the launch keeps the zip entry of this CRC |
+| setName | String? | the disc set's name (ADR 036) when the game is the first disc of one, null for a one-file game; `saveBaseName()` returns it, else the file's game name, and it is the title when the database names nothing |
+A disc set is one `Game` described by its first disc (path, fileName, crc), so favorites, history and keys of a "(Disc 1)" file are kept.
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/Game.kt`
 
 ## GameKey
@@ -307,7 +326,8 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/game/GameSaves.kt`
 | srmAtWrite | ByteArray? | SHA-256 of the save RAM written with this state |
 | png | ByteArray | screenshot, empty when none |
 | state | ByteArray | emulator state |
-Encoded as magic `OMNISTATE`, version, length-prefixed fields, SHA-256 footer, into one array sized up front (no intermediate copy). Defined in: `app/src/main/kotlin/dev/neolao/omniretro/state/StateFile.kt`
+| disc | Int? | index of the disc in the drive when the core had several, else null |
+Encoded as magic `OMNISTATE`, version (2; version 1, without the disc field, is still read), length-prefixed fields, SHA-256 footer, into one array sized up front (no intermediate copy). Defined in: `app/src/main/kotlin/dev/neolao/omniretro/state/StateFile.kt`
 
 ## StateRead
 | Variant | Notes |
