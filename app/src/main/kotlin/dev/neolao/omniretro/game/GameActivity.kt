@@ -304,7 +304,16 @@ class GameActivity : ComponentActivity() {
     private var configStore: ConfigStore? = null
     private var configReached by mutableStateOf(true)
     private val coreOptions by lazy { CoreOptionsStore(settingsFile(applicationContext)) }
-    private val profiles by lazy { TouchProfiles(settingsFile(applicationContext)) }
+    private val profiles by lazy {
+        TouchProfiles(
+            settingsFile(applicationContext),
+            getString(R.string.profiles_default_name),
+            ::numberedProfileName,
+        )
+    }
+
+    private fun numberedProfileName(number: Int): String = getString(R.string.profiles_numbered_name, number)
+
     private var pendingPick: PickPurpose? = null
 
     /** The player answered the DeSmuME save offer of this game: it is not made again in this session. */
@@ -2069,7 +2078,7 @@ class GameActivity : ComponentActivity() {
                 profileOptions(profiles.list(padId, landscape), defaultId, used.id)
             },
             gamesOfUsed = { profiles.gamesUsing(padId, landscape, used.id) },
-            newName = { newProfileName(profiles.list(padId, landscape)) },
+            newName = { newProfileName(profiles.list(padId, landscape), ::numberedProfileName) },
             onPick = { pickProfile(padId, landscape, it) },
             onCreate = { name, fromUsed -> createProfile(padId, used, landscape, name, fromUsed) },
             onRename = { name ->

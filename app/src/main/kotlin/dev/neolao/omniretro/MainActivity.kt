@@ -548,7 +548,8 @@ class MainActivity : ComponentActivity() {
         if (names.size == 1) {
             return names.single()
         }
-        return names.dropLast(1).joinToString(", ") + " or " + names.last()
+        val others = names.dropLast(1).joinToString(", ")
+        return getString(R.string.error_names_or, others, names.last())
     }
 
     private fun failureMessage(failure: RomResolution.Failure): String =

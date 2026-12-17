@@ -269,12 +269,14 @@ internal fun descriptionText(
 private fun labelOf(
     control: TouchControl,
     system: String,
+    quickSave: String,
+    quickLoad: String,
 ): String {
     if (control is TouchControl.Combo) {
         return comboLabel(control.buttons, system)
     }
     if (control is TouchControl.Action) {
-        return actionLabel(control.action)
+        return actionLabel(control.action, quickSave, quickLoad)
     }
     return ownLabelOf(control, system) ?: control.name
 }
@@ -302,12 +304,14 @@ internal fun ControlsCanvas(
 ) {
     val start = ownLabel(system, PadButton.Start) ?: stringResource(R.string.touch_start).uppercase()
     val select = ownLabel(system, PadButton.Select) ?: stringResource(R.string.touch_select).uppercase()
+    val quickSave = stringResource(R.string.touch_quick_save_label)
+    val quickLoad = stringResource(R.string.touch_quick_load_label)
     val paint = remember { labelPaint() }
     Canvas(Modifier.fillMaxSize().alpha(opacity)) {
         val pressed = held.value
         val pushes = stickAxes(placement, sticks.value)
         for ((control, shape) in placement.controls) {
-            var label = labelOf(control, system)
+            var label = labelOf(control, system, quickSave, quickLoad)
             if (control == TouchControl.Start) {
                 label = start
             }

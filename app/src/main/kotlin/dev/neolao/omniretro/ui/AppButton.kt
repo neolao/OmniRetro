@@ -7,11 +7,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 /** The roles of a button: one filled Primary per view, Secondary tonal, Destructive outlined in error, Text in dialogs. */
@@ -26,10 +29,13 @@ fun AppButton(
     enabled: Boolean = true,
     content: @Composable RowScope.() -> Unit,
 ) {
+    val centred: @Composable RowScope.() -> Unit = {
+        ProvideTextStyle(LocalTextStyle.current.copy(textAlign = TextAlign.Center)) { content() }
+    }
     val sized = modifier.focusRing(CircleShape).heightIn(min = MIN_TOUCH_TARGET)
     when (kind) {
-        ButtonKind.Primary -> Button(onClick, sized, enabled, content = content)
-        ButtonKind.Secondary -> FilledTonalButton(onClick, sized, enabled, content = content)
+        ButtonKind.Primary -> Button(onClick, sized, enabled, content = centred)
+        ButtonKind.Secondary -> FilledTonalButton(onClick, sized, enabled, content = centred)
         ButtonKind.Destructive -> {
             val error = MaterialTheme.colorScheme.error
             OutlinedButton(
@@ -38,9 +44,9 @@ fun AppButton(
                 enabled,
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = error),
                 border = BorderStroke(1.dp, error),
-                content = content,
+                content = centred,
             )
         }
-        ButtonKind.Text -> TextButton(onClick, sized, enabled, content = content)
+        ButtonKind.Text -> TextButton(onClick, sized, enabled, content = centred)
     }
 }

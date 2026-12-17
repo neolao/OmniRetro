@@ -34,11 +34,15 @@ fun comboLabel(
         }
     }
 
-/** The short text or symbol on an action button. */
-fun actionLabel(action: TouchAction): String =
+/** The short text or symbol on an action button; [quickSave] and [quickLoad] are the texts of the two states ones. */
+fun actionLabel(
+    action: TouchAction,
+    quickSave: String,
+    quickLoad: String,
+): String =
     when (action) {
-        TouchAction.QuickSave -> "QS"
-        TouchAction.QuickLoad -> "QL"
+        TouchAction.QuickSave -> quickSave
+        TouchAction.QuickLoad -> quickLoad
         TouchAction.FastForward -> "▶▶"
         TouchAction.Rewind -> "◀◀"
         TouchAction.Screen -> "▭"

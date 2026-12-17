@@ -10,6 +10,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
@@ -19,6 +20,7 @@ import dev.neolao.omniretro.update.Release
 import dev.neolao.omniretro.update.UpdateFailure
 import dev.neolao.omniretro.update.UpdateState
 import dev.neolao.omniretro.update.formatSize
+import java.util.Locale
 
 /** The update flow as a dialog; the states without a dialog (idle, checking, installing) show nothing. */
 @Composable
@@ -50,7 +52,13 @@ private fun AvailableDialog(
         text = {
             Column {
                 Text(stringResource(R.string.update_version, release.version.toString()))
-                Text(stringResource(R.string.update_size, formatSize(release.apkSize)))
+                val context = LocalContext.current
+                val size =
+                    formatSize(
+                        release.apkSize,
+                        Locale.getDefault(),
+                    ) { context.getString(R.string.update_size_megabytes, it) }
+                Text(stringResource(R.string.update_size, size))
                 if (release.notes.isNotEmpty()) {
                     Text(
                         release.notes,

@@ -9,7 +9,6 @@ private const val FIELD = "\t"
 private const val DEFAULT_LINE = "default"
 private const val PROFILE_LINE = "profile"
 private const val GAME_LINE = "game"
-private const val DEFAULT_NAME = "Default"
 private const val FIRST_ID = 1
 private const val PROFILE_FIELD_COUNT = 4
 private const val PROFILE_FIELD_COUNT_WITH_OPACITY = 5
@@ -76,16 +75,18 @@ data class TouchProfileSet(
     fun create(
         name: String,
         from: TouchProfile?,
+        numbered: (Int) -> String,
     ): Pair<TouchProfileSet, TouchProfile> {
         val id = profiles.maxOf { it.id } + 1
-        val profile = TouchProfile(id, nameOrDefault(name, profiles.size + 1), from?.layout, from?.opacity)
+        val profile = TouchProfile(id, nameOrDefault(name, numbered(profiles.size + 1)), from?.layout, from?.opacity)
         return copy(profiles = profiles + profile) to profile
     }
 
     fun rename(
         id: Int,
         name: String,
-    ): TouchProfileSet = mapProfile(id) { it.copy(name = nameOrDefault(name, profiles.indexOf(it) + 1)) }
+        numbered: (Int) -> String,
+    ): TouchProfileSet = mapProfile(id) { it.copy(name = nameOrDefault(name, numbered(profiles.indexOf(it) + 1))) }
 
     fun updateLayout(
         id: Int,
@@ -136,19 +137,21 @@ data class TouchProfileSet(
 
     private fun nameOrDefault(
         name: String,
-        number: Int,
+        fallback: String,
     ): String {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) {
-            return "Profile $number"
+            return fallback
         }
         return trimmed
     }
 
     companion object {
-        /** One "Default" profile holding [layout] (null for the computed default layout). */
-        fun initial(layout: CustomLayout?): TouchProfileSet =
-            TouchProfileSet(listOf(TouchProfile(FIRST_ID, DEFAULT_NAME, layout)), FIRST_ID)
+        /** One profile named [defaultName] holding [layout] (null for the computed default layout). */
+        fun initial(
+            layout: CustomLayout?,
+            defaultName: String,
+        ): TouchProfileSet = TouchProfileSet(listOf(TouchProfile(FIRST_ID, defaultName, layout)), FIRST_ID)
     }
 }
 

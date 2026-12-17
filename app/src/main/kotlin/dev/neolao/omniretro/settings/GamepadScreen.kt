@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
 import dev.neolao.omniretro.gamepad.AnalogTriggers
 import dev.neolao.omniretro.gamepad.Assignment
+import dev.neolao.omniretro.gamepad.InputTexts
 import dev.neolao.omniretro.gamepad.Role
 import dev.neolao.omniretro.gamepad.RowOpens
 import dev.neolao.omniretro.gamepad.canSwap
@@ -91,6 +92,7 @@ fun GamepadScreen(
 ) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
+    val texts = remember(context) { inputTexts(context) }
     val store = remember { PadMappings(settingsFile(context.applicationContext)) }
     val default = remember(system) { defaultPadMapping(Settings(context), system) }
     val connected = rememberConnectedPads(context)
@@ -148,7 +150,7 @@ fun GamepadScreen(
                     val label = roleLabel(context, system, role)
                     ListRow(
                         label = label,
-                        trailing = inputText(input),
+                        trailing = inputText(input, texts),
                         enabled = pad != null,
                         onClick = {
                             if (pad != null) {
@@ -211,7 +213,7 @@ fun GamepadScreen(
                             context.getString(
                                 R.string.gamepad_assigned,
                                 roleLabel(context, system, open.role),
-                                inputName(input),
+                                inputName(input, texts),
                             ),
                         )
                         close()
@@ -222,7 +224,7 @@ fun GamepadScreen(
         is Step.Swap ->
             SwapDialog(
                 holder = roleLabel(context, system, open.holder),
-                input = inputName(open.input),
+                input = inputName(open.input, texts),
                 possible = canSwap(mapping, open.role, open.holder),
                 onSwap = {
                     store.swap(system, open.pad, default, open.role, open.input)
@@ -231,7 +233,7 @@ fun GamepadScreen(
                         context.getString(
                             R.string.gamepad_assigned,
                             roleLabel(context, system, open.role),
-                            inputName(open.input),
+                            inputName(open.input, texts),
                         ),
                     )
                     close()
@@ -292,12 +294,22 @@ private fun PadLine(pad: String?) {
 }
 
 @Composable
-private fun inputText(input: Int?): String {
+private fun inputText(
+    input: Int?,
+    texts: InputTexts,
+): String {
     if (input == null) {
         return stringResource(R.string.gamepad_none)
     }
-    return inputName(input)
+    return inputName(input, texts)
 }
+
+private fun inputTexts(context: Context): InputTexts =
+    InputTexts(
+        mode = context.getString(R.string.gamepad_input_mode),
+        back = context.getString(R.string.gamepad_input_back),
+        button = { context.getString(R.string.gamepad_input_button, it) },
+    )
 
 /** The name of a game button, and its name when the console is held the other way when the console has two pads. */
 private fun gameButtonText(

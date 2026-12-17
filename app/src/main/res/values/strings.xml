@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">OmniRetro</string>
+    <string name="app_name" translatable="false">OmniRetro</string>
     <string name="open_rom">Open ROM</string>
     <string name="error_unsupported">%1$s is not supported: no bundled core can play it.</string>
     <string name="error_corrupt_zip">%1$s is not a valid zip file.</string>
@@ -10,6 +10,7 @@
     <string name="error_missing_disc_file">%1$s needs %2$s. Put %2$s in the same folder.</string>
     <string name="error_missing_bios">%1$s needs %2$s. Add %2$s to the BIOS folder or a ROM folder.</string>
     <string name="error_missing_one_bios">%1$s needs one of %2$s. Add one of them to the BIOS folder or a ROM folder.</string>
+    <string name="error_names_or">%1$s or %2$s</string>
     <string name="error_wrong_bios">%1$s cannot start: %2$s is not the right version. Replace it with an original in the BIOS folder or a ROM folder.</string>
     <string name="error_needs_gles3">This phone cannot run %1$s games.</string>
     <string name="error_core_files_no_space">%1$s files could not be prepared: not enough free space. Free some space and start the game again.</string>
@@ -86,6 +87,7 @@
     <string name="settings_update_failed">Could not check for updates. Check your connection.</string>
     <string name="update_title">Update available</string>
     <string name="update_version">OmniRetro %1$s</string>
+    <string name="update_size_megabytes">%1$s MB</string>
     <string name="update_size">Download size: %1$s</string>
     <string name="update_install">Update</string>
     <string name="update_later">Later</string>
@@ -115,6 +117,8 @@
     <string name="touch_start">Start</string>
     <string name="touch_select">Select</string>
     <string name="touch_combo">Combination %1$s</string>
+    <string name="touch_quick_save_label">QS</string>
+    <string name="touch_quick_load_label">QL</string>
     <string name="touch_quick_save">Quick save</string>
     <string name="touch_quick_load">Quick load</string>
     <string name="touch_fast_forward">Fast forward</string>
@@ -164,6 +168,9 @@
     <string name="gamepad_no_pad">Connect a gamepad, or press one of its buttons, to edit its buttons.</string>
     <string name="gamepad_buttons">Buttons</string>
     <string name="gamepad_button_both_pads">%1$s · vertical: %2$s</string>
+    <string name="gamepad_input_mode">Mode</string>
+    <string name="gamepad_input_back">Back</string>
+    <string name="gamepad_input_button">Button %1$s</string>
     <string name="gamepad_none">None</string>
     <string name="gamepad_pause">Pause</string>
     <string name="gamepad_fast_forward">Fast forward</string>
@@ -302,6 +309,12 @@
     <string name="pause_touch_profile">Touch profile: %1$s</string>
     <string name="profiles_title">Touch profile</string>
     <string name="profiles_default_mark">%1$s (default)</string>
+    <string name="profiles_default_name">Default</string>
+    <string name="profiles_numbered_name">Profile %1$d</string>
+    <plurals name="profiles_games_more">
+        <item quantity="one">%1$s and %2$d more</item>
+        <item quantity="other">%1$s and %2$d more</item>
+    </plurals>
     <string name="profiles_new">New profile</string>
     <string name="profiles_create">Create</string>
     <string name="profiles_rename">Rename</string>

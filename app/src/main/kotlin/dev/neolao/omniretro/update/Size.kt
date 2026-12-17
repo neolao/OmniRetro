@@ -1,13 +1,29 @@
 package dev.neolao.omniretro.update
 
-private const val MEGABYTE = 1024.0 * 1024.0
+import java.text.NumberFormat
+import java.util.Locale
 
-/** The size of a download in megabytes: one decimal below 10 MB, whole above. */
-fun formatSize(bytes: Long): String {
+private const val MEGABYTE = 1024.0 * 1024.0
+private const val WHOLE_FROM_TENTHS = 100
+
+/**
+ * The size of a download in megabytes: one decimal below 10 MB, whole above, the number written the way [locale]
+ * does and put in the unit template [withUnit].
+ */
+fun formatSize(
+    bytes: Long,
+    locale: Locale,
+    withUnit: (number: String) -> String,
+): String {
     val megabytes = bytes / MEGABYTE
     val tenths = Math.round(megabytes * 10)
-    if (tenths < 100) {
-        return "${tenths / 10}.${tenths % 10} MB"
+    val format = NumberFormat.getNumberInstance(locale)
+    format.isGroupingUsed = false
+    if (tenths < WHOLE_FROM_TENTHS) {
+        format.minimumFractionDigits = 1
+        format.maximumFractionDigits = 1
+        return withUnit(format.format(tenths / 10.0))
     }
-    return "${Math.round(megabytes)} MB"
+    format.maximumFractionDigits = 0
+    return withUnit(format.format(Math.round(megabytes)))
 }

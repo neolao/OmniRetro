@@ -50,6 +50,7 @@ import dev.neolao.omniretro.settings.Settings
 import dev.neolao.omniretro.settings.SettingsScreen
 import dev.neolao.omniretro.settings.ThemeChoice
 import dev.neolao.omniretro.ui.FOCUS_RING_ROOM
+import dev.neolao.omniretro.ui.FitText
 import dev.neolao.omniretro.ui.focusRing
 import dev.neolao.omniretro.update.UpdateState
 
@@ -165,7 +166,7 @@ fun LibraryScreen(
                             selected = tab == entry,
                             onClick = { selectTab(entry) },
                             icon = { Icon(entry.icon(), contentDescription = null) },
-                            label = { Text(stringResource(entry.label())) },
+                            label = { FitText(stringResource(entry.label())) },
                             modifier = Modifier.padding(FOCUS_RING_ROOM).focusRing(MaterialTheme.shapes.large),
                         )
                     }
@@ -181,7 +182,7 @@ fun LibraryScreen(
                             selected = tab == entry,
                             onClick = { selectTab(entry) },
                             icon = { Icon(entry.icon(), contentDescription = null) },
-                            label = { Text(stringResource(entry.label())) },
+                            label = { FitText(stringResource(entry.label())) },
                             modifier = Modifier.padding(FOCUS_RING_ROOM).focusRing(MaterialTheme.shapes.large),
                         )
                     }

@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
@@ -186,7 +187,13 @@ private fun DeleteProfile(
     onDone: () -> Unit,
 ) {
     val cancelFocus = remember { FocusRequester() }
-    val games = remember(actions) { gamesText(actions.gamesOfUsed(), GAMES_SHOWN) }
+    val context = LocalContext.current
+    val games =
+        remember(actions) {
+            gamesText(actions.gamesOfUsed(), GAMES_SHOWN) { shown, left ->
+                context.resources.getQuantityString(R.plurals.profiles_games_more, left, shown, left)
+            }
+        }
     var message = stringResource(R.string.profiles_delete_message)
     if (games.isNotEmpty()) {
         message = stringResource(R.string.profiles_delete_games_message, games)

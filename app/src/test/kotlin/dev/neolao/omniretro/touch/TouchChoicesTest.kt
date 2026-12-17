@@ -59,9 +59,16 @@ class TouchChoicesTest {
 
     @Test
     fun `each action has its own short label`() {
-        val labels = TouchAction.entries.map { actionLabel(it) }
+        val labels = TouchAction.entries.map { actionLabel(it, "QS", "QL") }
 
         assertEquals(TouchAction.entries.size, labels.toSet().size)
-        assertEquals("QS", actionLabel(TouchAction.QuickSave))
+        assertEquals("QS", actionLabel(TouchAction.QuickSave, "QS", "QL"))
+    }
+
+    @Test
+    fun `the quick save and load labels are the ones given`() {
+        assertEquals("SR", actionLabel(TouchAction.QuickSave, "SR", "CR"))
+        assertEquals("CR", actionLabel(TouchAction.QuickLoad, "SR", "CR"))
+        assertEquals("▶▶", actionLabel(TouchAction.FastForward, "SR", "CR"))
     }
 }

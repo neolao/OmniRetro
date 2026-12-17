@@ -12,8 +12,10 @@ private fun layoutAt(x: Float): CustomLayout =
         },
     )
 
+private fun profileName(number: Int): String = "P$number"
+
 class TouchProfileSetTest {
-    private val start = TouchProfileSet.initial(layoutAt(0.1f))
+    private val start = TouchProfileSet.initial(layoutAt(0.1f), "Default")
 
     @Test
     fun `the initial set has one Default profile holding the given layout`() {
@@ -25,7 +27,7 @@ class TouchProfileSetTest {
 
     @Test
     fun `a game resolves to its assignment, else the default`() {
-        val (created, fight) = start.create("Fight", null)
+        val (created, fight) = start.create("Fight", null, ::profileName)
         val assigned = created.assign("nes:0001", "Zelda", fight.id)
         assertEquals(fight, assigned.resolve("nes:0001"))
         assertEquals(start.profiles.single(), assigned.resolve("nes:0002"))
@@ -44,19 +46,19 @@ class TouchProfileSetTest {
 
     @Test
     fun `create makes an empty profile or a copy of another layout`() {
-        val (withEmpty, empty) = start.create("Empty", null)
+        val (withEmpty, empty) = start.create("Empty", null, ::profileName)
         assertNull(empty.layout)
-        val (_, copy) = withEmpty.create("Copy", start.profiles.single())
+        val (_, copy) = withEmpty.create("Copy", start.profiles.single(), ::profileName)
         assertEquals(layoutAt(0.1f), copy.layout)
         assertTrue(copy.id !in listOf(start.defaultId, empty.id))
     }
 
     @Test
     fun `a blank name becomes Profile N and names are trimmed`() {
-        val (once, trimmed) = start.create("  Fight  ", null)
+        val (once, trimmed) = start.create("  Fight  ", null, ::profileName)
         assertEquals("Fight", trimmed.name)
-        val (_, blank) = once.create("   ", null)
-        assertEquals("Profile 3", blank.name)
+        val (_, blank) = once.create("   ", null, ::profileName)
+        assertEquals("P3", blank.name)
     }
 
     @Test
@@ -65,15 +67,15 @@ class TouchProfileSetTest {
         assertEquals(
             "New",
             start
-                .rename(id, " New ")
+                .rename(id, " New ", ::profileName)
                 .profiles
                 .single()
                 .name,
         )
         assertEquals(
-            "Profile 1",
+            "P1",
             start
-                .rename(id, "")
+                .rename(id, "", ::profileName)
                 .profiles
                 .single()
                 .name,
@@ -87,7 +89,7 @@ class TouchProfileSetTest {
 
     @Test
     fun `deleting a profile returns its games which fall back to the default`() {
-        val (created, fight) = start.create("Fight", null)
+        val (created, fight) = start.create("Fight", null, ::profileName)
         val assigned =
             created
                 .assign("a", "Alpha", fight.id)
@@ -104,7 +106,7 @@ class TouchProfileSetTest {
 
     @Test
     fun `another profile can become the default and then the first can be deleted`() {
-        val (created, fight) = start.create("Fight", null)
+        val (created, fight) = start.create("Fight", null, ::profileName)
         val moved = created.setDefault(fight.id)
         assertEquals(fight, moved.resolve("any"))
         assertTrue(moved.delete(start.defaultId) is DeleteResult.Deleted)
@@ -112,14 +114,14 @@ class TouchProfileSetTest {
 
     @Test
     fun `unassign returns the game to the default`() {
-        val (created, fight) = start.create("Fight", null)
+        val (created, fight) = start.create("Fight", null, ::profileName)
         val assigned = created.assign("a", "Alpha", fight.id)
         assertEquals(start.profiles.single(), assigned.unassign("a").resolve("a"))
     }
 
     @Test
     fun `updating a layout changes it for every game using the profile`() {
-        val (created, fight) = start.create("Fight", null)
+        val (created, fight) = start.create("Fight", null, ::profileName)
         val assigned = created.assign("a", "Alpha", fight.id).assign("b", "Beta", fight.id)
         val updated = assigned.updateLayout(fight.id, layoutAt(0.9f))
         assertEquals(layoutAt(0.9f), updated.resolve("a").layout)
@@ -132,7 +134,7 @@ class TouchProfileSetTest {
         for (system in listOf("nes", "snes")) {
             val pad = padOf(system)!!
             val layout = CustomLayout(pad.associateWith { ControlSpot(0.2f, 0.6f, 1f) })
-            val (created, fight) = TouchProfileSet.initial(layout).create("Fight", null)
+            val (created, fight) = TouchProfileSet.initial(layout, "Default").create("Fight", null, ::profileName)
             val full = created.assign("$system:00ab", "Game", fight.id)
             assertEquals(full, decodeTouchProfileSet(full.encode(), pad))
         }
@@ -145,7 +147,7 @@ class TouchProfileSetTest {
 
     @Test
     fun `a set is read back unchanged, names with special characters included`() {
-        val (created, odd) = start.create("A;b:c,d\ttab\nline %é\\ \"q\"", null)
+        val (created, odd) = start.create("A;b:c,d\ttab\nline %é\\ \"q\"", null, ::profileName)
         val full = created.assign("nes:00ab", "Zelda: the; \"game\"\n2", odd.id).setDefault(odd.id)
         assertEquals(full, decodeTouchProfileSet(full.encode(), GBA_PAD))
     }
@@ -176,7 +178,7 @@ class TouchProfileSetTest {
 
     @Test
     fun `a profile opacity is read back and the others stay unset`() {
-        val (two, fight) = start.create("Fight", null)
+        val (two, fight) = start.create("Fight", null, ::profileName)
         val set = two.updateOpacity(fight.id, 0.4f)
         val back = decodeTouchProfileSet(set.encode(), GBA_PAD)!!
         assertEquals(0.4f, back.profiles.first { it.id == fight.id }.opacity)
@@ -210,15 +212,15 @@ class TouchProfileSetTest {
     @Test
     fun `create copies the opacity of the source and a blank profile has none`() {
         val source = start.updateOpacity(start.defaultId, 0.3f)
-        val (withCopy, copy) = source.create("Copy", source.profiles.single())
+        val (withCopy, copy) = source.create("Copy", source.profiles.single(), ::profileName)
         assertEquals(0.3f, copy.opacity)
-        val (_, blank) = withCopy.create("Blank", null)
+        val (_, blank) = withCopy.create("Blank", null, ::profileName)
         assertNull(blank.opacity)
     }
 
     @Test
     fun `updating the opacity of one profile leaves the others and the layout unchanged`() {
-        val (two, fight) = start.create("Fight", null)
+        val (two, fight) = start.create("Fight", null, ::profileName)
         val updated = two.updateOpacity(start.defaultId, 0.5f)
         assertEquals(0.5f, updated.profiles.first { it.id == start.defaultId }.opacity)
         assertEquals(layoutAt(0.1f), updated.profiles.first { it.id == start.defaultId }.layout)

@@ -9,6 +9,8 @@ import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -74,11 +76,12 @@ import dev.neolao.omniretro.ui.AppButton
 import dev.neolao.omniretro.ui.ButtonKind
 import dev.neolao.omniretro.ui.SliderRow
 import dev.neolao.omniretro.ui.focusRing
+import java.text.NumberFormat
+import java.util.Locale
 
 private const val OUTLINE_WIDTH_DP = 1.5f
 private const val SELECTED_WIDTH_DP = 3f
 private const val DASH_DP = 6f
-private const val PERCENT = 100
 private val TOOLBAR_MAX_WIDTH = 380.dp
 
 /**
@@ -261,6 +264,7 @@ private fun DrawScope.drawOutline(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Toolbar(
     editor: TouchEditor,
@@ -302,17 +306,21 @@ private fun Toolbar(
             editor.selectedRelativeSize,
             editor.sliderRange,
             enabled = selected != null,
-            valueText = percentText(editor.selectedRelativeSize),
+            valueText = percentText(editor.selectedRelativeSize, Locale.getDefault()),
         ) { value, dragged -> onChange(editor.resizeRelative(value, dragged)) }
         SliderRow(
             stringResource(R.string.touch_edit_opacity),
             editor.opacity,
             MIN_TOUCH_OPACITY..MAX_TOUCH_OPACITY,
             enabled = true,
-            valueText = percentText(editor.opacity),
+            valueText = percentText(editor.opacity, Locale.getDefault()),
         ) { value, _ -> onChange(editor.withOpacity(value)) }
         ButtonsRow(editor, system, actions, onChange)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             AppButton(ButtonKind.Secondary, { onChange(editor.reset()) }) {
                 Text(stringResource(R.string.touch_edit_reset))
             }
@@ -325,6 +333,7 @@ private fun Toolbar(
 }
 
 /** Hide or remove the selected button, add a button, bring a hidden one back. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ButtonsRow(
     editor: TouchEditor,
@@ -337,7 +346,11 @@ private fun ButtonsRow(
     if (selected is TouchControl.Default) {
         removeLabel = R.string.touch_edit_hide
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         AppButton(ButtonKind.Secondary, { onChange(editor.hideOrRemove()) }, enabled = selected != null) {
             Text(stringResource(removeLabel))
         }
@@ -490,7 +503,11 @@ private fun Modifier.blocksTouchesBelow(): Modifier =
         }
     }
 
-private fun percentText(fraction: Float): String = "${(fraction * PERCENT).toInt()}%"
+/** The [fraction] as a percentage written the way [locale] does. */
+internal fun percentText(
+    fraction: Float,
+    locale: Locale,
+): String = NumberFormat.getPercentInstance(locale).format(fraction)
 
 /** Gamepad B acts as Back: the key up goes to [onBack], and both key events are consumed. */
 private fun cancelOnGamepadB(

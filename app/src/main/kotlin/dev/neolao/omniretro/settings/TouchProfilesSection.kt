@@ -20,7 +20,13 @@ fun TouchProfilesSection(system: String) {
         return
     }
     val context = LocalContext.current
-    val profiles = remember { TouchProfiles(settingsFile(context.applicationContext)) }
+    val profiles =
+        remember {
+            TouchProfiles(
+                settingsFile(context.applicationContext),
+                context.getString(R.string.profiles_default_name),
+            ) { context.getString(R.string.profiles_numbered_name, it) }
+        }
     SettingsGroup(stringResource(R.string.settings_touch_profiles, systemName(system))) {
         OrientationProfiles(R.string.settings_orientation_landscape, system, landscape = true, profiles)
         OrientationProfiles(R.string.settings_orientation_portrait, system, landscape = false, profiles)

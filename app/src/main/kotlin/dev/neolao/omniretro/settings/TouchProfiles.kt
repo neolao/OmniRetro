@@ -14,12 +14,14 @@ private const val LEGACY_LAYOUT_KEY = "touch_layout_v1_"
 
 /**
  * The touch profiles of every system and orientation, one settings key each, read fresh at every call. A key that is
- * missing or unreadable reads as one "Default" profile holding the layout still stored under the former
+ * missing or unreadable reads as one default profile holding the layout still stored under the former
  * `touch_layout_v1_<system>_<orientation>` key; the first change writes the profiles and ends that migration.
  * A game is named by its [dev.neolao.omniretro.library.GameKey] text.
  */
 class TouchProfiles(
     private val store: SettingsFile,
+    private val defaultName: String,
+    private val numbered: (Int) -> String,
 ) {
     fun list(
         system: String,
@@ -77,7 +79,7 @@ class TouchProfiles(
         landscape: Boolean,
         id: Int,
         name: String,
-    ) = change(system, landscape) { it.rename(id, name) }
+    ) = change(system, landscape) { it.rename(id, name, numbered) }
 
     fun updateLayout(
         system: String,
@@ -145,7 +147,7 @@ class TouchProfiles(
     ): TouchProfile {
         var profile: TouchProfile? = null
         change(system, landscape) { current ->
-            val (set, made) = current.create(name, from)
+            val (set, made) = current.create(name, from, numbered)
             profile = made
             then(Created(set, made))
         }
@@ -174,7 +176,7 @@ class TouchProfiles(
         if (decoded != null) {
             return decoded
         }
-        return TouchProfileSet.initial(decodeCustomLayout(store.get(legacyKey(system, landscape)), pad))
+        return TouchProfileSet.initial(decodeCustomLayout(store.get(legacyKey(system, landscape)), pad), defaultName)
     }
 
     private fun load(

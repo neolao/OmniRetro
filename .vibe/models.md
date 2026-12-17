@@ -310,6 +310,14 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/touch/PressDiff.kt`
 | isVirtual | Boolean | virtual devices never count as a gamepad |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/touch/Gamepads.kt`
 
+## InputTexts
+| Field | Type | Notes |
+|---|---|---|
+| mode | String | name of the Mode key |
+| back | String | name of the Back key |
+| button | (number: String) -> String | "Button N" template, for a bare key code number and `KEYCODE_BUTTON_n` |
+The words of an input name that are not printed on a pad, from string resources (ADR 037); other Android key code words stay English. Defined in: `app/src/main/kotlin/dev/neolao/omniretro/gamepad/PadInputNames.kt`
+
 ## SaveResult
 | Field | Type | Notes |
 |---|---|---|
