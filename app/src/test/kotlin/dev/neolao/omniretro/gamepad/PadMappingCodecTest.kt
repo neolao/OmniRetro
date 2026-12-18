@@ -88,4 +88,79 @@ class PadMappingCodecTest {
         val text = HEAD + "P\tA=none\tB=97\tPause=4\tFastForward=105\tRewind=none"
         assertEquals(96, decodeMappings(text, DEFAULT)["P"]!!.inputs[A])
     }
+
+    @Test
+    fun `a pause chord round-trips`() {
+        val edited = PadMapping(DEFAULT.inputs, 103 to 102)
+        val back = decodeMappings(encodeMappings(mapOf("Pad" to edited)), CHORD_DEFAULT)
+        assertEquals(mapOf("Pad" to edited), back)
+    }
+
+    @Test
+    fun `a table without a chord gets the default chord`() {
+        val back = decodeMappings(HEAD + "Pad\tA=97\tB=96\tPause=4\tFastForward=105\tRewind=none", CHORD_DEFAULT)
+        assertEquals(109 to 108, back.getValue("Pad").pauseChord)
+    }
+
+    @Test
+    fun `a broken chord gets the default chord`() {
+        for (broken in listOf("x+y", "102", "102+102", "102+", "none")) {
+            val text = HEAD + "Pad\tA=96\tB=97\tPause=4\tFastForward=105\tRewind=none\tPauseChord=$broken"
+            assertEquals(broken, 109 to 108, decodeMappings(text, CHORD_DEFAULT).getValue("Pad").pauseChord)
+        }
+    }
+
+    @Test
+    fun `the chord is written as two key codes joined by a plus`() {
+        val text = encodeMappings(mapOf("Pad" to PadMapping(linkedMapOf(A to 96), 103 to 102)))
+        assertEquals(HEAD + "Pad\tA=96\tPauseChord=103+102", text)
+    }
+
+    @Test
+    fun `a chord written in the other order is read as the default order`() {
+        val text = HEAD + "Pad\tA=96\tB=97\tPause=4\tFastForward=105\tRewind=none\tPauseChord=108+109"
+        assertEquals(109 to 108, decodeMappings(text, CHORD_DEFAULT).getValue("Pad").pauseChord)
+    }
+
+    @Test
+    fun `a shortcut on a chord key is cleared and every other role kept`() {
+        val text = HEAD + "Pad\tA=96\tB=95\tPause=4\tFastForward=109\tRewind=none\tPauseChord=109+108"
+        val expected =
+            PadMapping(
+                linkedMapOf(
+                    A to 96,
+                    B to 95,
+                    Role.Pause to 4,
+                    Role.FastForward to null,
+                    Role.Rewind to null,
+                ),
+                109 to 108,
+            )
+        assertEquals(expected, decodeMappings(text, CHORD_DEFAULT).getValue("Pad"))
+    }
+
+    @Test
+    fun `a legacy table without a chord gets the default chord, clearing the shortcut on its keys`() {
+        val text = HEAD + "Pad\tA=96\tB=95\tPause=4\tFastForward=109\tRewind=none"
+        val expected =
+            PadMapping(
+                linkedMapOf(
+                    A to 96,
+                    B to 95,
+                    Role.Pause to 4,
+                    Role.FastForward to null,
+                    Role.Rewind to null,
+                ),
+                109 to 108,
+            )
+        assertEquals(expected, decodeMappings(text, CHORD_DEFAULT).getValue("Pad"))
+    }
+
+    @Test
+    fun `Pause on a chord key is kept`() {
+        val text = HEAD + "Pad\tA=96\tB=97\tPause=109\tFastForward=105\tRewind=none"
+        assertEquals(109, decodeMappings(text, CHORD_DEFAULT).getValue("Pad").inputs[Role.Pause])
+    }
 }
+
+private val CHORD_DEFAULT = PadMapping(DEFAULT.inputs, 109 to 108)

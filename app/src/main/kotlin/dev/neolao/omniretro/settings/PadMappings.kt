@@ -11,6 +11,7 @@ import dev.neolao.omniretro.gamepad.decodeMappings
 import dev.neolao.omniretro.gamepad.defaultMapping
 import dev.neolao.omniretro.gamepad.encodeMappings
 import dev.neolao.omniretro.gamepad.swap
+import dev.neolao.omniretro.gamepad.withChord
 
 private const val MAPPINGS_KEY = "gamepad_mapping_v1_"
 
@@ -65,7 +66,7 @@ class PadMappings(
             result = outcome
             when (outcome) {
                 is Assignment.Done -> tables + (padName.trim() to outcome.mapping)
-                is Assignment.Taken -> tables
+                is Assignment.Taken, Assignment.InChord -> tables
             }
         }
         return result
@@ -90,6 +91,16 @@ class PadMappings(
         role: Role,
     ) = change(system, default) { tables ->
         tables + (padName.trim() to clear(tables[padName.trim()] ?: default, role))
+    }
+
+    /** Opens pause on [chord] for the pad; a shortcut on one of its keys is left without input, the rest stays. */
+    fun setPauseChord(
+        system: String,
+        padName: String,
+        default: PadMapping,
+        chord: Pair<Int, Int>,
+    ) = change(system, default) { tables ->
+        tables + (padName.trim() to (tables[padName.trim()] ?: default).withChord(chord))
     }
 
     /** Forgets the pad's stored mapping: it goes back to the default. */

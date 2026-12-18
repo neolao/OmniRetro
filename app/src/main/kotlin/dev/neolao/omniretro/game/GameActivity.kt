@@ -332,12 +332,15 @@ class GameActivity : ComponentActivity() {
     private var fastForward by mutableStateOf(FastForward(FastForwardSpeed.X2))
     private val analogTriggers = AnalogTriggers()
     private val pressedKeys = PressedKeys()
+    private val chordDetector = PauseChordDetector()
     private val dsLastScreens by lazy { DsLastScreens(settingsFile(applicationContext)) }
     private val stylusMotion = StylusMotion()
     private var rewind by mutableStateOf<RewindDriver?>(null)
 
     // Read when the screen resumes: the input handlers run for every gamepad event.
     private var padRouting = PadRouting(PadMapping(emptyMap()), emptyMap())
+    private val players by lazy { playersOf(system) }
+    private val playerPads by lazy { PlayerPads(players) }
     private val inputDeviceListener =
         object : InputManager.InputDeviceListener {
             override fun onInputDeviceAdded(deviceId: Int) = refreshGamepadPresence()
@@ -1069,6 +1072,18 @@ class GameActivity : ComponentActivity() {
         val inputManager = getSystemService(InputManager::class.java)
         val devices = inputManager.inputDeviceIds.toList().mapNotNull { inputManager.getInputDevice(it) }
         gamepadPresent = hasGamepad(devices.map { InputDeviceInfo(it.sources, it.isVirtual) })
+        val change = playerPads.sync(devices.associate { it.id to it.controllerNumber })
+        if (state != GameState.Running) {
+            return
+        }
+        val lostPlayer = change.lostPlayers.firstOrNull()
+        val view = retroView
+        if (lostPlayer != null) {
+            openPause()
+            toast(getString(R.string.gamepad_disconnected, lostPlayer))
+        } else if (change.portChanged && view != null) {
+            releaseGamepad(view)
+        }
     }
 
     /** One entry per disc, in disc order, as the sheet spells it; empty for a copied game. */
@@ -1181,13 +1196,15 @@ class GameActivity : ComponentActivity() {
     }
 
     /**
-     * Plays port 0 with the controller [controllerIdOf] picks for the system, when the core offers it.
+     * Plays every port of the system with the controller [controllerIdOf] picks for it, when the core offers it.
      * Must run before a state is restored (ADR 021).
      */
     private suspend fun chooseController(view: CoreSession) {
-        val id = controllerIdOf(system, view.offeredControllers(0))
-        if (id != null) {
-            view.setControllerType(0, id)
+        for (port in 0 until players) {
+            val id = controllerIdOf(system, view.offeredControllers(port))
+            if (id != null) {
+                view.setControllerType(port, id)
+            }
         }
     }
 
@@ -2394,6 +2411,9 @@ class GameActivity : ComponentActivity() {
             return super.onKeyDown(keyCode, event)
         }
         analogTriggers.keyDown(event.deviceId, keyCode, event.repeatCount)
+        if (pauseOnChord(event.deviceId, keyCode, event.repeatCount > 0, event.device?.name)) {
+            return true
+        }
         val route =
             pressedKeys.down(
                 event.deviceId,
@@ -2416,12 +2436,32 @@ class GameActivity : ComponentActivity() {
         if (!isGamepad(event.source)) {
             return super.onKeyUp(keyCode, event)
         }
+        chordDetector.up(event.deviceId, keyCode)
         val route = pressedKeys.up(event.deviceId, keyCode) ?: routeOfKey(keyCode, event)
         when (route) {
             is Route.Game -> return sendGameKey(route.button, event, false)
             Route.Unmapped -> return forwardUnmappedKey(keyCode, event, false)
             Route.Pause, Route.FastForward, Route.Rewind, Route.DsScreen -> return releaseShortcut(route)
         }
+    }
+
+    /**
+     * Feeds the pause combination of the pad named [padName]; when it completes while the game runs, the key's release
+     * becomes a Pause release (nothing) and pause opens. The first key of the combination reached the game already.
+     */
+    private fun pauseOnChord(
+        deviceId: Int,
+        keyCode: Int,
+        repeat: Boolean,
+        padName: String?,
+    ): Boolean {
+        val completed = chordDetector.down(deviceId, keyCode, repeat, padRouting.pauseChordFor(padName))
+        if (!completed || state != GameState.Running) {
+            return false
+        }
+        pressedKeys.down(deviceId, keyCode, repeat = false, Route.Pause)
+        openPause()
+        return true
     }
 
     private fun usableNow(
@@ -2444,7 +2484,8 @@ class GameActivity : ComponentActivity() {
 
     /**
      * A key no role holds still reaches the core while it runs, except Back, which keeps opening the pause panel, and
-     * the key of a console button, which the core would read as that button.
+     * the key of a console button, which the core would read as that button. A pad with no port is consumed, so Android
+     * never turns its keys into Back or Enter.
      */
     private fun forwardUnmappedKey(
         keyCode: Int,
@@ -2454,7 +2495,7 @@ class GameActivity : ComponentActivity() {
         if (!state.forwardsToCore() || keyCode == KeyEvent.KEYCODE_BACK) {
             return superKey(keyCode, event, down)
         }
-        if (swallowsUnmapped(system, keyCode)) {
+        if (swallowsUnmapped(system, keyCode) || playerPads.portOf(event.deviceId) == null) {
             return true
         }
         return sendToCore(keyCode, event, down)
@@ -2464,22 +2505,19 @@ class GameActivity : ComponentActivity() {
         keyCode: Int,
         event: KeyEvent,
         down: Boolean,
-    ): Boolean {
-        val controllerNumber = event.device?.controllerNumber ?: 0
-        return sendKeyToCore(keyCode, controllerNumber, down)
-    }
+    ): Boolean = sendKeyToCore(keyCode, playerPads.portOf(event.deviceId), down)
 
     /** Sends [keyCode] as the core wants it and records it as held; false when the core takes no such key. */
     private fun sendKeyToCore(
         keyCode: Int,
-        controllerNumber: Int,
+        port: Int?,
         down: Boolean,
     ): Boolean {
         val view = retroView
         if (view == null) {
             return false
         }
-        val key = heldKeys.key(keyCode, controllerNumber, down)
+        val key = heldKeys.key(keyCode, port, down)
         if (key == null) {
             return false
         }
@@ -2544,8 +2582,8 @@ class GameActivity : ComponentActivity() {
         if (view == null) {
             return
         }
-        val controllerNumber = event.device?.controllerNumber ?: 0
-        for (move in heldKeys.sticks(event.source, controllerNumber, event::getAxisValue)) {
+        val port = playerPads.portOf(event.deviceId)
+        for (move in heldKeys.sticks(event.source, port, event::getAxisValue)) {
             view.motion(move.stick, move.x, move.y, move.port)
         }
     }
@@ -2553,15 +2591,25 @@ class GameActivity : ComponentActivity() {
     /** An analog trigger acts as the key it stands for, routed by the pad that pulled it. */
     private fun readTriggers(event: MotionEvent) {
         val values = readTriggers(event::getAxisValue)
-        val controllerNumber = event.device?.controllerNumber ?: 0
+        val port = playerPads.portOf(event.deviceId)
         for (edge in analogTriggers.edges(event.deviceId, values.left, values.right)) {
             val current = padRouting.routeOf(event.device?.name, edge.keyCode)
             if (edge.pressed) {
-                val route = pressedKeys.down(event.deviceId, edge.keyCode, false, usableNow(current, edge.keyCode))
-                runTrigger(route, true, controllerNumber)
+                if (pauseOnChord(event.deviceId, edge.keyCode, repeat = false, event.device?.name)) {
+                    continue
+                }
+                val route =
+                    pressedKeys.down(
+                        event.deviceId,
+                        edge.keyCode,
+                        repeat = false,
+                        usableNow(current, edge.keyCode),
+                    )
+                runTrigger(route, true, port)
             } else {
+                chordDetector.up(event.deviceId, edge.keyCode)
                 val route = pressedKeys.up(event.deviceId, edge.keyCode) ?: current
-                runTrigger(route, false, controllerNumber)
+                runTrigger(route, false, port)
             }
         }
     }
@@ -2569,10 +2617,10 @@ class GameActivity : ComponentActivity() {
     private fun runTrigger(
         route: Route,
         pressed: Boolean,
-        controllerNumber: Int,
+        port: Int?,
     ) {
         when (route) {
-            is Route.Game -> sendTriggerKey(route.button, pressed, controllerNumber)
+            is Route.Game -> sendTriggerKey(route.button, pressed, port)
             Route.Unmapped -> Unit
             Route.Pause, Route.FastForward, Route.Rewind, Route.DsScreen -> {
                 if (pressed) {
@@ -2587,11 +2635,11 @@ class GameActivity : ComponentActivity() {
     private fun sendTriggerKey(
         button: PadButton,
         pressed: Boolean,
-        controllerNumber: Int,
+        port: Int?,
     ) {
         val keyCode = keyCodeOf(button)
         if (keyCode != null && state.forwardsToCore()) {
-            sendKeyToCore(keyCode, controllerNumber, pressed)
+            sendKeyToCore(keyCode, port, pressed)
         }
     }
 

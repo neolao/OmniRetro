@@ -158,4 +158,18 @@ class SwallowsUnmappedKeyTest {
         assertFalse(swallowsUnmapped("gba", 19))
         assertFalse(swallowsUnmapped("gba", 99))
     }
+
+    @Test
+    fun `a pad's chord is its table's, else the default's`() {
+        val routing =
+            PadRouting(
+                PadMapping(DEFAULT.inputs, 109 to 108),
+                mapOf(
+                    "Xbox" to PadMapping(SWAPPED.inputs, 102 to 103),
+                ),
+            )
+        assertEquals(102 to 103, routing.pauseChordFor("  Xbox "))
+        assertEquals(109 to 108, routing.pauseChordFor("Other"))
+        assertEquals(109 to 108, routing.pauseChordFor(null))
+    }
 }

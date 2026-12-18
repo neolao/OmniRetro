@@ -8,10 +8,10 @@ class HeldKeys {
     /** Records [keyCode] of a pad as held or lifted, and returns what to send the core; null when it takes no such key. */
     fun key(
         keyCode: Int,
-        controllerNumber: Int,
+        port: Int?,
         down: Boolean,
     ): RetroKey? {
-        val key = retroKeyOf(keyCode, controllerNumber)
+        val key = retroKeyOf(keyCode, port)
         if (key == null) {
             return null
         }
@@ -26,10 +26,10 @@ class HeldKeys {
     /** Records the port of each stick move of a joystick, and returns the moves to send the core. */
     fun sticks(
         source: Int,
-        controllerNumber: Int,
+        port: Int?,
         axis: (Int) -> Float,
     ): List<StickMove> {
-        val moves = stickMovesOf(source, controllerNumber, axis)
+        val moves = stickMovesOf(source, port, axis)
         for (move in moves) {
             stickPorts.add(move.port)
         }

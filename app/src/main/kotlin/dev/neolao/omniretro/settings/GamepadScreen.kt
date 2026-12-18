@@ -35,8 +35,10 @@ import dev.neolao.omniretro.R
 import dev.neolao.omniretro.gamepad.AnalogTriggers
 import dev.neolao.omniretro.gamepad.Assignment
 import dev.neolao.omniretro.gamepad.InputTexts
+import dev.neolao.omniretro.gamepad.PadMapping
 import dev.neolao.omniretro.gamepad.Role
 import dev.neolao.omniretro.gamepad.RowOpens
+import dev.neolao.omniretro.gamepad.SwapCheck
 import dev.neolao.omniretro.gamepad.canSwap
 import dev.neolao.omniretro.gamepad.editedPad
 import dev.neolao.omniretro.gamepad.inputName
@@ -80,6 +82,11 @@ private sealed interface Step {
 
     data class Reset(
         val pad: String,
+    ) : Step
+
+    data class Chord(
+        val pad: String,
+        val held: Set<Int>,
     ) : Step
 }
 
@@ -159,6 +166,19 @@ fun GamepadScreen(
                         },
                     )
                 }
+                PauseChordRows(
+                    mapping = mapping,
+                    default = default,
+                    texts = texts,
+                    enabled = pad != null,
+                    onEdit = { if (pad != null) step = Step.Chord(pad, heldOf(pad, held)) },
+                    onReset = { defaultChord ->
+                        if (pad != null) {
+                            store.setPauseChord(system, pad, default, defaultChord)
+                            version += 1
+                        }
+                    },
+                )
                 AppButton(
                     ButtonKind.Secondary,
                     onClick = { if (pad != null) step = Step.Reset(pad) },
@@ -205,18 +225,23 @@ fun GamepadScreen(
                 held = open.held,
                 onInput = { input ->
                     val outcome = store.assign(system, open.pad, default, open.role, input)
-                    if (outcome is Assignment.Taken) {
-                        step = Step.Swap(open.role, open.pad, input, outcome.role)
-                    } else {
-                        version += 1
-                        announce(
-                            context.getString(
-                                R.string.gamepad_assigned,
-                                roleLabel(context, system, open.role),
-                                inputName(input, texts),
-                            ),
-                        )
-                        close()
+                    when (outcome) {
+                        is Assignment.Taken -> step = Step.Swap(open.role, open.pad, input, outcome.role)
+                        is Assignment.InChord -> {
+                            announce(context.getString(R.string.gamepad_in_chord))
+                            close()
+                        }
+                        is Assignment.Done -> {
+                            version += 1
+                            announce(
+                                context.getString(
+                                    R.string.gamepad_assigned,
+                                    roleLabel(context, system, open.role),
+                                    inputName(input, texts),
+                                ),
+                            )
+                            close()
+                        }
                     }
                 },
                 onCancel = close,
@@ -225,7 +250,7 @@ fun GamepadScreen(
             SwapDialog(
                 holder = roleLabel(context, system, open.holder),
                 input = inputName(open.input, texts),
-                possible = canSwap(mapping, open.role, open.holder),
+                check = canSwap(mapping, open.role, open.input),
                 onSwap = {
                     store.swap(system, open.pad, default, open.role, open.input)
                     version += 1
@@ -239,6 +264,20 @@ fun GamepadScreen(
                     close()
                 },
                 onDismiss = close,
+            )
+        is Step.Chord ->
+            ChordCaptureDialog(
+                pad = open.pad,
+                held = open.held,
+                mapping = mapping,
+                texts = texts,
+                roleLabel = { roleLabel(context, system, it) },
+                onConfirm = { chord ->
+                    store.setPauseChord(system, open.pad, default, chord)
+                    version += 1
+                    close()
+                },
+                onCancel = close,
             )
         is Step.Reset ->
             ConfirmDialog(
@@ -281,6 +320,39 @@ private fun trackKey(
         triggers.keyDown(key.deviceId, key.keyCode, key.repeatCount)
     } else {
         held -= pad to key.keyCode
+    }
+}
+
+/** The pause combination row, and the way back to the default one when it was changed. */
+@Composable
+private fun PauseChordRows(
+    mapping: PadMapping,
+    default: PadMapping,
+    texts: InputTexts,
+    enabled: Boolean,
+    onEdit: () -> Unit,
+    onReset: (Pair<Int, Int>) -> Unit,
+) {
+    val chord = mapping.pauseChord
+    val defaultChord = default.pauseChord
+    if (chord == null || defaultChord == null) {
+        return
+    }
+    ListRow(
+        label = stringResource(R.string.gamepad_chord),
+        trailing = chordText(chord, texts),
+        enabled = enabled,
+        onClick = onEdit,
+    )
+    if (chord != defaultChord) {
+        AppButton(
+            ButtonKind.Text,
+            onClick = { onReset(defaultChord) },
+            modifier = Modifier.padding(horizontal = 8.dp),
+            enabled = enabled,
+        ) {
+            Text(stringResource(R.string.gamepad_chord_reset, chordText(defaultChord, texts)))
+        }
     }
 }
 
@@ -362,11 +434,11 @@ private fun ChooseDialog(
 private fun SwapDialog(
     holder: String,
     input: String,
-    possible: Boolean,
+    check: SwapCheck,
     onSwap: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    if (possible) {
+    if (check == SwapCheck.Possible) {
         ConfirmDialog(
             text = stringResource(R.string.gamepad_swap_confirm, input, holder),
             confirmLabel = stringResource(R.string.gamepad_swap),
@@ -375,8 +447,14 @@ private fun SwapDialog(
         )
         return
     }
+    val refusal =
+        if (check == SwapCheck.InChord) {
+            stringResource(R.string.gamepad_in_chord)
+        } else {
+            stringResource(R.string.gamepad_swap_impossible, holder)
+        }
     ConfirmDialog(
-        text = stringResource(R.string.gamepad_swap_impossible, holder),
+        text = refusal,
         confirmLabel = null,
         onConfirm = {},
         onDismiss = onDismiss,

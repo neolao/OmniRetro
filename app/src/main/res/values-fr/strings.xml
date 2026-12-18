@@ -164,6 +164,7 @@
     <string name="settings_gamepad">Manette</string>
     <string name="gamepad_title">Manette %1$s</string>
     <string name="gamepad_editing">Boutons de %1$s</string>
+    <string name="gamepad_disconnected">Manette du joueur %1$d déconnectée</string>
     <string name="gamepad_no_pad">Branchez une manette, ou appuyez sur l\'un de ses boutons, pour modifier ses boutons.</string>
     <string name="gamepad_buttons">Boutons</string>
     <string name="gamepad_button_both_pads">%1$s · vertical : %2$s</string>
@@ -184,6 +185,16 @@
     <string name="gamepad_swap">Échanger</string>
     <string name="gamepad_swap_confirm">%1$s est utilisé par %2$s. Échanger ?</string>
     <string name="gamepad_swap_impossible">%1$s a besoin d\'un bouton. Donnez d\'abord un autre bouton à %1$s.</string>
+    <string name="gamepad_chord">Combinaison de pause</string>
+    <string name="gamepad_chord_join">%1$s + %2$s</string>
+    <string name="gamepad_chord_text">Appuyez sur les deux boutons en même temps</string>
+    <string name="gamepad_chord_held">Maintenu : %1$s</string>
+    <string name="gamepad_chord_confirm">Confirmer</string>
+    <string name="gamepad_chord_single">Maintenez deux boutons en même temps</string>
+    <string name="gamepad_chord_same">Appuyez sur deux boutons différents</string>
+    <string name="gamepad_chord_used">Déjà utilisé pour %1$s</string>
+    <string name="gamepad_in_chord">Utilisé par la combinaison de pause</string>
+    <string name="gamepad_chord_reset">Revenir à %1$s</string>
     <string name="gamepad_reset">Réinitialiser</string>
     <string name="gamepad_reset_confirm">Réinitialiser les boutons %1$s pour %2$s ?</string>
     <string name="gamepad_configured">Manettes configurées</string>

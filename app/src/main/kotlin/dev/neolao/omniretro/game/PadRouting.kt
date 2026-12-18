@@ -22,6 +22,14 @@ class PadRouting(
         }
         return routeOf(stored[padName.trim()] ?: default, keyCode)
     }
+
+    /** The two inputs that open pause on this pad model. */
+    fun pauseChordFor(padName: String?): Pair<Int, Int>? {
+        if (padName.isNullOrBlank()) {
+            return default.pauseChord
+        }
+        return (stored[padName.trim()] ?: default).pauseChord
+    }
 }
 
 /** The routing of [system], its stored tables read once so that no event reads a file. */

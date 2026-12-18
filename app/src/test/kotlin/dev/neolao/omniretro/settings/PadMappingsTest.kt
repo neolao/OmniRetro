@@ -95,4 +95,25 @@ class PadMappingsTest {
         assertEquals("l2", file.get("fast_forward_button"))
         assertNull(file.get("rewind_button"))
     }
+
+    @Test
+    fun `a pause chord is stored per pad and read back, the roles untouched`() {
+        val mappings = PadMappings(file)
+        val chorded = PadMapping(DEFAULT.inputs, 109 to 108)
+        mappings.setPauseChord("gba", "Pad", chorded, 103 to 102)
+        assertEquals(103 to 102, PadMappings(file).mapping("gba", "Pad", chorded).pauseChord)
+        assertEquals(DEFAULT.inputs, PadMappings(file).mapping("gba", "Pad", chorded).inputs)
+        assertEquals(109 to 108, PadMappings(file).mapping("gba", "Other", chorded).pauseChord)
+    }
+
+    @Test
+    fun `a chord on the key of a shortcut clears that shortcut and keeps the other roles`() {
+        val mappings = PadMappings(file)
+        val onStart = PadMapping(DEFAULT.inputs + (Role.Rewind to 108) + (A to 120), 103 to 102)
+        mappings.assign("gba", "Pad", onStart, A, 121)
+        mappings.setPauseChord("gba", "Pad", onStart, 109 to 108)
+        val stored = PadMappings(file).mapping("gba", "Pad", onStart)
+        assertEquals(109 to 108, stored.pauseChord)
+        assertEquals(DEFAULT.inputs + (A to 121) + (Role.Rewind to null), stored.inputs)
+    }
 }

@@ -87,18 +87,87 @@ class PadMappingTest {
 
     @Test
     fun `a swap is possible when the role being set has an input`() {
-        assertEquals(true, canSwap(BASE, A, B))
-        assertEquals(true, canSwap(BASE, Role.FastForward, Role.Pause))
+        assertEquals(SwapCheck.Possible, canSwap(BASE, A, 97))
+        assertEquals(SwapCheck.Possible, canSwap(BASE, Role.FastForward, 4))
     }
 
     @Test
     fun `a swap is possible when the holder may be none`() {
-        assertEquals(true, canSwap(BASE, Role.Rewind, Role.FastForward))
+        assertEquals(SwapCheck.Possible, canSwap(BASE, Role.Rewind, 105))
     }
 
     @Test
     fun `a swap is impossible when the role has no input and the holder needs one`() {
-        assertEquals(false, canSwap(BASE, Role.Rewind, A))
-        assertEquals(false, canSwap(BASE, Role.Rewind, Role.Pause))
+        assertEquals(SwapCheck.NeedsInput, canSwap(BASE, Role.Rewind, 96))
+        assertEquals(SwapCheck.NeedsInput, canSwap(BASE, Role.Rewind, 4))
+    }
+
+    @Test
+    fun `assign, swap and clear keep the pause chord`() {
+        val chorded = PadMapping(BASE.inputs, 102 to 103)
+        assertEquals(102 to 103, (assign(chorded, A, 110) as Assignment.Done).mapping.pauseChord)
+        assertEquals(102 to 103, swap(chorded, A, 97).pauseChord)
+        assertEquals(102 to 103, clear(chorded, Role.Rewind).pauseChord)
+    }
+
+    @Test
+    fun `refuses a shortcut on a key of the pause chord`() {
+        val chorded = PadMapping(BASE.inputs, 109 to 108)
+        assertEquals(Assignment.InChord, assign(chorded, Role.FastForward, 108))
+        assertEquals(Assignment.InChord, assign(chorded, Role.Rewind, 109))
+    }
+
+    @Test
+    fun `lets Pause take a key of the pause chord`() {
+        val chorded = PadMapping(BASE.inputs, 109 to 108)
+        val result = assign(chorded, Role.Pause, 109) as Assignment.Done
+        assertEquals(109, result.mapping.inputs[Role.Pause])
+        assertEquals(SwapCheck.Possible, canSwap(chorded, Role.Pause, 108))
+    }
+
+    @Test
+    fun `lets a game button take a key of the pause chord`() {
+        val chorded = PadMapping(BASE.inputs, 109 to 108)
+        val result = assign(chorded, A, 109) as Assignment.Done
+        assertEquals(109, result.mapping.inputs[A])
+    }
+
+    @Test
+    fun `a swap is refused when it puts a shortcut on a chord key`() {
+        val chorded = PadMapping(BASE.inputs + (A to 109), 109 to 108)
+        assertEquals(SwapCheck.InChord, canSwap(chorded, Role.FastForward, 109))
+        assertEquals(chorded, swap(chorded, Role.FastForward, 109))
+    }
+
+    @Test
+    fun `a swap is refused when the holder shortcut would take a chord key`() {
+        val chorded = PadMapping(BASE.inputs + (A to 109), 109 to 108)
+        assertEquals(SwapCheck.InChord, canSwap(chorded, A, 105))
+        assertEquals(chorded, swap(chorded, A, 105))
+    }
+
+    @Test
+    fun `chord keys are the same pair in either order`() {
+        assertEquals(109 to 108, chordOf(108, 109))
+        assertEquals(109 to 108, chordOf(109, 108))
+    }
+
+    @Test
+    fun `a chord clears the shortcuts on its keys and keeps every other role`() {
+        val start = PadMapping(BASE.inputs + (Role.Rewind to 108) + (Role.FastForward to 109))
+        val chorded = start.withChord(109 to 108)
+        assertEquals(109 to 108, chorded.pauseChord)
+        assertEquals(BASE.inputs + (Role.Rewind to null) + (Role.FastForward to null), chorded.inputs)
+    }
+
+    @Test
+    fun `a chord leaves Pause on one of its keys and the game buttons alone`() {
+        val start = PadMapping(BASE.inputs + (Role.Pause to 109) + (A to 108))
+        assertEquals(start.inputs, start.withChord(109 to 108).inputs)
+    }
+
+    @Test
+    fun `a swap with no holder on a free input is possible`() {
+        assertEquals(SwapCheck.Possible, canSwap(BASE, A, 110))
     }
 }

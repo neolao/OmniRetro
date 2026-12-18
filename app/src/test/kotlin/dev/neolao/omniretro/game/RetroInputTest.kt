@@ -11,38 +11,38 @@ import org.junit.Test
 class RetroInputTest {
     @Test
     fun `swaps A with B for the core`() {
-        assertEquals(RetroKey(KeyEvent.KEYCODE_BUTTON_B, 0), retroKeyOf(KeyEvent.KEYCODE_BUTTON_A, 1))
-        assertEquals(RetroKey(KeyEvent.KEYCODE_BUTTON_A, 0), retroKeyOf(KeyEvent.KEYCODE_BUTTON_B, 1))
+        assertEquals(RetroKey(KeyEvent.KEYCODE_BUTTON_B, 0), retroKeyOf(KeyEvent.KEYCODE_BUTTON_A, 0))
+        assertEquals(RetroKey(KeyEvent.KEYCODE_BUTTON_A, 0), retroKeyOf(KeyEvent.KEYCODE_BUTTON_B, 0))
     }
 
     @Test
     fun `swaps X with Y for the core`() {
-        assertEquals(RetroKey(KeyEvent.KEYCODE_BUTTON_Y, 0), retroKeyOf(KeyEvent.KEYCODE_BUTTON_X, 1))
-        assertEquals(RetroKey(KeyEvent.KEYCODE_BUTTON_X, 0), retroKeyOf(KeyEvent.KEYCODE_BUTTON_Y, 1))
+        assertEquals(RetroKey(KeyEvent.KEYCODE_BUTTON_Y, 0), retroKeyOf(KeyEvent.KEYCODE_BUTTON_X, 0))
+        assertEquals(RetroKey(KeyEvent.KEYCODE_BUTTON_X, 0), retroKeyOf(KeyEvent.KEYCODE_BUTTON_Y, 0))
     }
 
     @Test
     fun `keeps the other gamepad keys as they are`() {
-        assertEquals(RetroKey(KeyEvent.KEYCODE_DPAD_UP, 0), retroKeyOf(KeyEvent.KEYCODE_DPAD_UP, 1))
-        assertEquals(RetroKey(KeyEvent.KEYCODE_BUTTON_START, 0), retroKeyOf(KeyEvent.KEYCODE_BUTTON_START, 1))
-        assertEquals(RetroKey(KeyEvent.KEYCODE_BUTTON_THUMBR, 0), retroKeyOf(KeyEvent.KEYCODE_BUTTON_THUMBR, 1))
+        assertEquals(RetroKey(KeyEvent.KEYCODE_DPAD_UP, 0), retroKeyOf(KeyEvent.KEYCODE_DPAD_UP, 0))
+        assertEquals(RetroKey(KeyEvent.KEYCODE_BUTTON_START, 0), retroKeyOf(KeyEvent.KEYCODE_BUTTON_START, 0))
+        assertEquals(RetroKey(KeyEvent.KEYCODE_BUTTON_THUMBR, 0), retroKeyOf(KeyEvent.KEYCODE_BUTTON_THUMBR, 0))
     }
 
     @Test
-    fun `plays the port before the controller number`() {
-        assertEquals(RetroKey(KeyEvent.KEYCODE_BUTTON_L1, 3), retroKeyOf(KeyEvent.KEYCODE_BUTTON_L1, 4))
+    fun `plays the port it is given`() {
+        assertEquals(RetroKey(KeyEvent.KEYCODE_BUTTON_L1, 3), retroKeyOf(KeyEvent.KEYCODE_BUTTON_L1, 3))
     }
 
     @Test
-    fun `drops a key from a device without controller number`() {
-        assertNull(retroKeyOf(KeyEvent.KEYCODE_BUTTON_A, 0))
+    fun `drops a key from a device with no port`() {
+        assertNull(retroKeyOf(KeyEvent.KEYCODE_BUTTON_A, null))
     }
 
     @Test
     fun `drops a key that is not a gamepad key`() {
-        assertNull(retroKeyOf(KeyEvent.KEYCODE_A, 1))
-        assertNull(retroKeyOf(KeyEvent.KEYCODE_BACK, 1))
-        assertNull(retroKeyOf(KeyEvent.KEYCODE_DPAD_CENTER, 1))
+        assertNull(retroKeyOf(KeyEvent.KEYCODE_A, 0))
+        assertNull(retroKeyOf(KeyEvent.KEYCODE_BACK, 0))
+        assertNull(retroKeyOf(KeyEvent.KEYCODE_DPAD_CENTER, 0))
     }
 
     private val axes =
@@ -57,7 +57,7 @@ class RetroInputTest {
 
     @Test
     fun `sends the hat as D-pad and the two sticks from a joystick`() {
-        val moves = stickMovesOf(InputDevice.SOURCE_JOYSTICK, 2) { axes.getValue(it) }
+        val moves = stickMovesOf(InputDevice.SOURCE_JOYSTICK, 1) { axes.getValue(it) }
         assertEquals(
             listOf(
                 StickMove(Stick.Dpad, 1f, -1f, 1),
@@ -79,20 +79,20 @@ class RetroInputTest {
                 StickMove(Stick.Left, 0.5f, -0.25f, 1),
                 StickMove(Stick.Right, 0.75f, -0.5f, 1),
             ),
-            stickMovesOf(InputDevice.SOURCE_JOYSTICK, 2) { pulled.getValue(it) },
+            stickMovesOf(InputDevice.SOURCE_JOYSTICK, 1) { pulled.getValue(it) },
         )
     }
 
     @Test
     fun `ignores motion from a source that is not exactly a joystick`() {
         val combined = InputDevice.SOURCE_JOYSTICK or InputDevice.SOURCE_GAMEPAD
-        assertEquals(emptyList<StickMove>(), stickMovesOf(combined, 1) { axes.getValue(it) })
-        assertEquals(emptyList<StickMove>(), stickMovesOf(InputDevice.SOURCE_TOUCHSCREEN, 1) { axes.getValue(it) })
+        assertEquals(emptyList<StickMove>(), stickMovesOf(combined, 0) { axes.getValue(it) })
+        assertEquals(emptyList<StickMove>(), stickMovesOf(InputDevice.SOURCE_TOUCHSCREEN, 0) { axes.getValue(it) })
     }
 
     @Test
-    fun `ignores motion from a device without controller number`() {
-        assertEquals(emptyList<StickMove>(), stickMovesOf(InputDevice.SOURCE_JOYSTICK, 0) { axes.getValue(it) })
+    fun `ignores motion from a device with no port`() {
+        assertEquals(emptyList<StickMove>(), stickMovesOf(InputDevice.SOURCE_JOYSTICK, null) { axes.getValue(it) })
     }
 
     @Test

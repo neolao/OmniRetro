@@ -95,8 +95,18 @@ The save state written each time the game screen is left, right after the save, 
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/state/StateStore.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/GameStates.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/GameActivity.kt`_
 
 ## Pause panel
-What Back opens during a game: the emulation stops and the panel shows the game's title over grouped buttons: Resume; fast forward, quick save, quick load, save to slot, load slot; display, game options, touch controls (and the touch profile when there are profiles); restart and quit. The groups sit side by side on a landscape or wide screen and stack otherwise, and the panel is always dark, whatever the theme. Restart asks for confirmation and starts the game over from the beginning, keeping the in-game save.
+What Back (or a gamepad's pause combination) opens during a game: the emulation stops and the panel shows the game's title over grouped buttons: Resume; fast forward, quick save, quick load, save to slot, load slot; display, game options, touch controls (and the touch profile when there are profiles); restart and quit. The groups sit side by side on a landscape or wide screen and stack otherwise, and the panel is always dark, whatever the theme. Restart asks for confirmation and starts the game over from the beginning, keeping the in-game save.
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/game/PausePanel.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/PauseMenu.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/PauseNavigation.kt`_
+
+## Pause combination
+Two gamepad buttons held together that open the pause panel, from any gamepad, in addition to the Pause button: Select + Start unless changed in the console's Gamepad screen, kept per console and gamepad model; the order of the two buttons does not matter. Its buttons may also be game buttons, but no shortcut (fast forward, rewind, DS screen) may share one, Pause excepted: setting the combination clears such a shortcut and keeps every other button. Called the pause chord in code.
+**Do not confuse with:** the Pause button (a single input, the Pause role of the gamepad mapping).
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/gamepad/PadMapping.kt`, `app/src/main/kotlin/dev/neolao/omniretro/gamepad/ChordCapture.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/PauseChordDetector.kt`, `app/src/main/kotlin/dev/neolao/omniretro/settings/ChordCaptureDialog.kt`_
+
+## Player (player port)
+The player a connected gamepad plays as: its rank among the connected gamepads (by controller number), so the remaining gamepad becomes player 1 when the first one leaves. A handheld console has 1 player and a home console 2; a gamepad beyond them plays nobody. Each player gets the console's controller (6-button pad on Mega Drive, DualShock on PlayStation), and a player's gamepad disconnecting during a game pauses it. Called the port in code (player 1 = port 0).
+**Do not confuse with:** the controller number Android gives a gamepad, which does not shift when another gamepad leaves.
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/game/PlayerPads.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/ControllerTypes.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/GameActivity.kt`_
 
 ## Display settings
 How a system's games are drawn: a picture filter, an HD mode with its quality, an aspect ratio, integer scaling and side bands. They belong to a system (a game can override them) and are the same value in Settings and in the pause panel; changing them while paused redraws the frozen picture without advancing the game. Until the user chooses, a television system shows 4:3 and a handheld its original shape.

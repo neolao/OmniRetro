@@ -7,6 +7,8 @@ private const val VERSION = "pad-mappings-v1"
 private const val LINE = "\n"
 private const val FIELD = "\t"
 private const val NONE = "none"
+private const val CHORD = "PauseChord"
+private const val CHORD_JOIN = "+"
 
 private fun Role.id(): String =
     when (this) {
@@ -25,6 +27,7 @@ fun encodeMappings(mappings: Map<String, PadMapping>): String {
         for ((role, input) in mapping.inputs) {
             fields += "${role.id()}=${input ?: NONE}"
         }
+        mapping.pauseChord?.let { fields += "$CHORD=${it.first}$CHORD_JOIN${it.second}" }
         lines += fields.joinToString(FIELD)
     }
     return lines.joinToString(LINE)
@@ -80,7 +83,24 @@ private fun repair(
     if (used.size != used.toSet().size) {
         return default
     }
-    return PadMapping(inputs)
+    val chord = chordFrom(stored[CHORD], default.pauseChord)
+    if (chord == null) {
+        return PadMapping(inputs)
+    }
+    return PadMapping(inputs).withChord(chord)
+}
+
+/** The chord written as `a+b`; [default] when it is missing, unreadable or the same key twice. */
+private fun chordFrom(
+    text: String?,
+    default: Pair<Int, Int>?,
+): Pair<Int, Int>? {
+    val first = text?.substringBefore(CHORD_JOIN)?.toIntOrNull()
+    val second = text?.substringAfter(CHORD_JOIN, "")?.toIntOrNull()
+    if (first == null || second == null || first == second) {
+        return default
+    }
+    return chordOf(first, second)
 }
 
 private fun escape(text: String): String = URLEncoder.encode(text, Charsets.UTF_8.name())

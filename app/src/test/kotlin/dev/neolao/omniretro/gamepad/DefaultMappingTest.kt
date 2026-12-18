@@ -180,4 +180,10 @@ class DefaultMappingTest {
         assertTrue(PadButton.L2 in buttons)
         assertTrue(PadButton.R2 in buttons)
     }
+
+    @Test
+    fun `the pause chord is Select with Start whatever the console`() {
+        assertEquals(SELECT to START, mapping("gba").pauseChord)
+        assertEquals(SELECT to START, mapping("nes").pauseChord)
+    }
 }

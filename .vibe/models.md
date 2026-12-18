@@ -318,6 +318,20 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/touch/Gamepads.kt`
 | button | (number: String) -> String | "Button N" template, for a bare key code number and `KEYCODE_BUTTON_n` |
 The words of an input name that are not printed on a pad, from string resources (ADR 037); other Android key code words stay English. Defined in: `app/src/main/kotlin/dev/neolao/omniretro/gamepad/PadInputNames.kt`
 
+## PadMapping
+| Field | Type | Notes |
+|---|---|---|
+| inputs | Map<Role, Int?> | the physical input (Android key code) of each role of the console; null only for a shortcut that may be none; no input serves two roles |
+| pauseChord | Pair<Int, Int>? | the pause combination (ADR 038), greater key code first (`chordOf`); Select + Start by default; may share inputs with game buttons and Pause, never with another shortcut; null: none |
+`Assignment` (result of `assign`): Done(mapping), Taken(role) (the input serves another role), InChord (a shortcut on a key of the combination; nothing changed). `SwapCheck` (result of `canSwap`): Possible, NeedsInput (the holder would be left without an input it needs), InChord. Defined in: `app/src/main/kotlin/dev/neolao/omniretro/gamepad/PadMapping.kt`
+
+## PadsChange
+| Field | Type | Notes |
+|---|---|---|
+| lostPlayers | List<Int> | 1-based players whose pad left, sorted; the game pauses on the first while running |
+| portChanged | Boolean | a pad that had a port lost it or got another one; its held input is released |
+Returned by `PlayerPads.sync`; a pad's port is its rank among the connected numbered pads, none beyond `playersOf(system)` (ADR 038). Defined in: `app/src/main/kotlin/dev/neolao/omniretro/game/PlayerPads.kt`
+
 ## SaveResult
 | Field | Type | Notes |
 |---|---|---|

@@ -46,4 +46,23 @@ class ControllerTypesTest {
 
         assertEquals(5, controllerIdOf("psx", offered))
     }
+
+    @Test
+    fun `a handheld has one player`() {
+        for (system in listOf("gb", "gbc", "gba", "gg", "lynx", "ngp", "ngc", "ws", "wsc", "nds", "psp")) {
+            assertEquals(system, 1, playersOf(system))
+        }
+    }
+
+    @Test
+    fun `a home console and the arcade have two players`() {
+        for (system in listOf("nes", "snes", "md", "segacd", "psx", "n64", "atari2600", "arcade")) {
+            assertEquals(system, 2, playersOf(system))
+        }
+    }
+
+    @Test
+    fun `an unknown system has two players`() {
+        assertEquals(2, playersOf("unknown"))
+    }
 }

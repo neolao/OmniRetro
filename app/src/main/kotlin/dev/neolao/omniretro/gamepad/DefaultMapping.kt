@@ -17,7 +17,7 @@ fun gameButtonsOf(system: String): List<PadButton> =
         .distinct()
 
 /**
- * What a pad never edited does: each game button on its own key, Pause on Back, and the shortcuts as the global
+ * What a pad never edited does: each game button on its own key, Pause on Back, the pause chord on Select with Start, and the shortcuts as the global
  * settings give them ([fastForward], [rewind] and [dsScreen] are their keys, null for none). A shortcut on a key
  * the console uses as a game input is none; rewind exists only for a console that [rewinds] and is none while it is
  * off ([rewindEnabled]); when it is on it takes the key it shares with fast forward, and fast forward takes the key
@@ -56,7 +56,7 @@ fun defaultMapping(
         }
         inputs[Role.DsScreen] = screenKey
     }
-    return PadMapping(inputs)
+    return PadMapping(inputs, KeyEvent.KEYCODE_BUTTON_SELECT to KeyEvent.KEYCODE_BUTTON_START)
 }
 
 private fun shortcutKey(

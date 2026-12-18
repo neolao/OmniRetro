@@ -165,6 +165,7 @@
     <string name="settings_gamepad">Gamepad</string>
     <string name="gamepad_title">%1$s gamepad</string>
     <string name="gamepad_editing">Buttons of %1$s</string>
+    <string name="gamepad_disconnected">Player %1$d\'s gamepad disconnected</string>
     <string name="gamepad_no_pad">Connect a gamepad, or press one of its buttons, to edit its buttons.</string>
     <string name="gamepad_buttons">Buttons</string>
     <string name="gamepad_button_both_pads">%1$s · vertical: %2$s</string>
@@ -185,6 +186,16 @@
     <string name="gamepad_swap">Swap</string>
     <string name="gamepad_swap_confirm">%1$s is used by %2$s. Swap?</string>
     <string name="gamepad_swap_impossible">%1$s needs a button. Give %1$s another button first.</string>
+    <string name="gamepad_chord">Pause combination</string>
+    <string name="gamepad_chord_join">%1$s + %2$s</string>
+    <string name="gamepad_chord_text">Press the two buttons together</string>
+    <string name="gamepad_chord_held">Held: %1$s</string>
+    <string name="gamepad_chord_confirm">Confirm</string>
+    <string name="gamepad_chord_single">Hold two buttons at the same time</string>
+    <string name="gamepad_chord_same">Press two different buttons</string>
+    <string name="gamepad_chord_used">Already used for %1$s</string>
+    <string name="gamepad_in_chord">Used by the pause combination</string>
+    <string name="gamepad_chord_reset">Reset to %1$s</string>
     <string name="gamepad_reset">Reset</string>
     <string name="gamepad_reset_confirm">Reset the %1$s buttons for %2$s?</string>
     <string name="gamepad_configured">Configured gamepads</string>
