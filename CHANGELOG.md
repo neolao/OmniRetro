@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The touch controls profile dialog lists the games using a profile under their library names (for example "Gridlee" instead of "gridlee"), including games assigned before; a game no longer in the library keeps the name it had when assigned.
 
 ### Fixed
+- The game picture no longer freezes when the phone is turned (portrait to landscape, or landscape to the other landscape) while the sound and the controls keep working; seen on Game Boy Advance and PSP games.
 - With a gamepad, **L1** and **R1** switch the library tabs from the very first press after the app opens; before, the first press did nothing until the D-pad had been pressed once. The selection then shows in the new tab, as after a D-pad press.
 
 ## [0.11.0] - 2026-12-18
