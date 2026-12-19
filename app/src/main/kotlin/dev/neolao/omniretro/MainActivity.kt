@@ -50,10 +50,17 @@ import dev.neolao.omniretro.game.clearCrashMarker
 import dev.neolao.omniretro.game.readCrashMarker
 import dev.neolao.omniretro.game.showCrashScreen
 import dev.neolao.omniretro.game.supportsGles3
+import dev.neolao.omniretro.home.ACTION_PLAY_GAME
 import dev.neolao.omniretro.home.CrashDialog
 import dev.neolao.omniretro.home.LibraryScreen
+import dev.neolao.omniretro.home.SHORTCUT_EXTRA_CRC
+import dev.neolao.omniretro.home.SHORTCUT_EXTRA_SYSTEM
+import dev.neolao.omniretro.home.ShortcutLookup
 import dev.neolao.omniretro.home.UpdateDialog
 import dev.neolao.omniretro.home.UpdateModel
+import dev.neolao.omniretro.home.lookupShortcutGame
+import dev.neolao.omniretro.home.pinGameShortcut
+import dev.neolao.omniretro.home.shortcutKeyOf
 import dev.neolao.omniretro.library.Game
 import dev.neolao.omniretro.library.findGame
 import dev.neolao.omniretro.library.isIgnoredName
@@ -89,6 +96,8 @@ import dev.neolao.omniretro.update.UpdateState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -127,6 +136,9 @@ class MainActivity : ComponentActivity() {
         theme = Settings(this).theme
         if (shouldShowSetup(savedInstanceState == null, Settings(this).romFolderUris)) {
             startActivity(Intent(this, SetupActivity::class.java))
+        }
+        if (savedInstanceState == null) {
+            openShortcutGame(intent)
         }
         setContent {
             val picker =
@@ -167,6 +179,7 @@ class MainActivity : ComponentActivity() {
                     onOpenRom = { picker.launch(arrayOf("*/*")) },
                     onLaunch = ::openGame,
                     onToggleFavorite = { app.records.toggleFavorite(it.key) },
+                    onAddToHome = ::addToHome,
                     states = states,
                     backups = backups,
                     saveFolderVersion = saveFolderVersion,
@@ -186,6 +199,48 @@ class MainActivity : ComponentActivity() {
                         onOpenSettings = ::openInstallSettings,
                     )
                 }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openShortcutGame(intent)
+    }
+
+    private fun openShortcutGame(shortcut: Intent) {
+        if (shortcut.action != ACTION_PLAY_GAME) {
+            return
+        }
+        if (shortcut.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) {
+            return
+        }
+        val system = shortcut.getStringExtra(SHORTCUT_EXTRA_SYSTEM)
+        val crc = shortcut.getStringExtra(SHORTCUT_EXTRA_CRC)
+        val key = shortcutKeyOf(system, crc)
+        if (key == null) {
+            message = getString(R.string.shortcut_invalid)
+            return
+        }
+        val scansBefore = library.state.value.completedScans
+        library.requestScan()
+        // A later tap, another shortcut or leaving the screen cancels the wait like any launch.
+        replaceOpening {
+            val lookup =
+                library.state
+                    .map { lookupShortcutGame(key, it, scansBefore) }
+                    .first { it != ShortcutLookup.Wait }
+            when (lookup) {
+                is ShortcutLookup.Found -> openGame(lookup.game)
+                else -> message = getString(R.string.shortcut_game_gone)
+            }
+        }
+    }
+
+    private fun addToHome(game: Game) {
+        lifecycleScope.launch {
+            if (!pinGameShortcut(this@MainActivity, game, MainActivity::class.java)) {
+                message = getString(R.string.shortcut_failed)
             }
         }
     }

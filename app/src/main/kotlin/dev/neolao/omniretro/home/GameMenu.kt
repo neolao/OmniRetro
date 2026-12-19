@@ -32,6 +32,8 @@ class GameMenuActions(
     val onRestoreSave: () -> Unit,
     val onExportConfig: () -> Unit,
     val onImportConfig: () -> Unit,
+    /** Null when the launcher cannot pin a shortcut: the entry is then not shown. */
+    val onAddToHome: (() -> Unit)?,
     val onDismiss: () -> Unit,
 )
 
@@ -67,6 +69,12 @@ fun GameMenu(
             MenuEntry(stringResource(favoriteLabel)) {
                 actions.onDismiss()
                 actions.onToggleFavorite()
+            }
+            actions.onAddToHome?.let { addToHome ->
+                MenuEntry(stringResource(R.string.game_menu_add_to_home)) {
+                    actions.onDismiss()
+                    addToHome()
+                }
             }
             MenuEntry(stringResource(R.string.game_menu_save_states)) {
                 actions.onDismiss()

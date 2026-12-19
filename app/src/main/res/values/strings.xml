@@ -438,6 +438,10 @@
     <string name="game_menu_restore_save">Restore previous save</string>
     <string name="game_menu_export_config">Export config</string>
     <string name="game_menu_import_config">Import config</string>
+    <string name="game_menu_add_to_home">Add to home screen</string>
+    <string name="shortcut_game_gone">This game is no longer in your library.</string>
+    <string name="shortcut_invalid">This shortcut cannot open a game.</string>
+    <string name="shortcut_failed">The shortcut could not be added.</string>
     <string name="game_menu_action">Game menu</string>
     <string name="states_title">Save states: %1$s</string>
     <string name="states_back">Back</string>

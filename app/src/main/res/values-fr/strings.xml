@@ -437,6 +437,10 @@
     <string name="game_menu_restore_save">Restaurer la sauvegarde précédente</string>
     <string name="game_menu_export_config">Exporter la configuration</string>
     <string name="game_menu_import_config">Importer la configuration</string>
+    <string name="game_menu_add_to_home">Ajouter à l\'écran d\'accueil</string>
+    <string name="shortcut_game_gone">Ce jeu n\'est plus dans votre bibliothèque.</string>
+    <string name="shortcut_invalid">Ce raccourci ne peut pas ouvrir de jeu.</string>
+    <string name="shortcut_failed">Le raccourci n\'a pas pu être ajouté.</string>
     <string name="game_menu_action">Menu du jeu</string>
     <string name="states_title">Sauvegardes d\'état : %1$s</string>
     <string name="states_back">Retour</string>

@@ -80,6 +80,7 @@ fun LibraryScreen(
     onOpenRom: () -> Unit,
     onLaunch: (Game) -> Unit,
     onToggleFavorite: (Game) -> Unit,
+    onAddToHome: (Game) -> Unit,
     states: GameStatesSource,
     backups: GameBackupsSource,
     saveFolderVersion: Int,
@@ -124,6 +125,10 @@ fun LibraryScreen(
     openedMenu?.let { menu ->
         val game = menu.game
         val close = { openedMenu = null }
+        var addToHome: (() -> Unit)? = null
+        if (canPinShortcut(LocalContext.current)) {
+            addToHome = { onAddToHome(game) }
+        }
         val actions =
             GameMenuActions(
                 onPlay = { onLaunch(game) },
@@ -132,6 +137,7 @@ fun LibraryScreen(
                 onRestoreSave = { backupsGame = game },
                 onExportConfig = { configShare.export(game) },
                 onImportConfig = { configShare.import(game) },
+                onAddToHome = addToHome,
                 onDismiss = close,
             )
         GameMenu(game, ui.isFavorite(game), menu.opener, actions)
