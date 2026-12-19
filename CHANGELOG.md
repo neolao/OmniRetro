@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-20
+
 ### Added
 - Game vibration: Game Boy, Game Boy Color, Game Boy Advance, Nintendo 64 and PlayStation games that ask for rumble now make the player's gamepad vibrate when it has a vibration motor, or the phone when playing with the touch controls (a gamepad that cannot vibrate stays still). The vibration follows the player the game addresses, stops while the game is paused or left, and comes back on resume if the game still asks for it. **Game vibration** under **Playing** in **Settings**, on by default, turns it off; it is separate from **Vibrate on touch**. On Nintendo 64, choose the Rumble Pak in the console's emulator options (the Controller Pak stays the default).
 - Tilt control: steer a game by tilting the phone. In the pause menu's **Game options**, **Tilt control** makes the phone's tilt drive the D-pad (any console) or the left stick (PlayStation, Nintendo 64, PSP) for this game only, and **Tilt sensitivity** sets how far to tilt for a full press, from 5° to 45° (20° by default). The touch control it replaces is hidden while tilt drives it and comes back when tilt is turned off. The way you hold the phone when the game starts is the rest position; **Recalibrate tilt** in the pause menu takes the current position instead, and turning the screen takes it again. Tilting follows the screen in portrait and landscape. Tilt works with the touch controls only: with a gamepad connected it does nothing. A phone without the motion sensor it needs does not offer it.
@@ -133,7 +135,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A save the emulator did not take (for example a file from another emulator), or that the game erased or rewrote right after starting, was silently replaced by the game's blank save when leaving the game. The game now pauses and explains it, naming the sizes, the original file is never overwritten, and you can quit or play on with your progress set aside.
 - Force-stopping OmniRetro during a game no longer shows "stopped unexpectedly" at the next launch; the crash screen appears only after a real crash of the game (on Android 11 and later, which record why the game ended).
 
-[Unreleased]: https://github.com/neolao/OmniRetro/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/neolao/OmniRetro/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/neolao/OmniRetro/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/neolao/OmniRetro/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/neolao/OmniRetro/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/neolao/OmniRetro/compare/v0.8.0...v0.9.0
