@@ -11,6 +11,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - External emulators: a console's games can open in an installed emulator app instead of OmniRetro's own. **Emulator** at the top of the console's screen in **Settings** offers **OmniRetro (built in)**, the default, and the known emulators of that console that are installed: My OldBoy! and Pizza Boy GBC (Game Boy, Game Boy Color), My Boy! and Pizza Boy GBA (Game Boy Advance), melonDS and DraStic (Nintendo DS), M64Plus FZ (Nintendo 64), DuckStation (PlayStation), PPSSPP (PSP), Pizza Boy SC (Mega Drive, Master System, Game Gear, Sega CD) and Snes9x EX+ (Super Nintendo). Tapping a game then opens it straight in that app, which keeps its own saves; the game still shows in **Recent**. If the chosen app was uninstalled, the game does not start and a message names the missing app.
 - Home screen shortcuts: **Add to home screen** in a game's menu (long press on a game) pins the game to the phone's home screen, with its cover as the icon when the cover was already downloaded (the app icon otherwise). Tapping the shortcut opens the game straight away, in OmniRetro or in the emulator chosen for its console. If the game is no longer in the library, or the shortcut cannot open a game, the library opens with a message instead. The entry only shows on a home screen app that accepts shortcuts.
 
+### Changed
+- On a console's screen in **Settings**, the **Gamepad** row now comes right after the display settings, before the emulator options, so it no longer sits at the very bottom.
+
 ## [0.11.0] - 2026-12-18
 
 ### Added
