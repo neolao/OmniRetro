@@ -308,6 +308,12 @@
     <string name="pause_game_options">Options du jeu</string>
     <string name="game_options_display">Image pour ce jeu</string>
     <string name="console_held">Console tenue</string>
+    <string name="tilt_control">Contrôle par inclinaison</string>
+    <string name="tilt_sensitivity">Sensibilité de l\'inclinaison</string>
+    <string name="tilt_touch_only">L\'inclinaison ne fonctionne qu\'avec les commandes tactiles</string>
+    <string name="tilt_degrees">%1$d°</string>
+    <string name="pause_recalibrate_tilt">Recalibrer l\'inclinaison</string>
+    <string name="pause_tilt_recalibrated">Inclinaison réglée sur la position actuelle du téléphone</string>
     <string name="console_held_horizontally">Horizontalement</string>
     <string name="console_held_vertically">Verticalement</string>
     <string name="display_override_system">Console (%1$s)</string>

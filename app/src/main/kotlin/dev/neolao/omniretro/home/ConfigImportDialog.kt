@@ -112,4 +112,6 @@ private fun fieldLabel(field: DisplayField): Int =
         DisplayField.SideBands -> R.string.display_side_bands
         DisplayField.SideBandWidth -> R.string.display_band_width
         DisplayField.ConsoleHeld -> R.string.console_held
+        DisplayField.TiltControl -> R.string.tilt_control
+        DisplayField.TiltAngle -> R.string.tilt_sensitivity
     }

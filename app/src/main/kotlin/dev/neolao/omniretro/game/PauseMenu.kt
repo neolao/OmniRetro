@@ -15,18 +15,20 @@ enum class PauseEntry {
     GameOptions,
     TouchControls,
     TouchProfile,
+    RecalibrateTilt,
     Restart,
     Quit,
 }
 
 /**
  * The menu entries in groups: Resume; fast forward and states; settings (the touch profile only when [hasProfiles],
- * the screen switch only when [oneScreen], the disc change only from two discs, [discCount]); Restart and Quit.
+ * the screen switch only when [oneScreen], the disc change only from two discs, [discCount]; the tilt recalibration only when [canRecalibrateTilt]); Restart and Quit.
  */
 fun pauseGroups(
     hasProfiles: Boolean,
     oneScreen: Boolean,
     discCount: Int,
+    canRecalibrateTilt: Boolean,
 ): List<List<PauseEntry>> {
     val settings = mutableListOf<PauseEntry>()
     if (oneScreen) {
@@ -38,6 +40,9 @@ fun pauseGroups(
     settings.addAll(listOf(PauseEntry.Display, PauseEntry.GameOptions, PauseEntry.TouchControls))
     if (hasProfiles) {
         settings.add(PauseEntry.TouchProfile)
+    }
+    if (canRecalibrateTilt) {
+        settings.add(PauseEntry.RecalibrateTilt)
     }
     return listOf(
         listOf(PauseEntry.Resume),

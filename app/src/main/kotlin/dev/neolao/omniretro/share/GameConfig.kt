@@ -13,6 +13,8 @@ import dev.neolao.omniretro.options.DisplayOverrides
 import dev.neolao.omniretro.options.DsOrientationOverride
 import dev.neolao.omniretro.options.DsOverrides
 import dev.neolao.omniretro.options.GameOverrides
+import dev.neolao.omniretro.options.TiltControl
+import dev.neolao.omniretro.options.TiltSetting
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -68,7 +70,23 @@ fun encodeConfig(config: GameConfig): String {
             .put("made_on", madeOn)
             .put("core_options", options)
             .put("display", encodeDisplay(config.overrides.display))
+    if (config.overrides.tilt != TiltSetting.OFF) {
+        root.put("tilt", encodeTilt(config.overrides.tilt))
+    }
     return root.toString(2)
+}
+
+private fun encodeTilt(tilt: TiltSetting): JSONObject =
+    JSONObject().put("control", tilt.control.id).put("angle", tilt.angle)
+
+private fun decodeTilt(json: JSONObject?): TiltSetting {
+    if (json == null) {
+        return TiltSetting.OFF
+    }
+    return TiltSetting(
+        control = TiltControl.fromId(json.opt("control") as? String),
+        angle = TiltSetting.snapAngle(json.optInt("angle", TiltSetting.DEFAULT_ANGLE)),
+    )
 }
 
 private fun encodeDisplay(display: DisplayOverrides): JSONObject {
@@ -126,7 +144,14 @@ fun decodeConfig(text: String): GameConfig? {
     if (gameName == null || gameKey == null || madeOn == null || values == null || shown == null) {
         return null
     }
-    return GameConfig(system, core, gameName, gameKey, madeOn, GameOverrides(values, shown))
+    return GameConfig(
+        system,
+        core,
+        gameName,
+        gameKey,
+        madeOn,
+        GameOverrides(values, shown, decodeTilt(root.opt("tilt") as? JSONObject)),
+    )
 }
 
 internal fun parseObject(text: String): JSONObject? {

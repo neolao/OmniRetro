@@ -11,6 +11,8 @@ import dev.neolao.omniretro.options.DisplayOverrides
 import dev.neolao.omniretro.options.DsOrientationOverride
 import dev.neolao.omniretro.options.DsOverrides
 import dev.neolao.omniretro.options.GameOverrides
+import dev.neolao.omniretro.options.TiltControl
+import dev.neolao.omniretro.options.TiltSetting
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -316,5 +318,29 @@ class GameConfigTest {
         val config = decodeConfig(changed { it.put("display", unknown) })
         assertEquals(ConsoleHeld.HORIZONTALLY, config?.overrides?.display?.consoleHeld)
         assertEquals(Filter.Crt, config?.overrides?.display?.filter)
+    }
+
+    @Test
+    fun `a tilt setting survives the text and is absent when it is the default`() {
+        val tilted = CONFIG.copy(overrides = OVERRIDES.copy(tilt = TiltSetting(TiltControl.DPAD, 30)))
+        val json = JSONObject(encodeConfig(tilted))
+        assertEquals("dpad", json.getJSONObject("tilt").getString("control"))
+        assertEquals(30, json.getJSONObject("tilt").getInt("angle"))
+        assertEquals(tilted, decodeConfig(encodeConfig(tilted)))
+        assertFalse(JSONObject(encodeConfig(CONFIG)).has("tilt"))
+    }
+
+    @Test
+    fun `a config without the tilt key reads the default tilt`() {
+        val json = JSONObject(encodeConfig(CONFIG))
+        json.remove("tilt")
+        assertEquals(TiltSetting.OFF, decodeConfig(json.toString())?.overrides?.tilt)
+    }
+
+    @Test
+    fun `a tilt with an unknown control or an angle of the wrong type reads the default`() {
+        val json = JSONObject(encodeConfig(CONFIG))
+        json.put("tilt", JSONObject().put("control", "twist").put("angle", "big"))
+        assertEquals(TiltSetting.OFF, decodeConfig(json.toString())?.overrides?.tilt)
     }
 }

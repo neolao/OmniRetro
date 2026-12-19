@@ -28,6 +28,9 @@ import dev.neolao.omniretro.options.DsOrientationOverride
 import dev.neolao.omniretro.options.OptionRow
 import dev.neolao.omniretro.options.OptionSource
 import dev.neolao.omniretro.options.OverrideChoice
+import dev.neolao.omniretro.options.TILT_ANGLES
+import dev.neolao.omniretro.options.TiltControl
+import dev.neolao.omniretro.options.TiltSetting
 import dev.neolao.omniretro.options.gameChoices
 import dev.neolao.omniretro.options.needsRestart
 import dev.neolao.omniretro.options.overrideChoices
@@ -62,8 +65,13 @@ class GameOptionsActions(
     val gameSize: GameSize,
     val hasDsScreens: Boolean,
     val hasConsoleHeld: Boolean,
+    /** What the tilt can drive in this game; empty when the phone cannot sense it. */
+    val tiltControls: List<TiltControl>,
+    val tilt: TiltSetting,
+    val gamepadPresent: Boolean,
     val onOption: (CoreOption, String?) -> Unit,
     val onDisplay: (DisplayOverrides) -> Unit,
+    val onTilt: (TiltSetting) -> Unit,
 )
 
 private enum class DisplayField(
@@ -138,6 +146,7 @@ fun GameOptionsScreen(
     var editing by remember { mutableStateOf<OptionRow?>(null) }
     var editingField by remember { mutableStateOf<DisplayField?>(null) }
     var editingHeld by remember { mutableStateOf(false) }
+    var editingTilt by remember { mutableStateOf<TiltField?>(null) }
     PausePage(stringResource(R.string.pause_game_options), onBack) {
         if (actions.rows.isEmpty()) {
             GroupNote(stringResource(R.string.core_options_empty), Modifier.padding(4.dp))
@@ -170,6 +179,9 @@ fun GameOptionsScreen(
                 supporting = heldLabel(actions.display.consoleHeld),
             )
         }
+        if (actions.tiltControls.isNotEmpty()) {
+            TiltRows(actions, onEdit = { editingTilt = it })
+        }
         GroupSubtitle(stringResource(R.string.game_options_display))
         for (field in DisplayField.entries) {
             if (!isShown(field, actions)) {
@@ -200,6 +212,9 @@ fun GameOptionsScreen(
     if (editingHeld) {
         HeldDialog(actions, onDone = { editingHeld = false })
     }
+    editingTilt?.let { field ->
+        TiltDialog(field, actions, onDone = { editingTilt = null })
+    }
     editingField?.let { field ->
         FieldDialog(
             field,
@@ -207,6 +222,70 @@ fun GameOptionsScreen(
             onDone = { editingField = null },
         )
     }
+}
+
+private enum class TiltField { Control, Angle }
+
+@Composable
+private fun TiltRows(
+    actions: GameOptionsActions,
+    onEdit: (TiltField) -> Unit,
+) {
+    var controlText = tiltControlLabel(actions.tilt.control)
+    if (actions.gamepadPresent) {
+        controlText += "\n" + stringResource(R.string.tilt_touch_only)
+    }
+    ListRow(
+        stringResource(R.string.tilt_control),
+        onClick = { onEdit(TiltField.Control) },
+        supporting = controlText,
+    )
+    if (actions.tilt.control != TiltControl.OFF) {
+        ListRow(
+            stringResource(R.string.tilt_sensitivity),
+            onClick = { onEdit(TiltField.Angle) },
+            supporting = stringResource(R.string.tilt_degrees, actions.tilt.angle),
+        )
+    }
+}
+
+@Composable
+private fun tiltControlLabel(control: TiltControl): String =
+    when (control) {
+        TiltControl.OFF -> stringResource(R.string.display_off)
+        TiltControl.DPAD -> stringResource(R.string.touch_dpad)
+        TiltControl.LEFT_STICK -> stringResource(R.string.touch_left_stick)
+    }
+
+@Composable
+private fun TiltDialog(
+    field: TiltField,
+    actions: GameOptionsActions,
+    onDone: () -> Unit,
+) {
+    if (field == TiltField.Control) {
+        ChoiceDialog(
+            title = stringResource(R.string.tilt_control),
+            labels = actions.tiltControls.map { tiltControlLabel(it) },
+            selected = actions.tiltControls.indexOf(actions.tilt.control),
+            onPick = {
+                actions.onTilt(actions.tilt.copy(control = actions.tiltControls[it]))
+                onDone()
+            },
+            onDismiss = onDone,
+        )
+        return
+    }
+    ChoiceDialog(
+        title = stringResource(R.string.tilt_sensitivity),
+        labels = TILT_ANGLES.map { stringResource(R.string.tilt_degrees, it) },
+        selected = TILT_ANGLES.indexOf(actions.tilt.angle),
+        onPick = {
+            actions.onTilt(actions.tilt.copy(angle = TILT_ANGLES[it]))
+            onDone()
+        },
+        onDismiss = onDone,
+    )
 }
 
 @Composable

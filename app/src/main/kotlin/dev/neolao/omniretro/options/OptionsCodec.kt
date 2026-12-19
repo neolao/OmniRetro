@@ -62,7 +62,7 @@ fun decodeValues(text: String?): Map<String, String> {
     return values
 }
 
-/** Text of game overrides: a version line, then `o TAB key TAB value` and `d TAB field TAB id` lines. */
+/** Text of game overrides: a version line, then `o TAB key TAB value`, `d TAB field TAB id` and `t TAB field TAB value` (tilt) lines. */
 fun encodeGameOverrides(game: GameOverrides): String {
     val lines = mutableListOf(VERSION)
     for ((key, value) in game.options) {
@@ -90,6 +90,12 @@ fun encodeGameOverrides(game: GameOverrides): String {
     if (display.consoleHeld != ConsoleHeld.HORIZONTALLY) {
         lines.add("d${SEPARATOR}consoleHeld$SEPARATOR${display.consoleHeld.id}")
     }
+    if (game.tilt.control != TiltControl.OFF) {
+        lines.add("t${SEPARATOR}control$SEPARATOR${game.tilt.control.id}")
+    }
+    if (game.tilt.angle != TiltSetting.DEFAULT_ANGLE) {
+        lines.add("t${SEPARATOR}angle$SEPARATOR${game.tilt.angle}")
+    }
     return lines.joinToString("\n")
 }
 
@@ -98,6 +104,7 @@ fun decodeGameOverrides(text: String?): GameOverrides {
     val lines = bodyLines(text) ?: return GameOverrides.NONE
     val options = LinkedHashMap<String, String>()
     var display = DisplayOverrides.NONE
+    var tilt = TiltSetting.OFF
     for (line in lines) {
         val fields = line.split(SEPARATOR)
         if (fields.size != 3) {
@@ -106,11 +113,23 @@ fun decodeGameOverrides(text: String?): GameOverrides {
         when (fields[0]) {
             "o" -> options[fields[1]] = fields[2]
             "d" -> display = withDisplayField(display, fields[1], fields[2])
+            "t" -> tilt = withTiltField(tilt, fields[1], fields[2])
             else -> return GameOverrides.NONE
         }
     }
-    return GameOverrides(options, display)
+    return GameOverrides(options, display, tilt)
 }
+
+private fun withTiltField(
+    tilt: TiltSetting,
+    field: String,
+    value: String,
+): TiltSetting =
+    when (field) {
+        "control" -> tilt.copy(control = TiltControl.fromId(value))
+        "angle" -> tilt.copy(angle = TiltSetting.angleFromText(value))
+        else -> tilt
+    }
 
 private fun withDisplayField(
     display: DisplayOverrides,

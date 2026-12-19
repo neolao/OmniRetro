@@ -309,6 +309,12 @@
     <string name="pause_game_options">Game options</string>
     <string name="game_options_display">Picture for this game</string>
     <string name="console_held">Console held</string>
+    <string name="tilt_control">Tilt control</string>
+    <string name="tilt_sensitivity">Tilt sensitivity</string>
+    <string name="tilt_touch_only">Tilt works with the touch controls only</string>
+    <string name="tilt_degrees">%1$d°</string>
+    <string name="pause_recalibrate_tilt">Recalibrate tilt</string>
+    <string name="pause_tilt_recalibrated">Tilt set to the way you hold the phone</string>
     <string name="console_held_horizontally">Horizontally</string>
     <string name="console_held_vertically">Vertically</string>
     <string name="display_override_system">System (%1$s)</string>

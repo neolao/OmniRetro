@@ -107,6 +107,9 @@ class PauseActions(
     /** The touch profiles of the game; null when the touch controls are not shown. */
     val profiles: ProfileActions?,
     val onTouchEditing: (Boolean) -> Unit,
+    /** Whether the tilt drives this game under the touch controls, so it can be set to the way the phone is held. */
+    val canRecalibrateTilt: Boolean,
+    val onRecalibrateTilt: () -> Unit,
     val onRestart: () -> Unit,
     val onQuit: () -> Unit,
 )
@@ -189,6 +192,7 @@ fun PausePanel(actions: PauseActions) {
                             screen = PauseScreen.TouchEdit
                         }
                         PauseEntry.TouchProfile -> screen = PauseScreen.Profiles
+                        PauseEntry.RecalibrateTilt -> actions.onRecalibrateTilt()
                         PauseEntry.Restart -> screen = PauseScreen.ConfirmRestart
                         PauseEntry.Quit -> actions.onQuit()
                     }
@@ -319,6 +323,7 @@ private fun Menu(
             hasProfiles = actions.profiles != null,
             oneScreen = actions.oneScreen,
             discCount = actions.discs.size,
+            canRecalibrateTilt = actions.canRecalibrateTilt,
         )
     val columns = windowColumns(groups.size)
     MenuTitle(actions.gameTitle, actions.system)
@@ -426,6 +431,7 @@ private fun entryLabel(
         PauseEntry.GameOptions -> stringResource(R.string.pause_game_options)
         PauseEntry.TouchControls -> stringResource(R.string.pause_touch_controls)
         PauseEntry.TouchProfile -> stringResource(R.string.pause_touch_profile, actions.profiles?.usedName.orEmpty())
+        PauseEntry.RecalibrateTilt -> stringResource(R.string.pause_recalibrate_tilt)
         PauseEntry.Restart -> stringResource(R.string.pause_restart)
         PauseEntry.Quit -> stringResource(R.string.pause_quit)
     }

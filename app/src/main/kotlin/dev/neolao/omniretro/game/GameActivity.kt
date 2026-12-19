@@ -23,6 +23,7 @@ import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.PixelCopy
+import android.view.Surface
 import android.view.View
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -99,6 +100,8 @@ import dev.neolao.omniretro.library.arcadeKey
 import dev.neolao.omniretro.options.CoreOption
 import dev.neolao.omniretro.options.DisplayOverrides
 import dev.neolao.omniretro.options.GameOverrides
+import dev.neolao.omniretro.options.TiltControl
+import dev.neolao.omniretro.options.TiltSetting
 import dev.neolao.omniretro.options.changedValues
 import dev.neolao.omniretro.options.listedOptions
 import dev.neolao.omniretro.options.optionRows
@@ -254,6 +257,7 @@ class GameActivity : ComponentActivity() {
             }
             shownState = next
             applyRumble()
+            applyTilt()
             if (next == GameState.Running) {
                 listenToSound()
             } else {
@@ -344,6 +348,11 @@ class GameActivity : ComponentActivity() {
     private val playerPads by lazy { PlayerPads(players) }
     private val rumbleState = RumbleState()
     private val rumbleMotors by lazy { RumbleMotors(this) }
+    private val tiltAvailable by lazy { TiltSensor.isAvailable(this) }
+    private val tiltOutput = TiltOutput { stick, x, y -> retroView?.motion(stick, x, y) }
+
+    // Created on the first activation: the sensor service exists only once the screen does.
+    private var tiltSensor: TiltSensor? = null
     private val inputDeviceListener =
         object : InputManager.InputDeviceListener {
             override fun onInputDeviceAdded(deviceId: Int) = refreshGamepadPresence()
@@ -902,6 +911,7 @@ class GameActivity : ComponentActivity() {
     override fun onPause() {
         onScreen = false
         applyRumble()
+        applyTilt()
         stopListeningToSound()
         saveTicker?.cancel()
         saveTicker = null
@@ -1085,12 +1095,65 @@ class GameActivity : ComponentActivity() {
         rumbleMotors.apply(wanted)
     }
 
+    private fun tiltControl(): TiltControl {
+        val control = overrides.tilt.control
+        if (control in offeredTiltControls()) {
+            return control
+        }
+        return TiltControl.OFF
+    }
+
+    private fun offeredTiltControls(): List<TiltControl> {
+        if (!tiltAvailable) {
+            return emptyList()
+        }
+        return tiltControlsOf(system)
+    }
+
+    /** Listens to the tilt only while it drives the game; stopping lets go of the direction it held. */
+    private fun applyTilt() {
+        val active =
+            tiltActive(
+                running = shownState == GameState.Running,
+                onScreen = onScreen,
+                gamepadPresent = gamepadPresent,
+                control = tiltControl(),
+            )
+        if (!active) {
+            tiltSensor?.stop()
+            tiltOutput.centre()
+            return
+        }
+        var sensor = tiltSensor
+        if (sensor == null) {
+            sensor = TiltSensor(this, ::screenTurn)
+            tiltSensor = sensor
+        }
+        sensor.start { tilt -> tiltOutput.move(tiltControl(), tilt, overrides.tilt.angle) }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun screenTurn(): ScreenTurn =
+        when (windowManager.defaultDisplay.rotation) {
+            Surface.ROTATION_90 -> ScreenTurn.R90
+            Surface.ROTATION_180 -> ScreenTurn.R180
+            Surface.ROTATION_270 -> ScreenTurn.R270
+            else -> ScreenTurn.R0
+        }
+
+    private fun recalibrateTilt() {
+        tiltSensor?.recalibrate()
+        toast(R.string.pause_tilt_recalibrated)
+        resumeWhenIdle()
+    }
+
     private fun refreshGamepadPresence() {
         val inputManager = getSystemService(InputManager::class.java)
         val devices = inputManager.inputDeviceIds.toList().mapNotNull { inputManager.getInputDevice(it) }
         gamepadPresent = hasGamepad(devices.map { InputDeviceInfo(it.sources, it.isVirtual) })
         val change = playerPads.sync(devices.associate { it.id to it.controllerNumber })
         applyRumble()
+        applyTilt()
         if (state != GameState.Running) {
             return
         }
@@ -1350,11 +1413,13 @@ class GameActivity : ComponentActivity() {
                 }
             val saved = profile.layout
             val opacity = remember(profile) { profile.opacityOr(Settings(this@GameActivity).touchOpacity) }
-            // The unused face buttons of an arcade game are hidden like the player's own hidden ones: the others stay in place.
+            val tiltedControls = setOfNotNull(tiltedTouchControl(tiltControl()))
+            // The unused face buttons of an arcade game and the control the tilt drives are hidden like the player's own hidden
+            // ones: the others stay in place.
             val placement =
-                remember(defaultPlacement, saved, unusedFaceButtons) {
+                remember(defaultPlacement, saved, unusedFaceButtons, tiltedControls) {
                     playedLayout(defaultPlacement, saved, area)
-                        .hidingAll(unusedFaceButtons)
+                        .hidingAll(unusedFaceButtons + tiltedControls)
                         .applyTo(defaultPlacement, area)
                 }
             val touch = !gamepadPresent
@@ -1980,7 +2045,15 @@ class GameActivity : ComponentActivity() {
         }
     }
 
-    /** Takes back every override of this game, core options and display, and applies the system values. */
+    /** Saves this game's tilt setting; the new setting applies when the game resumes. */
+    private fun changeGameTilt(value: TiltSetting) {
+        stateAction {
+            saveConfig { it.changeGame(configGame()) { current -> current.copy(tilt = value) } }
+            overrides = overrides.copy(tilt = value)
+        }
+    }
+
+    /** Takes back every override of this game, core options, display and tilt, and applies the system values. */
     private fun resetGameOptions() {
         stateAction {
             val view = retroView
@@ -2005,8 +2078,12 @@ class GameActivity : ComponentActivity() {
             gameSize = gameSize(areaLandscape),
             hasDsScreens = system == DS_SYSTEM,
             hasConsoleHeld = wonderSwan() != null,
+            tiltControls = offeredTiltControls(),
+            tilt = overrides.tilt.copy(control = tiltControl()),
+            gamepadPresent = gamepadPresent,
             onOption = { option, value -> changeGameOption(option, value) },
             onDisplay = { changeGameDisplay(it) },
+            onTilt = { changeGameTilt(it) },
         )
 
     private suspend fun redrawWithoutAdvancing(
@@ -2208,6 +2285,8 @@ class GameActivity : ComponentActivity() {
         touchEdit = touchEdit,
         profiles = profileActions,
         onTouchEditing = { lockOrientation(it) },
+        canRecalibrateTilt = tiltDrives(gamepadPresent, tiltControl()),
+        onRecalibrateTilt = { recalibrateTilt() },
         onRestart = { restart() },
         onQuit = { quitWhenIdle() },
     )

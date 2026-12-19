@@ -134,10 +134,11 @@ data class DisplayOverrides(
     }
 }
 
-/** What one game sets itself: core option values and display fields. Everything else follows the system. */
+/** What one game sets itself: core option values, display fields and the tilt. Everything else follows the system. */
 data class GameOverrides(
     val options: Map<String, String>,
     val display: DisplayOverrides,
+    val tilt: TiltSetting = TiltSetting.OFF,
 ) {
     companion object {
         val NONE = GameOverrides(emptyMap(), DisplayOverrides.NONE)

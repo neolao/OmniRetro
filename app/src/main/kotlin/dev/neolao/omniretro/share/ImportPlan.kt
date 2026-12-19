@@ -1,7 +1,6 @@
 package dev.neolao.omniretro.share
 
 import dev.neolao.omniretro.options.CoreOption
-import dev.neolao.omniretro.options.DisplayOverrides
 import dev.neolao.omniretro.options.GameOverrides
 
 /** The game an import is aimed at: the one whose menu was opened. */
@@ -36,9 +35,12 @@ enum class DisplayField {
     SideBands,
     SideBandWidth,
     ConsoleHeld,
+    TiltControl,
+    TiltAngle,
 }
 
-/** One display field whose override changes; a null value follows the system. */
+/** One display field whose override changes; a null value follows the system, except for the tilt
+ * fields, whose values are never null. */
 data class DisplayChange(
     val field: DisplayField,
     val old: String?,
@@ -81,11 +83,11 @@ fun planImport(
             skipped.add(key)
         }
     }
-    val overrides = GameOverrides(applied, config.overrides.display)
+    val overrides = GameOverrides(applied, config.overrides.display, config.overrides.tilt)
     return ImportPlan(
         overrides = overrides,
         changes = optionChanges(catalog, system, current, overrides),
-        display = displayChanges(current.display, overrides.display),
+        display = displayChanges(current, overrides),
         skipped = skipped,
         otherSystem = differing(config.system, target.system),
         otherCore = differing(config.core, target.core),
@@ -148,9 +150,11 @@ private fun shownValue(
 }
 
 private fun displayChanges(
-    before: DisplayOverrides,
-    after: DisplayOverrides,
+    currentGame: GameOverrides,
+    importedGame: GameOverrides,
 ): List<DisplayChange> {
+    val before = currentGame.display
+    val after = importedGame.display
     val pairs =
         listOf(
             Triple(DisplayField.Filter, before.filter?.id, after.filter?.id),
@@ -192,6 +196,8 @@ private fun displayChanges(
             Triple(DisplayField.SideBands, before.sideBands?.toString(), after.sideBands?.toString()),
             Triple(DisplayField.SideBandWidth, before.sideBandWidth?.toString(), after.sideBandWidth?.toString()),
             Triple(DisplayField.ConsoleHeld, before.consoleHeld.id, after.consoleHeld.id),
+            Triple(DisplayField.TiltControl, currentGame.tilt.control.id, importedGame.tilt.control.id),
+            Triple(DisplayField.TiltAngle, currentGame.tilt.angle.toString(), importedGame.tilt.angle.toString()),
         )
     return pairs.filter { it.second != it.third }.map { DisplayChange(it.first, it.second, it.third) }
 }

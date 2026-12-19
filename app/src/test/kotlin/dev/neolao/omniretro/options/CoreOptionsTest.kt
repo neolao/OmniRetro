@@ -322,4 +322,28 @@ class CoreOptionsTest {
                 .picturePosition,
         )
     }
+
+    @Test
+    fun `a tilt setting is stored only when it is not the default`() {
+        val tilted = GameOverrides(emptyMap(), DisplayOverrides.NONE, TiltSetting(TiltControl.LEFT_STICK, 35))
+        assertEquals("v1\nt\tcontrol\tleftStick\nt\tangle\t35", encodeGameOverrides(tilted))
+        assertEquals(tilted, decodeGameOverrides(encodeGameOverrides(tilted)))
+        assertEquals("v1", encodeGameOverrides(GameOverrides.NONE))
+        val onlyAngle = GameOverrides(emptyMap(), DisplayOverrides.NONE, TiltSetting(TiltControl.OFF, 10))
+        assertEquals("v1\nt\tangle\t10", encodeGameOverrides(onlyAngle))
+        assertEquals(onlyAngle, decodeGameOverrides(encodeGameOverrides(onlyAngle)))
+    }
+
+    @Test
+    fun `an unknown tilt control or an unreadable angle reads back as the default`() {
+        val decoded = decodeGameOverrides("v1\nt\tcontrol\ttwist\nt\tangle\tabc")
+        assertEquals(TiltSetting.OFF, decoded.tilt)
+    }
+
+    @Test
+    fun `a tilt angle off the grid is limited and snapped`() {
+        assertEquals(45, decodeGameOverrides("v1\nt\tangle\t90").tilt.angle)
+        assertEquals(5, decodeGameOverrides("v1\nt\tangle\t-3").tilt.angle)
+        assertEquals(25, decodeGameOverrides("v1\nt\tangle\t23").tilt.angle)
+    }
 }

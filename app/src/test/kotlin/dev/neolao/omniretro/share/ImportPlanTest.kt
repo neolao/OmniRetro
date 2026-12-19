@@ -12,6 +12,8 @@ import dev.neolao.omniretro.options.DisplayOverrides
 import dev.neolao.omniretro.options.DsOrientationOverride
 import dev.neolao.omniretro.options.DsOverrides
 import dev.neolao.omniretro.options.GameOverrides
+import dev.neolao.omniretro.options.TiltControl
+import dev.neolao.omniretro.options.TiltSetting
 import dev.neolao.omniretro.options.listedOptions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -31,7 +33,8 @@ private fun config(
     core: String = "mgba",
     name: String = "Super Game",
     key: String = "gba:0badc0de",
-) = GameConfig(system, core, name, key, DEVICE, GameOverrides(options, display))
+    tilt: TiltSetting = TiltSetting.OFF,
+) = GameConfig(system, core, name, key, DEVICE, GameOverrides(options, display, tilt))
 
 private fun plan(
     config: GameConfig,
@@ -223,5 +226,26 @@ class ImportPlanTest {
         val result = plan(config(display = display), current = current)
 
         assertEquals(listOf(DisplayChange(DisplayField.Position, "top", "bottom")), result.display)
+    }
+
+    @Test
+    fun `a change of the tilt is listed and applied`() {
+        val current = GameOverrides(emptyMap(), DisplayOverrides.NONE, TiltSetting(TiltControl.DPAD, 20))
+        val imported = TiltSetting(TiltControl.LEFT_STICK, 30)
+        val result = plan(config(tilt = imported), current = current)
+
+        assertEquals(imported, result.overrides.tilt)
+        assertEquals(
+            listOf(
+                DisplayChange(DisplayField.TiltControl, "dpad", "leftStick"),
+                DisplayChange(DisplayField.TiltAngle, "20", "30"),
+            ),
+            result.display,
+        )
+    }
+
+    @Test
+    fun `an unchanged tilt is not listed`() {
+        assertEquals(emptyList<DisplayChange>(), plan(config()).display)
     }
 }
