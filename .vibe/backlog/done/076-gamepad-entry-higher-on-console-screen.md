@@ -1,5 +1,5 @@
 ---
-status: todo
+status: done
 ---
 # Gamepad Entry Higher On Console Screen
 
