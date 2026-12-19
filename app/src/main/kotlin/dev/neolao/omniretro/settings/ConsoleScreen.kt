@@ -21,7 +21,7 @@ import dev.neolao.omniretro.ui.SettingsGroup
 import dev.neolao.omniretro.ui.readingWidth
 import dev.neolao.omniretro.ui.systemName
 
-/** The display, core options, default touch profile and gamepad buttons of one console; Back returns through [onBack]. */
+/** The emulator, display, core options, default touch profile and gamepad buttons of one console; Back returns through [onBack]. */
 @Composable
 fun ConsoleScreen(
     system: String,
@@ -38,6 +38,7 @@ fun ConsoleScreen(
     Column(modifier.verticalScroll(rememberScrollState())) {
         Column(Modifier.readingWidth()) {
             ScreenHeader(systemName(system), onBack = onBack)
+            EmulatorSection(system)
             DisplaySection(system, config)
             CoreOptionsSection(system, config)
             TouchProfilesSection(system)

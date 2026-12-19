@@ -6,6 +6,27 @@
     <!-- Update check: hands the downloaded release APK to the Android installer. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- Emulators the console screen offers: Android 11+ hides apps that are not listed here (EXTERNAL_EMULATORS). -->
+    <queries>
+        <package android:name="com.fastemulator.gbc" />
+        <package android:name="it.dbtecno.pizzaboypro" />
+        <package android:name="it.dbtecno.pizzaboy" />
+        <package android:name="com.fastemulator.gba" />
+        <package android:name="it.dbtecno.pizzaboygbapro" />
+        <package android:name="it.dbtecno.pizzaboygba" />
+        <package android:name="me.magnum.melonds" />
+        <package android:name="com.dsemu.drastic" />
+        <package android:name="org.mupen64plusae.v3.fzurita" />
+        <package android:name="org.mupen64plusae.v3.fzurita.pro" />
+        <package android:name="org.mupen64plusae.v3.fzurita.amazon" />
+        <package android:name="com.github.stenzek.duckstation" />
+        <package android:name="org.ppsspp.ppsspp" />
+        <package android:name="org.ppsspp.ppssppgold" />
+        <package android:name="it.dbtecno.pizzaboyscpro" />
+        <package android:name="it.dbtecno.pizzaboyscbasic" />
+        <package android:name="com.explusalpha.Snes9xPlus" />
+    </queries>
+
     <application
         android:name=".OmniRetroApplication"
         android:allowBackup="false"

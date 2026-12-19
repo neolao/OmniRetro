@@ -2,6 +2,7 @@ package dev.neolao.omniretro
 
 import android.app.ActivityManager
 import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -34,6 +35,12 @@ import dev.neolao.omniretro.bios.checkSegaCdBios
 import dev.neolao.omniretro.bios.prepareAssets
 import dev.neolao.omniretro.bios.systemDirectory
 import dev.neolao.omniretro.bios.usableBios
+import dev.neolao.omniretro.external.ExternalChoice
+import dev.neolao.omniretro.external.ExternalLaunch
+import dev.neolao.omniretro.external.GameLink
+import dev.neolao.omniretro.external.externalChoiceOf
+import dev.neolao.omniretro.external.externalLaunchOf
+import dev.neolao.omniretro.external.installedEmulatorPackages
 import dev.neolao.omniretro.folder.ReadTree
 import dev.neolao.omniretro.folder.TreeNode
 import dev.neolao.omniretro.game.CrashMarker
@@ -250,7 +257,110 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openGame(game: Game) {
-        open(onPrepared = { app.records.recordLaunch(game.key) }) { prepareGame(game) }
+        val storedId = Settings(this).externalEmulator(game.system)
+        val choice = externalChoiceOf(game.system, storedId, installedEmulatorPackages(this))
+        when (choice) {
+            ExternalChoice.BuiltIn -> open(onPrepared = { app.records.recordLaunch(game.key) }) { prepareGame(game) }
+            is ExternalChoice.Missing -> {
+                romOpening?.cancel()
+                val console = getString(SYSTEM_NAMES.getValue(game.system))
+                message = getString(R.string.external_missing, choice.emulator.label, console)
+            }
+            is ExternalChoice.Launch -> openExternal(game, choice)
+        }
+    }
+
+    /** Hands the game's own document to the chosen emulator: nothing is copied, prepared or saved here. */
+    private fun openExternal(
+        game: Game,
+        choice: ExternalChoice.Launch,
+    ) {
+        replaceOpening {
+            val documentUri = withContext(Dispatchers.IO) { documentUriOf(game) }
+            if (documentUri == null) {
+                gameGone()
+                return@replaceOpening
+            }
+            val launch = externalLaunchOf(choice, documentUri.toString())
+            try {
+                startActivity(externalIntent(launch))
+                app.records.recordLaunch(game.key)
+            } catch (e: ActivityNotFoundException) {
+                Log.w(LOG_TAG, "Cannot start ${choice.emulator.label}", e)
+                message = getString(R.string.external_failed, choice.emulator.label)
+            } catch (e: SecurityException) {
+                Log.w(LOG_TAG, "Cannot start ${choice.emulator.label}", e)
+                message = getString(R.string.external_failed, choice.emulator.label)
+            }
+        }
+    }
+
+    /** Runs [opening] as the one game launch in progress, once the previous one has stopped. */
+    private fun replaceOpening(opening: suspend () -> Unit) {
+        message = null
+        val previous = romOpening
+        romOpening =
+            lifecycleScope.launch {
+                // The copy is blocking: wait for the previous one so two copies never write the same file.
+                previous?.cancelAndJoin()
+                opening()
+            }
+    }
+
+    private fun gameGone() {
+        message = getString(R.string.game_unavailable)
+        library.requestScan()
+    }
+
+    private fun externalIntent(launch: ExternalLaunch): Intent {
+        val documentUri = Uri.parse(launch.documentUri)
+        val intent = Intent(launch.action)
+        intent.setClassName(launch.packageName, launch.activityClass)
+        when (val link = launch.link) {
+            GameLink.Data -> intent.data = documentUri
+            is GameLink.Extra -> intent.putExtra(link.name, launch.documentUri)
+        }
+        launch.booleanExtras.forEach { (name, value) -> intent.putExtra(name, value) }
+        // The clip data grants the link too when the emulator receives it as an extra.
+        intent.clipData = ClipData.newRawUri("", documentUri)
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        return intent
+    }
+
+    /** The document link of [game] in its ROM folder, null when the folder or the file is gone. */
+    private fun documentUriOf(game: Game): Uri? {
+        val treeUri = romFolderUriOf(game)
+        if (treeUri == null) {
+            return null
+        }
+        val found = gameFileOf(game)
+        if (found == null) {
+            return null
+        }
+        val (_, file) = found
+        return DocumentsContract.buildDocumentUriUsingTree(Uri.parse(treeUri), file.id)
+    }
+
+    private fun romFolderUriOf(game: Game): String? =
+        Settings(this).romFolderUris.firstOrNull { romFolderId(it) == game.folderId }
+
+    /** The ROM folder tree of [game] and its file in it, null when the folder or the file is gone. */
+    private fun gameFileOf(game: Game): Pair<ReadTree, TreeNode>? {
+        val tree = app.romFolder(game.folderId)?.tree
+        if (tree == null) {
+            return null
+        }
+        val file =
+            try {
+                findGame(tree, game.path)
+            } catch (e: IOException) {
+                Log.w(LOG_TAG, "Cannot look for ${game.path}", e)
+                null
+            }
+        if (file == null) {
+            return null
+        }
+        return Pair(tree, file)
     }
 
     /** Prepares the game off the main thread; null from [prepareOpened] means the game is gone. */
@@ -258,48 +368,42 @@ class MainActivity : ComponentActivity() {
         onPrepared: () -> Unit = {},
         prepareOpened: () -> Opened?,
     ) {
-        message = null
-        val previous = romOpening
-        romOpening =
-            lifecycleScope.launch {
-                // The copy is blocking: wait for the previous one so two copies never write the same file.
-                previous?.cancelAndJoin()
-                val opened = withContext(Dispatchers.IO) { prepareOpened()?.let(::gateCore) }
-                if (opened == null) {
-                    message = getString(R.string.game_unavailable)
-                    library.requestScan()
-                    return@launch
-                }
-                when (val resolution = opened.resolution) {
-                    is RomResolution.Prepared -> {
-                        onPrepared()
-                        startActivity(
-                            GameActivity.intent(
-                                this@MainActivity,
-                                resolution,
-                                opened.saveBaseName,
-                                opened.title,
-                                opened.gameKey,
-                                opened.displayName,
-                            ),
-                        )
-                    }
-                    is RomResolution.Disc -> {
-                        onPrepared()
-                        startActivity(
-                            GameActivity.discIntent(
-                                this@MainActivity,
-                                resolution,
-                                opened.saveBaseName,
-                                opened.title,
-                                opened.gameKey,
-                                opened.displayName,
-                            ),
-                        )
-                    }
-                    is RomResolution.Failure -> message = failureMessage(resolution)
-                }
+        replaceOpening {
+            val opened = withContext(Dispatchers.IO) { prepareOpened()?.let(::gateCore) }
+            if (opened == null) {
+                gameGone()
+                return@replaceOpening
             }
+            when (val resolution = opened.resolution) {
+                is RomResolution.Prepared -> {
+                    onPrepared()
+                    startActivity(
+                        GameActivity.intent(
+                            this@MainActivity,
+                            resolution,
+                            opened.saveBaseName,
+                            opened.title,
+                            opened.gameKey,
+                            opened.displayName,
+                        ),
+                    )
+                }
+                is RomResolution.Disc -> {
+                    onPrepared()
+                    startActivity(
+                        GameActivity.discIntent(
+                            this@MainActivity,
+                            resolution,
+                            opened.saveBaseName,
+                            opened.title,
+                            opened.gameKey,
+                            opened.displayName,
+                        ),
+                    )
+                }
+                is RomResolution.Failure -> message = failureMessage(resolution)
+            }
+        }
     }
 
     /** Stops a prepared game whose core cannot run here or whose bundled files cannot be put in place. */
@@ -339,24 +443,11 @@ class MainActivity : ComponentActivity() {
         }
 
     private fun prepareGame(game: Game): Opened? {
-        val folder = app.romFolder(game.folderId)
-        if (folder == null) {
+        val found = gameFileOf(game)
+        if (found == null) {
             return null
         }
-        val tree = folder.tree
-        if (tree == null) {
-            return null
-        }
-        val file =
-            try {
-                findGame(tree, game.path)
-            } catch (e: IOException) {
-                Log.w(LOG_TAG, "Cannot look for ${game.path}", e)
-                null
-            }
-        if (file == null) {
-            return null
-        }
+        val (tree, file) = found
         val biosFailure = segaCdBiosFailure(game)
         val disc = discOf(game, tree)
         val resolution =
@@ -386,7 +477,7 @@ class MainActivity : ComponentActivity() {
         if (!readsInPlace(game.system, game.fileName)) {
             return null
         }
-        val treeUri = Settings(this).romFolderUris.firstOrNull { romFolderId(it) == game.folderId }
+        val treeUri = romFolderUriOf(game)
         if (treeUri == null) {
             return null
         }

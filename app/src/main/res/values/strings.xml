@@ -164,6 +164,11 @@
     <string name="settings_rewind_memory_estimate">Uses up to about %1$d MB (%2$s).</string>
     <string name="settings_consoles">Consoles</string>
     <string name="settings_controls">Controls</string>
+    <string name="settings_emulator">Emulator</string>
+    <string name="settings_emulator_built_in">OmniRetro (built in)</string>
+    <string name="settings_emulator_missing">%1$s (not installed)</string>
+    <string name="external_missing">%1$s is not installed. Install it or choose another emulator for %2$s.</string>
+    <string name="external_failed">%1$s could not open this game.</string>
     <string name="settings_gamepad">Gamepad</string>
     <string name="gamepad_title">%1$s gamepad</string>
     <string name="gamepad_editing">Buttons of %1$s</string>

@@ -33,6 +33,7 @@ private const val REWIND_ENABLED_KEY = "rewind_enabled"
 private const val REWIND_WINDOW_KEY = "rewind_window"
 private const val REWIND_BUTTON_KEY = "rewind_button"
 private const val REWIND_SNAPSHOT_BYTES_KEY = "rewind_snapshot_bytes"
+private const val EXTERNAL_EMULATOR_KEY = "external_emulator_"
 private const val DISPLAY_FILTER_KEY = "display_filter_"
 private const val DISPLAY_HD_KEY = "display_hd_"
 private const val DISPLAY_HD_QUALITY_KEY = "display_hd_quality_"
@@ -189,6 +190,14 @@ class Settings(
     val touchOpacity: Float
         get() =
             float(TOUCH_OPACITY_KEY, MAX_TOUCH_OPACITY).coerceIn(MIN_TOUCH_OPACITY, MAX_TOUCH_OPACITY)
+
+    /** The id of the external emulator [system]'s games open in, or null for the built-in core. */
+    fun externalEmulator(system: String): String? = string(EXTERNAL_EMULATOR_KEY + system)
+
+    fun setExternalEmulator(
+        system: String,
+        id: String?,
+    ) = store.set(EXTERNAL_EMULATOR_KEY + system, id)
 
     /** How the picture of [system] is drawn; the default for whatever was never chosen or cannot be read. */
     fun display(system: String): DisplaySettings =
