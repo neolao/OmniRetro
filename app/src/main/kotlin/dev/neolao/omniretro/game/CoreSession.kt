@@ -21,6 +21,7 @@ import com.swordfish.libretrodroid.session.SessionConfig
 import dev.neolao.omniretro.touch.StylusAction
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -137,6 +138,7 @@ class CoreSession(
     saveRam: ByteArray?,
     shader: ShaderConfig,
     variables: Array<Variable>,
+    rumbleEventsEnabled: Boolean,
     private val onAudioUnavailable: () -> Unit,
 ) : RewindCore {
     val surface = SurfaceView(context)
@@ -179,7 +181,7 @@ class CoreSession(
                 savesDirectory = savesDirectory,
                 variables = variables,
                 shader = shader,
-                rumbleEventsEnabled = false,
+                rumbleEventsEnabled = rumbleEventsEnabled,
                 glesVersion = glesVersionOf(reportedGlEsVersion(context)),
                 refreshRate = refreshRateOf(context),
             )
@@ -212,6 +214,10 @@ class CoreSession(
 
     /** One event per core step, coalesced if the collector lags; only the steps after subscribing are seen. */
     override val frames: Flow<Unit> = LibretroDroidSession.frames
+
+    /** The rumble requests of the core; none when the session was started without rumble. */
+    val rumbleEvents: Flow<RumbleRequest> =
+        LibretroDroidSession.rumbleEvents.map { RumbleRequest(it.port, it.strengthWeak, it.strengthStrong) }
 
     /** Engine failure; the emulation is stopped. */
     val errors: Flow<Throwable> = LibretroDroidSession.errors

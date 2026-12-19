@@ -49,4 +49,7 @@ class PlayerPads(
         }
         return port
     }
+
+    /** The device id of the pad that plays [port], null when no pad does. */
+    fun deviceOf(port: Int): Int? = numbers.keys.firstOrNull { portOf(it) == port }
 }

@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Game vibration: Game Boy, Game Boy Color, Game Boy Advance, Nintendo 64 and PlayStation games that ask for rumble now make the player's gamepad vibrate when it has a vibration motor, or the phone when playing with the touch controls (a gamepad that cannot vibrate stays still). The vibration follows the player the game addresses, stops while the game is paused or left, and comes back on resume if the game still asks for it. **Game vibration** under **Playing** in **Settings**, on by default, turns it off; it is separate from **Vibrate on touch**. On Nintendo 64, choose the Rumble Pak in the console's emulator options (the Controller Pak stays the default).
+
 ## [0.11.0] - 2026-12-18
 
 ### Added

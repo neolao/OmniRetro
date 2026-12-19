@@ -98,6 +98,8 @@
     <string name="update_retry">Réessayer</string>
     <string name="update_close">Fermer</string>
     <string name="settings_vibrate_on_touch">Vibrer au toucher</string>
+    <string name="settings_game_vibration">Vibrations du jeu</string>
+    <string name="settings_game_vibration_description">Fait vibrer la manette, ou le téléphone avec les commandes tactiles, quand le jeu le demande.</string>
     <string name="touch_dpad">Croix directionnelle</string>
     <string name="touch_a">Bouton A</string>
     <string name="touch_b">Bouton B</string>

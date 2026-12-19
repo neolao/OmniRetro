@@ -57,7 +57,7 @@ fun SettingsScreen(
                 OrientationSection()
                 FastForwardSection()
                 RewindSection()
-                TouchControlsSection()
+                VibrationSection()
             }
             SettingsGroup(stringResource(R.string.settings_library)) {
                 CoversSection()

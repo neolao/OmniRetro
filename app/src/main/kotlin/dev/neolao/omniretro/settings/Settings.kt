@@ -16,6 +16,7 @@ private const val CONFIG_FOLDER_KEY = "config_folder_uri"
 private const val BIOS_FOLDER_KEY = "bios_folder_uri"
 private const val ROM_FOLDERS_KEY = "rom_folder_uris"
 private const val VIBRATE_ON_TOUCH_KEY = "vibrate_on_touch"
+private const val GAME_VIBRATION_KEY = "game_vibration"
 private const val DOWNLOAD_COVERS_KEY = "download_covers"
 private const val CHECK_FOR_UPDATES_KEY = "check_for_updates"
 private const val LAST_UPDATE_CHECK_KEY = "last_update_check_at"
@@ -101,6 +102,11 @@ class Settings(
     var vibrateOnTouch: Boolean
         get() = boolean(VIBRATE_ON_TOUCH_KEY, true)
         set(value) = store.set(VIBRATE_ON_TOUCH_KEY, value.toString())
+
+    /** Whether a game vibrates the gamepad, or the phone with the touch controls, when it asks for it. */
+    var gameVibration: Boolean
+        get() = boolean(GAME_VIBRATION_KEY, true)
+        set(value) = store.set(GAME_VIBRATION_KEY, value.toString())
 
     /** Whether the box art of the games is downloaded; off shows the placeholders only. */
     var downloadCovers: Boolean

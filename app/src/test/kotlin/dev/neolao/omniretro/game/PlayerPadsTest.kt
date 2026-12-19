@@ -138,3 +138,31 @@ class PlayerPadsTest {
         assertEquals(emptyList<Int>(), pads.sync(mapOf(10 to 1, 11 to 2)).lostPlayers)
     }
 }
+
+class PlayerPadsDeviceOfTest {
+    @Test
+    fun `gives the device of the port`() {
+        val pads = PlayerPads(2)
+        pads.sync(mapOf(10 to 1, 11 to 2))
+
+        assertEquals(10, pads.deviceOf(0))
+        assertEquals(11, pads.deviceOf(1))
+    }
+
+    @Test
+    fun `gives no device beyond the players`() {
+        val pads = PlayerPads(1)
+        pads.sync(mapOf(10 to 1, 11 to 2))
+
+        assertNull(pads.deviceOf(1))
+    }
+
+    @Test
+    fun `gives no device for a port without pad`() {
+        val pads = PlayerPads(2)
+        pads.sync(mapOf(10 to 1))
+
+        assertNull(pads.deviceOf(1))
+        assertNull(pads.deviceOf(-1))
+    }
+}

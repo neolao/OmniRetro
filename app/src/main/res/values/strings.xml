@@ -99,6 +99,8 @@
     <string name="update_retry">Retry</string>
     <string name="update_close">Close</string>
     <string name="settings_vibrate_on_touch">Vibrate on touch</string>
+    <string name="settings_game_vibration">Game vibration</string>
+    <string name="settings_game_vibration_description">Vibrates the gamepad, or the phone with the touch controls, when the game asks for it.</string>
     <string name="touch_dpad">D-pad</string>
     <string name="touch_a">A button</string>
     <string name="touch_b">B button</string>

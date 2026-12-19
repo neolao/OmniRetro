@@ -253,6 +253,7 @@ class GameActivity : ComponentActivity() {
                 view.running = next.runsEngine()
             }
             shownState = next
+            applyRumble()
             if (next == GameState.Running) {
                 listenToSound()
             } else {
@@ -341,6 +342,8 @@ class GameActivity : ComponentActivity() {
     private var padRouting = PadRouting(PadMapping(emptyMap()), emptyMap())
     private val players by lazy { playersOf(system) }
     private val playerPads by lazy { PlayerPads(players) }
+    private val rumbleState = RumbleState()
+    private val rumbleMotors by lazy { RumbleMotors(this) }
     private val inputDeviceListener =
         object : InputManager.InputDeviceListener {
             override fun onInputDeviceAdded(deviceId: Int) = refreshGamepadPresence()
@@ -898,6 +901,7 @@ class GameActivity : ComponentActivity() {
     // A finishing screen was already saved by Quit or Back on a problem screen, or the user chose to quit without saving.
     override fun onPause() {
         onScreen = false
+        applyRumble()
         stopListeningToSound()
         saveTicker?.cancel()
         saveTicker = null
@@ -1068,11 +1072,25 @@ class GameActivity : ComponentActivity() {
         }
     }
 
+    private fun applyRumble() {
+        if (shownState != GameState.Running || !onScreen) {
+            rumbleMotors.apply(emptyMap())
+            return
+        }
+        val wanted =
+            rumbleState.wanted(
+                padOf = { playerPads.deviceOf(it) },
+                touchOnPort0 = !gamepadPresent,
+            )
+        rumbleMotors.apply(wanted)
+    }
+
     private fun refreshGamepadPresence() {
         val inputManager = getSystemService(InputManager::class.java)
         val devices = inputManager.inputDeviceIds.toList().mapNotNull { inputManager.getInputDevice(it) }
         gamepadPresent = hasGamepad(devices.map { InputDeviceInfo(it.sources, it.isVirtual) })
         val change = playerPads.sync(devices.associate { it.id to it.controllerNumber })
+        applyRumble()
         if (state != GameState.Running) {
             return
         }
@@ -1138,6 +1156,7 @@ class GameActivity : ComponentActivity() {
         val appValues = appOptions(startView, startWonderSwan)
         val variables = startVariables(startOptionValues(catalog, system, systemOptionValues, overrides, appValues))
         val view: CoreSession
+        val rumbleCollected = collectsRumble(system = system, enabled = Settings(this).gameVibration)
         try {
             val discDescriptors = openDiscs()
             view =
@@ -1152,12 +1171,21 @@ class GameActivity : ComponentActivity() {
                     saveRam = saveRam,
                     shader = currentShaderConfig(),
                     variables = variables,
+                    rumbleEventsEnabled = rumbleCollected,
                     onAudioUnavailable = { toast(R.string.sound_unavailable) },
                 )
         } catch (failure: Exception) {
             Log.e(LOG_TAG, "Cannot start the game session", failure)
             state = GameState.Error
             return null
+        }
+        if (rumbleCollected) {
+            lifecycleScope.launch {
+                view.rumbleEvents.collect {
+                    rumbleState.record(it.port, it.weak, it.strong)
+                    applyRumble()
+                }
+            }
         }
         lifecycleScope.launch {
             view.errors.first()
@@ -2039,6 +2067,7 @@ class GameActivity : ComponentActivity() {
                 return@stateAction
             }
             rewind?.clear()
+            rumbleState.clear()
             runAgain()
         }
     }
@@ -2254,6 +2283,7 @@ class GameActivity : ComponentActivity() {
                 view != null && loading is StateLoading.Loaded && restore(view, loading.state, loading.disc)
             if (loaded) {
                 rewind?.clear()
+                rumbleState.clear()
             }
             afterStateAction(loaded, message, R.string.pause_load_failed)
         }
