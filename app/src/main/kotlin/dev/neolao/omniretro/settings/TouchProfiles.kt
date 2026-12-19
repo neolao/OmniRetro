@@ -1,5 +1,6 @@
 package dev.neolao.omniretro.settings
 
+import dev.neolao.omniretro.library.GameKey
 import dev.neolao.omniretro.touch.CustomLayout
 import dev.neolao.omniretro.touch.DeleteResult
 import dev.neolao.omniretro.touch.TouchProfile
@@ -47,12 +48,13 @@ class TouchProfiles(
         landscape: Boolean,
     ): Boolean = gameKey in load(system, landscape).assignments
 
-    /** The names of the games that chose the profile [id]. */
+    /** The names of the games that chose the profile [id], under their library title in [titles]. */
     fun gamesUsing(
         system: String,
         landscape: Boolean,
         id: Int,
-    ): List<String> = load(system, landscape).gamesUsing(id)
+        titles: Map<GameKey, String>,
+    ): List<String> = load(system, landscape).gamesUsing(id, titles)
 
     fun create(
         system: String,
@@ -115,7 +117,7 @@ class TouchProfiles(
         gameKey: String,
     ) = change(system, landscape) { it.unassign(gameKey) }
 
-    /** Deletes the profile unless it is the system's default; the result names the games that go back to the default. */
+    /** Deletes the profile unless it is the system's default; the games that used it go back to the default. */
     fun delete(
         system: String,
         landscape: Boolean,

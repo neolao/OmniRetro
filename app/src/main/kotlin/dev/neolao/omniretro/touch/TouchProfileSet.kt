@@ -1,5 +1,7 @@
 package dev.neolao.omniretro.touch
 
+import dev.neolao.omniretro.library.GameKey
+import dev.neolao.omniretro.library.gameKeyOf
 import java.net.URLDecoder
 import java.net.URLEncoder
 
@@ -43,10 +45,9 @@ sealed interface DeleteResult {
     /** The system's default profile stays. */
     data object Refused : DeleteResult
 
-    /** The [set] without the profile; [games] are the names of the games that used it and now use the default. */
+    /** The [set] without the profile; the games that used it now use the default. */
     data class Deleted(
         val set: TouchProfileSet,
-        val games: List<String>,
     ) : DeleteResult
 }
 
@@ -109,9 +110,12 @@ data class TouchProfileSet(
         if (id == defaultId) {
             return DeleteResult.Refused
         }
-        val used = assignments.filterValues { it.profileId == id }
-        val remaining = copy(profiles = profiles.filter { it.id != id }, assignments = assignments - used.keys)
-        return DeleteResult.Deleted(remaining, used.values.map { it.gameName })
+        val remaining =
+            copy(
+                profiles = profiles.filter { it.id != id },
+                assignments = assignments.filterValues { it.profileId != id },
+            )
+        return DeleteResult.Deleted(remaining)
     }
 
     fun assign(
@@ -125,8 +129,26 @@ data class TouchProfileSet(
         return copy(assignments = assignments + (gameKey to GameAssignment(id, gameName)))
     }
 
-    /** The names of the games that chose the profile [id]. */
-    fun gamesUsing(id: Int): List<String> = assignments.values.filter { it.profileId == id }.map { it.gameName }
+    /** The names of the games that chose the profile [id]: the library title in [titles], else the stored name. */
+    fun gamesUsing(
+        id: Int,
+        titles: Map<GameKey, String>,
+    ): List<String> =
+        assignments
+            .filterValues { it.profileId == id }
+            .map { (keyText, assignment) -> titleOrStoredName(keyText, assignment, titles) }
+
+    private fun titleOrStoredName(
+        keyText: String,
+        assignment: GameAssignment,
+        titles: Map<GameKey, String>,
+    ): String {
+        val key = gameKeyOf(keyText)
+        if (key == null) {
+            return assignment.gameName
+        }
+        return titles[key] ?: assignment.gameName
+    }
 
     fun unassign(gameKey: String): TouchProfileSet = copy(assignments = assignments - gameKey)
 

@@ -62,7 +62,7 @@ private fun decodeKeys(
         if (line.isEmpty()) {
             continue
         }
-        val key = decodeKey(line)
+        val key = gameKeyOf(line)
         if (key == null) {
             onSkipped(line)
         } else {
@@ -72,7 +72,8 @@ private fun decodeKeys(
     return keys
 }
 
-private fun decodeKey(line: String): GameKey? {
+/** The key stored as [line] ("system:crc8hex"), or null when it is not one. */
+fun gameKeyOf(line: String): GameKey? {
     val at = line.lastIndexOf(KEY_SEPARATOR)
     if (at <= 0) {
         return null

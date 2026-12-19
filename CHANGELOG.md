@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 - On a console's screen in **Settings**, the **Gamepad** row now comes right after the display settings, before the emulator options, so it no longer sits at the very bottom.
+- The touch controls profile dialog lists the games using a profile under their library names (for example "Gridlee" instead of "gridlee"), including games assigned before; a game no longer in the library keeps the name it had when assigned.
 
 ## [0.11.0] - 2026-12-18
 

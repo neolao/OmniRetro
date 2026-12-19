@@ -96,6 +96,7 @@ import dev.neolao.omniretro.gamepad.PadMapping
 import dev.neolao.omniretro.gamepad.Route
 import dev.neolao.omniretro.gamepad.keyCodeOf
 import dev.neolao.omniretro.gamepad.readTriggers
+import dev.neolao.omniretro.library.GameKey
 import dev.neolao.omniretro.library.arcadeKey
 import dev.neolao.omniretro.options.CoreOption
 import dev.neolao.omniretro.options.DisplayOverrides
@@ -409,6 +410,7 @@ class GameActivity : ComponentActivity() {
             shownDsScreen = dsLastScreens.get(gameKey)
         }
         requestedOrientation = Settings(this).gameOrientation.requested
+        loadLibraryTitles()
         val aside = openAppFolder("set-aside") { setAsideFolder(filesDir, system) }
         val backups = openAppFolder("backups") { backupsFolder(filesDir, system, create = true) }
         val core = coreOfIntent()
@@ -2184,6 +2186,20 @@ class GameActivity : ComponentActivity() {
         touchLayoutVersion++
     }
 
+    /** Empty until read (off the main thread), or when the index is unreadable. */
+    @Volatile
+    private var libraryTitles: Map<GameKey, String> = emptyMap()
+
+    private fun loadLibraryTitles() {
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                libraryTitles = (application as OmniRetroApplication).libraryTitles()
+            } catch (e: IOException) {
+                Log.w(LOG_TAG, "Cannot read the library titles", e)
+            }
+        }
+    }
+
     /** The profile choices of the pause panel for the profile [used] in this orientation; null without touch controls. */
     private fun profileActions(
         padId: String,
@@ -2200,7 +2216,7 @@ class GameActivity : ComponentActivity() {
                 val defaultId = profiles.defaultId(padId, landscape)
                 profileOptions(profiles.list(padId, landscape), defaultId, used.id)
             },
-            gamesOfUsed = { profiles.gamesUsing(padId, landscape, used.id) },
+            gamesOfUsed = { profiles.gamesUsing(padId, landscape, used.id, libraryTitles) },
             newName = { newProfileName(profiles.list(padId, landscape), ::numberedProfileName) },
             onPick = { pickProfile(padId, landscape, it) },
             onCreate = { name, fromUsed -> createProfile(padId, used, landscape, name, fromUsed) },

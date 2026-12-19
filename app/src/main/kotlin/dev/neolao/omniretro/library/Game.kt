@@ -59,7 +59,6 @@ private fun playableEntries(
     return playable
 }
 
-/** The disc sets among the entries of one directory. */
 private fun discSetsIn(entries: List<LibraryEntry>): List<DiscSet> {
     val systemByName = entries.associate { it.fileName to it.system.orEmpty() }
     return discSetsOf(
@@ -97,5 +96,14 @@ fun visibleGames(
     }
     return keyed.sortedWith(compareBy({ it.first }, { it.second.folderId }, { it.second.path })).map { it.second }
 }
+
+/** The title per [GameKey], as [visibleGames] gives it; BIOS files included. */
+fun titlesByKey(
+    index: LibraryIndex,
+    databases: Map<String, GameDatabase>,
+    playableSystems: Collection<String>,
+): Map<GameKey, String> =
+    visibleGames(index, databases, playableSystems) { _, _, _ -> false }
+        .associate { it.key to it.title }
 
 private fun titleOf(listed: Listed): String = listed.set?.name ?: listed.entry.fileName.substringBeforeLast('.')

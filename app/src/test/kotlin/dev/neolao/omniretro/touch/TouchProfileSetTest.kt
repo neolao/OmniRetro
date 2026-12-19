@@ -98,7 +98,6 @@ class TouchProfileSetTest {
 
         val result = assigned.delete(fight.id) as DeleteResult.Deleted
 
-        assertEquals(listOf("Alpha", "Beta"), result.games)
         assertEquals(listOf(start.profiles.single()), result.set.profiles)
         assertEquals(start.profiles.single(), result.set.resolve("a"))
         assertEquals(setOf("c"), result.set.assignments.keys)

@@ -98,7 +98,7 @@ class TouchProfilesTest {
         profiles.assign("gba", true, "k", "Zelda", fight.id)
         val result = profiles.delete("gba", true, fight.id)
 
-        assertEquals(listOf("Zelda"), (result as DeleteResult.Deleted).games)
+        assertTrue(result is DeleteResult.Deleted)
         assertEquals(default, profiles.resolve("gba", "k", true))
     }
 

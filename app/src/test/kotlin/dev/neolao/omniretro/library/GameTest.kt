@@ -31,6 +31,28 @@ class GameTest {
     }
 
     @Test
+    fun `titles each game by its key text, from the database else the file name`() {
+        val index =
+            LibraryIndex(
+                mapOf(
+                    "A" to
+                        FolderIndex(
+                            true,
+                            mapOf(
+                                "one.gba" to LibraryEntry(1, 1, 0x1ab, "gba", "one.gba"),
+                                "two.gba" to LibraryEntry(1, 1, 0x2cd, "gba", "two.gba"),
+                            ),
+                        ),
+                ),
+            )
+        val gba = GameDatabase(mapOf(0x1abL to "One Title"))
+
+        val titles = titlesByKey(index, mapOf("gba" to gba), listOf("gba"))
+
+        assertEquals(mapOf(GameKey("gba", 0x1ab) to "One Title", GameKey("gba", 0x2cd) to "two"), titles)
+    }
+
+    @Test
     fun `counts the games visibleGames lists`() {
         val index = index("a" to "gba", "b" to "nes", "c" to null, "d" to "gba")
 

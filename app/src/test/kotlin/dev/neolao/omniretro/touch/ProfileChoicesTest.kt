@@ -1,5 +1,6 @@
 package dev.neolao.omniretro.touch
 
+import dev.neolao.omniretro.library.GameKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -73,6 +74,21 @@ class ProfileChoicesTest {
     fun `the games using a profile are the ones assigned to it`() {
         val assigned = set.assign("a", "Zelda", fight.id).assign("b", "Metroid", default.id)
 
-        assertEquals(listOf("Zelda"), assigned.gamesUsing(fight.id))
+        assertEquals(listOf("Zelda"), assigned.gamesUsing(fight.id, emptyMap()))
+    }
+
+    @Test
+    fun `a game is listed under its library title, else under the name stored at assignment`() {
+        val assigned = set.assign("gba:00000001", "gridlee", fight.id).assign("gba:00000002", "Old", fight.id)
+        val titles = mapOf(GameKey("gba", 1) to "Gridlee")
+
+        assertEquals(listOf("Gridlee", "Old"), assigned.gamesUsing(fight.id, titles))
+    }
+
+    @Test
+    fun `a game whose stored key cannot be decoded keeps its stored name`() {
+        val assigned = set.assign("garbage", "Kept", fight.id)
+
+        assertEquals(listOf("Kept"), assigned.gamesUsing(fight.id, mapOf(GameKey("gba", 1) to "Other")))
     }
 }

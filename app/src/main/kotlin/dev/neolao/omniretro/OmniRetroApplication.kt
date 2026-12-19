@@ -20,6 +20,7 @@ import dev.neolao.omniretro.cover.MissingCovers
 import dev.neolao.omniretro.library.ArcadeList
 import dev.neolao.omniretro.library.Game
 import dev.neolao.omniretro.library.GameDatabase
+import dev.neolao.omniretro.library.GameKey
 import dev.neolao.omniretro.library.GameRecordStore
 import dev.neolao.omniretro.library.Library
 import dev.neolao.omniretro.library.StoredRecords
@@ -29,6 +30,7 @@ import dev.neolao.omniretro.library.encodeRecords
 import dev.neolao.omniretro.library.readIndexFile
 import dev.neolao.omniretro.library.referencesBeside
 import dev.neolao.omniretro.library.scanLibrary
+import dev.neolao.omniretro.library.titlesByKey
 import dev.neolao.omniretro.library.visibleGames
 import dev.neolao.omniretro.library.writeIndexFile
 import dev.neolao.omniretro.rom.KNOWN_SYSTEMS
@@ -83,6 +85,9 @@ class OmniRetroApplication :
 
     val arcadeList by lazy { assets.open("gamedb/arcade.tsv").use { ArcadeList.parse(it) } }
 
+    /** From the saved index; blocking, call off the main thread. */
+    fun libraryTitles(): Map<GameKey, String> = titlesByKey(readIndexFile(indexFile()), databases, KNOWN_SYSTEMS)
+
     private fun indexFile() = File(filesDir, "library/index.tsv")
 
     private fun romFolders() = Settings(this).romFolderUris.map { romFolderSource(contentResolver, it) }
@@ -93,7 +98,6 @@ class OmniRetroApplication :
         crc: Long,
     ) = isBios(BIOS_CATALOG, fileName, size, crc)
 
-    /** The games of the ROM folders. */
     val library: Library by lazy {
         Library(
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
