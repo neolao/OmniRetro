@@ -15,6 +15,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - On a console's screen in **Settings**, the **Gamepad** row now comes right after the display settings, before the emulator options, so it no longer sits at the very bottom.
 - The touch controls profile dialog lists the games using a profile under their library names (for example "Gridlee" instead of "gridlee"), including games assigned before; a game no longer in the library keeps the name it had when assigned.
 
+### Fixed
+- With a gamepad, **L1** and **R1** switch the library tabs from the very first press after the app opens; before, the first press did nothing until the D-pad had been pressed once. The selection then shows in the new tab, as after a D-pad press.
+
 ## [0.11.0] - 2026-12-18
 
 ### Added

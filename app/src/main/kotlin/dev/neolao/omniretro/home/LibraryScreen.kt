@@ -53,6 +53,7 @@ import dev.neolao.omniretro.ui.FOCUS_RING_ROOM
 import dev.neolao.omniretro.ui.FitText
 import dev.neolao.omniretro.ui.focusRing
 import dev.neolao.omniretro.update.UpdateState
+import kotlinx.coroutines.flow.Flow
 
 private fun LibraryTab.label(): Int =
     when (this) {
@@ -90,6 +91,8 @@ fun LibraryScreen(
     updateState: UpdateState,
     /** Null in a debug build, which never looks for updates. */
     onCheckUpdates: (() -> Unit)?,
+    /** L1/R1 steps pressed while nothing on the screen had focus (right after launch), which the screen never sees. */
+    unfocusedTabSteps: Flow<Int>,
 ) {
     var tab by rememberSaveable { mutableStateOf(LibraryTab.Home) }
     var system by rememberSaveable { mutableStateOf<String?>(null) }
@@ -143,10 +146,17 @@ fun LibraryScreen(
         GameMenu(game, ui.isFavorite(game), menu.opener, actions)
     }
     val contentFocus = remember { FocusRequester() }
-    var focusContent by remember { mutableStateOf(false) }
-    LaunchedEffect(tab, focusContent) {
-        if (focusContent) {
-            focusContent = false
+    var contentFocusRequested by remember { mutableStateOf(false) }
+    val stepTab = { step: Int ->
+        tab = tabAfter(tab, step)
+        contentFocusRequested = true
+    }
+    LaunchedEffect(unfocusedTabSteps) {
+        unfocusedTabSteps.collect(stepTab)
+    }
+    LaunchedEffect(tab, contentFocusRequested) {
+        if (contentFocusRequested) {
+            contentFocusRequested = false
             contentFocus.requestFocus()
         }
     }
@@ -158,8 +168,7 @@ fun LibraryScreen(
                 val step = tabStepFor(event.key.nativeKeyCode)
                 val switches = event.type == KeyEventType.KeyDown && step != 0
                 if (switches) {
-                    tab = tabAfter(tab, step)
-                    focusContent = true
+                    stepTab(step)
                 }
                 switches
             },

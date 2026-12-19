@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.util.Log
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -61,6 +62,7 @@ import dev.neolao.omniretro.home.UpdateModel
 import dev.neolao.omniretro.home.lookupShortcutGame
 import dev.neolao.omniretro.home.pinGameShortcut
 import dev.neolao.omniretro.home.shortcutKeyOf
+import dev.neolao.omniretro.home.tabStepFor
 import dev.neolao.omniretro.library.Game
 import dev.neolao.omniretro.library.findGame
 import dev.neolao.omniretro.library.isIgnoredName
@@ -96,6 +98,7 @@ import dev.neolao.omniretro.update.UpdateState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -119,6 +122,8 @@ private class Opened(
 )
 
 class MainActivity : ComponentActivity() {
+    private val unfocusedTabSteps = MutableSharedFlow<Int>(extraBufferCapacity = 1)
+
     private var message by mutableStateOf<String?>(null)
     private var saveFolderVersion by mutableIntStateOf(0)
     private var theme by mutableStateOf(ThemeChoice.AUTOMATIC)
@@ -188,6 +193,7 @@ class MainActivity : ComponentActivity() {
                     onThemeChange = { theme = it },
                     updateState = update,
                     onCheckUpdates = onCheckUpdates,
+                    unfocusedTabSteps = unfocusedTabSteps,
                 )
                 if (crashed == null) {
                     UpdateDialog(
@@ -201,6 +207,19 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    // Reached only when no view took the key: right after launch nothing is focused, so the library never sees L1/R1.
+    override fun onKeyDown(
+        keyCode: Int,
+        event: KeyEvent,
+    ): Boolean {
+        val step = tabStepFor(keyCode)
+        if (step == 0) {
+            return super.onKeyDown(keyCode, event)
+        }
+        unfocusedTabSteps.tryEmit(step)
+        return true
     }
 
     override fun onNewIntent(intent: Intent) {
