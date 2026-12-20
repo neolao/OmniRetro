@@ -394,7 +394,9 @@ class MainActivity : ComponentActivity() {
             GameLink.Data -> intent.data = documentUri
             is GameLink.Extra -> intent.putExtra(link.name, launch.documentUri)
         }
-        launch.booleanExtras.forEach { (name, value) -> intent.putExtra(name, value) }
+        for ((name, value) in launch.booleanExtras) {
+            intent.putExtra(name, value)
+        }
         // The clip data grants the link too when the emulator receives it as an extra.
         intent.clipData = ClipData.newRawUri("", documentUri)
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)

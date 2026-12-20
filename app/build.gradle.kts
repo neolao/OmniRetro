@@ -86,6 +86,13 @@ android {
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
 
+    // Lint gates only calls above minSdk; its other checks are not triaged.
+    lint {
+        checkOnly += "NewApi"
+        error += "NewApi"
+        abortOnError = true
+    }
+
     signingConfigs {
         create("release") {
             storeFile = releaseKey.keystore

@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- The app no longer crashes on Android 6 and 7 when it loads game covers, saves or reads its settings, or opens a game in an external emulator: these used functions that only exist from Android 7 or 8.
+
 ## [0.12.0] - 2026-12-20
 
 ### Added

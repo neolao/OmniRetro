@@ -1,6 +1,7 @@
 package dev.neolao.omniretro.cover
 
 import dev.neolao.omniretro.rom.thumbnailsOf
+import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 
 private const val THUMBNAILS_URL = "https://raw.githubusercontent.com/libretro-thumbnails/"
@@ -61,7 +62,7 @@ fun coverHue(title: String): Int = Math.floorMod(title.hashCode(), HUES)
 
 /** The urls the server answered "not found" for in this process, so they are not requested again. */
 class MissingCovers {
-    private val urls = ConcurrentHashMap.newKeySet<String>()
+    private val urls = Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
 
     fun add(url: String) {
         urls.add(url)
