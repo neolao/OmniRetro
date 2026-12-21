@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Update check against GitHub releases and APK download; cover images from libretro-thumbnails. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Game rumble on the phone when playing with the touch controls (Game vibration). -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Update check: hands the downloaded release APK to the Android installer. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -30,6 +32,7 @@
     <application
         android:name=".OmniRetroApplication"
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:localeConfig="@xml/locales_config"
         android:largeHeap="true"
         android:icon="@mipmap/ic_launcher"
