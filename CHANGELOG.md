@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-21
+
 ### Changed
 - Clearer, more consistent wording across the app, in English and French. English now says **Systems** everywhere (the Settings list included); French keeps **Consoles**. The older copies of a game's save are called **previous saves** everywhere, and a game's picture options are called **Display for this game**, like the console's display settings. Notices with a single button close with **Close** instead of **OK**. In **Updates**, the switch reads **Check automatically** and the button **Check now**. The touch editor's **Magnet** is now **Snap to guides**, and its finish button reads **Terminé** in French. File sizes show in KB or MB instead of raw bytes (in exact bytes when two sizes would otherwise read the same). Save error messages start with what happened and end with what to do; a save the emulator changed on loading, without being too large, gets its own message instead of one claiming it was too large.
 
@@ -143,7 +145,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A save the emulator did not take (for example a file from another emulator), or that the game erased or rewrote right after starting, was silently replaced by the game's blank save when leaving the game. The game now pauses and explains it, naming the sizes, the original file is never overwritten, and you can quit or play on with your progress set aside.
 - Force-stopping OmniRetro during a game no longer shows "stopped unexpectedly" at the next launch; the crash screen appears only after a real crash of the game (on Android 11 and later, which record why the game ended).
 
-[Unreleased]: https://github.com/neolao/OmniRetro/compare/v0.12.1...HEAD
+[Unreleased]: https://github.com/neolao/OmniRetro/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/neolao/OmniRetro/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/neolao/OmniRetro/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/neolao/OmniRetro/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/neolao/OmniRetro/compare/v0.10.0...v0.11.0
