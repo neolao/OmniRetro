@@ -308,4 +308,18 @@ class TiltTest {
             sent,
         )
     }
+
+    @Test
+    fun `maps each display rotation to its screen turn`() {
+        assertEquals(ScreenTurn.R0, screenTurnOf(0))
+        assertEquals(ScreenTurn.R90, screenTurnOf(1))
+        assertEquals(ScreenTurn.R180, screenTurnOf(2))
+        assertEquals(ScreenTurn.R270, screenTurnOf(3))
+    }
+
+    @Test
+    fun `maps an unknown display rotation to the upright turn`() {
+        assertEquals(ScreenTurn.R0, screenTurnOf(-1))
+        assertEquals(ScreenTurn.R0, screenTurnOf(4))
+    }
 }

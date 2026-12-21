@@ -47,6 +47,15 @@ enum class ScreenTurn(
     R270(1, 1, 0, 1),
 }
 
+/** The turn for a display rotation (`Surface.ROTATION_0`, `_90`, `_180`, `_270` are 0 to 3); an unknown value is upright. */
+fun screenTurnOf(rotation: Int): ScreenTurn =
+    when (rotation) {
+        1 -> ScreenTurn.R90
+        2 -> ScreenTurn.R180
+        3 -> ScreenTurn.R270
+        else -> ScreenTurn.R0
+    }
+
 /**
  * The tilt of [current] relative to [neutral], both row-major 3x3 rotation matrices from the game rotation vector
  * (`SensorManager.getRotationMatrixFromVector`), for a screen turned by [turn].

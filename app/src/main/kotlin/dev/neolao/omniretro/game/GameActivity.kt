@@ -8,6 +8,7 @@ import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.hardware.display.DisplayManager
 import android.hardware.input.InputManager
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
@@ -23,7 +24,6 @@ import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.PixelCopy
-import android.view.Surface
 import android.view.View
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -354,6 +354,24 @@ class GameActivity : ComponentActivity() {
 
     // Created on the first activation: the sensor service exists only once the screen does.
     private var tiltSensor: TiltSensor? = null
+
+    // Held, not read per sensor reading: asking the system for the rotation that often stalls the main thread.
+    private var screenTurn = ScreenTurn.R0
+
+    // The manifest handles orientation changes, so a turn from one landscape to the other reaches us only here.
+    private val displayListener =
+        object : DisplayManager.DisplayListener {
+            override fun onDisplayAdded(displayId: Int) = Unit
+
+            override fun onDisplayRemoved(displayId: Int) = Unit
+
+            override fun onDisplayChanged(displayId: Int) {
+                if (displayId == ownDisplayId()) {
+                    screenTurn = readScreenTurn()
+                }
+            }
+        }
+
     private val inputDeviceListener =
         object : InputManager.InputDeviceListener {
             override fun onInputDeviceAdded(deviceId: Int) = refreshGamepadPresence()
@@ -928,6 +946,7 @@ class GameActivity : ComponentActivity() {
             }
         }
         getSystemService(InputManager::class.java).unregisterInputDeviceListener(inputDeviceListener)
+        getSystemService(DisplayManager::class.java).unregisterDisplayListener(displayListener)
         super.onPause()
     }
 
@@ -1021,6 +1040,8 @@ class GameActivity : ComponentActivity() {
         applyPadRouting(settings)
         updateRewind(settings)
         getSystemService(InputManager::class.java).registerInputDeviceListener(inputDeviceListener, null)
+        getSystemService(DisplayManager::class.java).registerDisplayListener(displayListener, null)
+        screenTurn = readScreenTurn()
         refreshGamepadPresence()
         if (state == GameState.Running) {
             listenToSound()
@@ -1128,20 +1149,17 @@ class GameActivity : ComponentActivity() {
         }
         var sensor = tiltSensor
         if (sensor == null) {
-            sensor = TiltSensor(this, ::screenTurn)
+            sensor = TiltSensor(this) { screenTurn }
             tiltSensor = sensor
         }
         sensor.start { tilt -> tiltOutput.move(tiltControl(), tilt, overrides.tilt.angle) }
     }
 
     @Suppress("DEPRECATION")
-    private fun screenTurn(): ScreenTurn =
-        when (windowManager.defaultDisplay.rotation) {
-            Surface.ROTATION_90 -> ScreenTurn.R90
-            Surface.ROTATION_180 -> ScreenTurn.R180
-            Surface.ROTATION_270 -> ScreenTurn.R270
-            else -> ScreenTurn.R0
-        }
+    private fun ownDisplayId(): Int = windowManager.defaultDisplay.displayId
+
+    @Suppress("DEPRECATION")
+    private fun readScreenTurn(): ScreenTurn = screenTurnOf(windowManager.defaultDisplay.rotation)
 
     private fun recalibrateTilt() {
         tiltSensor?.recalibrate()
