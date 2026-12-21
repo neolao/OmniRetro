@@ -149,7 +149,7 @@ private fun ConfigDialogs(
                 AppButton(
                     ButtonKind.Text,
                     onClick = onCloseNotice,
-                ) { Text(stringResource(R.string.ok)) }
+                ) { Text(stringResource(R.string.close)) }
             },
         )
     }

@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- Clearer, more consistent wording across the app, in English and French. English now says **Systems** everywhere (the Settings list included); French keeps **Consoles**. The older copies of a game's save are called **previous saves** everywhere, and a game's picture options are called **Display for this game**, like the console's display settings. Notices with a single button close with **Close** instead of **OK**. In **Updates**, the switch reads **Check automatically** and the button **Check now**. The touch editor's **Magnet** is now **Snap to guides**, and its finish button reads **Terminé** in French. File sizes show in KB or MB instead of raw bytes (in exact bytes when two sizes would otherwise read the same). Save error messages start with what happened and end with what to do; a save the emulator changed on loading, without being too large, gets its own message instead of one claiming it was too large.
+
 ## [0.12.1] - 2026-12-20
 
 ### Fixed

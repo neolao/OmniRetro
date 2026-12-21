@@ -174,7 +174,7 @@ private fun CopyDialogs(
                     AppButton(
                         ButtonKind.Text,
                         onClick = onDismiss,
-                    ) { Text(stringResource(R.string.ok)) }
+                    ) { Text(stringResource(R.string.close)) }
                 },
             )
         CopyDialog.Failed ->
@@ -185,7 +185,7 @@ private fun CopyDialogs(
                     AppButton(
                         ButtonKind.Text,
                         onClick = onDismiss,
-                    ) { Text(stringResource(R.string.ok)) }
+                    ) { Text(stringResource(R.string.close)) }
                 },
             )
     }

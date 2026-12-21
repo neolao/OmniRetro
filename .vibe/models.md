@@ -281,7 +281,7 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/touch/Snap.kt`
 | layout, opacity | CustomLayout, Float | working values |
 | selected | TouchControl? | selected control |
 | panel | Rect? | measured edit panel, forbidden to controls |
-| magnet | Boolean | snapping on; true for every new editor, never saved |
+| magnet | Boolean | snap to guides on; true for every new editor, never saved |
 | guides, snapEngaged | Guides, Boolean | alignment lines the dragged control holds; whether the last drag step newly held one (haptic tick) |
 Done gives a `LayoutChange`: Keep, Clear or Store(layout). Defined in: `app/src/main/kotlin/dev/neolao/omniretro/game/TouchEditor.kt`
 

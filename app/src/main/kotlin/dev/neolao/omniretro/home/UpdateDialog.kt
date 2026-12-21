@@ -16,11 +16,10 @@ import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
 import dev.neolao.omniretro.ui.AppButton
 import dev.neolao.omniretro.ui.ButtonKind
+import dev.neolao.omniretro.ui.sizeText
 import dev.neolao.omniretro.update.Release
 import dev.neolao.omniretro.update.UpdateFailure
 import dev.neolao.omniretro.update.UpdateState
-import dev.neolao.omniretro.update.formatSize
-import java.util.Locale
 
 /** The update flow as a dialog; the states without a dialog (idle, checking, installing) show nothing. */
 @Composable
@@ -52,13 +51,7 @@ private fun AvailableDialog(
         text = {
             Column {
                 Text(stringResource(R.string.update_version, release.version.toString()))
-                val context = LocalContext.current
-                val size =
-                    formatSize(
-                        release.apkSize,
-                        Locale.getDefault(),
-                    ) { context.getString(R.string.update_size_megabytes, it) }
-                Text(stringResource(R.string.update_size, size))
+                Text(stringResource(R.string.update_size, LocalContext.current.sizeText(release.apkSize)))
                 if (release.notes.isNotEmpty()) {
                     Text(
                         release.notes,
@@ -146,7 +139,7 @@ private fun FailedDialog(
             AppButton(
                 ButtonKind.Text,
                 onClick = onClose,
-            ) { Text(stringResource(R.string.update_close)) }
+            ) { Text(stringResource(R.string.close)) }
         },
     )
 }

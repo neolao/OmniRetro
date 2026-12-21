@@ -187,6 +187,7 @@ import dev.neolao.omniretro.ui.AppButton
 import dev.neolao.omniretro.ui.ButtonKind
 import dev.neolao.omniretro.ui.EdgeToEdgeBars
 import dev.neolao.omniretro.ui.OmniRetroTheme
+import dev.neolao.omniretro.ui.sizeAndLimitText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -1553,12 +1554,12 @@ class GameActivity : ComponentActivity() {
                 GameState.SaveConflict ->
                     SaveProblemScreen(
                         message = stringResource(R.string.save_conflict, gameTitle),
-                        actions = listOf(stringResource(R.string.ok) to { dismissConflict() }),
+                        actions = listOf(stringResource(R.string.close) to { dismissConflict() }),
                     )
                 GameState.SaveBackupFailed ->
                     SaveProblemScreen(
                         message = stringResource(R.string.save_backup_failed, gameTitle),
-                        actions = listOf(stringResource(R.string.ok) to { dismissConflict() }),
+                        actions = listOf(stringResource(R.string.close) to { dismissConflict() }),
                     )
             }
         }
@@ -1637,9 +1638,15 @@ class GameActivity : ComponentActivity() {
 
     @Composable
     private fun SaveRejectedScreen(rejected: GameState.SaveRejected) {
-        val message = if (rejected.wiped) R.string.save_wiped else R.string.save_not_taken
+        val message =
+            when (rejected.reason()) {
+                SaveRejectionReason.WIPED -> R.string.save_wiped
+                SaveRejectionReason.TOO_LARGE -> R.string.save_not_taken
+                SaveRejectionReason.CHANGED -> R.string.save_changed
+            }
+        val (fileSize, coreSize) = sizeAndLimitText(rejected.fileSize.toLong(), rejected.coreSize.toLong())
         SaveProblemScreen(
-            message = stringResource(message, gameTitle, rejected.fileSize, rejected.coreSize),
+            message = stringResource(message, gameTitle, fileSize, coreSize),
             actions =
                 listOf(
                     stringResource(R.string.save_quit) to { finish() },

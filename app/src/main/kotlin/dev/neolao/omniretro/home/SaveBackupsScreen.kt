@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
@@ -32,6 +33,7 @@ import dev.neolao.omniretro.ui.AppButton
 import dev.neolao.omniretro.ui.ButtonKind
 import dev.neolao.omniretro.ui.ListRow
 import dev.neolao.omniretro.ui.ScreenHeader
+import dev.neolao.omniretro.ui.sizeText
 import kotlinx.coroutines.launch
 
 /**
@@ -113,7 +115,9 @@ private fun Rows(
     }
     LazyColumn(contentPadding = PaddingValues(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         items(rows, key = { it.name }) { row ->
-            ListRow(label = stringResource(R.string.backups_item, row.date, row.size), onClick = { onPick(row) })
+            val label =
+                stringResource(R.string.backups_item, row.date, LocalContext.current.sizeText(row.size.toLong()))
+            ListRow(label = label, onClick = { onPick(row) })
         }
     }
 }

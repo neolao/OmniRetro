@@ -48,6 +48,20 @@ internal sealed interface GameState {
     ) : GameState
 }
 
+/** Why a save was rejected, which picks the text shown. */
+internal enum class SaveRejectionReason { WIPED, TOO_LARGE, CHANGED }
+
+/** The game erased the save, the file is larger than the core memory, or the core changed it when reading it. */
+internal fun GameState.SaveRejected.reason(): SaveRejectionReason {
+    if (wiped) {
+        return SaveRejectionReason.WIPED
+    }
+    if (fileSize > coreSize) {
+        return SaveRejectionReason.TOO_LARGE
+    }
+    return SaveRejectionReason.CHANGED
+}
+
 /** Only a running game reads the gamepad: in every other state the keys and sticks drive the screen shown. */
 internal fun GameState.forwardsToCore(): Boolean = this == GameState.Running
 
