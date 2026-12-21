@@ -5,7 +5,7 @@
 
 ## Project overview
 
-OmniRetro is an Android retro-gaming frontend, a clean rewrite inspired by Lemuroid (`../Lemuroid`, not forked). Games run either embedded through LibretroDroid (Libretro cores) or in an external emulator app launched by OmniRetro; in the external case OmniRetro draws a gamepad overlay on top of the emulator. The Lemuroid backlog (`../Lemuroid/.vibe/backlog`) is a source of lessons (save I/O errors, loading state on Back, zip-slip, signing, manifest hardening), not a spec to copy: each Lemuroid choice is re-examined before being reused.
+OmniRetro is an Android retro-gaming frontend, a clean rewrite inspired by Lemuroid (`../Lemuroid`, not forked). Games run either embedded through LibretroDroid (Libretro cores) or in an external emulator app launched by OmniRetro, which then uses its own controls (no overlay: ADR 041). The Lemuroid backlog (`../Lemuroid/.vibe/backlog`) is a source of lessons (save I/O errors, loading state on Back, zip-slip, signing, manifest hardening), not a spec to copy: each Lemuroid choice is re-examined before being reused.
 
 Current state: minimal scaffold (one `app` module, a Compose placeholder screen).
 
