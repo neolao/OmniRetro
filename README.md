@@ -1,14 +1,130 @@
-# OmniRetro
+<h1 align="center">OmniRetro</h1>
 
-An Android retro-gaming frontend. Games run embedded through LibretroDroid or in an external emulator, with a gamepad overlay drawn on top of it.
+<p align="center"><b>Your retro games from 22 systems in one Android library, on a phone, a handheld or a TV, with every emulator included.</b></p>
 
-Website and download: https://neolao.github.io/OmniRetro/
+<p align="center">
+  <a href="https://github.com/neolao/OmniRetro/releases/latest"><img src="https://img.shields.io/github/v/release/neolao/OmniRetro?style=for-the-badge&label=Download&color=6A3DE8" alt="Download the latest release"></a>
+</p>
+
+<p align="center">
+  <a href="https://neolao.github.io/OmniRetro/">Website</a> ·
+  <a href="https://neolao.github.io/OmniRetro/fr/">Site en français</a> ·
+  <a href="CHANGELOG.md">What's new</a> ·
+  <a href="#help">Help</a>
+</p>
+
+<p align="center">
+  <img src="site/images/landscape.webp" width="69%" alt="The city-building game uCity in landscape, with the touch controls on each side of the picture">
+  <img src="site/images/home-en.webp" width="14%" alt="The OmniRetro home screen: recent games and favorites as large cards">
+</p>
+
+Android 6 or later. No ads, no account. OmniRetro comes with no game and no BIOS file: use your own.
+
+## Highlights
+
+- **One library**: choose your game folders, and OmniRetro finds the games, names them, sorts them by system and adds their box art.
+- **Pick up where you left off**: quit in the middle of a level and the game resumes right there. Add a quick save and four slots per game, and rewind on most systems.
+- **Touch controls that fit your thumbs**: each console has its own pad on the screen, and every button can be moved and resized. Tilt can steer too.
+- **Gamepads**: map each button per console, and play with two gamepads on home consoles.
+- **Android TV**: browse with the remote, play with a gamepad.
+- **Your saves are plain files**: they are named as RetroArch names them, in a folder you choose, so a tool like Syncthing can share them between devices. A save changed elsewhere while you play is never overwritten.
+- **The picture you like**: LCD and CRT filters, an HD mode, aspect ratios, and several layouts for the two Nintendo DS screens.
+- **Another emulator for a console?** Choose one installed on your device, and its games open straight in it.
+- **In English and French**, with light and dark themes.
+
+## Consoles
+
+| Console | Files | Good to know |
+|---|---|---|
+| NES | `.nes` | |
+| Super Nintendo | `.sfc` `.smc` | |
+| Nintendo 64 | `.z64` `.n64` `.v64` | Needs OpenGL ES 3; no rewind |
+| Game Boy | `.gb` | |
+| Game Boy Color | `.gbc` | |
+| Game Boy Advance | `.gba` | |
+| Nintendo DS | `.nds` | No rewind |
+| Master System | `.sms` | |
+| Mega Drive | `.md` `.gen` `.smd` `.bin` | `.bin` needs a [console folder](#name-the-folders-of-disc-and-arcade-games) |
+| Game Gear | `.gg` | |
+| Sega CD | `.chd` `.cue` `.m3u` | Needs a [console folder](#name-the-folders-of-disc-and-arcade-games) and a [BIOS](#bios-files) |
+| PlayStation | `.chd` `.cue` `.pbp` `.m3u` | Needs a [console folder](#name-the-folders-of-disc-and-arcade-games) |
+| PSP | `.iso` `.cso` `.pbp` | Needs OpenGL ES 3; no rewind |
+| Atari 2600 | `.a26` `.bin` | `.bin` needs a [console folder](#name-the-folders-of-disc-and-arcade-games) |
+| Atari 7800 | `.a78` `.bin` | `.bin` needs a [console folder](#name-the-folders-of-disc-and-arcade-games) |
+| Atari Lynx | `.lnx` `.lyx` | |
+| PC Engine | `.pce` | |
+| Neo Geo Pocket | `.ngp` | |
+| Neo Geo Pocket Color | `.ngc` | |
+| WonderSwan | `.ws` | |
+| WonderSwan Color | `.wsc` | |
+| Arcade | `.zip` | FinalBurn Neo romsets; Neo Geo games need a [BIOS](#bios-files) |
+
+A cartridge game can also stay in a `.zip`.
+
+## Get started
+
+1. On your Android device, open the [latest release](https://github.com/neolao/OmniRetro/releases/latest) and download the `.apk` file **without** `-32bit` in its name. If Android refuses to install it, as on some TVs, take the one ending in `-32bit`.
+2. Open the file. Android asks once for the permission to install apps from your browser.
+3. Open OmniRetro. A short setup asks for three folders, and each step can be skipped:
+   - **your ROM folders**, where your games are, subfolders included;
+   - **your save folder**, where saves are written (without one, they stay in the app);
+   - **your BIOS folder**, if you have BIOS files.
+4. Tap a game to play. Press Back to pause, save, change the display or quit.
+
+OmniRetro tells you when a new version is out. The folders can be changed later in **Settings**.
+
+### Name the folders of disc and arcade games
+
+Most games are recognized wherever they are. A few file types exist on several consoles, so the name of their folder tells which one it is:
+
+| Games | Name their folder, for example |
+|---|---|
+| PlayStation | `psx` or `PlayStation` |
+| Sega CD | `segacd` or `Mega CD` |
+| `.bin` of a Mega Drive, Atari 2600 or Atari 7800 | `megadrive`, `atari2600`, `atari7800` |
+| Arcade | `arcade` or `fbneo` |
+
+```
+Games/                  <- your ROM folder
+├── Any Game.gba
+├── snes/Another Game.sfc
+├── psx/Disc Game.chd
+└── arcade/romset.zip
+Saves/                  <- your save folder
+└── snes/Another Game.srm
+```
+
+### Saves
+
+OmniRetro makes one subfolder per console in your save folder. The saves made inside Sega CD and PSP games stay in the app for now.
+
+### BIOS files
+
+Most games need none. These do, and the file goes in your BIOS folder or in a ROM folder:
+
+| Games | File |
+|---|---|
+| Sega CD | `bios_CD_U.bin` (USA), `bios_CD_E.bin` (Europe) or `bios_CD_J.bin` (Japan), matching the game's region |
+| Neo Geo, under Arcade | `neogeo.zip` |
+
+**Settings** lists the BIOS files each console can use, and says which ones were found.
+
+## Help
+
+- **No game shows up?** Check the folder in **Settings**, then choose **Rescan**. For a disc game, check [the name of its folder](#name-the-folders-of-disc-and-arcade-games).
+- **A game does not start?** The message says what is missing, such as a BIOS, a disc file or an arcade romset.
+- **Something else?** [Open an issue](https://github.com/neolao/OmniRetro/issues) with your device, its Android version, the console and what happened. Please do not attach games or BIOS files.
+
+## Every feature in detail
+
+<details>
+<summary>Show all the features and the user guide</summary>
 
 <!-- vibe:begin:features -->
 ## Features
 
 - The app is in English and French: it follows the phone's language (French on a phone set to French, English for any other language), and on Android 13 and later OmniRetro's language can also be chosen on its own in Android's app settings. Sizes and percentages are written the French way in French (« 4,2 Mo », « 50 % »). Emulator options, update notes, game names and the labels printed on the consoles (A, B, Start, Select…) stay as they are, and touch profiles saved before keep their names.
-- A short setup on first launch asks for your ROM folders and your save folder, explains what each is for, and lets you skip either. It comes back at each launch until a ROM folder is added, and **Set up again** in **Settings** reopens it.
+- A short setup on first launch asks for your ROM folders, your save folder and your BIOS folder, explains what each is for, and lets you skip any of them. It comes back at each launch until a ROM folder is added, and **Set up again** in **Settings** reopens it.
 - Add your ROM folders in **Settings**: the Game Boy Advance, NES, Super Nintendo, Game Boy, Game Boy Color, Mega Drive, Master System, Game Gear, Nintendo DS, Atari 2600, Atari 7800, Atari Lynx, PC Engine, Neo Geo Pocket, Neo Geo Pocket Color, WonderSwan, WonderSwan Color, PlayStation, Sega CD, Nintendo 64 and PSP games they hold, in subfolders and zips too, are listed by their name from the libretro database (or by file name when unknown). A tap starts the game.
 - The home screen has four tabs: **Home** shows the 10 games you launched last and all your favorites (or every game until you have launched or starred one), **Systems** lists each system with its number of games and opens its games, **Search** finds games as you type (every word, in any order, ignoring case and accents), and **Settings** holds the settings.
 - Long-press a game to open its menu: **Play**, add it to or remove it from your favorites, or **Save states**, which shows the game's four slots, its quick save and its autosave with their screenshot and date and deletes one after a confirmation. The in-game save is never deleted. If a tool such as Syncthing shares your save folder, it carries the deletion to your other devices like any deleted file.
@@ -47,6 +163,29 @@ Website and download: https://neolao.github.io/OmniRetro/
 - OmniRetro has its own launcher icon, with a themed (monochrome) variant on recent Android versions.
 - A file OmniRetro cannot play is refused with a message naming it; a damaged game shows an error screen instead of crashing.
 <!-- vibe:end:features -->
+
+<!-- vibe:begin:usage -->
+## Usage
+
+1. Open OmniRetro: the setup asks for the folder holding your games (for example the synced `roms` folder of your handheld) with **Add folder**, then **Next**, for the folder where saves go with **Choose folder**, then for the folder holding your BIOS files, then **Done**. Any step can be skipped. Later, ROM folders are added in **Settings** under **ROM folders**.
+2. On the **Home** tab, tap a game: it starts. Find others in the **Systems** tab, or type part of a title in the **Search** tab; tap the star of a game to keep it in your favorites on **Home**. To play a single file instead, tap the **Open ROM** icon (+) at the top of **Home** and pick a `.gba` file, or a `.zip` holding one.
+3. Without a gamepad, play with the touch controls drawn on the screen; connect a gamepad and they disappear. Press Back to pause: the menu saves or loads a state, restarts the game, changes the picture filter and its shape, or opens **Touch controls** to move and resize the on-screen buttons (drag a button, use **Size** and **Opacity**, then **Done**), and **Quit** leaves the game after writing its in-game save and the state to resume from.
+4. To keep saves in a folder of your choice, open the **Settings** tab, then **Choose folder** under **Save folder**, and pick the folder. To use your BIOS files, tap the row under **BIOS folder** and pick the folder that holds them; the list below says which BIOS were found.
+5. To update OmniRetro, tap **Update** when the app offers a new version, or tap **Check now** in the **Settings** tab, then confirm in the Android installer.
+6. To stop listing a folder's games, tap **Remove** next to it in the **Settings** tab: the files themselves are not deleted. **Rescan**, under the folders, looks for new or removed games right away.
+
+For development:
+
+- Run the tests: `./gradlew testStandardDebugUnitTest testDriveDebugUnitTest`
+- Check the code style: `./gradlew ktlintCheck`
+<!-- vibe:end:usage -->
+
+</details>
+
+## For developers
+
+<details>
+<summary>Build the app, sign it, and publish it with GitHub</summary>
 
 <!-- vibe:begin:install -->
 ## Installation
@@ -127,24 +266,18 @@ Every push runs two checks on GitHub; their results are in the repository's **Ac
 When a library changes, refresh the locked versions: `./gradlew buildEnvironment :app:dependencies :libretrodroid:dependencies --write-locks`. A patched version can be forced over the one a build tool bundles in `gradle/security-overrides.properties`. An advisory with no fix, or with no effect on the app, can be accepted until a date in `osv-scanner.toml`; the check fails again after that date.
 <!-- vibe:end:install -->
 
-<!-- vibe:begin:usage -->
-## Usage
-
-1. Open OmniRetro: the setup asks for the folder holding your games (for example the synced `roms` folder of your handheld) with **Add folder**, then **Next**, for the folder where saves go with **Choose folder**, then for the folder holding your BIOS files, then **Done**. Any step can be skipped. Later, ROM folders are added in **Settings** under **ROM folders**.
-2. On the **Home** tab, tap a game: it starts. Find others in the **Systems** tab, or type part of a title in the **Search** tab; tap the star of a game to keep it in your favorites on **Home**. To play a single file instead, tap the **Open ROM** icon (+) at the top of **Home** and pick a `.gba` file, or a `.zip` holding one.
-3. Without a gamepad, play with the touch controls drawn on the screen; connect a gamepad and they disappear. Press Back to pause: the menu saves or loads a state, restarts the game, changes the picture filter and its shape, or opens **Touch controls** to move and resize the on-screen buttons (drag a button, use **Size** and **Opacity**, then **Done**), and **Quit** leaves the game after writing its in-game save and the state to resume from.
-4. To keep saves in a folder of your choice, open the **Settings** tab, then **Choose folder** under **Save folder**, and pick the folder. To use your BIOS files, tap the row under **BIOS folder** and pick the folder that holds them; the list below says which BIOS were found.
-5. To update OmniRetro, tap **Update** when the app offers a new version, or tap **Check now** in the **Settings** tab, then confirm in the Android installer.
-6. To stop listing a folder's games, tap **Remove** next to it in the **Settings** tab: the files themselves are not deleted. **Rescan**, under the folders, looks for new or removed games right away.
-
-For development:
-
-- Run the tests: `./gradlew testStandardDebugUnitTest testDriveDebugUnitTest`
-- Check the code style: `./gradlew ktlintCheck`
-<!-- vibe:end:usage -->
-
 <!-- vibe:begin:docs-index -->
 ## Documentation
 
 No additional documentation yet.
 <!-- vibe:end:docs-index -->
+
+</details>
+
+## Credits
+
+Games run on [libretro](https://www.libretro.com/) emulators through [LibretroDroid](https://github.com/Swordfish90/LibretroDroid); [the list of emulators](app/src/main/jniLibs/README.md) gives the version and licence of each. Box art comes from the [libretro thumbnails](https://github.com/libretro-thumbnails/libretro-thumbnails).
+
+Games shown: [uCity](https://github.com/AntonioND/ucity) by Antonio Niño Díaz (GPLv3+, media CC BY-SA 4.0) and [Miniplanets](https://github.com/sikthehedgehog/miniplanets) by Javier Degirolmo (zlib license). The library also lists Nova the Squirrel and Libbet and the Magic Floor, both free software.
+
+Console names belong to their owners. OmniRetro is not affiliated with them.

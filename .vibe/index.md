@@ -31,7 +31,7 @@
 - Every folder pick goes through `PickFolder` in `settings/`, and every kept or checked folder access through `settings/FolderAccess.kt` (ADR 042).
 - A release has two APKs (ADR 043): 64-bit (arm64-v8a, x86_64) and, with `-Pomniretro.32bit`, `-32bit` (armeabi-v7a); every core is vendored for the three ABIs, and `.github/scripts/check-apk-abis.sh` checks each APK in CI.
 - Two product flavors (ADR 044): `standard`, the default and the one released, and `drive`; Gradle tasks carry the flavor name (`testStandardDebugUnitTest`, `assembleDriveDebug`), and `.github/scripts/check-no-drive.sh` refuses a standard APK with Google code.
-- The public site (ADR 045) lives in `site/`: `build.py` fills one template in two languages from the texts of the app and the latest release, and `.github/workflows/site.yml` publishes it to GitHub Pages; its tests run in CI.
+- The public site (ADR 045) lives in `site/`: `build.py` fills one template in two languages from the texts of the app and the latest release, and `.github/workflows/site.yml` publishes it to GitHub Pages; its tests run in CI, and one checks that the console table of the README matches the app.
 - Each connected gamepad is a player by its rank among connected pads; the number of players follows the screen kind (ADR 038).
 - Per-game user data (favorites, launch history) is keyed by system and content CRC (an arcade game by the CRC of its romset name, ADR 033) and stored apart from the rebuildable index.
 - A save or a save state is written through scratch files named `.syncthing.*` (temp, complete, backup) and recovered before every read.

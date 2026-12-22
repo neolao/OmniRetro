@@ -31,6 +31,14 @@ class SiteTest(unittest.TestCase):
             self.assertIn("releases/tag/v9.8.7", page)
             self.assertIn("9.8.7", page)
 
+    def test_the_readme_lists_every_console_of_the_app_and_no_other(self):
+        readme = (build.ROOT / "README.md").read_text("utf-8")
+        table = readme.split("\n## Consoles\n")[1].split("\n## ")[0]
+        names = re.findall(r"^\| ([^|]+) \| `", table, re.MULTILINE)
+        strings = build.app_strings("values")
+        self.assertCountEqual(build.consoles(strings, strings), names)
+        self.assertIn(f"from {len(names)} systems", readme)
+
     def test_lists_every_console_of_the_app(self):
         english, french = self.pages()
         strings = (build.ROOT / "app/src/main/res/values/strings.xml").read_text("utf-8")
