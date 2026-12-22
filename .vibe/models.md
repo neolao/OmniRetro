@@ -342,7 +342,7 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/game/GameSaves.kt`
 ## StateFile
 | Field | Type | Notes |
 |---|---|---|
-| coreId | String | core that made the state (`Core.id`); another core reads as unreadable |
+| coreId | String | core that made the state, as `stateOwnerOf` names it (`Core.id`, or `<id>-32bit`); another one reads as unreadable |
 | takenAt | Long | epoch ms, display only |
 | srmAtStart | ByteArray? | SHA-256 of the save RAM at session start |
 | srmAtWrite | ByteArray? | SHA-256 of the save RAM written with this state |

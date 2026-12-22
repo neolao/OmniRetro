@@ -172,6 +172,8 @@
     <string name="settings_emulator_built_in">OmniRetro (built in)</string>
     <string name="settings_emulator_missing">%1$s (not installed)</string>
     <string name="external_missing">%1$s is not installed. Install it or choose another emulator for %2$s.</string>
+    <string name="slow_console_message">%1$s games may be slow on this device.</string>
+    <string name="slow_console_silence">Don\'t ask again for this console</string>
     <string name="external_failed">%1$s could not open this game.</string>
     <string name="settings_gamepad">Gamepad</string>
     <string name="gamepad_title">%1$s gamepad</string>

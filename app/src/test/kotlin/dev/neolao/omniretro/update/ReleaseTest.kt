@@ -3,6 +3,7 @@ package dev.neolao.omniretro.update
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.io.File
 
 class ReleaseTest {
     private fun json(
@@ -21,7 +22,7 @@ class ReleaseTest {
 
     @Test
     fun `reads the latest release of GitHub`() {
-        val release = parseLatestRelease(json())
+        val release = parseLatestRelease(json(), DeviceAbi.With64Bit)
         assertEquals(
             Release(
                 Version(0, 3, 0),
@@ -36,12 +37,12 @@ class ReleaseTest {
     @Test
     fun `picks the apk among other assets`() {
         val assets = asset("notes.txt") + "," + asset("OmniRetro-v0.3.0.apk", size = 777)
-        assertEquals(777L, parseLatestRelease(json(assets = assets))?.apkSize)
+        assertEquals(777L, parseLatestRelease(json(assets = assets), DeviceAbi.With64Bit)?.apkSize)
     }
 
     @Test
     fun `reads a null body as empty notes`() {
-        assertEquals("", parseLatestRelease(json(body = "null"))?.notes)
+        assertEquals("", parseLatestRelease(json(body = "null"), DeviceAbi.With64Bit)?.notes)
     }
 
     @Test
@@ -49,59 +50,62 @@ class ReleaseTest {
         val text = """{"tag_name":"v0.3.0","draft":false,"prerelease":false,"assets":[${asset(
             "OmniRetro-v0.3.0.apk",
         )}]}"""
-        assertEquals("", parseLatestRelease(text)?.notes)
+        assertEquals("", parseLatestRelease(text, DeviceAbi.With64Bit)?.notes)
     }
 
     @Test
     fun `removes heading markers and surrounding blank lines from notes`() {
         val body = "\"\\n## What's new\\n- Faster\\n### Fixes\\n#tag stays\\n\\n\""
-        assertEquals("What's new\n- Faster\nFixes\n#tag stays", parseLatestRelease(json(body = body))?.notes)
+        assertEquals(
+            "What's new\n- Faster\nFixes\n#tag stays",
+            parseLatestRelease(json(body = body), DeviceAbi.With64Bit)?.notes,
+        )
     }
 
     @Test
     fun `rejects a pre-release`() {
-        assertNull(parseLatestRelease(json(prerelease = true)))
+        assertNull(parseLatestRelease(json(prerelease = true), DeviceAbi.With64Bit))
     }
 
     @Test
     fun `rejects a draft`() {
-        assertNull(parseLatestRelease(json(draft = true)))
+        assertNull(parseLatestRelease(json(draft = true), DeviceAbi.With64Bit))
     }
 
     @Test
     fun `rejects a tag that is not a final version`() {
         val text = json(tag = "v0.3.0-rc.1", assets = asset("OmniRetro-v0.3.0-rc.1.apk"))
-        assertNull(parseLatestRelease(text))
+        assertNull(parseLatestRelease(text, DeviceAbi.With64Bit))
     }
 
     @Test
     fun `rejects a release without assets`() {
-        assertNull(parseLatestRelease(json(assets = "")))
+        assertNull(parseLatestRelease(json(assets = ""), DeviceAbi.With64Bit))
     }
 
     @Test
     fun `rejects an apk named for another tag`() {
-        assertNull(parseLatestRelease(json(assets = asset("OmniRetro-v0.2.0.apk"))))
+        assertNull(parseLatestRelease(json(assets = asset("OmniRetro-v0.2.0.apk")), DeviceAbi.With64Bit))
     }
 
     @Test
     fun `rejects a download url that is not https`() {
         val assets = asset("OmniRetro-v0.3.0.apk", url = "http://example.org/OmniRetro-v0.3.0.apk")
-        assertNull(parseLatestRelease(json(assets = assets)))
+        assertNull(parseLatestRelease(json(assets = assets), DeviceAbi.With64Bit))
     }
 
     @Test
     fun `rejects an empty or negative size`() {
-        assertNull(parseLatestRelease(json(assets = asset("OmniRetro-v0.3.0.apk", size = 0))))
-        assertNull(parseLatestRelease(json(assets = asset("OmniRetro-v0.3.0.apk", size = -5))))
+        assertNull(parseLatestRelease(json(assets = asset("OmniRetro-v0.3.0.apk", size = 0)), DeviceAbi.With64Bit))
+        assertNull(parseLatestRelease(json(assets = asset("OmniRetro-v0.3.0.apk", size = -5)), DeviceAbi.With64Bit))
     }
 
     @Test
     fun `rejects text that is not a release`() {
-        assertNull(parseLatestRelease("not json"))
-        assertNull(parseLatestRelease(""))
-        assertNull(parseLatestRelease("""{"message":"Not Found"}"""))
-        assertNull(parseLatestRelease("""{"tag_name":3,"assets":"x"}"""))
+        assertNull(parseLatestRelease("not json", DeviceAbi.With64Bit))
+        assertNull(parseLatestRelease("", DeviceAbi.With64Bit))
+        assertNull(parseLatestRelease("""{"message":"Not Found"}""", DeviceAbi.With64Bit))
+        assertNull(parseLatestRelease("""{"tag_name":3,"assets":"x"}""", DeviceAbi.With64Bit))
     }
 
     @Test
@@ -126,5 +130,63 @@ class ReleaseTest {
         assertNull(decodeRelease(http))
         assertNull(decodeRelease(empty))
         assertEquals(5L, decodeRelease(ok)?.apkSize)
+    }
+
+    private val bothApks =
+        asset("OmniRetro-v0.3.0.apk", url = "https://example.com/64.apk", size = 100) + "," +
+            asset("OmniRetro-v0.3.0-32bit.apk", url = "https://example.com/32.apk", size = 60)
+
+    @Test
+    fun `a device without a 64-bit ABI gets the 32-bit apk`() {
+        val release = parseLatestRelease(json(assets = bothApks), DeviceAbi.Only32Bit)
+        assertEquals("https://example.com/32.apk", release?.apkUrl)
+        assertEquals(60L, release?.apkSize)
+    }
+
+    @Test
+    fun `a device with a 64-bit ABI gets the plain apk whatever the asset order`() {
+        val reversed =
+            bothApks
+                .replace("},{", "}|{")
+                .split("|")
+                .reversed()
+                .joinToString(",")
+        for (assets in listOf(bothApks, reversed)) {
+            val release = parseLatestRelease(json(assets = assets), DeviceAbi.With64Bit)
+            assertEquals("https://example.com/64.apk", release?.apkUrl)
+            assertEquals(100L, release?.apkSize)
+        }
+    }
+
+    @Test
+    fun `the release workflow publishes the apk each device looks for`() {
+        // The tests run in the app module directory.
+        val workflow = File("../.github/workflows/build-apk.yml").readText()
+        val published =
+            Regex("""^ +apk(?:32)?="[$]RUNNER_TEMP/(.+)"$""", RegexOption.MULTILINE)
+                .findAll(workflow)
+                .map { it.groupValues[1].replace("\$TAG", "v0.3.0") }
+                .toList()
+        assertEquals(2, published.size)
+        val assets = published.joinToString(",") { asset(it, url = "https://example.com/$it") }
+        assertEquals(
+            "https://example.com/OmniRetro-v0.3.0.apk",
+            parseLatestRelease(json(assets = assets), DeviceAbi.With64Bit)?.apkUrl,
+        )
+        assertEquals(
+            "https://example.com/OmniRetro-v0.3.0-32bit.apk",
+            parseLatestRelease(json(assets = assets), DeviceAbi.Only32Bit)?.apkUrl,
+        )
+    }
+
+    @Test
+    fun `a 32-bit device is offered nothing when the 32-bit apk is missing`() {
+        assertNull(parseLatestRelease(json(), DeviceAbi.Only32Bit))
+    }
+
+    @Test
+    fun `a 64-bit device is offered nothing when only the 32-bit apk exists`() {
+        val assets = asset("OmniRetro-v0.3.0-32bit.apk")
+        assertNull(parseLatestRelease(json(assets = assets), DeviceAbi.With64Bit))
     }
 }

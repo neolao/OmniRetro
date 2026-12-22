@@ -34,7 +34,9 @@ jobs:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
           validate-wrappers: false
       - name: Script tests
-        run: .github/scripts/release-notes-test.sh
+        run: |
+          .github/scripts/release-notes-test.sh
+          .github/scripts/check-apk-abis-test.sh
       - name: Lint
         run: ./gradlew ktlintCheck
       - name: Unit tests

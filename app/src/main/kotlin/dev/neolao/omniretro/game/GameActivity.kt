@@ -158,6 +158,7 @@ import dev.neolao.omniretro.state.StateListing
 import dev.neolao.omniretro.state.StateRead
 import dev.neolao.omniretro.state.decideRestart
 import dev.neolao.omniretro.state.decideResume
+import dev.neolao.omniretro.state.stateOwnerOf
 import dev.neolao.omniretro.touch.ActionChange
 import dev.neolao.omniretro.touch.ContentSize
 import dev.neolao.omniretro.touch.CustomLayout
@@ -443,7 +444,7 @@ class GameActivity : ComponentActivity() {
         val core = coreOfIntent()
         if (name != null && aside != null && backups != null && core != null) {
             saves = GameSaves(saveFile, aside, backups)
-            states = GameStates(saveBaseName, core.id)
+            states = GameStates(saveBaseName, stateOwnerOf(core, Process.is64Bit()))
             loadSaveThenStart()
         } else {
             state = GameState.Error

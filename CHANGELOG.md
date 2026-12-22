@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- OmniRetro installs on devices whose Android is 32-bit, as on some TVs and streaming sticks. Each release now has two files: the usual one for 64-bit devices, and one ending in `-32bit` for the devices Android refuses the usual one on; later updates pick the right one by themselves. Every console is available there. Nintendo 64, PSP and Nintendo DS games may be slow on such a device: a message says so before the game starts, with **Don't ask again for this console**. Saves work on both kinds of device; a save state made on one kind does not load on the other for Mega Drive, Master System, Game Gear, Sega CD, Atari 2600, Lynx, Arcade, PlayStation, Nintendo DS and PSP games, which then start from their save.
+
 ## [0.14.0] - 2026-12-22
 
 ### Added

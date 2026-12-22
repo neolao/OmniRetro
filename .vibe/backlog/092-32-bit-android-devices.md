@@ -1,5 +1,5 @@
 ---
-status: todo
+status: in_progress
 ---
 # 32-Bit Android Devices
 

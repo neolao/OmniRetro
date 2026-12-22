@@ -42,28 +42,33 @@ class GitHubReleasesTest {
     @Test
     fun `a 200 with a release body is fetched`() {
         val expected = Release(Version(0, 3, 0), "Fixes", "https://example.org/a.apk", 5)
-        assertEquals(Fetch.Fetched(expected), fetchResult(200) { body })
+        assertEquals(Fetch.Fetched(expected), fetchResult(200, DeviceAbi.With64Bit) { body })
+    }
+
+    @Test
+    fun `a 200 without the apk of this device has no release`() {
+        assertEquals(Fetch.Fetched(null), fetchResult(200, DeviceAbi.Only32Bit) { body })
     }
 
     @Test
     fun `a 200 with an unreadable body has no release`() {
-        assertEquals(Fetch.Fetched(null), fetchResult(200) { "garbage" })
+        assertEquals(Fetch.Fetched(null), fetchResult(200, DeviceAbi.With64Bit) { "garbage" })
     }
 
     @Test
     fun `a 404 has no release`() {
-        assertEquals(Fetch.Fetched(null), fetchResult(404) { error("not read") })
+        assertEquals(Fetch.Fetched(null), fetchResult(404, DeviceAbi.With64Bit) { error("not read") })
     }
 
     @Test
     fun `a 403 or a 500 is unreachable`() {
-        assertEquals(Fetch.Unreachable, fetchResult(403) { body })
-        assertEquals(Fetch.Unreachable, fetchResult(500) { body })
+        assertEquals(Fetch.Unreachable, fetchResult(403, DeviceAbi.With64Bit) { body })
+        assertEquals(Fetch.Unreachable, fetchResult(500, DeviceAbi.With64Bit) { body })
     }
 
     @Test
     fun `a body read failing is unreachable`() {
-        assertEquals(Fetch.Unreachable, fetchResult(200) { throw IOException("reset") })
+        assertEquals(Fetch.Unreachable, fetchResult(200, DeviceAbi.With64Bit) { throw IOException("reset") })
     }
 
     @Test

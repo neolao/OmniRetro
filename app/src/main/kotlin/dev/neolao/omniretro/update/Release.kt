@@ -14,8 +14,11 @@ data class Release(
     val apkSize: Long,
 )
 
-/** The release of a GitHub `releases/latest` body, or null when it is malformed or not an installable final release. */
-fun parseLatestRelease(json: String): Release? {
+/** The release of a GitHub `releases/latest` body with the APK for [abi], or null when it is malformed, not final or has no such APK. */
+fun parseLatestRelease(
+    json: String,
+    abi: DeviceAbi,
+): Release? {
     val root = parseObject(json)
     if (root == null) {
         return null
@@ -32,7 +35,7 @@ fun parseLatestRelease(json: String): Release? {
     if (version == null || assets == null) {
         return null
     }
-    val name = "OmniRetro-$tag.apk"
+    val name = apkName(tag, abi)
     for (index in 0 until assets.length()) {
         val asset = assets.optJSONObject(index)
         if (asset != null && asset.opt("name") == name) {
@@ -40,6 +43,17 @@ fun parseLatestRelease(json: String): Release? {
         }
     }
     return null
+}
+
+// The names .github/workflows/build-apk.yml publishes.
+private fun apkName(
+    tag: String,
+    abi: DeviceAbi,
+): String {
+    if (abi == DeviceAbi.Only32Bit) {
+        return "OmniRetro-$tag-32bit.apk"
+    }
+    return "OmniRetro-$tag.apk"
 }
 
 private fun releaseOf(

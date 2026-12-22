@@ -34,6 +34,7 @@ private const val REWIND_WINDOW_KEY = "rewind_window"
 private const val REWIND_BUTTON_KEY = "rewind_button"
 private const val REWIND_SNAPSHOT_BYTES_KEY = "rewind_snapshot_bytes"
 private const val EXTERNAL_EMULATOR_KEY = "external_emulator_"
+private const val SLOW_WARNING_SILENCED_KEY = "slow_warning_silenced_"
 private const val DISPLAY_FILTER_KEY = "display_filter_"
 private const val DISPLAY_HD_KEY = "display_hd_"
 private const val DISPLAY_HD_QUALITY_KEY = "display_hd_quality_"
@@ -198,6 +199,10 @@ class Settings(
         system: String,
         id: String?,
     ) = store.set(EXTERNAL_EMULATOR_KEY + system, id)
+
+    fun slowWarningSilenced(system: String): Boolean = boolean(SLOW_WARNING_SILENCED_KEY + system, false)
+
+    fun silenceSlowWarning(system: String) = store.set(SLOW_WARNING_SILENCED_KEY + system, true.toString())
 
     /** How the picture of [system] is drawn; the default for whatever was never chosen or cannot be read. */
     fun display(system: String): DisplaySettings =

@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
 import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
 import dev.neolao.omniretro.bios.BIOS_CATALOG
@@ -57,12 +58,14 @@ import dev.neolao.omniretro.home.LibraryScreen
 import dev.neolao.omniretro.home.SHORTCUT_EXTRA_CRC
 import dev.neolao.omniretro.home.SHORTCUT_EXTRA_SYSTEM
 import dev.neolao.omniretro.home.ShortcutLookup
+import dev.neolao.omniretro.home.SlowConsoleDialog
 import dev.neolao.omniretro.home.UpdateDialog
 import dev.neolao.omniretro.home.UpdateModel
 import dev.neolao.omniretro.home.lookupShortcutGame
 import dev.neolao.omniretro.home.pinGameShortcut
 import dev.neolao.omniretro.home.shortcutKeyOf
 import dev.neolao.omniretro.home.tabStepFor
+import dev.neolao.omniretro.home.warnsAboutSpeed
 import dev.neolao.omniretro.library.Game
 import dev.neolao.omniretro.library.findGame
 import dev.neolao.omniretro.library.isIgnoredName
@@ -97,6 +100,7 @@ import dev.neolao.omniretro.ui.SYSTEM_NAMES
 import dev.neolao.omniretro.update.CheckOrigin
 import dev.neolao.omniretro.update.UpdateEvent
 import dev.neolao.omniretro.update.UpdateState
+import dev.neolao.omniretro.update.deviceAbi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -123,6 +127,12 @@ private class Opened(
     val gameKey: String? = null,
 )
 
+/** A launch waiting for the player's answer to the slow-console warning of [system]. */
+private class SlowWarning(
+    val system: String,
+    val play: () -> Unit,
+)
+
 class MainActivity : ComponentActivity() {
     private val unfocusedTabSteps = MutableSharedFlow<Int>(extraBufferCapacity = 1)
 
@@ -130,6 +140,7 @@ class MainActivity : ComponentActivity() {
     private var saveFolderVersion by mutableIntStateOf(0)
     private var theme by mutableStateOf(ThemeChoice.AUTOMATIC)
     private var romOpening: Job? = null
+    private var slowWarning by mutableStateOf<SlowWarning?>(null)
     private var crashed by mutableStateOf<CrashMarker?>(null)
     private val updates: UpdateModel by viewModels()
     private val states by lazy { LibraryStates(this) }
@@ -197,6 +208,13 @@ class MainActivity : ComponentActivity() {
                     onCheckUpdates = onCheckUpdates,
                     unfocusedTabSteps = unfocusedTabSteps,
                 )
+                slowWarning?.let { warning ->
+                    SlowConsoleDialog(
+                        console = stringResource(SYSTEM_NAMES.getValue(warning.system)),
+                        onPlay = { dontAskAgain -> playAfterWarning(warning, dontAskAgain) },
+                        onCancel = { slowWarning = null },
+                    )
+                }
                 if (crashed == null) {
                     UpdateDialog(
                         state = update,
@@ -374,6 +392,7 @@ class MainActivity : ComponentActivity() {
     /** Runs [opening] as the one game launch in progress, once the previous one has stopped. */
     private fun replaceOpening(opening: suspend () -> Unit) {
         message = null
+        slowWarning = null
         val previous = romOpening
         romOpening =
             lifecycleScope.launch {
@@ -452,35 +471,68 @@ class MainActivity : ComponentActivity() {
                 gameGone()
                 return@replaceOpening
             }
-            when (val resolution = opened.resolution) {
-                is RomResolution.Prepared -> {
-                    onPrepared()
-                    startActivity(
-                        GameActivity.intent(
-                            this@MainActivity,
-                            resolution,
-                            opened.saveBaseName,
-                            opened.title,
-                            opened.gameKey,
-                            opened.displayName,
-                        ),
-                    )
-                }
-                is RomResolution.Disc -> {
-                    onPrepared()
-                    startActivity(
-                        GameActivity.discIntent(
-                            this@MainActivity,
-                            resolution,
-                            opened.saveBaseName,
-                            opened.title,
-                            opened.gameKey,
-                            opened.displayName,
-                        ),
-                    )
-                }
-                is RomResolution.Failure -> message = failureMessage(resolution)
+            val system = systemOf(opened.resolution)
+            if (system != null && withContext(Dispatchers.IO) { warnsBeforeLaunch(system) }) {
+                slowWarning = SlowWarning(system) { startOpened(opened, onPrepared) }
+                return@replaceOpening
             }
+            startOpened(opened, onPrepared)
+        }
+    }
+
+    private fun systemOf(resolution: RomResolution): String? =
+        when (resolution) {
+            is RomResolution.Prepared -> resolution.system
+            is RomResolution.Disc -> resolution.system
+            is RomResolution.Failure -> null
+        }
+
+    private fun warnsBeforeLaunch(system: String): Boolean =
+        warnsAboutSpeed(system, deviceAbi(), Settings(this).slowWarningSilenced(system))
+
+    private fun playAfterWarning(
+        warning: SlowWarning,
+        dontAskAgain: Boolean,
+    ) {
+        slowWarning = null
+        if (dontAskAgain) {
+            lifecycleScope.launch(Dispatchers.IO) { Settings(this@MainActivity).silenceSlowWarning(warning.system) }
+        }
+        warning.play()
+    }
+
+    private fun startOpened(
+        opened: Opened,
+        onPrepared: () -> Unit,
+    ) {
+        when (val resolution = opened.resolution) {
+            is RomResolution.Prepared -> {
+                onPrepared()
+                startActivity(
+                    GameActivity.intent(
+                        this@MainActivity,
+                        resolution,
+                        opened.saveBaseName,
+                        opened.title,
+                        opened.gameKey,
+                        opened.displayName,
+                    ),
+                )
+            }
+            is RomResolution.Disc -> {
+                onPrepared()
+                startActivity(
+                    GameActivity.discIntent(
+                        this@MainActivity,
+                        resolution,
+                        opened.saveBaseName,
+                        opened.title,
+                        opened.gameKey,
+                        opened.displayName,
+                    ),
+                )
+            }
+            is RomResolution.Failure -> message = failureMessage(resolution)
         }
     }
 

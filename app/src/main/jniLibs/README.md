@@ -1,6 +1,8 @@
 # Bundled Libretro cores
 
-The cores are prebuilt binaries, vendored for `arm64-v8a` and `x86_64` only: from LemuroidCores (`lemuroid_core_<name>`) except where the table says otherwise.
+The cores are prebuilt binaries, vendored for `arm64-v8a`, `x86_64` and `armeabi-v7a`: from LemuroidCores 1.17.0 (`lemuroid_core_<name>`) except where the table says otherwise.
+
+The dates in the table are those of the 64-bit files. The `armeabi-v7a` files of the libretro buildbot cores are the nightlies of 2026-12-21 (PPSSPP: 2026-12-22); those of LemuroidCores have the same version as the 64-bit ones.
 
 | Core | File | Systems | Licence |
 |---|---|---|---|
@@ -21,6 +23,6 @@ The cores are prebuilt binaries, vendored for `arm64-v8a` and `x86_64` only: fro
 | Mupen64Plus-Next (GLES3) | `libmupen64plus_next_gles3_libretro_android.so` | Nintendo 64 | GPL-2.0 (not verified against the core sources); version "2.8-Vulkan 222acbd" |
 | PPSSPP | `libppsspp_libretro_android.so` | PSP | GPL-2.0 (not verified against the core sources); libretro buildbot nightly of 2026-12-15, not LemuroidCores |
 
-A core of a new system is added here and to `Core` in `rom/RomResolver.kt`; `KnownSystemsTest` fails when a known system has no core in both folders.
+A core of a new system is added here and to `Core` in `rom/RomResolver.kt`; `KnownSystemsTest` fails when a known system has no core in one of the three folders.
 
 The PSP core reads fonts and a compatibility list from `PPSSPP/` in its system directory: `../assets/ppsspp.zip` is the libretro buildbot `assets/system/PPSSPP.zip` of 2026-12-16 (sha256 `4c4c4fad...df90`, 181 entries under a top-level `PPSSPP/` folder), unpacked at the first PSP launch.

@@ -41,6 +41,7 @@ private fun open(address: String): HttpURLConnection? {
 /** Maps the HTTP [status] of the latest-release call to its result; [readBody] is only called on a 200. */
 fun fetchResult(
     status: Int,
+    abi: DeviceAbi,
     readBody: () -> String,
 ): Fetch {
     if (status == HttpURLConnection.HTTP_NOT_FOUND) {
@@ -50,7 +51,7 @@ fun fetchResult(
         return Fetch.Unreachable
     }
     try {
-        return Fetch.Fetched(parseLatestRelease(readBody()))
+        return Fetch.Fetched(parseLatestRelease(readBody(), abi))
     } catch (_: IOException) {
         return Fetch.Unreachable
     }
@@ -65,7 +66,10 @@ suspend fun fetchLatest(): Fetch =
         }
         try {
             connection.setRequestProperty("Accept", "application/vnd.github+json")
-            fetchResult(connection.responseCode) { connection.inputStream.bufferedReader().use { it.readText() } }
+            fetchResult(
+                connection.responseCode,
+                deviceAbi(),
+            ) { connection.inputStream.bufferedReader().use { it.readText() } }
         } catch (_: IOException) {
             Fetch.Unreachable
         } finally {

@@ -73,6 +73,14 @@ val releaseKey = signingKey("Release", "omniretro.", "OMNIRETRO_")
 // Optional: without it, debug builds use the machine's default debug key.
 val debugKey = signingKey("Debug", "omniretro.debug.", "OMNIRETRO_DEBUG_")
 
+// A release has two APKs: this build makes the 64-bit one, or the 32-bit one with -Pomniretro.32bit.
+val packagedAbis =
+    if (providers.gradleProperty("omniretro.32bit").isPresent) {
+        listOf("armeabi-v7a")
+    } else {
+        listOf("arm64-v8a", "x86_64")
+    }
+
 android {
     namespace = "dev.neolao.omniretro"
     compileSdk = 35
@@ -83,7 +91,7 @@ android {
         targetSdk = 35
         versionCode = 15
         versionName = "0.14.0"
-        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        ndk { abiFilters += packagedAbis }
     }
 
     // Lint gates only calls above minSdk; its other checks are not triaged.

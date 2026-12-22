@@ -1,6 +1,7 @@
 package dev.neolao.omniretro
 
 import android.content.Context
+import android.os.Process
 import dev.neolao.omniretro.home.GameStatesSource
 import dev.neolao.omniretro.home.StateContent
 import dev.neolao.omniretro.home.StateEntry
@@ -15,6 +16,7 @@ import dev.neolao.omniretro.save.saveLock
 import dev.neolao.omniretro.settings.saveRoot
 import dev.neolao.omniretro.state.deleteState
 import dev.neolao.omniretro.state.listStates
+import dev.neolao.omniretro.state.stateOwnerOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -37,7 +39,8 @@ class LibraryStates(
                             StateEntry.entries.map { StateRow(it, StateContent.Empty) },
                         )
                     is StatesOpening.Ready -> {
-                        val listed = listStates(opening.folder, game.saveBaseName(), core.id)
+                        val listed =
+                            listStates(opening.folder, game.saveBaseName(), stateOwnerOf(core, Process.is64Bit()))
                         StatesLoad.Rows(stateRows(listed) { formatTakenAt(it) })
                     }
                 }
