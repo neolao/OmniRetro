@@ -173,7 +173,7 @@ class MainActivity : ComponentActivity() {
                 }
             val state by library.state.collectAsState()
             var onCheckUpdates: (() -> Unit)? = null
-            if (!updates.debuggable) {
+            if (updates.available) {
                 onCheckUpdates = { updates.send(UpdateEvent.CheckStarted(CheckOrigin.Manual)) }
             }
             val update = updates.state
@@ -183,6 +183,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
             val records by app.records.records.collectAsState()
+            val syncNotice =
+                app.saveSync
+                    ?.notice
+                    ?.collectAsState()
+                    ?.value
+            val shownMessage = message ?: syncNotice
             val dark = isDarkTheme(theme, isSystemInDarkTheme())
             EdgeToEdgeBars(dark)
             OmniRetroTheme(dark) {
@@ -192,7 +198,7 @@ class MainActivity : ComponentActivity() {
                 LibraryScreen(
                     state = state,
                     records = records,
-                    message = message,
+                    message = shownMessage,
                     missing = app.missingCovers,
                     onOpenRom = { picker.launch(arrayOf("*/*")) },
                     onLaunch = ::openGame,
@@ -207,6 +213,7 @@ class MainActivity : ComponentActivity() {
                     updateState = update,
                     onCheckUpdates = onCheckUpdates,
                     unfocusedTabSteps = unfocusedTabSteps,
+                    saveSync = app.saveSync,
                 )
                 slowWarning?.let { warning ->
                     SlowConsoleDialog(
@@ -325,10 +332,11 @@ class MainActivity : ComponentActivity() {
         startActivity(GameActivity.restartIntent(this, marker))
     }
 
-    // The folders may have changed since the last look: scan each time the screen comes back.
+    // The folders may have changed since the last look: scan each time the screen comes back. A game that ended comes back here too, its save written.
     override fun onStart() {
         super.onStart()
         library.requestScan()
+        app.saveSync?.syncAll()
     }
 
     private fun saveFolderPicked(tree: Uri) {
@@ -472,9 +480,12 @@ class MainActivity : ComponentActivity() {
                 return@replaceOpening
             }
             val system = systemOf(opened.resolution)
-            if (system != null && withContext(Dispatchers.IO) { warnsBeforeLaunch(system) }) {
-                slowWarning = SlowWarning(system) { startOpened(opened, onPrepared) }
-                return@replaceOpening
+            if (system != null) {
+                app.saveSync?.beforeGame(system, opened.saveBaseName)
+                if (withContext(Dispatchers.IO) { warnsBeforeLaunch(system) }) {
+                    slowWarning = SlowWarning(system) { startOpened(opened, onPrepared) }
+                    return@replaceOpening
+                }
             }
             startOpened(opened, onPrepared)
         }

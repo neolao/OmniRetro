@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.neolao.omniretro.settings.Settings
+import dev.neolao.omniretro.sync.UPDATED_FROM_RELEASES
 import dev.neolao.omniretro.update.CheckOrigin
 import dev.neolao.omniretro.update.Fetch
 import dev.neolao.omniretro.update.LaunchAction
@@ -38,8 +39,9 @@ class UpdateModel(
     var state by mutableStateOf<UpdateState>(UpdateState.Idle)
         private set
 
-    /** Debug builds never check. */
-    val debuggable = (application.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+    /** False in a debug build and in one the releases do not hold: they never check. */
+    val available =
+        UPDATED_FROM_RELEASES && (application.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) == 0
 
     /** Where the downloaded APK waits for the installer, in the folder the FileProvider shares. */
     val apk = File(File(application.cacheDir, "shared"), "OmniRetro-update.apk")
@@ -106,7 +108,7 @@ class UpdateModel(
         val settings = Settings(getApplication())
         return launchAction(
             settings.checkForUpdates,
-            debuggable,
+            available,
             settings.lastUpdateCheckAt,
             System.currentTimeMillis(),
             decodeRelease(settings.rememberedUpdate),

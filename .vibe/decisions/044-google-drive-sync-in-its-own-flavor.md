@@ -1,0 +1,11 @@
+---
+date: 2026-12-22
+status: accepted
+---
+# Google Drive sync in its own flavor, without a Google library
+**Context:** Saves can follow the player through a folder synced by another tool. Item 020 adds Google Drive as an alternative the owner will not use: the build they install must hold none of it.
+**Decision:** Two product flavors. `standard`, the default and the only one released, gives no `SaveSync`; `drive` gives one, whose code, texts and tests live in `src/drive` and `src/testDrive`. `main` only knows the `SaveSync` interface. CI builds and tests both, and `check-no-drive.sh` refuses a released APK holding Google code. The drive build has the same application id, so one can be installed over the other with its data, and never updates itself from the releases, which would replace it with the standard one.
+Drive mirrors the save folder of the moment, whichever it is, into `OmniRetro/<system>/`. Each file is compared with its content after the last sync, kept per device: what changed on one side goes to the other; changed on both, the most recent wins and the other is kept (a save among the previous saves of its game, a state as a conflict copy beside it) and told to the player. A deletion is neither carried over nor undone. A game waits at most 20 seconds for Drive before it starts, and nothing is written here after that; every save is synced when the library comes back on screen.
+Sign-in shows a code the player types on Google's page from any device (OAuth for limited-input devices), with the `drive.file` scope: the app only sees the files it created. Requests go through `java.net`.
+**Reason:** The code sign-in is the only one that works the same with a TV remote, on a phone and without Google Play Services; it needs no library, so no dependency is added to either flavor.
+**Rejected alternatives:** Google Play Services sign-in, as in Lemuroid (a dependency, absent from some devices, tied to the signing key); a browser redirect (Google no longer accepts it for Android apps); a Gradle property, as for the 32-bit APK (it would leave the Drive code in the released APK or need the same source split by hand); an application id of its own (the saves in app storage would not follow); a background job after each game (more moving parts; what was not sent goes at the next opening).

@@ -37,19 +37,27 @@ jobs:
         run: |
           .github/scripts/release-notes-test.sh
           .github/scripts/check-apk-abis-test.sh
+          .github/scripts/check-no-drive-test.sh
       - name: Lint
         run: ./gradlew ktlintCheck
       - name: Unit tests
-        run: ./gradlew testDebugUnitTest
+        run: ./gradlew testStandardDebugUnitTest testDriveDebugUnitTest
       - name: Debug build
-        run: ./gradlew assembleDebug
+        run: |
+          ./gradlew assembleDebug
+          .github/scripts/check-no-drive.sh app/build/outputs/apk/standard/debug/app-standard-debug.apk
+          # The check must see what it looks for: the drive APK has to fail it, so the two cannot drift apart.
+          if .github/scripts/check-no-drive.sh app/build/outputs/apk/drive/debug/app-drive-debug.apk; then
+            echo "::error::check-no-drive.sh does not see the Google code of the drive APK"
+            exit 1
+          fi
       - name: Android lint (API level)
-        run: ./gradlew :app:lintDebug
+        run: ./gradlew :app:lintStandardDebug :app:lintDriveDebug
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: lint-report
           path: |
-            app/build/reports/lint-results-debug.html
-            app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt
+            app/build/reports/lint-results-*.html
+            app/build/intermediates/lint_intermediate_text_report/**/lint-results-*.txt
           if-no-files-found: ignore

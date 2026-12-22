@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drive_about">Synchronise vos sauvegardes et vos états avec votre Google Drive au début et à la fin d\'un jeu. OmniRetro ne voit que les fichiers qu\'il y dépose, dans le dossier OmniRetro.</string>
+    <string name="drive_not_configured">Cette version ne peut pas se connecter : elle a été créée sans client Google.</string>
+    <string name="drive_sign_in">Se connecter avec Google</string>
+    <string name="drive_connecting">Connexion à Google…</string>
+    <string name="drive_code_hint">Sur n\'importe quel appareil, ouvrez %1$s et saisissez ce code :</string>
+    <string name="drive_copy_and_open">Copier le code et ouvrir la page</string>
+    <string name="drive_refused">L\'accès a été refusé. Rien n\'a été synchronisé.</string>
+    <string name="drive_expired">Le code a expiré. Reconnectez-vous pour en obtenir un nouveau.</string>
+    <string name="drive_sign_in_network">Google est injoignable. Vérifiez la connexion, puis réessayez.</string>
+    <string name="drive_rejected">La connexion a échoué. Réessayez plus tard.</string>
+    <string name="drive_syncing">Synchronisation…</string>
+    <string name="drive_last_sync">Dernière synchronisation : %1$s</string>
+    <string name="drive_sync_now">Synchroniser maintenant</string>
+    <string name="drive_sign_out">Se déconnecter</string>
+    <string name="drive_before_game">Recherche de sauvegardes plus récentes sur Google Drive…</string>
+    <string name="drive_problem_network">Google Drive est injoignable. Les sauvegardes de cet appareil sont intactes et seront synchronisées plus tard.</string>
+    <string name="drive_problem_access">Google Drive n\'accepte plus OmniRetro. Les sauvegardes de cet appareil sont intactes. Reconnectez-vous dans les réglages.</string>
+    <string name="drive_problem_full">Votre Google Drive est plein. Les sauvegardes de cet appareil sont intactes. Libérez-y de la place pour synchroniser à nouveau.</string>
+    <string name="drive_problem_drive">Google Drive a rencontré un problème. Les sauvegardes de cet appareil sont intactes et seront synchronisées plus tard.</string>
+    <string name="drive_problem_folder">Google Drive n\'a pas été synchronisé : le dossier de sauvegarde est inaccessible. Choisissez-le à nouveau dans les réglages.</string>
+    <string name="drive_problem_files">Certaines sauvegardes n\'ont pas pu être synchronisées avec Google Drive. Elles sont intactes et seront réessayées plus tard.</string>
+    <string name="drive_problem_slow">Google Drive met trop de temps à répondre : le jeu démarre avec les sauvegardes de cet appareil.</string>
+    <string name="drive_conflict_saves">Modifié sur deux appareils : %1$s. La sauvegarde la plus récente a été gardée ; l\'autre se trouve dans les sauvegardes précédentes du jeu.</string>
+    <string name="drive_conflict_states">Modifié sur deux appareils : %1$s. L\'état le plus récent a été gardé ; l\'autre reste à côté, dans le dossier de sauvegarde.</string>
+</resources>

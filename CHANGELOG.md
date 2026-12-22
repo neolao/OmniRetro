@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Saves and save states can be synced with Google Drive, in a separate build that anyone can make from the source (see the README); the released app is unchanged and holds nothing from Google. Signing in takes a code typed on any device, TV included. Newer saves are fetched before a game starts, and changes are sent when you come back to the library. When the same save changed on two devices, the most recent one is kept, the other is kept too and a message says where. Without network, the game starts with the saves of the device, which are never deleted.
+
 ## [0.15.0] - 2026-12-22
 
 ### Added

@@ -14,21 +14,26 @@ import javax.xml.parsers.DocumentBuilderFactory
 class TranslationsTest {
     // The tests run in the app module directory.
     private val mainDir = File("src/main")
+    private val sourceDirs = listOf(mainDir, File("src/drive"))
 
     @Test
     fun `French covers every default string and plural with the same placeholders`() {
-        val default = parseResources(File(mainDir, "res/values/strings.xml").readText())
-        val french = parseResources(File(mainDir, "res/values-fr/strings.xml").readText())
-        val problems = translationProblems(default, french)
+        val problems = mutableListOf<String>()
+        for (dir in sourceDirs) {
+            val default = parseResources(File(dir, "res/values/strings.xml").readText())
+            val french = parseResources(File(dir, "res/values-fr/strings.xml").readText())
+            problems += translationProblems(default, french)
+        }
         assertTrue(problems.joinToString("\n"), problems.isEmpty())
     }
 
     @Test
     fun `Kotlin UI calls carry no plain-text literal`() {
         val problems = mutableListOf<String>()
-        File(mainDir, "kotlin").walkTopDown().filter { it.extension == "kt" }.forEach { file ->
-            val path = file.relativeTo(mainDir).path
-            problems += hardcodedTexts(path, file.readText())
+        for (dir in sourceDirs) {
+            File(dir, "kotlin").walkTopDown().filter { it.extension == "kt" }.forEach { file ->
+                problems += hardcodedTexts(file.relativeTo(dir).path, file.readText())
+            }
         }
         assertTrue(problems.joinToString("\n"), problems.isEmpty())
     }

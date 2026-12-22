@@ -38,6 +38,8 @@ import dev.neolao.omniretro.save.saveLock
 import dev.neolao.omniretro.settings.Settings
 import dev.neolao.omniretro.settings.readBiosFolder
 import dev.neolao.omniretro.settings.romFolderSource
+import dev.neolao.omniretro.sync.SaveSync
+import dev.neolao.omniretro.sync.saveSyncOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -97,6 +99,9 @@ class OmniRetroApplication :
         size: Long,
         crc: Long,
     ) = isBios(BIOS_CATALOG, fileName, size, crc)
+
+    /** Null in the standard build, which has no sync of its own. */
+    val saveSync: SaveSync? by lazy { saveSyncOf(this) }
 
     val library: Library by lazy {
         Library(

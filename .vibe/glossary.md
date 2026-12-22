@@ -237,3 +237,8 @@ _Sources: `app/src/main/kotlin/dev/neolao/omniretro/ui/Television.kt`_
 OmniRetro's own screen to choose a folder, shown only when Android's folder picker is missing. It needs the access to files, asked for when it opens.
 **Do not confuse with:** the system folder picker, which belongs to Android and gives access to one folder at a time.
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/settings/FolderBrowserActivity.kt`, `app/src/main/kotlin/dev/neolao/omniretro/folder/FolderDocumentsProvider.kt`_
+
+## Sync (Google Drive)
+What the `drive` build does with the saves and save states of the save folder: before a game and when the library is back on screen, each side gets what changed on the other. Not in the released build.
+**Do not confuse with:** Syncthing or any other tool of the player that syncs the save folder itself; and "conflict", used for both, is a file changed on two devices since they last agreed.
+_Sources: `app/src/drive/kotlin/dev/neolao/omniretro/sync/SyncRun.kt`, `app/src/main/kotlin/dev/neolao/omniretro/sync/SaveSync.kt`_

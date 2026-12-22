@@ -5,19 +5,19 @@ plugins {
     id("org.jlleitschuh.gradle.ktlint")
 }
 
-class SigningValue(
+class NamedValue(
     val property: String,
     val env: String,
     val value: String?,
 )
 
-fun signingValue(
+fun namedValue(
     property: String,
     env: String,
-): SigningValue {
+): NamedValue {
     val fromProperty = providers.gradleProperty(property).filter { it.isNotBlank() }
     val fromEnvironment = providers.environmentVariable(env).filter { it.isNotBlank() }
-    return SigningValue(property, env, fromProperty.orElse(fromEnvironment).orNull)
+    return NamedValue(property, env, fromProperty.orElse(fromEnvironment).orNull)
 }
 
 /** A relative keystore path is taken from the repository root. */
@@ -31,10 +31,10 @@ fun keystoreOf(path: String): File {
 /** The four values of one signing key, read as `<property>storeFile`… or `<env>STORE_FILE`…. */
 class SigningKey(
     val label: String,
-    val storeFile: SigningValue,
-    val storePassword: SigningValue,
-    val keyAlias: SigningValue,
-    val keyPassword: SigningValue,
+    val storeFile: NamedValue,
+    val storePassword: NamedValue,
+    val keyAlias: NamedValue,
+    val keyPassword: NamedValue,
 ) {
     val values = listOf(storeFile, storePassword, keyAlias, keyPassword)
     val keystore: File? = storeFile.value?.let { keystoreOf(it) }
@@ -62,10 +62,10 @@ fun signingKey(
 ): SigningKey =
     SigningKey(
         label,
-        signingValue("${property}storeFile", "${env}STORE_FILE"),
-        signingValue("${property}storePassword", "${env}STORE_PASSWORD"),
-        signingValue("${property}keyAlias", "${env}KEY_ALIAS"),
-        signingValue("${property}keyPassword", "${env}KEY_PASSWORD"),
+        namedValue("${property}storeFile", "${env}STORE_FILE"),
+        namedValue("${property}storePassword", "${env}STORE_PASSWORD"),
+        namedValue("${property}keyAlias", "${env}KEY_ALIAS"),
+        namedValue("${property}keyPassword", "${env}KEY_PASSWORD"),
     )
 
 val releaseKey = signingKey("Release", "omniretro.", "OMNIRETRO_")
@@ -81,6 +81,10 @@ val packagedAbis =
         listOf("arm64-v8a", "x86_64")
     }
 
+// The Google client of the drive flavor (README, "Google Drive build"); without it that build says it cannot sign in.
+val driveClientId = namedValue("omniretro.drive.clientId", "OMNIRETRO_DRIVE_CLIENT_ID").value.orEmpty()
+val driveClientSecret = namedValue("omniretro.drive.clientSecret", "OMNIRETRO_DRIVE_CLIENT_SECRET").value.orEmpty()
+
 android {
     namespace = "dev.neolao.omniretro"
     compileSdk = 35
@@ -92,6 +96,20 @@ android {
         versionCode = 16
         versionName = "0.15.0"
         ndk { abiFilters += packagedAbis }
+    }
+
+    // Google Drive sync exists only in the drive flavor (ADR 044): standard, the one released, holds none of its code.
+    flavorDimensions += "sync"
+    productFlavors {
+        create("standard") {
+            dimension = "sync"
+            isDefault = true
+        }
+        create("drive") {
+            dimension = "sync"
+            resValue("string", "drive_client_id", driveClientId)
+            resValue("string", "drive_client_secret", driveClientSecret)
+        }
     }
 
     // Lint gates only calls above minSdk; its other checks are not triaged.
@@ -150,10 +168,11 @@ android {
 
 // Only signing needs the values: tests and lint run without them.
 gradle.taskGraph.whenReady {
-    if (hasTask(":app:packageRelease") || hasTask(":app:signReleaseBundle")) {
+    val flavors = listOf("Standard", "Drive")
+    if (flavors.any { hasTask(":app:package${it}Release") || hasTask(":app:sign${it}ReleaseBundle") }) {
         releaseKey.check()
     }
-    if (debugKey.given && hasTask(":app:packageDebug")) {
+    if (debugKey.given && flavors.any { hasTask(":app:package${it}Debug") }) {
         debugKey.check()
     }
 }

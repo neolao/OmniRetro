@@ -335,7 +335,7 @@ class SaveSession(
             return null
         }
         backedUp = true
-        if (existing == null || backUpSave(backups, name, existing, startedAt)) {
+        if (existing == null || keepPreviousSave(backups, name, existing, startedAt)) {
             return null
         }
         return keepOriginalAfterBackupFailure(sram)
@@ -409,7 +409,7 @@ private fun copyBackup(
 }
 
 /** [copyBackup], then drops the older backups beyond [BACKUPS_KEPT]; false when the copy failed. */
-private fun backUpSave(
+internal fun keepPreviousSave(
     backups: Folder,
     name: String,
     bytes: ByteArray,
@@ -551,14 +551,14 @@ data class CopyReport(
     val failed: List<String>,
 )
 
-private fun isSaveName(name: String): Boolean =
+internal fun isSaveName(name: String): Boolean =
     name.endsWith(SAVE_EXTENSION) && !name.startsWith(SCRATCH_PREFIX) && !name.contains(CONFLICT_MARK)
 
-private fun isStateName(name: String): Boolean =
+internal fun isStateName(name: String): Boolean =
     name.endsWith(STATE_EXTENSION) && !name.startsWith(SCRATCH_PREFIX) && !name.contains(CONFLICT_MARK)
 
-/** The save RAM and save state files a move of the save folder carries. */
-private fun saveNames(dir: Folder): List<String> = dir.names().filter { isSaveName(it) || isStateName(it) }.sorted()
+/** The save RAM and save state files of a folder, without scratch files and conflict copies. */
+internal fun saveNames(dir: Folder): List<String> = dir.names().filter { isSaveName(it) || isStateName(it) }.sorted()
 
 /** How many saves [root] holds in the folders of [systems]; throws [IOException] when it cannot be listed. */
 fun countSaves(

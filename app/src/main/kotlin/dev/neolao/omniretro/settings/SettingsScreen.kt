@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
+import dev.neolao.omniretro.sync.SaveSync
 import dev.neolao.omniretro.ui.AppButton
 import dev.neolao.omniretro.ui.ButtonKind
 import dev.neolao.omniretro.ui.FOCUS_RING_ROOM
@@ -38,6 +39,7 @@ fun SettingsScreen(
     onThemeChange: (ThemeChoice) -> Unit,
     updateState: UpdateState,
     onCheckUpdates: (() -> Unit)?,
+    saveSync: SaveSync?,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -84,6 +86,9 @@ fun SettingsScreen(
                         },
                     )
                 }
+            }
+            if (saveSync != null) {
+                SettingsGroup(stringResource(saveSync.settingsTitle)) { saveSync.Settings() }
             }
             SettingsGroup(stringResource(R.string.settings_folders)) {
                 GroupSubtitle(stringResource(R.string.settings_save_folder))

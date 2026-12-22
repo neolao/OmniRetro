@@ -11,7 +11,7 @@ OmniRetro is an Android retro-gaming frontend: it lists the games found in the p
 
 - **Platform:** mobile (Android, Jetpack Compose, minSdk 23), one `app` module.
 - **Devices & input:** phone (touch, portrait and landscape; reference 1080x2400 emulator), Android gaming handheld (built-in gamepad, small screen, mostly landscape), tablet, and TV (Android TV remote, backlog 019). Touch and gamepad both drive the whole app (Product Owner, item 056). Smallest width: a phone in portrait, about 360 dp (not stated in code; assumption).
-- **Runs with:** `source ~/toolchain/env.sh && ./gradlew assembleDebug`, then `adb install -r app/build/outputs/apk/debug/app-debug.apk` on `emulator-5554` (package `dev.neolao.omniretro.debug`).
+- **Runs with:** `source ~/toolchain/env.sh && ./gradlew assembleStandardDebug`, then `adb install -r app/build/outputs/apk/standard/debug/app-standard-debug.apk` on `emulator-5554` (package `dev.neolao.omniretro.debug`).
 
 ## Users
 

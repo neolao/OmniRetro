@@ -51,6 +51,7 @@ import dev.neolao.omniretro.settings.Settings
 import dev.neolao.omniretro.settings.SettingsScreen
 import dev.neolao.omniretro.settings.ThemeChoice
 import dev.neolao.omniretro.settings.rememberIsSystemPickerAvailable
+import dev.neolao.omniretro.sync.SaveSync
 import dev.neolao.omniretro.ui.FOCUS_RING_ROOM
 import dev.neolao.omniretro.ui.FitText
 import dev.neolao.omniretro.ui.focusRing
@@ -92,10 +93,11 @@ fun LibraryScreen(
     theme: ThemeChoice,
     onThemeChange: (ThemeChoice) -> Unit,
     updateState: UpdateState,
-    /** Null in a debug build, which never looks for updates. */
+    /** Null in a build that never looks for updates. */
     onCheckUpdates: (() -> Unit)?,
     /** L1/R1 steps pressed while nothing on the screen had focus (right after launch), which the screen never sees. */
     unfocusedTabSteps: Flow<Int>,
+    saveSync: SaveSync?,
 ) {
     var tab by rememberSaveable { mutableStateOf(LibraryTab.Home) }
     var system by rememberSaveable { mutableStateOf<String?>(null) }
@@ -243,7 +245,8 @@ fun LibraryScreen(
                                 onReturnHandled = { systemReturn = null },
                             )
                         LibraryTab.Search -> SearchTab(state.games, query, ui) { query = it }
-                        LibraryTab.Settings -> SettingsScreen(theme, onThemeChange, updateState, onCheckUpdates)
+                        LibraryTab.Settings ->
+                            SettingsScreen(theme, onThemeChange, updateState, onCheckUpdates, saveSync)
                     }
                 }
             }

@@ -44,10 +44,10 @@ jobs:
         run: .github/scripts/signing-key.sh OMNIRETRO_DEBUG optional
       - name: Debug build
         run: |
-          ./gradlew assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/app-debug.apk"
-          ./gradlew assembleDebug -Pomniretro.32bit
-          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/app-debug-32bit.apk"
+          ./gradlew assembleStandardDebug
+          cp app/build/outputs/apk/standard/debug/app-standard-debug.apk "$RUNNER_TEMP/app-debug.apk"
+          ./gradlew assembleStandardDebug -Pomniretro.32bit
+          cp app/build/outputs/apk/standard/debug/app-standard-debug.apk "$RUNNER_TEMP/app-debug-32bit.apk"
       - name: Libraries of each APK
         run: |
           .github/scripts/check-apk-abis.sh "$RUNNER_TEMP/app-debug.apk" arm64-v8a x86_64
@@ -108,16 +108,18 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          ./gradlew assembleRelease
-          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/OmniRetro-$TAG.apk"
-          ./gradlew assembleRelease -Pomniretro.32bit
-          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/OmniRetro-$TAG-32bit.apk"
-      - name: Libraries of each APK
+          ./gradlew assembleStandardRelease
+          cp app/build/outputs/apk/standard/release/app-standard-release.apk "$RUNNER_TEMP/OmniRetro-$TAG.apk"
+          ./gradlew assembleStandardRelease -Pomniretro.32bit
+          cp app/build/outputs/apk/standard/release/app-standard-release.apk "$RUNNER_TEMP/OmniRetro-$TAG-32bit.apk"
+      - name: Content of each APK
         env:
           TAG: ${{ github.ref_name }}
         run: |
           .github/scripts/check-apk-abis.sh "$RUNNER_TEMP/OmniRetro-$TAG.apk" arm64-v8a x86_64
           .github/scripts/check-apk-abis.sh "$RUNNER_TEMP/OmniRetro-$TAG-32bit.apk" armeabi-v7a
+          .github/scripts/check-no-drive.sh "$RUNNER_TEMP/OmniRetro-$TAG.apk"
+          .github/scripts/check-no-drive.sh "$RUNNER_TEMP/OmniRetro-$TAG-32bit.apk"
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}

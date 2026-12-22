@@ -31,7 +31,8 @@ gradle/, gradlew          Gradle wrapper
 ## Build and APK
 
 - Local toolchain: `source ~/toolchain/env.sh` (JDK 17, Android SDK), then `echo "sdk.dir=$ANDROID_HOME" > local.properties`.
-- Debug APK: `./gradlew assembleDebug` (64-bit); add `-Pomniretro.32bit` for the 32-bit APK, which overwrites the same output file
+- Debug APK: `./gradlew assembleStandardDebug` (64-bit); add `-Pomniretro.32bit` for the 32-bit APK, which overwrites the same output file
+- Two flavors (ADR 044): `standard`, the one released, and `drive`, which adds Google Drive sync (`assembleDriveDebug`); `assembleDebug` builds both
 - Requires JDK 17 and the Android SDK (`ANDROID_HOME`) with NDK 27.0.12077973 and CMake 3.22.1, and the `third_party/LibretroDroid` submodule checked out (`git submodule update --init --recursive`).
 
 ## Development workflow (Vibe Coding)
@@ -40,7 +41,7 @@ The user is the **Product Owner only**: they describe requirements and evaluate 
 
 ### Definition of Done
 
-- [ ] Tests cover the nominal path, at least 2 edge cases, and the error path, and all pass (`./gradlew testDebugUnitTest`)
+- [ ] Tests cover the nominal path, at least 2 edge cases, and the error path, and all pass (`./gradlew testStandardDebugUnitTest testDriveDebugUnitTest`)
 - [ ] Lint exits 0 (`./gradlew ktlintCheck`)
 - [ ] The build succeeds (`./gradlew assembleDebug`) and the change was exercised for real at runtime, not only through tests
 - [ ] No debug artifacts, dead code, or unused imports
@@ -50,7 +51,7 @@ The user is the **Product Owner only**: they describe requirements and evaluate 
 
 ## Testing conventions
 
-- Test location: `<module>/src/test/kotlin/<package of the class under test>/` (JVM unit tests)
+- Test location: `<module>/src/test/kotlin/<package of the class under test>/` (JVM unit tests); those of the `drive` flavor in `app/src/testDrive/kotlin/`
 - Test runner: JUnit 4; Robolectric to be added when Android APIs need testing
 - One test file per source module; test names describe behaviour ("returns empty list when input is empty")
 

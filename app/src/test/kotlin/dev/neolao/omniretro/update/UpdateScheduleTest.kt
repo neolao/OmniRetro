@@ -12,10 +12,10 @@ class UpdateScheduleTest {
 
     private fun checks(
         enabled: Boolean = true,
-        debuggable: Boolean = false,
+        available: Boolean = true,
         lastCheckAt: Long? = last,
         now: Long,
-    ) = checksAtLaunch(enabled, debuggable, lastCheckAt, now)
+    ) = checksAtLaunch(enabled, available, lastCheckAt, now)
 
     private fun release(version: Version) = Release(version, "", "https://example.org/a.apk", 10)
 
@@ -40,8 +40,8 @@ class UpdateScheduleTest {
     }
 
     @Test
-    fun `never checks in a debuggable app even when it never checked`() {
-        assertFalse(checks(debuggable = true, lastCheckAt = null, now = last))
+    fun `never checks in a build the releases do not update even when it never checked`() {
+        assertFalse(checks(available = false, lastCheckAt = null, now = last))
     }
 
     @Test
@@ -76,12 +76,12 @@ class UpdateScheduleTest {
 
     private fun action(
         enabled: Boolean = true,
-        debuggable: Boolean = false,
+        available: Boolean = true,
         lastCheckAt: Long? = last,
         now: Long = last + day,
         remembered: Release? = null,
         installed: Version? = this.installed,
-    ) = launchAction(enabled, debuggable, lastCheckAt, now, remembered, installed)
+    ) = launchAction(enabled, available, lastCheckAt, now, remembered, installed)
 
     @Test
     fun `launch action checks when a check is due`() {
@@ -103,7 +103,7 @@ class UpdateScheduleTest {
     @Test
     fun `launch action does nothing in a debug build, with the switch off or an unknown installed version`() {
         val remembered = release(Version(0, 3, 0))
-        assertEquals(LaunchAction.Nothing, action(debuggable = true, lastCheckAt = null, remembered = remembered))
+        assertEquals(LaunchAction.Nothing, action(available = false, lastCheckAt = null, remembered = remembered))
         assertEquals(LaunchAction.Nothing, action(enabled = false, lastCheckAt = null, remembered = remembered))
         assertEquals(LaunchAction.Nothing, action(lastCheckAt = null, remembered = remembered, installed = null))
     }

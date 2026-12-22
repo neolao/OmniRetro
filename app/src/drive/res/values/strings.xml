@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drive_title" translatable="false">Google Drive</string>
+    <string name="drive_about">Syncs your saves and save states with your Google Drive when a game starts and ends. OmniRetro only sees the files it puts there, in the OmniRetro folder.</string>
+    <string name="drive_not_configured">This build cannot sign in: it was made without a Google client.</string>
+    <string name="drive_sign_in">Sign in with Google</string>
+    <string name="drive_connecting">Contacting Google…</string>
+    <string name="drive_code_hint">On any device, open %1$s and enter this code:</string>
+    <string name="drive_copy_and_open">Copy the code and open the page</string>
+    <string name="drive_refused">The access was refused. Nothing was synced.</string>
+    <string name="drive_expired">The code expired. Sign in again to get a new one.</string>
+    <string name="drive_sign_in_network">Google cannot be reached. Check the connection, then try again.</string>
+    <string name="drive_rejected">The sign-in failed. Try again later.</string>
+    <string name="drive_syncing">Syncing…</string>
+    <string name="drive_last_sync">Last sync: %1$s</string>
+    <string name="drive_sync_now">Sync now</string>
+    <string name="drive_sign_out">Sign out</string>
+    <string name="drive_before_game">Looking for newer saves on Google Drive…</string>
+    <string name="drive_problem_network">Google Drive cannot be reached. The saves of this device are unchanged and will be synced later.</string>
+    <string name="drive_problem_access">Google Drive no longer accepts OmniRetro. The saves of this device are unchanged. Sign in again in the settings.</string>
+    <string name="drive_problem_full">Your Google Drive is full. The saves of this device are unchanged. Free some space there to sync again.</string>
+    <string name="drive_problem_drive">Google Drive had a problem. The saves of this device are unchanged and will be synced later.</string>
+    <string name="drive_problem_folder">Google Drive was not synced: the save folder cannot be reached. Choose it again in the settings.</string>
+    <string name="drive_problem_files">Some saves could not be synced with Google Drive. They are unchanged and will be tried again later.</string>
+    <string name="drive_problem_slow">Google Drive takes too long: the game starts with the saves of this device.</string>
+    <string name="drive_conflict_saves">Changed on two devices: %1$s. The most recent save was kept; the other one is in the game\'s previous saves.</string>
+    <string name="drive_conflict_states">Changed on two devices: %1$s. The most recent save state was kept; the other one stays next to it in the save folder.</string>
+</resources>

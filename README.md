@@ -53,8 +53,8 @@ Prerequisites: JDK 17 and the Android SDK (platform 35) with NDK 27.0.12077973 a
 
 1. Clone with its submodules: `git clone --recurse-submodules <repository>`, or in an existing clone `git submodule update --init --recursive`
 2. Point Gradle to the SDK: `echo "sdk.dir=$ANDROID_HOME" > local.properties`
-3. Build the debug APK: `./gradlew assembleDebug`. It is for 64-bit devices; for a device whose Android is 32-bit (some TVs and TV boxes), add `-Pomniretro.32bit`, which works for the release APK too.
-4. Find it in `app/build/outputs/apk/debug/`, then install it on a device with `adb install`. The debug app is named "OmniRetro debug" and installs next to the release app.
+3. Build the debug APK: `./gradlew assembleStandardDebug`. It is for 64-bit devices; for a device whose Android is 32-bit (some TVs and TV boxes), add `-Pomniretro.32bit`, which works for the release APK too.
+4. Find it in `app/build/outputs/apk/standard/debug/`, then install it on a device with `adb install`. The debug app is named "OmniRetro debug" and installs next to the release app.
 
 ### Release APK
 
@@ -73,8 +73,19 @@ The release APK is signed with your own key, which never goes in the repository.
 
    With the default PKCS12 keystore, the key password is the keystore password: give the same value twice.
 
-4. Build: `./gradlew assembleRelease`. It fails at once, naming each missing or empty value, or the keystore path when no file is there.
-5. Find `app-release.apk` in `app/build/outputs/apk/release/`.
+4. Build: `./gradlew assembleStandardRelease`. It fails at once, naming each missing or empty value, or the keystore path when no file is there.
+5. Find `app-standard-release.apk` in `app/build/outputs/apk/standard/release/`.
+
+### Google Drive build
+
+A separate build syncs saves and save states with Google Drive. It is not published: the released app holds none of it, and this build does not update itself. It needs a Google client of your own:
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), create a project and enable the **Google Drive API**.
+2. Set up the consent screen with the scope `https://www.googleapis.com/auth/drive.file` (only the files the app creates). While its status is **Testing**, Google ends each sign-in after 7 days: publish it to stay signed in.
+3. Create an OAuth client of type **TVs and Limited Input devices**, and give its values as the Gradle properties `omniretro.drive.clientId` and `omniretro.drive.clientSecret` (or the variables `OMNIRETRO_DRIVE_CLIENT_ID` and `OMNIRETRO_DRIVE_CLIENT_SECRET`), outside the repository. They end up in the APK.
+4. Build with `./gradlew assembleDriveDebug` (or `assembleDriveRelease`) and find the APK in `app/build/outputs/apk/drive/`. Without the values it still builds, but cannot sign in.
+
+In **Settings**, under **Google Drive**, choose **Sign in with Google**, open the page shown on any device and enter the code. The saves go to the `OmniRetro` folder of your Drive. Deleting a save on one side does not delete it on the other.
 
 ### APKs built by GitHub
 
@@ -98,7 +109,7 @@ A fixed debug key can also sign local debug builds: give the Gradle properties `
 
 Every push runs two checks on GitHub; their results are in the repository's **Actions** tab, and a failure sends an email.
 
-- **CI**: the lint, the unit tests and the debug build.
+- **CI**: the lint, the unit tests and the debug builds, with and without Google Drive; the usual one must hold no Google code.
 - **Vulnerability scan**: the exact libraries used by the app and its build tools, as locked in the Gradle lockfiles (`*.lockfile`), are checked against known advisories. A High or Critical one fails the check; the others are listed in the run summary, and one without a severity score raises a warning. The scan also runs every Monday.
 
 When a library changes, refresh the locked versions: `./gradlew buildEnvironment :app:dependencies :libretrodroid:dependencies --write-locks`. A patched version can be forced over the one a build tool bundles in `gradle/security-overrides.properties`. An advisory with no fix, or with no effect on the app, can be accepted until a date in `osv-scanner.toml`; the check fails again after that date.
@@ -116,7 +127,7 @@ When a library changes, refresh the locked versions: `./gradlew buildEnvironment
 
 For development:
 
-- Run the tests: `./gradlew testDebugUnitTest`
+- Run the tests: `./gradlew testStandardDebugUnitTest testDriveDebugUnitTest`
 - Check the code style: `./gradlew ktlintCheck`
 <!-- vibe:end:usage -->
 

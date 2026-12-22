@@ -575,3 +575,11 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/bios/CoreGate.kt`
 | romUri | String? | document a disc game is read from in place; null for a copied game |
 Stored as `game-running.properties` while a core is loaded; read back to offer Restart after a crash.
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/game/CrashMarker.kt`
+
+## SyncRecord (drive flavor)
+| Field | Type | Notes |
+|---|---|---|
+| folder | String | the save folder it was made for (tree URI, or `app`); of no use for another |
+| files | Map<SavePath, SyncedFile> | `SavePath(system, name)` → `SyncedFile(md5, localModified?)`, the content both sides had after the last sync |
+Stored as `drive/record.json` beside `drive/account.json` (`DriveAccount(refreshToken, lastSyncAt?)`), both app-private and deleted on sign-out.
+Defined in: `app/src/drive/kotlin/dev/neolao/omniretro/sync/SyncRecord.kt`, `app/src/drive/kotlin/dev/neolao/omniretro/sync/DriveAccountFile.kt`

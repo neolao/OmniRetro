@@ -2,14 +2,14 @@ package dev.neolao.omniretro.update
 
 private const val CHECK_INTERVAL_MS = 24L * 60 * 60 * 1000
 
-/** Whether the app looks for an update at launch: switch on, release build, and none done in the last 24 hours. */
+/** Whether the app looks for an update at launch: switch on, a build the releases hold (not a debug one), and none done in the last 24 hours. */
 fun checksAtLaunch(
     enabled: Boolean,
-    debuggable: Boolean,
+    available: Boolean,
     lastCheckAt: Long?,
     now: Long,
 ): Boolean {
-    if (!enabled || debuggable) {
+    if (!enabled || !available) {
         return false
     }
     if (lastCheckAt == null || now < lastCheckAt) {
@@ -46,16 +46,16 @@ sealed interface LaunchAction {
 /** The launch step: a check when one is due, else the [remembered] update again, else nothing. */
 fun launchAction(
     enabled: Boolean,
-    debuggable: Boolean,
+    available: Boolean,
     lastCheckAt: Long?,
     now: Long,
     remembered: Release?,
     installed: Version?,
 ): LaunchAction {
-    if (!enabled || debuggable || installed == null) {
+    if (!enabled || !available || installed == null) {
         return LaunchAction.Nothing
     }
-    if (checksAtLaunch(enabled, debuggable, lastCheckAt, now)) {
+    if (checksAtLaunch(enabled, available, lastCheckAt, now)) {
         return LaunchAction.Check
     }
     val pending = pendingUpdate(remembered, installed)
