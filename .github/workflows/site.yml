@@ -1,0 +1,56 @@
+name: Site
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "app/src/main/res/values/strings.xml"
+      - "app/src/main/res/values-fr/strings.xml"
+      - ".github/workflows/site.yml"
+  # A release made by the token of a workflow starts no other one: its build ending is the signal of a new version.
+  workflow_run:
+    workflows: [Build APK]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    # After a build of main nothing changed for the site: only a version tag counts.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'v'))
+    # On the job, not the workflow: a skipped run must not cancel a publication that waits. A waiting one cancelled by a newer one loses nothing.
+    concurrency:
+      group: site
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Tests
+        run: python3 -m unittest discover site
+      - name: Build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view --repo "$GITHUB_REPOSITORY" --json tagName,assets >"$RUNNER_TEMP/release.json"
+          python3 site/build.py "$RUNNER_TEMP/release.json" "$RUNNER_TEMP/site"
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: ${{ runner.temp }}/site
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

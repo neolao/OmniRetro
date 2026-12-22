@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="$lang">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>$title</title>
+<meta name="description" content="$description">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0f0e17">
+<link rel="canonical" href="$site$path">
+<link rel="alternate" hreflang="en" href="$site">
+<link rel="alternate" hreflang="fr" href="${site}fr/">
+<link rel="alternate" hreflang="x-default" href="$site">
+<meta property="og:type" content="website">
+<meta property="og:title" content="$title">
+<meta property="og:description" content="$description">
+<meta property="og:url" content="$site$path">
+<meta property="og:image" content="${site}images/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="${root}icon.svg" type="image/svg+xml">
+<link rel="preload" href="${root}fonts/lexend_bold.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="${root}style.css">
+</head>
+<body>
+<a class="skip" href="#main">$skip</a>
+<header class="bar">
+  <span class="brand"><img src="${root}icon.svg" alt="" width="36" height="36">OmniRetro</span>
+  <nav aria-label="$language_label">
+    <a href="${root}" lang="en" hreflang="en"$en_current>English</a>
+    <a href="${root}fr/" lang="fr" hreflang="fr"$fr_current>Français</a>
+  </nav>
+</header>
+<main id="main">
+<section class="hero">
+  <div class="pitch">
+    <h1>$headline</h1>
+    <p class="lead">$lead</p>
+    <div class="actions">
+      <a class="button primary" href="$apk"><span>$download</span><small>$download_size</small></a>
+      <a class="button" href="$repo">$source</a>
+    </div>
+    <p class="facts">$facts <a href="#install">$download_32</a></p>
+  </div>
+  <div class="stage">
+    <img class="screen landscape" src="${root}images/landscape.webp" alt="$landscape_alt" width="1600" height="720" fetchpriority="high">
+    <img class="screen portrait" src="${root}images/home-$lang.webp" alt="$home_alt" width="720" height="1600">
+  </div>
+</section>
+<section class="consoles" aria-labelledby="consoles">
+  <h2 id="consoles">$consoles_title</h2>
+  <p>$consoles_text</p>
+  <ul class="shelf">
+$consoles
+  </ul>
+</section>
+<section class="feature" aria-labelledby="resume">
+  <div><h2 id="resume">$resume_title</h2><p>$resume_text</p></div>
+  <img class="screen portrait" src="${root}images/pause-$lang.webp" alt="$resume_alt" width="720" height="1600" loading="lazy">
+</section>
+<section class="feature flip" aria-labelledby="touch">
+  <div><h2 id="touch">$touch_title</h2><p>$touch_text</p></div>
+  <img class="screen portrait" src="${root}images/touch.webp" alt="$touch_alt" width="720" height="1600" loading="lazy">
+</section>
+<section class="big" aria-labelledby="tv">
+  <div><h2 id="tv">$tv_title</h2><p>$tv_text</p></div>
+  <img class="screen tv" src="${root}images/wide-$lang.webp" alt="$tv_alt" width="1440" height="810" loading="lazy">
+</section>
+<section class="files" aria-labelledby="files">
+  <h2 id="files">$files_title</h2><p>$files_text</p>
+</section>
+<section class="install" aria-labelledby="install">
+  <h2 id="install">$install_title</h2>
+  <ol>
+    <li><h3>$install_1_title</h3><p>$install_1_text</p></li>
+    <li><h3>$install_2_title</h3><p>$install_2_text</p></li>
+    <li><h3>$install_3_title</h3><p>$install_3_text</p></li>
+  </ol>
+  <div class="actions">
+    <a class="button primary" href="$apk">$download_standard</a>
+    <a class="button" href="$apk_32">$download_32_long</a>
+    <a class="plain" href="$release_page">$notes</a>
+  </div>
+</section>
+</main>
+<footer>
+  <h2>$credits_title</h2>
+  <p>$credits_engine</p>
+  <p>$credits_games</p>
+  <p>$trademarks</p>
+</footer>
+</body>
+</html>

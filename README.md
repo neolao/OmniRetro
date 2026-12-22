@@ -2,6 +2,8 @@
 
 An Android retro-gaming frontend. Games run embedded through LibretroDroid or in an external emulator, with a gamepad overlay drawn on top of it.
 
+Website and download: https://neolao.github.io/OmniRetro/
+
 <!-- vibe:begin:features -->
 ## Features
 
@@ -104,6 +106,16 @@ Secrets to set once (repository **Settings → Secrets and variables → Actions
 | `OMNIRETRO_DEBUG_KEYSTORE_BASE64`, `OMNIRETRO_DEBUG_STORE_PASSWORD`, `OMNIRETRO_DEBUG_KEY_ALIAS`, `OMNIRETRO_DEBUG_KEY_PASSWORD` | optional, the same for a fixed debug key, so each new debug APK installs as an update over the previous one |
 
 A fixed debug key can also sign local debug builds: give the Gradle properties `omniretro.debug.storeFile`, `omniretro.debug.storePassword`, `omniretro.debug.keyAlias`, `omniretro.debug.keyPassword` (or the variables `OMNIRETRO_DEBUG_STORE_FILE`…). Without them, debug builds use the machine's default debug key.
+
+### Website
+
+The site is made from `site/` and published on GitHub Pages at each change of it, of the app's texts, and after each release. Its version, download links and list of consoles are filled in by the build: only the texts (`site/texts/`, one file per language) and the screenshots (`site/images/`) are written by hand. To see it locally:
+
+1. `gh release view --json tagName,assets > /tmp/release.json`
+2. `python3 site/build.py /tmp/release.json /tmp/site`
+3. `python3 -m http.server --directory /tmp/site`
+
+Its tests: `python3 -m unittest discover site`.
 
 ### Automatic checks
 

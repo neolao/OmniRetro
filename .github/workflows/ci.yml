@@ -38,6 +38,7 @@ jobs:
           .github/scripts/release-notes-test.sh
           .github/scripts/check-apk-abis-test.sh
           .github/scripts/check-no-drive-test.sh
+          python3 -m unittest discover site
       - name: Lint
         run: ./gradlew ktlintCheck
       - name: Unit tests

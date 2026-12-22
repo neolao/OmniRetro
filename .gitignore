@@ -8,3 +8,4 @@ local.properties
 *.keystore
 .cxx/
 .DS_Store
+__pycache__/
