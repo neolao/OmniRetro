@@ -24,7 +24,7 @@
   "tv_text": "On Android TV the whole library works from the remote. A bright ring always shows where you are, and a gamepad starts the game. Two players can share the sofa.",
   "tv_alt": "The library on a wide screen, with the first game selected by a white ring",
   "files_title": "Your files stay yours",
-  "files_text": "Saves go in a folder you choose, so a tool like Syncthing can share them with your other devices (Sega CD and PSP saves stay in the app for now). If a save changed elsewhere while you were playing, it is never overwritten.",
+  "files_text": "Saves go in a folder you choose, so a tool like Syncthing can share them with your other devices. If a save changed elsewhere while you were playing, it is never overwritten.",
   "install_title": "Install it",
   "install_1_title": "Download the app",
   "install_1_text": "Take the standard file. If Android refuses it, as on some TVs, take the 32-bit one.",

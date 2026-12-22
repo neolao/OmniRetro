@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-22
+
 ### Added
 - Saves and save states can be synced with Google Drive, in a separate build that anyone can make from the source (see the README); the released app is unchanged and holds nothing from Google. Signing in takes a code typed on any device, TV included. Newer saves are fetched before a game starts, and changes are sent when you come back to the library. When the same save changed on two devices, the most recent one is kept, the other is kept too and a message says where. Without network, the game starts with the saves of the device, which are never deleted.
 - The in-game saves of PSP games are now in the save folder (but not sent to Google Drive), as the folders of a real PSP that PPSSPP can read too, and follow the rules of the other saves: written when you leave the game, backed up, and never replacing a save changed on another device. The PSP saves already in the app are copied there at the next start of a PSP game.
@@ -167,7 +169,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A save the emulator did not take (for example a file from another emulator), or that the game erased or rewrote right after starting, was silently replaced by the game's blank save when leaving the game. The game now pauses and explains it, naming the sizes, the original file is never overwritten, and you can quit or play on with your progress set aside.
 - Force-stopping OmniRetro during a game no longer shows "stopped unexpectedly" at the next launch; the crash screen appears only after a real crash of the game (on Android 11 and later, which record why the game ended).
 
-[Unreleased]: https://github.com/neolao/OmniRetro/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/neolao/OmniRetro/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/neolao/OmniRetro/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/neolao/OmniRetro/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/neolao/OmniRetro/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/neolao/OmniRetro/compare/v0.12.1...v0.13.0
