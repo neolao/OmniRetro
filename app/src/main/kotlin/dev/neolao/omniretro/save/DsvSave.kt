@@ -114,7 +114,7 @@ fun convertDsv(
     gameName: String,
     raw: ByteArray,
 ): DsvWrite {
-    val name = saveFileName(gameName)
+    val name = gameName + SAVE_EXTENSION
     when (val read = readSave(saves, name)) {
         is SaveRead.Unreadable -> return DsvWrite.Failed(read.cause)
         is SaveRead.Loaded -> return DsvWrite.Kept

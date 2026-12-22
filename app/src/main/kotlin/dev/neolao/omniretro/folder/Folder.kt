@@ -24,6 +24,12 @@ interface Folder {
 
     fun names(): List<String>
 
+    /** Every file, in one listing: cheaper than [find] for each of [names] when each listing is a slow query. */
+    fun entries(): List<Entry>
+
+    /** Every child folder by name, in one listing. */
+    fun folders(): Map<String, Folder>
+
     /** The child folder [name]; null when absent and not [create]. */
     fun subfolder(
         name: String,
@@ -57,6 +63,10 @@ class FileFolder(
         if (name !in listing()) {
             return null
         }
+        return entryOf(name)
+    }
+
+    private fun entryOf(name: String): Entry {
         val file = File(dir, name)
         val modified = file.lastModified()
         if (modified == 0L) {
@@ -66,6 +76,11 @@ class FileFolder(
     }
 
     override fun names(): List<String> = listing().filter { File(dir, it).isFile }
+
+    override fun entries(): List<Entry> = names().map { entryOf(it) }
+
+    override fun folders(): Map<String, Folder> =
+        listing().map { File(dir, it) }.filter { it.isDirectory }.associate { it.name to FileFolder(it) }
 
     private fun listing(): List<String> {
         val children = dir.list()

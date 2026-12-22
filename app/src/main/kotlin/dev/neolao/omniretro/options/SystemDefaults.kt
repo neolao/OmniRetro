@@ -3,12 +3,13 @@ package dev.neolao.omniretro.options
 /**
  * The app's default value of a core option, per system: it replaces the core default where the core's own would leave
  * a feature of the app unused. One row per system that has one (ADR 020).
- * Genesis Plus GX ignores a BIOS it found unless "System Boot ROM" is enabled.
+ * Genesis Plus GX ignores a BIOS it found unless "System Boot ROM" is enabled, and its Sega CD backup cartridge, whose saves
+ * would be lost, is unplugged so that every game saves in the console's own memory.
  */
 val SYSTEM_OPTION_DEFAULTS: Map<String, Map<String, String>> =
     mapOf(
         "md" to mapOf("genesis_plus_gx_bios" to "enabled"),
-        "segacd" to mapOf("genesis_plus_gx_bios" to "enabled"),
+        "segacd" to mapOf("genesis_plus_gx_bios" to "enabled", "genesis_plus_gx_cart_size" to "disabled"),
         "n64" to mapOf("mupen64plus-43screensize" to "320x240", "mupen64plus-FrameDuping" to "True"),
         "psp" to mapOf("ppsspp_frame_duplication" to "enabled"),
         "sms" to mapOf("genesis_plus_gx_bios" to "enabled"),

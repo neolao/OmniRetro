@@ -59,6 +59,10 @@ private class BrokenFolder : Folder {
 
     override fun names(): List<String> = fail()
 
+    override fun entries(): List<Entry> = fail()
+
+    override fun folders(): Map<String, Folder> = fail()
+
     override fun subfolder(
         name: String,
         create: Boolean,

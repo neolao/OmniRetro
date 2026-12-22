@@ -41,6 +41,10 @@ class FaultyFolder(
 
     override fun names(): List<String> = inner.names()
 
+    override fun entries(): List<Entry> = inner.entries()
+
+    override fun folders(): Map<String, Folder> = inner.folders()
+
     override fun subfolder(
         name: String,
         create: Boolean,

@@ -7,6 +7,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 - Saves and save states can be synced with Google Drive, in a separate build that anyone can make from the source (see the README); the released app is unchanged and holds nothing from Google. Signing in takes a code typed on any device, TV included. Newer saves are fetched before a game starts, and changes are sent when you come back to the library. When the same save changed on two devices, the most recent one is kept, the other is kept too and a message says where. Without network, the game starts with the saves of the device, which are never deleted.
+- The in-game saves of PSP games are now in the save folder (but not sent to Google Drive), as the folders of a real PSP that PPSSPP can read too, and follow the rules of the other saves: written when you leave the game, backed up, and never replacing a save changed on another device. The PSP saves already in the app are copied there at the next start of a PSP game.
+
+### Fixed
+- The in-game saves of Sega CD games are no longer lost when you leave the game. Each game now has its own save in the save folder, next to those of the other consoles. The Sega CD backup cartridge, whose saves were lost too, is unplugged by default.
+- Choosing "Disabled" for the Sega CD backup cartridge can no longer stop the game from starting.
 
 ## [0.15.0] - 2026-12-22
 

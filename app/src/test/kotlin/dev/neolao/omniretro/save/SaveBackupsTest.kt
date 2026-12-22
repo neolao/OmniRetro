@@ -170,4 +170,16 @@ class SaveBackupsTest {
         assertArrayEquals(byteArrayOf(7), File(dir("backups"), "game.19700102-010103-1.srm").readBytes())
         assertEquals(3, dir("backups").list()!!.size)
     }
+
+    @Test
+    fun `backs up, lists and restores a Sega CD save under its own extension`() {
+        writeSave(saves, "game.brm", byteArrayOf(1))
+        assertEquals(true, keepPreviousSave(backups, "game.brm", byteArrayOf(1), 0L))
+        keepPreviousSave(backups, "game.srm", byteArrayOf(9), 0L)
+        writeSave(saves, "game.brm", byteArrayOf(2))
+
+        assertEquals(listOf("game.19700101-000000.brm"), listBackups(backups, "game.brm").map { it.name })
+        assertEquals(SaveRestore.Restored, restoreSave(saves, backups, "game.brm", "game.19700101-000000.brm", 5000L))
+        assertEquals(1, (readSave(saves, "game.brm") as SaveRead.Loaded).bytes.single().toInt())
+    }
 }

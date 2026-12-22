@@ -39,7 +39,7 @@ class DiscSaveTakeoverTest {
     fun `copies the save of disc 1 as the save of the set and keeps the original`() {
         File(dir, "Game (Disc 1).srm").writeBytes(old)
 
-        val result = takeOverDiscSave(folder, "Game", "Game (Disc 1)")
+        val result = takeOverDiscSave(folder, "Game.srm", "Game (Disc 1).srm")
 
         assertEquals(DiscSaveTakeover.Copied, result)
         assertArrayEquals(old, File(dir, "Game.srm").readBytes())
@@ -51,7 +51,7 @@ class DiscSaveTakeoverTest {
         File(dir, "Game (Disc 1).srm").writeBytes(old)
         File(dir, "Game.srm").writeBytes(byteArrayOf(9))
 
-        val result = takeOverDiscSave(folder, "Game", "Game (Disc 1)")
+        val result = takeOverDiscSave(folder, "Game.srm", "Game (Disc 1).srm")
 
         assertEquals(DiscSaveTakeover.NotNeeded, result)
         assertArrayEquals(byteArrayOf(9), File(dir, "Game.srm").readBytes())
@@ -59,7 +59,7 @@ class DiscSaveTakeoverTest {
 
     @Test
     fun `has nothing to take over without a save of disc 1`() {
-        val result = takeOverDiscSave(folder, "Game", "Game (Disc 1)")
+        val result = takeOverDiscSave(folder, "Game.srm", "Game (Disc 1).srm")
 
         assertEquals(DiscSaveTakeover.NotNeeded, result)
         assertFalse(File(dir, "Game.srm").exists())
@@ -69,7 +69,7 @@ class DiscSaveTakeoverTest {
     fun `has nothing to take over when the set is named like disc 1`() {
         File(dir, "Game.srm").writeBytes(old)
 
-        assertEquals(DiscSaveTakeover.NotNeeded, takeOverDiscSave(folder, "Game", "Game"))
+        assertEquals(DiscSaveTakeover.NotNeeded, takeOverDiscSave(folder, "Game.srm", "Game.srm"))
         assertArrayEquals(old, File(dir, "Game.srm").readBytes())
     }
 
@@ -77,7 +77,7 @@ class DiscSaveTakeoverTest {
     fun `copies nothing when the save of disc 1 cannot be read`() {
         File(dir, "Game (Disc 1).srm").writeBytes(old)
 
-        val result = takeOverDiscSave(UnreadableSave(folder, "Game (Disc 1).srm"), "Game", "Game (Disc 1)")
+        val result = takeOverDiscSave(UnreadableSave(folder, "Game (Disc 1).srm"), "Game.srm", "Game (Disc 1).srm")
 
         assertEquals("cannot read Game (Disc 1).srm", (result as DiscSaveTakeover.Failed).cause.message)
         assertFalse(File(dir, "Game.srm").exists())
@@ -88,7 +88,7 @@ class DiscSaveTakeoverTest {
         File(dir, "Game (Disc 1).srm").writeBytes(old)
         File(dir, "Game.srm").writeBytes(byteArrayOf(9))
 
-        val result = takeOverDiscSave(UnreadableSave(folder, "Game.srm"), "Game", "Game (Disc 1)")
+        val result = takeOverDiscSave(UnreadableSave(folder, "Game.srm"), "Game.srm", "Game (Disc 1).srm")
 
         assertEquals(DiscSaveTakeover.NotNeeded, result)
         assertArrayEquals(byteArrayOf(9), File(dir, "Game.srm").readBytes())
@@ -99,7 +99,7 @@ class DiscSaveTakeoverTest {
     fun `reports a copy that cannot be written and leaves no save for the set`() {
         File(dir, "Game (Disc 1).srm").writeBytes(old)
 
-        val result = takeOverDiscSave(FaultyFolder(folder, failAt = 1), "Game", "Game (Disc 1)")
+        val result = takeOverDiscSave(FaultyFolder(folder, failAt = 1), "Game.srm", "Game (Disc 1).srm")
 
         assertTrue(result is DiscSaveTakeover.Failed)
         assertFalse(File(dir, "Game.srm").exists())

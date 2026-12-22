@@ -1,6 +1,9 @@
 package dev.neolao.omniretro.game
 
 import dev.neolao.omniretro.folder.Folder
+import dev.neolao.omniretro.save.AppSaveData
+import dev.neolao.omniretro.save.GameSaveSession
+import dev.neolao.omniretro.save.SaveDataSession
 import dev.neolao.omniretro.save.SaveSession
 import dev.neolao.omniretro.save.SaveWrite
 import dev.neolao.omniretro.save.saveLock
@@ -49,7 +52,7 @@ class SaveResult(
 )
 
 /**
- * The saves of one game screen: the [SaveSession] and every rule around taking the save RAM from
+ * The saves of one game screen: the [GameSaveSession] and every rule around taking the save RAM from
  * the core and writing it. [name] is the save file name, [setAside] where a conflicting session's bytes go,
  * [backups] where saves are copied before being overwritten. A core read that gives nothing within
  * [serializeTimeoutMs] fails the save; an empty read (a game without save RAM) writes nothing and succeeds.
@@ -60,7 +63,7 @@ class GameSaves(
     private val backups: Folder,
     private val serializeTimeoutMs: Long = SERIALIZE_TIMEOUT_MS,
 ) {
-    private var session: SaveSession? = null
+    private var session: GameSaveSession? = null
     var started = false
         private set
 
@@ -78,6 +81,17 @@ class GameSaves(
     ) {
         this.loaded = loaded
         session = SaveSession(folder, name, loaded, setAside, backups)
+    }
+
+    /** [start] for a game whose saves are folders, those of [app]; the session, which also tells what the game holds now. */
+    fun startSaveData(
+        game: String,
+        folder: Folder,
+        app: AppSaveData,
+    ): SaveDataSession {
+        val started = SaveDataSession(game, app, folder, setAside, backups)
+        session = started
+        return started
     }
 
     /** Nothing is read from or written to any folder. */
@@ -128,7 +142,7 @@ class GameSaves(
     }
 
     private suspend fun serializeAndWrite(
-        current: SaveSession,
+        current: GameSaveSession,
         readSram: suspend () -> ByteArray?,
     ): SaveResult {
         val sram: ByteArray?

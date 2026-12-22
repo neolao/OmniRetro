@@ -2,9 +2,6 @@ package dev.neolao.omniretro.bios
 
 import java.io.File
 
-/** The system a Sega CD game belongs to, whose launch needs a BIOS. */
-const val SEGA_CD_SYSTEM = "segacd"
-
 private const val BIOS_USA = "bios_CD_U.bin"
 private const val BIOS_EUROPE = "bios_CD_E.bin"
 private const val BIOS_JAPAN = "bios_CD_J.bin"

@@ -1,5 +1,5 @@
 ---
-status: todo
+status: in_progress
 depends_on: [052, 053]
 ---
 # Sega CD And PSP Saves In Save Folder
@@ -15,3 +15,5 @@ The Sega CD and PSP emulators write the games' in-game saves themselves into the
 
 ## Notes
 Raised by the PO during item 052 (2026-12-15), widened to PSP during item 053 (2026-12-16). Genesis Plus GX writes `scd_U.brm`, `scd_E.brm` and `scd_J.brm` (per region) into the save directory the frontend gives it (`filesDir/core-saves`); the Sega CD backup RAM is not exposed as the libretro save RAM (not verified beyond the libretro.c read during 052). The core option `genesis_plus_gx_system_bram` switches to one file per game (`<game>.brm`); the backup cartridge RAM has its own option (`genesis_plus_gx_cart_bram`). PPSSPP sets its memory stick to the frontend save directory: its log during 053 showed `files/core-saves/PSP/...`; a PSP save is a folder per game under `PSP/SAVEDATA` (PPSSPP convention, not verified on the device).
+
+PO decisions (2026-12-22): patch and rebuild the Genesis Plus GX core so its backup RAM is the libretro save RAM; Sega CD save named `<game>.brm`; PSP saves kept as PSP folders (`psp/PSP/SAVEDATA/<code>/`), readable by PPSSPP and RetroArch; same rules as the other consoles. The Sega CD backup cartridge is not covered.

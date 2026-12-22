@@ -421,6 +421,7 @@
     <string name="resume_choose_left_off">Where I left off (%1$s)</string>
     <string name="resume_choose_save">Save from %1$s</string>
     <string name="resume_choose_latest_save">Latest save</string>
+    <string name="psp_saves_set_aside">Some PSP saves of this device were set aside: those of the save folder are used.</string>
     <string name="disc_save_takeover_failed">The save of disc 1 could not be copied for the whole game. The game starts without it.</string>
     <string name="dsv_convert_title">A DeSmuME save of %1$s was found. Use it in OmniRetro? The DeSmuME file stays as it is.</string>
     <string name="dsv_convert_yes">Use the DeSmuME save</string>

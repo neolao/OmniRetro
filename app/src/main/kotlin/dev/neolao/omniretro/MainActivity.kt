@@ -31,7 +31,6 @@ import dev.neolao.omniretro.bios.BiosGate
 import dev.neolao.omniretro.bios.BiosStatus
 import dev.neolao.omniretro.bios.CoreGate
 import dev.neolao.omniretro.bios.NEOGEO_BIOS_FILE
-import dev.neolao.omniretro.bios.SEGA_CD_SYSTEM
 import dev.neolao.omniretro.bios.checkCore
 import dev.neolao.omniretro.bios.checkSegaCdBios
 import dev.neolao.omniretro.bios.prepareAssets
@@ -78,6 +77,7 @@ import dev.neolao.omniretro.rom.AssetsFailure
 import dev.neolao.omniretro.rom.Core
 import dev.neolao.omniretro.rom.DiscFile
 import dev.neolao.omniretro.rom.RomResolution
+import dev.neolao.omniretro.rom.SEGA_CD_SYSTEM
 import dev.neolao.omniretro.rom.discLaunch
 import dev.neolao.omniretro.rom.prepareRom
 import dev.neolao.omniretro.rom.readsInPlace

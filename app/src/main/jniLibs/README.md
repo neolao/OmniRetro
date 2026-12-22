@@ -1,6 +1,6 @@
 # Bundled Libretro cores
 
-The cores are prebuilt binaries, vendored for `arm64-v8a`, `x86_64` and `armeabi-v7a`: from LemuroidCores 1.17.0 (`lemuroid_core_<name>`) except where the table says otherwise.
+The cores are prebuilt binaries, vendored for `arm64-v8a`, `x86_64` and `armeabi-v7a`: from LemuroidCores 1.17.0 (`lemuroid_core_<name>`) except where the table says otherwise. Genesis Plus GX is the only one we change and build (ADR 046).
 
 The dates in the table are those of the 64-bit files. The `armeabi-v7a` files of the libretro buildbot cores are the nightlies of 2026-12-21 (PPSSPP: 2026-12-22); those of LemuroidCores have the same version as the 64-bit ones.
 
@@ -10,7 +10,7 @@ The dates in the table are those of the 64-bit files. The `armeabi-v7a` files of
 | FCEUmm | `libfceumm_libretro_android.so` | NES | GPL-2.0 (not verified against the core sources) |
 | Snes9x | `libsnes9x_libretro_android.so` | Super Nintendo | non-commercial Snes9x licence (not verified against the core sources) |
 | Gambatte | `libgambatte_libretro_android.so` | Game Boy, Game Boy Color | GPL-2.0 (not verified against the core sources) |
-| Genesis Plus GX | `libgenesis_plus_gx_libretro_android.so` | Mega Drive, Sega CD, Master System, Game Gear | not verified |
+| Genesis Plus GX | `libgenesis_plus_gx_libretro_android.so` | Mega Drive, Sega CD, Master System, Game Gear | not verified; built by us from the commit LemuroidCores 1.17.0 ships (`cecccacf`) with `tools/cores/genesis_plus_gx.patch`: `tools/cores/build-genesis-plus-gx.sh` rebuilds the three files |
 | melonDS DS | `libmelondsds_libretro_android.so` | Nintendo DS | GPL-3.0 (not verified against the core sources); libretro buildbot nightly `melondsds_libretro_android.so` of 2026-12-08, not LemuroidCores |
 | Stella | `libstella_libretro_android.so` | Atari 2600 | GPL-2.0 (not verified against the core sources); libretro buildbot nightly of 2026-12-09, not LemuroidCores |
 | ProSystem | `libprosystem_libretro_android.so` | Atari 7800 | GPL-2.0 (not verified against the core sources); libretro buildbot nightly of 2026-12-09, not LemuroidCores |

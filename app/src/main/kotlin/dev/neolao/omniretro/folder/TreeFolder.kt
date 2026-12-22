@@ -40,13 +40,22 @@ class TreeFolder internal constructor(
         if (child == null) {
             return null
         }
-        if (child.lastModified == 0L) {
-            return Entry(name, child.id)
+        return entryOf(child)
+    }
+
+    private fun entryOf(file: Document): Entry {
+        if (file.lastModified == 0L) {
+            return Entry(file.name, file.id)
         }
-        return Entry(name, child.id, child.lastModified)
+        return Entry(file.name, file.id, file.lastModified)
     }
 
     override fun names(): List<String> = children().filter { !it.isFolder }.map { it.name }
+
+    override fun entries(): List<Entry> = children().filter { !it.isFolder }.map { entryOf(it) }
+
+    override fun folders(): Map<String, Folder> =
+        children().filter { it.isFolder }.associate { it.name to TreeFolder(store, it.id) }
 
     override fun subfolder(
         name: String,

@@ -159,7 +159,7 @@ sealed interface StateDeletion {
 /**
  * Deletes the state file [name] and its scratch files, after [recover] so that a leftover complete copy
  * or backup is not renamed back by the next read. Any name that is not a state name is [StateDeletion.Refused],
- * so a save (`.srm`), a scratch file or a conflict copy can never be deleted through here.
+ * so a save, a scratch file or a conflict copy can never be deleted through here.
  */
 fun deleteStateFile(
     dir: Folder,
@@ -251,6 +251,21 @@ private fun rollBack(
     }
 }
 
+/** Where the save of one play session is written, for a save of any shape. */
+interface GameSaveSession {
+    /** True once the save in the folder must not be written again by this session. */
+    val originalKept: Boolean
+
+    /** The save in the folder is never written again by this session: its bytes go aside, as after a conflict. */
+    fun keepOriginal()
+
+    /** Writes [bytes], the save as the game holds it now. */
+    fun save(bytes: ByteArray): SaveWrite
+
+    /** The session carried on in [other]: a save of the game already there is never replaced. */
+    fun movedTo(other: Folder): GameSaveSession
+}
+
 /**
  * The save RAM of one play session: remembers the last bytes known in the folder so that an
  * unchanged or empty save memory is not written, and never replaces a save another device
@@ -265,7 +280,7 @@ class SaveSession(
     private val setAside: Folder,
     private val backups: Folder,
     private val startedAt: Long = System.currentTimeMillis(),
-) {
+) : GameSaveSession {
     private var asideName: String? = null
     private var known: ByteArray? = loaded
     private var attempted: ByteArray? = null
@@ -275,39 +290,38 @@ class SaveSession(
 
     // Set from the main thread while a save runs on another one.
     @Volatile
-    var originalKept = false
+    override var originalKept = false
         private set
 
     // False after a move until the folder is known to hold [known] (matching read or successful write): [known] then only tells a foreign save from the session's own.
     private var knownInFolder = true
 
-    /** The save in the folder is never written again by this session: its bytes go aside, as after a conflict. */
-    fun keepOriginal() {
+    override fun keepOriginal() {
         originalKept = true
     }
 
-    fun save(sram: ByteArray): SaveWrite {
-        if (sram.isEmpty() || (knownInFolder && sram.contentEquals(known))) {
+    override fun save(bytes: ByteArray): SaveWrite {
+        if (bytes.isEmpty() || (knownInFolder && bytes.contentEquals(known))) {
             return SaveWrite.Skipped
         }
         if (originalKept) {
             conflicted = true
         }
         if (!conflicted) {
-            val early = checkFolderAndBackUp(sram)
+            val early = checkFolderAndBackUp(bytes)
             if (early != null) {
                 return early
             }
         }
         if (conflicted) {
-            return setAside(sram)
+            return setAside(bytes)
         }
-        val result = writeSave(folder, name, sram)
+        val result = writeSave(folder, name, bytes)
         if (result == SaveWrite.Written) {
-            known = sram.copyOf()
+            known = bytes.copyOf()
             knownInFolder = true
         } else {
-            attempted = sram.copyOf()
+            attempted = bytes.copyOf()
         }
         return result
     }
@@ -349,8 +363,7 @@ class SaveSession(
         return setAside(sram)
     }
 
-    /** The session carried on in [other]: a save of the game already there is never replaced. */
-    fun movedTo(other: Folder): SaveSession =
+    override fun movedTo(other: Folder): SaveSession =
         SaveSession(other, name, known, setAside, backups, startedAt).also {
             it.asideName = asideName
             it.attempted = attempted
@@ -379,7 +392,7 @@ class SaveSession(
         return SaveWrite.Conflict
     }
 
-    /** Chosen once per session: `<game>.<time>.srm`, or a numbered variant when a file already has that name. */
+    /** Chosen once per session: `<game>.<time>` with the extension of [name], or a numbered variant when a file already has that name. */
     private fun asideNameOrChoose(): String {
         val chosen = asideName
         if (chosen != null) {
@@ -449,8 +462,8 @@ private const val BACKUP_TIME_DIGITS = """\d{8}-\d{6}"""
 
 private fun backupPattern(name: String) =
     Regex(
-        Regex.escape(name.removeSuffix(SAVE_EXTENSION)) + """\.($BACKUP_TIME_DIGITS)(?:-(\d+))?""" +
-            Regex.escape(SAVE_EXTENSION),
+        Regex.escape(name.substringBeforeLast('.')) + """\.($BACKUP_TIME_DIGITS)(?:-(\d+))?\.""" +
+            Regex.escape(name.substringAfterLast('.')),
     )
 
 /** A backup and the number that tells apart backups of the same second (0 for the first). */
@@ -502,6 +515,24 @@ fun restoreSave(
     name: String,
     backupName: String,
     now: Long = System.currentTimeMillis(),
+): SaveRestore =
+    restoreBackup(
+        backups,
+        name,
+        backupName,
+        now,
+        readCurrent = { readSave(saves, name) },
+        write = { writeSave(saves, name, it) },
+    )
+
+/** The steps of [restoreSave] for a save of any shape: [readCurrent] and [write] are given the bytes of the backup. */
+internal fun restoreBackup(
+    backups: Folder,
+    name: String,
+    backupName: String,
+    now: Long,
+    readCurrent: (ByteArray) -> SaveRead,
+    write: (ByteArray) -> SaveWrite,
 ): SaveRestore {
     try {
         val entry = backups.find(backupName)
@@ -509,14 +540,14 @@ fun restoreSave(
             return SaveRestore.Failed(IOException("$backupName is not a backup of $name"))
         }
         val bytes = backups.read(entry)
-        val current = readSave(saves, name)
+        val current = readCurrent(bytes)
         if (current is SaveRead.Unreadable) {
             return SaveRestore.Failed(current.cause)
         }
         if (current is SaveRead.Loaded && !copyBackup(backups, name, current.bytes, now)) {
             return SaveRestore.Failed(IOException("The current save could not be backed up"))
         }
-        val written = writeSave(saves, name, bytes)
+        val written = write(bytes)
         if (written is SaveWrite.Failed) {
             return SaveRestore.Failed(written.cause)
         }
@@ -527,19 +558,20 @@ fun restoreSave(
     }
 }
 
-/** `<save>.<time>.srm` (UTC), or a numbered variant when [dir] already has a file of that name. */
-private fun freeName(
+/** `<save>.<time>` with the extension of [name] (UTC), or a numbered variant when [dir] already has a file of that name. */
+internal fun freeName(
     dir: Folder,
     name: String,
     time: Long,
 ): String {
     val format = SimpleDateFormat(BACKUP_TIME_FORMAT, Locale.ROOT)
     format.timeZone = TimeZone.getTimeZone("UTC")
-    val base = name.removeSuffix(SAVE_EXTENSION) + "." + format.format(Date(time))
-    var candidate = base + SAVE_EXTENSION
+    val base = name.substringBeforeLast('.') + "." + format.format(Date(time))
+    val extension = "." + name.substringAfterLast('.')
+    var candidate = base + extension
     var number = 1
     while (dir.find(candidate) != null) {
-        candidate = "$base-$number$SAVE_EXTENSION"
+        candidate = "$base-$number$extension"
         number++
     }
     return candidate
@@ -552,7 +584,7 @@ data class CopyReport(
 )
 
 internal fun isSaveName(name: String): Boolean =
-    name.endsWith(SAVE_EXTENSION) && !name.startsWith(SCRATCH_PREFIX) && !name.contains(CONFLICT_MARK)
+    hasSaveExtension(name) && !name.startsWith(SCRATCH_PREFIX) && !name.contains(CONFLICT_MARK)
 
 internal fun isStateName(name: String): Boolean =
     name.endsWith(STATE_EXTENSION) && !name.startsWith(SCRATCH_PREFIX) && !name.contains(CONFLICT_MARK)

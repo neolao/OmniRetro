@@ -420,6 +420,7 @@
     <string name="resume_choose_left_off">Où je me suis arrêté (%1$s)</string>
     <string name="resume_choose_save">Sauvegarde du %1$s</string>
     <string name="resume_choose_latest_save">Dernière sauvegarde</string>
+    <string name="psp_saves_set_aside">Des sauvegardes PSP de cet appareil ont été mises de côté : celles du dossier de sauvegarde sont utilisées.</string>
     <string name="disc_save_takeover_failed">La sauvegarde du disque 1 n\'a pas pu être copiée pour tout le jeu. Le jeu démarre sans elle.</string>
     <string name="dsv_convert_title">Une sauvegarde DeSmuME de %1$s a été trouvée. L\'utiliser dans OmniRetro ? Le fichier DeSmuME reste tel quel.</string>
     <string name="dsv_convert_yes">Utiliser la sauvegarde DeSmuME</string>

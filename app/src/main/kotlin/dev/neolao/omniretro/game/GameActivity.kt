@@ -89,6 +89,7 @@ import dev.neolao.omniretro.display.resolve
 import dev.neolao.omniretro.display.shaderFor
 import dev.neolao.omniretro.display.wonderSwanOptionChanges
 import dev.neolao.omniretro.display.wonderSwanView
+import dev.neolao.omniretro.folder.FileFolder
 import dev.neolao.omniretro.folder.Folder
 import dev.neolao.omniretro.gamepad.AnalogTriggers
 import dev.neolao.omniretro.gamepad.PadMapping
@@ -115,19 +116,24 @@ import dev.neolao.omniretro.rom.RomResolution
 import dev.neolao.omniretro.rom.ScreenKind
 import dev.neolao.omniretro.rom.gameSizeOf
 import dev.neolao.omniretro.rom.screenOf
+import dev.neolao.omniretro.save.AppSaveData
 import dev.neolao.omniretro.save.DiscSaveTakeover
 import dev.neolao.omniretro.save.DsvFind
 import dev.neolao.omniretro.save.DsvWrite
 import dev.neolao.omniretro.save.FolderChoice
+import dev.neolao.omniretro.save.SaveDataSession
 import dev.neolao.omniretro.save.SaveOpening
 import dev.neolao.omniretro.save.SaveRead
 import dev.neolao.omniretro.save.backupsFolder
 import dev.neolao.omniretro.save.convertDsv
 import dev.neolao.omniretro.save.findDsv
 import dev.neolao.omniretro.save.openSaveFolder
+import dev.neolao.omniretro.save.saveDataFolder
 import dev.neolao.omniretro.save.saveFileName
 import dev.neolao.omniretro.save.saveLock
+import dev.neolao.omniretro.save.savesInFolders
 import dev.neolao.omniretro.save.setAsideFolder
+import dev.neolao.omniretro.save.syncSaveData
 import dev.neolao.omniretro.save.takeOverDiscSave
 import dev.neolao.omniretro.settings.ConfigResult
 import dev.neolao.omniretro.settings.ConfigStore
@@ -300,6 +306,9 @@ class GameActivity : ComponentActivity() {
     /** The name the saves and states carry: the set's name for a disc set, the file's base name otherwise. */
     private lateinit var saveBaseName: String
 
+    /** The PSP saves of this game; null on the other systems. */
+    private var saveData: SaveDataSession? = null
+
     /** Shown to the player (library title, else [saveBaseName]). */
     private lateinit var gameTitle: String
 
@@ -405,7 +414,8 @@ class GameActivity : ComponentActivity() {
         } else {
             gameTitle = title
         }
-        saveFile = saveFileName(saveBaseName)
+        system = intent.getStringExtra(EXTRA_SYSTEM).orEmpty()
+        saveFile = saveFileName(saveBaseName, system)
         hideSystemBars()
         setContent {
             OmniRetroTheme(dark = true) {
@@ -430,7 +440,6 @@ class GameActivity : ComponentActivity() {
                 }
             },
         )
-        system = intent.getStringExtra(EXTRA_SYSTEM).orEmpty()
         gameKey = launchKey(intent.getStringExtra(EXTRA_GAME_KEY), intent.getStringExtra(EXTRA_ROM_PATH).orEmpty())
         if (system == DS_SYSTEM) {
             shownDsScreen = dsLastScreens.get(gameKey)
@@ -468,12 +477,16 @@ class GameActivity : ComponentActivity() {
     }
 
     /**
-     * Resolves the save root and reads the game's save from it; a disc set without a save first takes over the save of its
-     * disc 1 (ADR 036) when [takeOver] is set, which only a start asks for. Blocking: off the main thread, under the save lock.
+     * Resolves the save root and reads the game's save from it. When it is [forStart], a disc set without a save first
+     * takes over the save of its disc 1 (ADR 036), and the PSP saves of the app and of the folder are first synced (ADR 046).
+     * Blocking: off the main thread, under the save lock.
      */
-    private fun openSaves(takeOver: Boolean): SaveOpening {
+    private fun openSaves(forStart: Boolean): SaveOpening {
         val opening = openSaveFolder(saveRoot(this), system, saveFile)
-        if (takeOver && opening is SaveOpening.Ready) {
+        if (forStart && opening is SaveOpening.Ready) {
+            if (savesInFolders(system)) {
+                return syncingSaveData(opening)
+            }
             return takingOverDiscSave(opening)
         }
         val cause =
@@ -488,9 +501,35 @@ class GameActivity : ComponentActivity() {
         return opening
     }
 
+    /** The emulator's own saves, which only the PSP keeps by itself in files. */
+    private fun appSaveData(): AppSaveData {
+        val folder = FileFolder(coreSavesDirectory())
+        return AppSaveData(saveDataFolder(folder), folder, saveFolderId = { Settings(this).saveFolderUri.orEmpty() })
+    }
+
+    private fun coreSavesDirectory(): File = File(filesDir, "core-saves").apply { mkdirs() }
+
+    private fun syncingSaveData(opening: SaveOpening.Ready): SaveOpening {
+        val aside = openAppFolder("set-aside") { setAsideFolder(filesDir, system) }
+        val backups = openAppFolder("backups") { backupsFolder(filesDir, system, create = true) }
+        if (aside == null || backups == null) {
+            return SaveOpening.Failed(IOException("Cannot open the app folders of $system"))
+        }
+        try {
+            val synced = syncSaveData(saveBaseName, appSaveData(), saveDataFolder(opening.saves), aside, backups)
+            if (synced.setAsideSaves.isNotEmpty()) {
+                Log.w(LOG_TAG, "PSP saves changed on both sides, set aside: ${synced.setAsideSaves}")
+                runOnUiThread { toastLong(R.string.psp_saves_set_aside) }
+            }
+            return SaveOpening.Ready(opening.saves, opening.chosen, synced.save)
+        } catch (e: IOException) {
+            return SaveOpening.Ready(opening.saves, opening.chosen, SaveRead.Unreadable(e))
+        }
+    }
+
     private fun takingOverDiscSave(opening: SaveOpening.Ready): SaveOpening {
         val discName = fileGameName(intent.getStringExtra(EXTRA_ROM_NAME).orEmpty())
-        when (val takeover = takeOverDiscSave(opening.saves, saveBaseName, discName)) {
+        when (val takeover = takeOverDiscSave(opening.saves, saveFile, saveFileName(discName, system))) {
             DiscSaveTakeover.Copied -> return openSaveFolder(saveRoot(this), system, saveFile)
             DiscSaveTakeover.NotNeeded -> Unit
             is DiscSaveTakeover.Failed -> {
@@ -519,7 +558,7 @@ class GameActivity : ComponentActivity() {
 
     /** The save folder opened, with what it offers of a DeSmuME save read at the same moment. Blocking, under the save lock. */
     private fun openWithDsv(): Pair<SaveOpening, DsvFind> {
-        val opening = openSaves(takeOver = true)
+        val opening = openSaves(forStart = true)
         if (opening !is SaveOpening.Ready) {
             return opening to DsvFind.None
         }
@@ -623,7 +662,11 @@ class GameActivity : ComponentActivity() {
             return
         }
         val loaded = loadedBytes(read)
-        current.start(opening.saves, loaded)
+        if (savesInFolders(system)) {
+            saveData = current.startSaveData(saveBaseName, opening.saves, appSaveData())
+        } else {
+            current.start(opening.saves, loaded)
+        }
         states?.start(opening.saves, loaded)
         lifecycleScope.launch { resumeOrStart(opening, loaded) }
     }
@@ -795,7 +838,7 @@ class GameActivity : ComponentActivity() {
         tree: Uri,
         purpose: PickPurpose,
     ): Pair<SaveOpening?, DsvFind> {
-        val opening = chooseThenOpen(tree, takeOver = purpose == PickPurpose.Start)
+        val opening = chooseThenOpen(tree, forStart = purpose == PickPurpose.Start)
         if (purpose != PickPurpose.Start || opening !is SaveOpening.Ready) {
             return opening to DsvFind.None
         }
@@ -805,12 +848,12 @@ class GameActivity : ComponentActivity() {
     /** Null when the picked folder failed the write probe. */
     private fun chooseThenOpen(
         tree: Uri,
-        takeOver: Boolean,
+        forStart: Boolean,
     ): SaveOpening? {
         if (chooseSaveFolder(this, tree) == FolderChoice.Refused) {
             return null
         }
-        return openSaves(takeOver)
+        return openSaves(forStart)
     }
 
     private fun useNewFolder(
@@ -845,7 +888,9 @@ class GameActivity : ComponentActivity() {
         resume: StateFile? = null,
     ) {
         state = GameState.Loading
-        retroView = buildRetroView(saveRam, resume)
+        // The emulator reads the PSP saves from its own files.
+        val coreSaveRam = if (savesInFolders(system)) null else saveRam
+        retroView = buildRetroView(coreSaveRam, resume)
         updateRewind(Settings(this))
     }
 
@@ -919,7 +964,7 @@ class GameActivity : ComponentActivity() {
         if (view == null || current == null) {
             return SaveResult(SaveOutcome.Saved, null)
         }
-        return current.save { view.serializeSram() }
+        return current.save { takeSaveRam(view) }
     }
 
     /** [saveRam]: what the save just took (null: none), recorded with the auto state. */
@@ -1070,7 +1115,8 @@ class GameActivity : ComponentActivity() {
                 while (true) {
                     delay(millis)
                     val rewinding = rewind?.rewinding == true
-                    if (state == GameState.Running && !rewinding) {
+                    // The PSP emulator may be writing its files right now, and they are safe in the app already.
+                    if (state == GameState.Running && !rewinding && saveData == null) {
                         saveThen(periodic = true) { }
                     }
                 }
@@ -1266,7 +1312,7 @@ class GameActivity : ComponentActivity() {
                     gameFilePath = romPath,
                     discDescriptors = discDescriptors,
                     systemDirectory = systemDirectory(filesDir).apply { mkdirs() }.absolutePath,
-                    savesDirectory = File(filesDir, "core-saves").apply { mkdirs() }.absolutePath,
+                    savesDirectory = coreSavesDirectory().absolutePath,
                     saveRam = saveRam,
                     shader = currentShaderConfig(),
                     variables = variables,
@@ -2458,7 +2504,23 @@ class GameActivity : ComponentActivity() {
         }
     }
 
-    private suspend fun saveRamNow(view: CoreSession): ByteArray? = readFromCore { view.serializeSram() }
+    private suspend fun saveRamNow(view: CoreSession): ByteArray? {
+        try {
+            return readFromCore { takeSaveRam(view) }
+        } catch (e: IOException) {
+            Log.w(LOG_TAG, "Cannot read the saves of $saveBaseName", e)
+            return null
+        }
+    }
+
+    /** The save as the game holds it: the memory of the core, or the files the PSP emulator wrote. */
+    private suspend fun takeSaveRam(view: CoreSession): ByteArray? {
+        val data = saveData
+        if (data == null) {
+            return view.serializeSram()
+        }
+        return withContext(Dispatchers.IO) { data.packSaves() }
+    }
 
     /** The disc in the drive when the core has several, null otherwise: a state records it. */
     private suspend fun discInDrive(view: CoreSession): Int? {
@@ -2576,7 +2638,24 @@ class GameActivity : ComponentActivity() {
     private fun playWithoutSaving() {
         saves?.playWithoutSaving()
         states?.playWithoutSaving()
-        startGame(null)
+        if (!savesInFolders(system)) {
+            startGame(null)
+            return
+        }
+        state = GameState.Loading
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) { saveLock.withLock { markPlayedUnsaved() } }
+            startGame(null)
+        }
+    }
+
+    /** The PSP emulator writes its saves whatever happens: those of this game must not replace the ones of the save folder later. */
+    private fun markPlayedUnsaved() {
+        try {
+            appSaveData().markPlayedUnsaved()
+        } catch (e: IOException) {
+            Log.w(LOG_TAG, "Cannot note that $saveBaseName is played without saving", e)
+        }
     }
 
     private fun routeOfKey(

@@ -223,7 +223,7 @@ class SyncRunTest {
                 SavePath(
                     "gba",
                     dev.neolao.omniretro.save
-                        .saveFileName("Zelda"),
+                        .saveFileName("Zelda", "gba"),
                 ),
             ),
         )

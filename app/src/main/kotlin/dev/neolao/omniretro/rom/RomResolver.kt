@@ -114,7 +114,7 @@ private val n64 =
 /** A PSP disc image is read in place (see [discResolution]); a `.pbp` is a directory-based executable PPSSPP opens by path. */
 private val psp =
     Platform(
-        "psp",
+        PSP_SYSTEM,
         Core.PPSSPP,
         ScreenKind.Handheld,
         GameSize(480, 272),
@@ -135,7 +135,7 @@ private val psx =
 
 private val segaCd =
     Platform(
-        "segacd",
+        SEGA_CD_SYSTEM,
         Core.GENESIS_PLUS_GX,
         ScreenKind.Television,
         GameSize(320, 224),
@@ -145,6 +145,10 @@ private val segaCd =
 
 /** The system of arcade games; no file extension places it: the library lists a zip there (ADR 033). */
 const val ARCADE_SYSTEM = "arcade"
+
+const val SEGA_CD_SYSTEM = "segacd"
+
+const val PSP_SYSTEM = "psp"
 
 /** The picture size of an arcade game the arcade list does not know; each listed game has its own. */
 val ARCADE_DEFAULT_SIZE = GameSize(320, 224)

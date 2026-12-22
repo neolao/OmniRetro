@@ -70,6 +70,11 @@ class SystemDefaultsTest {
     }
 
     @Test
+    fun `a Sega CD game starts without the backup cartridge, whose saves the app does not keep`() {
+        assertEquals("disabled", started("segacd", emptyList())["genesis_plus_gx_cart_size"])
+    }
+
+    @Test
     fun `a declared boot ROM option left at its core default is sent enabled on the Mega Drive`() {
         assertEquals(mapOf("genesis_plus_gx_bios" to "enabled"), started("md", CATALOG))
     }

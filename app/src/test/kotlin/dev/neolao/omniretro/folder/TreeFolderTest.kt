@@ -282,6 +282,8 @@ class TreeFolderTest {
         store.add("d1", "gba", isFolder = true)
         store.add("f2", "b.srm", parent = "d1")
         assertEquals(listOf("a.srm"), folder.names())
+        assertEquals(listOf("a.srm"), folder.entries().map { it.name })
+        assertEquals(listOf("b.srm"), folder.folders().getValue("gba").names())
     }
 
     @Test

@@ -1,0 +1,117 @@
+diff --git a/core/cd_hw/cd_cart.c b/core/cd_hw/cd_cart.c
+index 11914151..36617c54 100644
+--- a/core/cd_hw/cd_cart.c
++++ b/core/cd_hw/cd_cart.c
+@@ -202,7 +202,8 @@ void cd_cart_init(void)
+     memset(scd.cartridge.area, 0x00, sizeof(scd.cartridge.area));
+ 
+     /* backup RAM size mask */
+-    scd.cartridge.mask = (1 << (scd.cartridge.id + 13)) - 1;
++    /* OmniRetro: the ID of a disabled cartridge is 0xff, a shift too wide for C, which made the core crash */
++    scd.cartridge.mask = (1 << ((scd.cartridge.id + 13) & 31)) - 1;
+ 
+     /* enable RAM cartridge write access */
+     scd.cartridge.prot = 1;
+diff --git a/libretro/libretro.c b/libretro/libretro.c
+index 798c6cc5..b0a4bee6 100644
+--- a/libretro/libretro.c
++++ b/libretro/libretro.c
+@@ -145,6 +145,8 @@ static uint8_t brm_format[0x40] =
+ uint8_t cart_size;
+ 
+ static bool is_running = 0;
++/* OmniRetro: true once the internal backup RAM held a save, so that erasing the last one is saved too */
++static bool cd_bram_used = false;
+ static bool restart_eq = false;
+ static uint8_t temp[0x10000];
+ static int16 soundbuffer[3068];
+@@ -1141,37 +1143,7 @@ static void bram_save(void)
+ {
+     RFILE *fp;
+ 
+-    /* verify that internal backup RAM has been modified */
+-    if (crc32(0, scd.bram, 0x2000) != brm_crc[0])
+-    {
+-      /* check if it is correctly formatted before saving */
+-      if (!memcmp(scd.bram + 0x2000 - 0x20, brm_format + 0x20, 0x20))
+-      {
+-        switch (region_code)
+-        {
+-          case REGION_JAPAN_NTSC:
+-            fp = filestream_open(CD_BRAM_JP, RETRO_VFS_FILE_ACCESS_WRITE, RETRO_VFS_FILE_ACCESS_HINT_NONE);
+-            break;
+-          case REGION_EUROPE:
+-            fp = filestream_open(CD_BRAM_EU, RETRO_VFS_FILE_ACCESS_WRITE, RETRO_VFS_FILE_ACCESS_HINT_NONE);
+-            break;
+-          case REGION_USA:
+-            fp = filestream_open(CD_BRAM_US, RETRO_VFS_FILE_ACCESS_WRITE, RETRO_VFS_FILE_ACCESS_HINT_NONE);
+-            break;
+-          default:
+-            return;
+-        }
+-
+-        if (fp != NULL)
+-        {
+-          filestream_write(fp, scd.bram, 0x2000);
+-          filestream_close(fp);
+-
+-          /* update CRC */
+-          brm_crc[0] = crc32(0, scd.bram, 0x2000);
+-        }
+-      }
+-    }
++    /* OmniRetro: the internal backup RAM is the libretro save RAM, which the frontend writes */
+ 
+     /* verify that cartridge backup RAM has been modified */
+     if (scd.cartridge.id && (crc32(0, scd.cartridge.area, scd.cartridge.mask + 1) != brm_crc[1]))
+@@ -3670,6 +3642,7 @@ bool retro_load_game(const struct retro_game_info *info)
+    system_init();
+    system_reset();
+    is_running = false;
++   cd_bram_used = false;
+ 
+    if (system_hw == SYSTEM_MCD)
+       bram_load();
+@@ -3743,11 +3716,32 @@ void retro_unload_game(void)
+ 
+ unsigned retro_get_region(void) { return vdp_pal ? RETRO_REGION_PAL : RETRO_REGION_NTSC; }
+ 
++/* OmniRetro: a CD game saves in the internal backup RAM of the Mega-CD */
++static bool saves_in_cd_bram(void)
++{
++   return (system_hw == SYSTEM_MCD) && !scd.cartridge.boot;
++}
++
++static size_t cd_bram_size(void)
++{
++   size_t i;
++
++   /* the last 64 bytes are the format, there even without any save */
++   for (i = 0; !cd_bram_used && i < sizeof(scd.bram) - 0x40; i++)
++      cd_bram_used = scd.bram[i] != 0;
++
++   if (is_running && !cd_bram_used)
++      return 0;
++   return sizeof(scd.bram);
++}
++
+ void *retro_get_memory_data(unsigned id)
+ {
+    switch (id)
+    {
+       case RETRO_MEMORY_SAVE_RAM:
++         if (saves_in_cd_bram())
++            return scd.bram;
+          return sram.on ? sram.sram : NULL;
+       case RETRO_MEMORY_SYSTEM_RAM:
+          return work_ram;
+@@ -3764,6 +3758,9 @@ size_t retro_get_memory_size(unsigned id)
+    {
+       case RETRO_MEMORY_SAVE_RAM:
+       {
++         if (saves_in_cd_bram())
++            return cd_bram_size();
++
+          /* return 0 if SRAM is disabled */
+          if (!sram.on)
+             return 0;
