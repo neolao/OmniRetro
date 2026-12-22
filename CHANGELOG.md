@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-22
+
 ### Added
 - OmniRetro installs on devices whose Android is 32-bit, as on some TVs and streaming sticks. Each release now has two files: the usual one for 64-bit devices, and one ending in `-32bit` for the devices Android refuses the usual one on; later updates pick the right one by themselves. Every console is available there. Nintendo 64, PSP and Nintendo DS games may be slow on such a device: a message says so before the game starts, with **Don't ask again for this console**. Saves work on both kinds of device; a save state made on one kind does not load on the other for Mega Drive, Master System, Game Gear, Sega CD, Atari 2600, Lynx, Arcade, PlayStation, Nintendo DS and PSP games, which then start from their save.
 
@@ -157,7 +159,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A save the emulator did not take (for example a file from another emulator), or that the game erased or rewrote right after starting, was silently replaced by the game's blank save when leaving the game. The game now pauses and explains it, naming the sizes, the original file is never overwritten, and you can quit or play on with your progress set aside.
 - Force-stopping OmniRetro during a game no longer shows "stopped unexpectedly" at the next launch; the crash screen appears only after a real crash of the game (on Android 11 and later, which record why the game ended).
 
-[Unreleased]: https://github.com/neolao/OmniRetro/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/neolao/OmniRetro/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/neolao/OmniRetro/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/neolao/OmniRetro/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/neolao/OmniRetro/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/neolao/OmniRetro/compare/v0.12.0...v0.12.1
