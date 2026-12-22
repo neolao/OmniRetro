@@ -65,7 +65,7 @@
 - Settings change on tap, no Save button; switch rows are `toggleable` with an explanation line below (7 copies, e.g. `settings/ResumeSection.kt:30-43`).
 - Destructive actions confirmed by `AlertDialog` in the library, by inline confirmation screens in the pause menu (`game/PausePanel.kt:326,387,405`).
 - Long press on a game opens the Game menu; TalkBack gets it as a custom action (`home/GameRows.kt:53-67`).
-- Gamepad: initial focus requested on pause, setup and dialogs (15 `requestFocus()` in 9 files); none on the library tabs or Settings.
+- Gamepad and TV remote: every screen asks for a start focus (`ui/StartFocus.kt`), Search excepted; holding OK on a game opens its menu (item 019).
 - Errors: plain text, error-colored text or Toasts (`home/Tabs.kt:108,141,143`, `game/GameOptionsScreen.kt:150,157`, `settings/DisplaySection.kt:51`).
 
 ## Known gaps

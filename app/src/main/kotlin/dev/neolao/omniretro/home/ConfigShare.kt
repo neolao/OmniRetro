@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.FileProvider
@@ -38,6 +39,7 @@ import dev.neolao.omniretro.share.exportFileName
 import dev.neolao.omniretro.share.planImport
 import dev.neolao.omniretro.ui.AppButton
 import dev.neolao.omniretro.ui.ButtonKind
+import dev.neolao.omniretro.ui.startFocus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -149,6 +151,7 @@ private fun ConfigDialogs(
                 AppButton(
                     ButtonKind.Text,
                     onClick = onCloseNotice,
+                    modifier = Modifier.startFocus(),
                 ) { Text(stringResource(R.string.close)) }
             },
         )

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.List
 import androidx.compose.material.icons.rounded.Home
@@ -49,9 +50,11 @@ import dev.neolao.omniretro.library.LibraryState
 import dev.neolao.omniretro.settings.Settings
 import dev.neolao.omniretro.settings.SettingsScreen
 import dev.neolao.omniretro.settings.ThemeChoice
+import dev.neolao.omniretro.settings.rememberIsSystemPickerAvailable
 import dev.neolao.omniretro.ui.FOCUS_RING_ROOM
 import dev.neolao.omniretro.ui.FitText
 import dev.neolao.omniretro.ui.focusRing
+import dev.neolao.omniretro.ui.rememberIsTelevision
 import dev.neolao.omniretro.update.UpdateState
 import kotlinx.coroutines.flow.Flow
 
@@ -96,10 +99,23 @@ fun LibraryScreen(
 ) {
     var tab by rememberSaveable { mutableStateOf(LibraryTab.Home) }
     var system by rememberSaveable { mutableStateOf<String?>(null) }
+    var systemReturn by rememberSaveable { mutableStateOf<String?>(null) }
+    val systemsList = rememberLazyListState()
+    // The one place a system's games are left, by the header's Back or the system Back.
+    val leaveSystem = {
+        systemReturn = system
+        system = null
+    }
     var query by rememberSaveable { mutableStateOf("") }
     val settings = Settings(LocalContext.current)
     // Read again after each tab change: the Settings tab may have switched the covers.
     val download = remember(tab) { settings.downloadCovers }
+    val television = rememberIsTelevision()
+    val pickerAvailable = rememberIsSystemPickerAvailable()
+    var openRom: (() -> Unit)? = null
+    if (pickerAvailable) {
+        openRom = onOpenRom
+    }
     var openedMenu by remember { mutableStateOf<OpenedMenu?>(null) }
     var statesGame by remember { mutableStateOf<Game?>(null) }
     var backupsGame by remember { mutableStateOf<Game?>(null) }
@@ -120,7 +136,7 @@ fun LibraryScreen(
     }
     BackHandler(enabled = tab != LibraryTab.Home) {
         if (tab == LibraryTab.Systems && system != null) {
-            system = null
+            leaveSystem()
         } else {
             tab = LibraryTab.Home
         }
@@ -129,8 +145,14 @@ fun LibraryScreen(
         val game = menu.game
         val close = { openedMenu = null }
         var addToHome: (() -> Unit)? = null
-        if (canPinShortcut(LocalContext.current)) {
+        if (canPinShortcut(LocalContext.current) && !television) {
             addToHome = { onAddToHome(game) }
+        }
+        var exportConfig: (() -> Unit)? = null
+        var importConfig: (() -> Unit)? = null
+        if (pickerAvailable) {
+            exportConfig = { configShare.export(game) }
+            importConfig = { configShare.import(game) }
         }
         val actions =
             GameMenuActions(
@@ -138,8 +160,8 @@ fun LibraryScreen(
                 onToggleFavorite = { onToggleFavorite(game) },
                 onSaveStates = { statesGame = game },
                 onRestoreSave = { backupsGame = game },
-                onExportConfig = { configShare.export(game) },
-                onImportConfig = { configShare.import(game) },
+                onExportConfig = exportConfig,
+                onImportConfig = importConfig,
                 onAddToHome = addToHome,
                 onDismiss = close,
             )
@@ -209,8 +231,17 @@ fun LibraryScreen(
                 }
                 Box(Modifier.weight(1f).focusRequester(contentFocus).focusGroup()) {
                     when (tab) {
-                        LibraryTab.Home -> HomeTab(state, records, ui, onOpenRom) { tab = LibraryTab.Settings }
-                        LibraryTab.Systems -> SystemsTab(state.games, system, ui) { system = it }
+                        LibraryTab.Home -> HomeTab(state, records, ui, openRom) { tab = LibraryTab.Settings }
+                        LibraryTab.Systems ->
+                            SystemsTab(
+                                state.games,
+                                system,
+                                systemReturn,
+                                systemsList,
+                                ui,
+                                onSystemChange = { if (it == null) leaveSystem() else system = it },
+                                onReturnHandled = { systemReturn = null },
+                            )
                         LibraryTab.Search -> SearchTab(state.games, query, ui) { query = it }
                         LibraryTab.Settings -> SettingsScreen(theme, onThemeChange, updateState, onCheckUpdates)
                     }

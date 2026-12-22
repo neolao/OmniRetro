@@ -37,4 +37,12 @@ class GamepadsTest {
         assertFalse(hasGamepad(listOf(InputDeviceInfo(0x101, false), InputDeviceInfo(0x1002, false))))
         assertFalse(hasGamepad(emptyList()))
     }
+
+    @Test
+    fun `touch controls are in use only with no gamepad on a device that is not a television`() {
+        assertTrue(touchInUse(gamepadPresent = false, television = false))
+        assertFalse(touchInUse(gamepadPresent = true, television = false))
+        assertFalse(touchInUse(gamepadPresent = false, television = true))
+        assertFalse(touchInUse(gamepadPresent = true, television = true))
+    }
 }

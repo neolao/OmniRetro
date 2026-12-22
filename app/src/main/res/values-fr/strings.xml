@@ -11,7 +11,7 @@
     <string name="error_missing_one_bios">%1$s a besoin d\'un de ces fichiers : %2$s. Ajoutez-en un au dossier de BIOS ou à un dossier de ROM.</string>
     <string name="error_names_or">%1$s ou %2$s</string>
     <string name="error_wrong_bios">%1$s ne peut pas démarrer : %2$s n\'est pas la bonne version. Remplacez-le par un original dans le dossier de BIOS ou dans un dossier de ROM.</string>
-    <string name="error_needs_gles3">Ce téléphone ne peut pas lancer les jeux %1$s.</string>
+    <string name="error_needs_gles3">Cet appareil ne peut pas lancer les jeux %1$s.</string>
     <string name="error_core_files_no_space">Les fichiers de %1$s n\'ont pas pu être préparés : espace libre insuffisant. Libérez de l\'espace et relancez le jeu.</string>
     <string name="error_core_files_rejected">Les fichiers de %1$s n\'ont pas pu être préparés : l\'archive fournie a été refusée.</string>
     <string name="error_core_files_io">Les fichiers de %1$s n\'ont pas pu être préparés : erreur de stockage. Relancez le jeu.</string>
@@ -22,6 +22,7 @@
     <string name="crash_restart">Relancer</string>
     <string name="crash_back_to_library">Retour à la bibliothèque</string>
     <string name="game_back">Retour</string>
+    <string name="game_waiting_for_gamepad">Branchez une manette pour jouer</string>
     <string name="save_unreadable">La sauvegarde de %1$s existe mais ne peut pas être lue. Votre progression de cette session ne sera pas conservée si vous jouez sans sauvegarder.</string>
     <string name="save_play_without_saving">Jouer sans sauvegarder</string>
     <string name="save_write_failed">La sauvegarde de %1$s n\'a pas été écrite. Réessayez ou choisissez un autre dossier de sauvegarde.</string>
@@ -52,7 +53,7 @@
     <string name="config_unreachable_options">Le dossier de configuration est inaccessible : les changements faits ici ne sont pas enregistrés.</string>
     <string name="settings_save_folder">Dossier de sauvegarde</string>
     <string name="settings_save_folder_app_storage">Stockage de l\'application</string>
-    <string name="settings_save_folder_unavailable">Inaccessible. Touchez pour choisir à nouveau le dossier.</string>
+    <string name="settings_save_folder_unavailable">Inaccessible. À choisir à nouveau.</string>
     <plurals name="settings_copy_offer">
         <item quantity="one">Copier %1$d sauvegarde du stockage de l\'application vers ce dossier ? Les sauvegardes déjà présentes dans le dossier ne sont jamais remplacées.</item>
         <item quantity="other">Copier %1$d sauvegardes du stockage de l\'application vers ce dossier ? Les sauvegardes déjà présentes dans le dossier ne sont jamais remplacées.</item>
@@ -72,7 +73,7 @@
     <string name="settings_rom_folders_empty">Aucun dossier de ROM pour l\'instant.</string>
     <string name="settings_rom_folder_add">Ajouter un dossier</string>
     <string name="settings_rom_folder_remove">Retirer</string>
-    <string name="settings_rom_folder_unavailable">Inaccessible. Touchez pour choisir à nouveau le dossier.</string>
+    <string name="settings_rom_folder_unavailable">Inaccessible. À choisir à nouveau.</string>
     <string name="settings_rom_folder_overlap">Déjà dans vos dossiers de ROM.</string>
     <string name="settings_rom_folder_no_access">L\'accès à ce dossier n\'a pas pu être conservé. Choisissez un autre dossier.</string>
     <string name="settings_rom_folder_remove_title">Retirer %1$s ?</string>
@@ -132,7 +133,7 @@
     <string name="settings_credits">Titres des jeux issus de libretro-database, CC BY-SA 4.0</string>
     <string name="settings_set_up_again">Reconfigurer</string>
     <string name="settings_bios_folder">Dossier de BIOS</string>
-    <string name="settings_bios_folder_none">Aucun dossier de BIOS. Touchez pour en choisir un.</string>
+    <string name="settings_bios_folder_none">Aucun dossier de BIOS. Sélectionnez pour en choisir un.</string>
     <string name="settings_bios_picker_prompt">Choisissez votre dossier de BIOS</string>
     <string name="settings_bios_removed">Le dossier de BIOS n\'est plus utilisé. Ses fichiers n\'ont pas été touchés.</string>
     <string name="settings_bios_checking">Vérification…</string>
@@ -486,4 +487,21 @@
     <string name="config_import_apply">Appliquer</string>
     <string name="config_import_done">Configuration appliquée à %1$s.</string>
     <string name="sound_unavailable">Son indisponible</string>
+
+    <!-- Navigateur de dossiers, utilisé quand le système n'a pas de sélecteur de dossiers -->
+    <string name="folder_browser_title_rom">Dossier de ROM</string>
+    <string name="folder_browser_title_save">Dossier de sauvegarde</string>
+    <string name="folder_browser_title_bios">Dossier de BIOS</string>
+    <string name="folder_browser_title_config">Dossier de configuration</string>
+    <string name="folder_browser_internal_storage">Stockage interne</string>
+    <string name="folder_browser_removable_storage">Carte SD ou clé USB %1$s</string>
+    <string name="folder_browser_access_explanation">Cet appareil n\'a pas de sélecteur de dossiers : OmniRetro affiche le sien. Pour lister vos dossiers, il a besoin d\'accéder aux fichiers de cet appareil : autorisez OmniRetro sur l\'écran suivant. Vous pourrez retirer cet accès plus tard dans les réglages de l\'appareil.</string>
+    <string name="folder_browser_allow_access">Autoriser l\'accès aux fichiers</string>
+    <string name="folder_browser_access_refused">L\'accès aux fichiers n\'a pas été autorisé : aucun dossier ne peut être choisi. Réessayez, ou revenez en arrière : rien n\'a été modifié.</string>
+    <string name="folder_browser_access_refused_for_good">L\'accès aux fichiers a été refusé et Android ne le demande plus. Autorisez l\'accès au stockage dans les réglages d\'OmniRetro, ou revenez en arrière : rien n\'a été modifié.</string>
+    <string name="folder_browser_no_settings_screen">Cet appareil n\'a pas d\'écran pour autoriser l\'accès aux fichiers : aucun dossier ne peut être choisi ici. Revenez en arrière : rien n\'a été modifié.</string>
+    <string name="folder_browser_use_folder">Utiliser ce dossier</string>
+    <string name="folder_browser_loading">Lecture du dossier…</string>
+    <string name="folder_browser_empty">Aucun dossier ici. Vous pouvez quand même utiliser celui-ci.</string>
+    <string name="folder_browser_unreadable">Ce dossier ne peut pas être lu. Revenez en arrière et choisissez-en un autre.</string>
 </resources>

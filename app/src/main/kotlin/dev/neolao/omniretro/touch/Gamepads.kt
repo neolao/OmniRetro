@@ -16,3 +16,9 @@ fun isGamepad(sources: Int): Boolean =
 
 /** True when a physical gamepad or joystick is among [devices]; virtual devices do not count. */
 fun hasGamepad(devices: List<InputDeviceInfo>): Boolean = devices.any { !it.isVirtual && isGamepad(it.sources) }
+
+/** True when the touch controls are in use: no gamepad is present and the device is not a television, which has no touch. */
+fun touchInUse(
+    gamepadPresent: Boolean,
+    television: Boolean,
+): Boolean = !gamepadPresent && !television

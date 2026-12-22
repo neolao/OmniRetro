@@ -23,6 +23,7 @@ class GameStateTest {
         val others =
             listOf(
                 GameState.Loading,
+                GameState.WaitingForGamepad,
                 GameState.Error,
                 GameState.SaveUnreadable,
                 GameState.SaveWriteFailed,
@@ -57,6 +58,44 @@ class GameStateTest {
         assertFalse(releasesPad(GameState.Loading, GameState.Error))
     }
 
+    @Test
+    fun `a game that waits for a gamepad releases the pad it was playing with`() {
+        assertTrue(releasesPad(GameState.Running, GameState.WaitingForGamepad))
+    }
+
+    @Test
+    fun `a television waits for a gamepad when none plays port 0`() {
+        val pads = PlayerPads(2)
+        assertTrue(mustWaitForGamepad(television = true, pads = pads))
+    }
+
+    @Test
+    fun `a television plays when a numbered pad plays port 0`() {
+        val pads = PlayerPads(2)
+        pads.sync(mapOf(10 to 1))
+        assertFalse(mustWaitForGamepad(television = true, pads = pads))
+    }
+
+    @Test
+    fun `a television waits when the only pad has no controller number`() {
+        val pads = PlayerPads(2)
+        pads.sync(mapOf(10 to 0))
+        assertTrue(mustWaitForGamepad(television = true, pads = pads))
+    }
+
+    @Test
+    fun `a television waits again when the pad of port 0 leaves`() {
+        val pads = PlayerPads(2)
+        pads.sync(mapOf(10 to 1))
+        pads.sync(emptyMap())
+        assertTrue(mustWaitForGamepad(television = true, pads = pads))
+    }
+
+    @Test
+    fun `a phone never waits for a gamepad`() {
+        assertFalse(mustWaitForGamepad(television = false, pads = PlayerPads(2)))
+    }
+
     private fun stateFile() = StateFile("core", 0L, null, null, ByteArray(0), ByteArray(0))
 
     @Test
@@ -70,6 +109,7 @@ class GameStateTest {
         val screens =
             listOf(
                 GameState.Paused,
+                GameState.WaitingForGamepad,
                 GameState.Error,
                 GameState.SaveUnreadable,
                 GameState.SaveWriteFailed,
@@ -82,6 +122,20 @@ class GameStateTest {
             )
         for (state in screens) {
             assertFalse("$state", state.runsEngine())
+        }
+    }
+
+    @Test
+    fun `the game has started while it runs, is paused or waits for a gamepad`() {
+        for (state in listOf(GameState.Running, GameState.Paused, GameState.WaitingForGamepad)) {
+            assertTrue("$state", state.hasStarted())
+        }
+    }
+
+    @Test
+    fun `the game has not started while it loads or shows a problem`() {
+        for (state in listOf(GameState.Loading, GameState.Error, GameState.SaveWriteFailed, GameState.SaveConflict)) {
+            assertFalse("$state", state.hasStarted())
         }
     }
 }

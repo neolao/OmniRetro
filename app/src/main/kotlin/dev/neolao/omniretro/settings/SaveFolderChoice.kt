@@ -29,10 +29,7 @@ private fun appSaves(context: Context) = FileFolder(File(context.filesDir, "save
 fun saveRoot(context: Context): SaveRoot {
     val stored = Settings(context).saveFolderUri
     val resolver = context.contentResolver
-    val permitted =
-        resolver.persistedUriPermissions.any {
-            it.uri.toString() == stored && it.isReadPermission && it.isWritePermission
-        }
+    val permitted = hasAccess(context, stored, write = true)
     return resolveSaveRoot(stored, appSaves(context), permitted) { uri ->
         val root = TreeFolder.root(resolver, Uri.parse(uri))
         SaveRoot.Chosen(root, root.displayName())
@@ -49,10 +46,7 @@ fun chooseSaveFolder(
 ): FolderChoice {
     val resolver = context.contentResolver
     val settings = Settings(context)
-    try {
-        resolver.takePersistableUriPermission(tree, READ_WRITE)
-    } catch (e: SecurityException) {
-        Log.w(LOG_TAG, "Cannot keep access to $tree", e)
+    if (!keepAccess(context, tree, READ_WRITE)) {
         return FolderChoice.Refused
     }
     return chooseFolder(

@@ -10,19 +10,21 @@ import androidx.compose.ui.res.stringResource
 import dev.neolao.omniretro.R
 import dev.neolao.omniretro.ui.SwitchRow
 
-/** Vibration switches; the whole row toggles, so a D-pad or keyboard can reach it. */
+/** Vibration switches, the touch one only with [vibrateOnTouch]; the whole row toggles, so a D-pad or keyboard can reach it. */
 @Composable
-fun VibrationSection() {
+fun VibrationSection(vibrateOnTouch: Boolean) {
     val settings = Settings(LocalContext.current)
-    var vibrateOnTouch by remember { mutableStateOf(settings.vibrateOnTouch) }
-    SwitchRow(
-        label = stringResource(R.string.settings_vibrate_on_touch),
-        checked = vibrateOnTouch,
-        onCheckedChange = {
-            vibrateOnTouch = it
-            settings.vibrateOnTouch = it
-        },
-    )
+    if (vibrateOnTouch) {
+        var touchVibration by remember { mutableStateOf(settings.vibrateOnTouch) }
+        SwitchRow(
+            label = stringResource(R.string.settings_vibrate_on_touch),
+            checked = touchVibration,
+            onCheckedChange = {
+                touchVibration = it
+                settings.vibrateOnTouch = it
+            },
+        )
+    }
     var gameVibration by remember { mutableStateOf(settings.gameVibration) }
     SwitchRow(
         label = stringResource(R.string.settings_game_vibration),

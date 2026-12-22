@@ -1,8 +1,6 @@
 package dev.neolao.omniretro.settings
 
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -98,14 +96,14 @@ fun RomFoldersSection(
     }
 
     val picker =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        rememberFolderPicker { uri ->
             if (uri != null) {
                 choose(uri)
             }
         }
     val pick = { replaced: String? ->
         replacing = replaced
-        picker.launch(null)
+        picker.launch(FolderRole.Rom)
     }
 
     // A folder may have been disconnected while away: check it each time the screen is shown.

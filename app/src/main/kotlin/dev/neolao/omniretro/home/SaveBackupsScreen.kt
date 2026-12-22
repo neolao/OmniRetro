@@ -34,6 +34,7 @@ import dev.neolao.omniretro.ui.ButtonKind
 import dev.neolao.omniretro.ui.ListRow
 import dev.neolao.omniretro.ui.ScreenHeader
 import dev.neolao.omniretro.ui.sizeText
+import dev.neolao.omniretro.ui.startFocus
 import kotlinx.coroutines.launch
 
 /**
@@ -79,7 +80,7 @@ fun SaveBackupsScreen(
     BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         ScreenHeader(stringResource(R.string.backups_title, game.title), onBack = onBack)
-        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).startFocus(load)) {
             if (restored) {
                 Text(stringResource(R.string.backups_restored))
             }

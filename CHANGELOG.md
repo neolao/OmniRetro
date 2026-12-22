@@ -5,6 +5,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- OmniRetro runs on Android TV: it appears in the TV's launcher, and its library and settings, folders included, are used entirely with the remote. Each screen opens with something selected, and holding OK on a game opens its menu. Games are played with a gamepad and no touch control shows; without one, a message asks to connect it and the game starts as soon as it is there. Settings that need a touchscreen, side bands and tilt are hidden on a TV. The app still needs a 64-bit Android: it does not install on a 32-bit TV or streaming stick.
+- On a device without Android's folder picker, as on many TVs, OmniRetro shows its own folder browser for the ROM, save, BIOS and config folders. It asks for the access to files only then, and a refusal changes nothing. On such a device, **Open ROM** and the import and export of a game's config are hidden.
+
+### Changed
+- A game's menu opens fully at once, so its last entries are never off the screen.
+
 ## [0.13.0] - 2026-12-21
 
 ### Changed

@@ -15,13 +15,14 @@ import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.nativeKeyCode
-import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -79,8 +80,8 @@ fun Modifier.gameClick(
 ): Modifier = combinedClickable(onClick = { ui.onLaunch(game) }, onLongClick = { ui.onMenu(game, MenuOpener.Touch) })
 
 /**
- * The game menu as a TalkBack custom action, for users who cannot long press, and as the Y or MENU key of a gamepad or
- * remote. Put it before [gameClick] so it sees the keys of the focused element.
+ * The game menu as a TalkBack custom action, for users who cannot long press, as the Y or MENU key of a gamepad or
+ * remote, and as a hold on OK. It reads keys before [gameClick] does, so that a hold is not also a launch.
  */
 @Composable
 fun Modifier.gameMenuAction(
@@ -88,12 +89,19 @@ fun Modifier.gameMenuAction(
     ui: GameUi,
 ): Modifier {
     val label = stringResource(R.string.game_menu_action)
-    return onKeyEvent { event ->
-        val opens = event.type == KeyEventType.KeyUp && opensGameMenu(event.key.nativeKeyCode)
-        if (opens) {
+    val okHold = remember { OkHold() }
+    return onPreviewKeyEvent { event ->
+        val keyCode = event.key.nativeKeyCode
+        val isDown = event.type == KeyEventType.KeyDown
+        val okAction = okHold.onKey(keyCode, isDown, event.nativeKeyEvent.repeatCount)
+        val opensWithKey = event.type == KeyEventType.KeyUp && opensGameMenu(keyCode)
+        if (opensWithKey) {
             ui.onMenu(game, MenuOpener.Key)
         }
-        opens
+        if (okAction == OkKeyAction.ConsumeAndOpenMenu) {
+            ui.onMenu(game, MenuOpener.HoldOk)
+        }
+        opensWithKey || okAction != OkKeyAction.Pass
     }.semantics {
         customActions =
             listOf(

@@ -24,6 +24,9 @@ internal sealed interface GameState {
         val raw: ByteArray,
     ) : GameState
 
+    /** A television game with no gamepad on port 0: the game is held, not running, until one is connected. */
+    data object WaitingForGamepad : GameState
+
     data object Error : GameState
 
     /** The existing save cannot be read: play without saving, or go back. */
@@ -73,3 +76,13 @@ internal fun releasesPad(
 
 /** The engine renders and plays only for the game itself and while it loads; every screen that replaces it freezes it. */
 internal fun GameState.runsEngine(): Boolean = this == GameState.Running || this == GameState.Loading
+
+/** The game is on screen or only held back from it: running, paused, or waiting for a gamepad. */
+internal fun GameState.hasStarted(): Boolean =
+    this == GameState.Running || this == GameState.Paused || this == GameState.WaitingForGamepad
+
+/** A television has no touch controls and the remote cannot play: its game runs only while a gamepad plays port 0. */
+internal fun mustWaitForGamepad(
+    television: Boolean,
+    pads: PlayerPads,
+): Boolean = television && pads.deviceOf(0) == null

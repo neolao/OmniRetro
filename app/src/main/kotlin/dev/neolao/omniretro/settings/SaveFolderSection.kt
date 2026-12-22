@@ -1,8 +1,6 @@
 package dev.neolao.omniretro.settings
 
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
@@ -27,6 +25,7 @@ import dev.neolao.omniretro.ui.AppButton
 import dev.neolao.omniretro.ui.ButtonKind
 import dev.neolao.omniretro.ui.GroupNote
 import dev.neolao.omniretro.ui.ListRow
+import dev.neolao.omniretro.ui.startFocus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
@@ -97,7 +96,7 @@ fun SaveFolderSection(
     }
 
     val picker =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        rememberFolderPicker { uri ->
             if (uri != null) {
                 choose(uri)
             }
@@ -110,11 +109,11 @@ fun SaveFolderSection(
         ListRow(
             label = folderState(root),
             enabled = root is SaveRoot.Unavailable,
-            onClick = { picker.launch(null) },
+            onClick = { picker.launch(FolderRole.Save) },
         )
         AppButton(
             ButtonKind.Secondary,
-            onClick = { picker.launch(null) },
+            onClick = { picker.launch(FolderRole.Save) },
             modifier = chooseModifier.padding(top = 8.dp),
         ) {
             Text(stringResource(R.string.setup_choose_folder))
@@ -151,6 +150,7 @@ private fun CopyDialogs(
                     AppButton(
                         ButtonKind.Text,
                         onClick = onCopy,
+                        modifier = Modifier.startFocus(),
                     ) { Text(stringResource(R.string.settings_copy)) }
                 },
                 dismissButton = {
@@ -174,6 +174,7 @@ private fun CopyDialogs(
                     AppButton(
                         ButtonKind.Text,
                         onClick = onDismiss,
+                        modifier = Modifier.startFocus(),
                     ) { Text(stringResource(R.string.close)) }
                 },
             )
@@ -185,6 +186,7 @@ private fun CopyDialogs(
                     AppButton(
                         ButtonKind.Text,
                         onClick = onDismiss,
+                        modifier = Modifier.startFocus(),
                     ) { Text(stringResource(R.string.close)) }
                 },
             )

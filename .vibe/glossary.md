@@ -227,3 +227,13 @@ _Sources: `app/src/main/kotlin/dev/neolao/omniretro/bios/CoreGate.kt`, `app/src/
 Files a core reads from its system directory that ship inside the app, not supplied by the user: the PSP fonts and compatibility list (`ppsspp.zip`, unpacked to `PPSSPP/`). They are unpacked once, at the first launch that needs them, and again when the bundled version changes or a previous unpacking was interrupted; a failure (no space, a refused archive, a storage error) stops the launch with its reason.
 **Do not confuse with:** BIOS (user-supplied, recognized by size and CRC).
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/bios/CoreAssets.kt`, `app/src/main/kotlin/dev/neolao/omniretro/bios/CoreGate.kt`, `app/src/main/jniLibs/README.md`_
+
+## Television
+A device whose Android is a TV edition: Android TV, Google TV, a streaming stick. It shows the same screens as a phone, used with a remote, hides what needs touch, and plays with a gamepad only. A phone or tablet mirrored on a TV is not a television.
+**Do not confuse with:** the TV picture shape (4:3) in the display settings.
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/ui/Television.kt`_
+
+## Folder browser
+OmniRetro's own screen to choose a folder, shown only when Android's folder picker is missing. It needs the access to files, asked for when it opens.
+**Do not confuse with:** the system folder picker, which belongs to Android and gives access to one folder at a time.
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/settings/FolderBrowserActivity.kt`, `app/src/main/kotlin/dev/neolao/omniretro/folder/FolderDocumentsProvider.kt`_

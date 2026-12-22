@@ -87,4 +87,90 @@ class LibraryNavigationTest {
         assertEquals(96, cardWidthFor(866, 100))
         assertEquals(96, cardWidthFor(0, 0))
     }
+
+    private val ok = KeyEvent.KEYCODE_DPAD_CENTER
+
+    @Test
+    fun `OkHold swallows the press and lets the release through for a short press`() {
+        val hold = OkHold()
+        assertEquals(OkKeyAction.Consume, hold.onKey(ok, isDown = true, repeatCount = 0))
+        assertEquals(OkKeyAction.Pass, hold.onKey(ok, isDown = false, repeatCount = 0))
+    }
+
+    @Test
+    fun `OkHold opens the menu at the first repeat and swallows later repeats`() {
+        val hold = OkHold()
+        hold.onKey(ok, isDown = true, repeatCount = 0)
+        assertEquals(OkKeyAction.ConsumeAndOpenMenu, hold.onKey(ok, isDown = true, repeatCount = 1))
+        assertEquals(OkKeyAction.Consume, hold.onKey(ok, isDown = true, repeatCount = 2))
+    }
+
+    @Test
+    fun `OkHold swallows the release after a hold`() {
+        val hold = OkHold()
+        hold.onKey(ok, isDown = true, repeatCount = 0)
+        hold.onKey(ok, isDown = true, repeatCount = 1)
+        assertEquals(OkKeyAction.Consume, hold.onKey(ok, isDown = false, repeatCount = 0))
+    }
+
+    @Test
+    fun `OkHold treats the press after a hold as a short press`() {
+        val hold = OkHold()
+        hold.onKey(ok, isDown = true, repeatCount = 0)
+        hold.onKey(ok, isDown = true, repeatCount = 1)
+        hold.onKey(ok, isDown = false, repeatCount = 0)
+        assertEquals(OkKeyAction.Consume, hold.onKey(ok, isDown = true, repeatCount = 0))
+        assertEquals(OkKeyAction.Pass, hold.onKey(ok, isDown = false, repeatCount = 0))
+    }
+
+    @Test
+    fun `OkHold passes a release without a press`() {
+        assertEquals(OkKeyAction.Pass, OkHold().onKey(ok, isDown = false, repeatCount = 0))
+    }
+
+    @Test
+    fun `OkHold passes repeats of a press it did not see start`() {
+        assertEquals(OkKeyAction.Pass, OkHold().onKey(ok, isDown = true, repeatCount = 3))
+    }
+
+    @Test
+    fun `OkHold treats Enter and numpad Enter like the centre key`() {
+        for (key in listOf(KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)) {
+            val hold = OkHold()
+            hold.onKey(key, isDown = true, repeatCount = 0)
+            assertEquals(OkKeyAction.ConsumeAndOpenMenu, hold.onKey(key, isDown = true, repeatCount = 1))
+        }
+    }
+
+    @Test
+    fun `OkHold ignores other keys and keeps a hold going`() {
+        val hold = OkHold()
+        hold.onKey(ok, isDown = true, repeatCount = 0)
+        hold.onKey(ok, isDown = true, repeatCount = 1)
+        assertEquals(OkKeyAction.Pass, hold.onKey(KeyEvent.KEYCODE_DPAD_DOWN, isDown = true, repeatCount = 1))
+        assertEquals(OkKeyAction.Pass, hold.onKey(KeyEvent.KEYCODE_BUTTON_Y, isDown = false, repeatCount = 0))
+        assertEquals(OkKeyAction.Consume, hold.onKey(ok, isDown = false, repeatCount = 0))
+    }
+
+    @Test
+    fun `OkReleaseGuard swallows the repeats and the release of the hold that opened the menu`() {
+        val guard = OkReleaseGuard()
+        assertTrue(guard.swallows(ok, isDown = true, repeatCount = 4))
+        assertTrue(guard.swallows(ok, isDown = false, repeatCount = 0))
+    }
+
+    @Test
+    fun `OkReleaseGuard lets a fresh press through and stops swallowing`() {
+        val guard = OkReleaseGuard()
+        guard.swallows(ok, isDown = false, repeatCount = 0)
+        assertFalse(guard.swallows(ok, isDown = true, repeatCount = 0))
+        assertFalse(guard.swallows(ok, isDown = false, repeatCount = 0))
+    }
+
+    @Test
+    fun `OkReleaseGuard never swallows other keys`() {
+        val guard = OkReleaseGuard()
+        assertFalse(guard.swallows(KeyEvent.KEYCODE_DPAD_DOWN, isDown = true, repeatCount = 0))
+        assertTrue(guard.swallows(ok, isDown = false, repeatCount = 0))
+    }
 }

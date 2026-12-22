@@ -19,6 +19,8 @@ import dev.neolao.omniretro.ui.ListRow
 import dev.neolao.omniretro.ui.ScreenHeader
 import dev.neolao.omniretro.ui.SettingsGroup
 import dev.neolao.omniretro.ui.readingWidth
+import dev.neolao.omniretro.ui.rememberIsTelevision
+import dev.neolao.omniretro.ui.startFocus
 import dev.neolao.omniretro.ui.systemName
 
 /** One console's emulator, display, gamepad buttons, core options and default touch profile. */
@@ -30,6 +32,7 @@ fun ConsoleScreen(
     modifier: Modifier = Modifier,
 ) {
     var gamepadOpen by remember { mutableStateOf(false) }
+    var gamepadOpened by remember { mutableStateOf(false) }
     if (gamepadOpen) {
         GamepadScreen(system, onBack = { gamepadOpen = false }, modifier)
         return
@@ -38,18 +41,27 @@ fun ConsoleScreen(
     Column(modifier.verticalScroll(rememberScrollState())) {
         Column(Modifier.readingWidth()) {
             ScreenHeader(systemName(system), onBack = onBack)
-            EmulatorSection(system)
-            DisplaySection(system, config)
-            SettingsGroup(stringResource(R.string.settings_controls)) {
-                ListRow(
-                    label = stringResource(R.string.settings_gamepad),
-                    showChevron = true,
-                    onClick = { gamepadOpen = true },
-                )
+            // The focus starts on the first row, not on Back; from the gamepad screen it returns to its row.
+            Column(Modifier.startFocus(enabled = !gamepadOpened)) {
+                EmulatorSection(system)
+                DisplaySection(system, config)
+                SettingsGroup(stringResource(R.string.settings_controls)) {
+                    ListRow(
+                        label = stringResource(R.string.settings_gamepad),
+                        showChevron = true,
+                        modifier = Modifier.startFocus(enabled = gamepadOpened),
+                        onClick = {
+                            gamepadOpened = true
+                            gamepadOpen = true
+                        },
+                    )
+                }
+                CoreOptionsSection(system, config)
+                if (!rememberIsTelevision()) {
+                    TouchProfilesSection(system)
+                }
+                Spacer(Modifier.height(16.dp))
             }
-            CoreOptionsSection(system, config)
-            TouchProfilesSection(system)
-            Spacer(Modifier.height(16.dp))
         }
     }
 }

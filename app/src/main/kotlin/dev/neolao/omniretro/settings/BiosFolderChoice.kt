@@ -3,7 +3,6 @@ package dev.neolao.omniretro.settings
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.util.Log
 import dev.neolao.omniretro.bios.BiosEntry
 import dev.neolao.omniretro.bios.BiosFolderOutcome
 import dev.neolao.omniretro.bios.readBiosFolderOutcome
@@ -11,7 +10,6 @@ import dev.neolao.omniretro.bios.scanBiosFolder
 import dev.neolao.omniretro.folder.ReadTree
 import dev.neolao.omniretro.folder.StoreReadTree
 
-private const val LOG_TAG = "OmniRetro"
 private const val READ = Intent.FLAG_GRANT_READ_URI_PERMISSION
 
 /** Serializes the changes of the BIOS folder, a read then a write of the settings. */
@@ -25,10 +23,7 @@ fun chooseBiosFolder(
     tree: Uri,
 ): BiosFolderResult {
     synchronized(biosFolderLock) {
-        try {
-            context.contentResolver.takePersistableUriPermission(tree, READ)
-        } catch (e: SecurityException) {
-            Log.w(LOG_TAG, "Cannot keep access to $tree", e)
+        if (!keepAccess(context, tree, READ)) {
             return BiosFolderResult.NoAccess
         }
         val settings = Settings(context)
@@ -69,7 +64,7 @@ fun readBiosFolder(
 ): BiosFolderRead {
     val uri = Settings(context).biosFolderUri
     val resolver = context.contentResolver
-    val permitted = resolver.persistedUriPermissions.any { it.uri.toString() == uri && it.isReadPermission }
+    val permitted = hasAccess(context, uri, write = false)
     var tree: ReadTree? = null
     if (uri != null && permitted) {
         tree = StoreReadTree.root(resolver, Uri.parse(uri))

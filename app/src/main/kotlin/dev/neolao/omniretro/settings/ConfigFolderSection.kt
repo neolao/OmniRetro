@@ -1,8 +1,6 @@
 package dev.neolao.omniretro.settings
 
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -74,7 +72,7 @@ fun ConfigFolderSection(onChanged: () -> Unit) {
     }
 
     val picker =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        rememberFolderPicker { uri ->
             if (uri != null) {
                 choose(uri)
             }
@@ -93,7 +91,9 @@ fun ConfigFolderSection(onChanged: () -> Unit) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        AppButton(ButtonKind.Secondary, onClick = { picker.launch(null) }, modifier = Modifier.padding(top = 8.dp)) {
+        AppButton(ButtonKind.Secondary, onClick = {
+            picker.launch(FolderRole.Config)
+        }, modifier = Modifier.padding(top = 8.dp)) {
             Text(stringResource(R.string.setup_choose_folder))
         }
         if (root !is ConfigRoot.AppStorage && root != null) {

@@ -5,8 +5,8 @@ import dev.neolao.omniretro.library.Game
 import dev.neolao.omniretro.library.GameKey
 import dev.neolao.omniretro.library.key
 
-/** What opened the menu of a game: a long press or tap, or a key (Y on a gamepad, MENU on a remote). */
-enum class MenuOpener { Touch, Key }
+/** What opened the menu of a game: a long press or tap, a key (Y on a gamepad, MENU on a remote), or a hold on OK. */
+enum class MenuOpener { Touch, Key, HoldOk }
 
 /** The menu of [game] that is open, and what opened it. */
 data class OpenedMenu(

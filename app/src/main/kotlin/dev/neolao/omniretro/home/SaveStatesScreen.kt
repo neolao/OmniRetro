@@ -44,6 +44,7 @@ import dev.neolao.omniretro.ui.ButtonKind
 import dev.neolao.omniretro.ui.ROW_MIN_HEIGHT
 import dev.neolao.omniretro.ui.ScreenHeader
 import dev.neolao.omniretro.ui.focusRing
+import dev.neolao.omniretro.ui.startFocus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -101,7 +102,7 @@ fun SaveStatesScreen(
     BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         ScreenHeader(stringResource(R.string.states_title, game.title), onBack = onBack)
-        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).startFocus(load)) {
             failed?.let { entry ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.states_delete_failed, entryLabel(entry)), Modifier.weight(1f))

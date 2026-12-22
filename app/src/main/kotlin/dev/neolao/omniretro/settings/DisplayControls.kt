@@ -46,6 +46,7 @@ import dev.neolao.omniretro.ui.MIN_TOUCH_TARGET
 import dev.neolao.omniretro.ui.SliderRow
 import dev.neolao.omniretro.ui.SwitchRow
 import dev.neolao.omniretro.ui.focusRing
+import dev.neolao.omniretro.ui.rememberIsTelevision
 import kotlin.math.roundToInt
 
 /** Whether the GPU can do the Medium and High HD shaders, which need OpenGL ES 3.0. */
@@ -53,7 +54,7 @@ fun isHdCapable(context: Context): Boolean = supportsGles3(context)
 
 /**
  * The picture filter, HD mode, aspect ratio, integer scaling and side bands of one system, shared by the settings and the pause panel.
- * A control that does not apply stays visible with its reason; the band width slider is shown only while side bands are on. [firstFocus] goes to the first choice.
+ * A control that does not apply stays visible with its reason; the side bands and their width slider are left out on a television, the slider shown only while side bands are on. [firstFocus] goes to the first choice.
  */
 @Composable
 fun DisplayControls(
@@ -123,18 +124,20 @@ fun DisplayControls(
                 onClick = { onChange(value.copy(picturePosition = position)) },
             )
         }
-        SwitchRow(
-            label = stringResource(R.string.display_side_bands),
-            description = stringResource(R.string.display_side_bands_hint),
-            checked = value.sideBands,
-            onCheckedChange = { onChange(value.copy(sideBands = it)) },
-        )
-        if (value.sideBands) {
-            BandWidthSlider(
-                label = stringResource(R.string.display_band_width),
-                width = value.sideBandWidth,
-                onCommit = { onChange(value.copy(sideBandWidth = it)) },
+        if (!rememberIsTelevision()) {
+            SwitchRow(
+                label = stringResource(R.string.display_side_bands),
+                description = stringResource(R.string.display_side_bands_hint),
+                checked = value.sideBands,
+                onCheckedChange = { onChange(value.copy(sideBands = it)) },
             )
+            if (value.sideBands) {
+                BandWidthSlider(
+                    label = stringResource(R.string.display_band_width),
+                    width = value.sideBandWidth,
+                    onCommit = { onChange(value.copy(sideBandWidth = it)) },
+                )
+            }
         }
     }
 }

@@ -494,6 +494,7 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/update/UpdateFlow.kt`
 | Loading | — | core and save being prepared |
 | Running | — | the only state that forwards the gamepad to the core (`forwardsToCore`) |
 | Paused | — | pause panel open, emulation stopped |
+| WaitingForGamepad | — | on a television, no pad plays port 0: Running starts when one connects (`mustWaitForGamepad`) |
 | ChooseProgress | autosave: StateFile, saveModified: Long?, loaded: ByteArray? | autosave and save RAM differ; the player picks |
 | Error | — | the game cannot start |
 | SaveUnreadable | — | play without saving, or go back |

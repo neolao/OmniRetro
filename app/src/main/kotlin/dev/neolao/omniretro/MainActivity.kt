@@ -82,11 +82,13 @@ import dev.neolao.omniretro.rom.sheetReferences
 import dev.neolao.omniretro.save.FolderChoice
 import dev.neolao.omniretro.save.gameName
 import dev.neolao.omniretro.save.saveLock
+import dev.neolao.omniretro.settings.FolderRole
 import dev.neolao.omniretro.settings.Settings
 import dev.neolao.omniretro.settings.SetupActivity
 import dev.neolao.omniretro.settings.ThemeChoice
 import dev.neolao.omniretro.settings.chooseSaveFolder
 import dev.neolao.omniretro.settings.isDarkTheme
+import dev.neolao.omniretro.settings.rememberFolderPicker
 import dev.neolao.omniretro.settings.romFolderId
 import dev.neolao.omniretro.settings.shouldShowSetup
 import dev.neolao.omniretro.ui.EdgeToEdgeBars
@@ -153,7 +155,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             val folderPicker =
-                rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+                rememberFolderPicker { uri ->
                     if (uri != null) {
                         saveFolderPicked(uri)
                     }
@@ -188,7 +190,7 @@ class MainActivity : ComponentActivity() {
                     states = states,
                     backups = backups,
                     saveFolderVersion = saveFolderVersion,
-                    onChooseSaveFolder = { folderPicker.launch(null) },
+                    onChooseSaveFolder = { folderPicker.launch(FolderRole.Save) },
                     theme = theme,
                     onThemeChange = { theme = it },
                     updateState = update,

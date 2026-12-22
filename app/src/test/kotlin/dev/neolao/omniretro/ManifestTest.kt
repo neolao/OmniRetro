@@ -1,5 +1,6 @@
 package dev.neolao.omniretro
 
+import dev.neolao.omniretro.folder.FOLDER_AUTHORITY_SUFFIX
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -129,5 +130,116 @@ class ManifestTest {
         assertEquals(2, problems.size)
         assertTrue(problems[0].startsWith("cloud-backup excludes"))
         assertEquals("device-transfer section is missing", problems[1])
+    }
+
+    private fun mainActivity(document: Document): Element {
+        val activities = document.getElementsByTagName("activity")
+        return (0 until activities.length)
+            .map { activities.item(it) as Element }
+            .first { it.getAttributeNS(androidNs, "name") == ".MainActivity" }
+    }
+
+    private fun launcherCategories(activity: Element): List<String> {
+        val categories = activity.getElementsByTagName("category")
+        return (0 until categories.length).map { (categories.item(it) as Element).getAttributeNS(androidNs, "name") }
+    }
+
+    private fun optionalFeatures(document: Document): Map<String, String> {
+        val features = document.getElementsByTagName("uses-feature")
+        return (0 until features.length)
+            .map { features.item(it) as Element }
+            .filter { it.hasAttributeNS(androidNs, "name") }
+            .associate { it.getAttributeNS(androidNs, "name") to it.getAttributeNS(androidNs, "required") }
+    }
+
+    @Test
+    fun `main activity is in both the phone and the television launcher`() {
+        val categories = launcherCategories(mainActivity(manifest()))
+        assertTrue(categories.contains("android.intent.category.LAUNCHER"))
+        assertTrue(categories.contains("android.intent.category.LEANBACK_LAUNCHER"))
+    }
+
+    @Test
+    fun `application has a television banner that exists`() {
+        val banner = applicationAttribute(manifest(), "banner")
+        assertEquals("@drawable/banner", banner)
+        assertTrue(File(mainDir, "res/drawable-xhdpi/banner.png").isFile)
+    }
+
+    @Test
+    fun `touchscreen, leanback and gamepad are declared as not required`() {
+        val features = optionalFeatures(manifest())
+        for (name in listOf("android.hardware.touchscreen", "android.software.leanback", "android.hardware.gamepad")) {
+            assertEquals("$name must be optional", "false", features[name])
+        }
+    }
+
+    @Test
+    fun `reports a feature declared without required false`() {
+        val xml = """<manifest xmlns:android="$androidNs"><uses-feature android:name="F" /></manifest>"""
+        assertEquals("", optionalFeatures(parse(xml))["F"])
+    }
+
+    private fun foldersProvider(document: Document): Element {
+        val providers = document.getElementsByTagName("provider")
+        return (0 until providers.length)
+            .map { providers.item(it) as Element }
+            .first { it.getAttributeNS(androidNs, "name") == ".folder.FolderDocumentsProvider" }
+    }
+
+    @Test
+    fun `folder provider is a protected documents provider on the app id`() {
+        val provider = foldersProvider(manifest())
+        assertEquals(
+            "\${applicationId}$FOLDER_AUTHORITY_SUFFIX",
+            provider.getAttributeNS(androidNs, "authorities"),
+        )
+        assertEquals("true", provider.getAttributeNS(androidNs, "exported"))
+        assertEquals("true", provider.getAttributeNS(androidNs, "grantUriPermissions"))
+        assertEquals("android.permission.MANAGE_DOCUMENTS", provider.getAttributeNS(androidNs, "permission"))
+    }
+
+    @Test
+    fun `folder provider is not offered to the system pickers`() {
+        val provider = foldersProvider(manifest())
+        assertEquals(0, provider.getElementsByTagName("intent-filter").length)
+    }
+
+    private fun declaredPermissions(document: Document): Map<String, String> {
+        val permissions = document.getElementsByTagName("uses-permission")
+        return (0 until permissions.length)
+            .map { permissions.item(it) as Element }
+            .associate { it.getAttributeNS(androidNs, "name") to it.getAttributeNS(androidNs, "maxSdkVersion") }
+    }
+
+    @Test
+    fun `storage permissions are declared, the runtime ones only up to Android 10`() {
+        val permissions = declaredPermissions(manifest())
+        assertTrue(permissions.containsKey("android.permission.MANAGE_EXTERNAL_STORAGE"))
+        assertEquals("29", permissions["android.permission.READ_EXTERNAL_STORAGE"])
+        assertEquals("29", permissions["android.permission.WRITE_EXTERNAL_STORAGE"])
+    }
+
+    @Test
+    fun `legacy external storage is requested for Android 10`() {
+        assertEquals("true", applicationAttribute(manifest(), "requestLegacyExternalStorage"))
+    }
+
+    @Test
+    fun `the folder pickers can be seen from Android 11`() {
+        val queries = manifest().getElementsByTagName("queries").item(0) as Element
+        val actions = queries.getElementsByTagName("action")
+        val names = (0 until actions.length).map { (actions.item(it) as Element).getAttributeNS(androidNs, "name") }
+        assertTrue(names.contains("android.intent.action.OPEN_DOCUMENT_TREE"))
+    }
+
+    @Test
+    fun `the folder browser is an activity of the app only`() {
+        val activities = manifest().getElementsByTagName("activity")
+        val browser =
+            (0 until activities.length)
+                .map { activities.item(it) as Element }
+                .first { it.getAttributeNS(androidNs, "name") == ".settings.FolderBrowserActivity" }
+        assertEquals("false", browser.getAttributeNS(androidNs, "exported"))
     }
 }

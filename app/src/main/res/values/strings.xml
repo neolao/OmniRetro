@@ -12,7 +12,7 @@
     <string name="error_missing_one_bios">%1$s needs one of %2$s. Add one of them to the BIOS folder or a ROM folder.</string>
     <string name="error_names_or">%1$s or %2$s</string>
     <string name="error_wrong_bios">%1$s cannot start: %2$s is not the right version. Replace it with an original in the BIOS folder or a ROM folder.</string>
-    <string name="error_needs_gles3">This phone cannot run %1$s games.</string>
+    <string name="error_needs_gles3">This device cannot run %1$s games.</string>
     <string name="error_core_files_no_space">%1$s files could not be prepared: not enough free space. Free some space and start the game again.</string>
     <string name="error_core_files_rejected">%1$s files could not be prepared: the bundled archive was refused.</string>
     <string name="error_core_files_io">%1$s files could not be prepared: a storage error occurred. Start the game again.</string>
@@ -23,6 +23,7 @@
     <string name="crash_restart">Restart</string>
     <string name="crash_back_to_library">Back to library</string>
     <string name="game_back">Back</string>
+    <string name="game_waiting_for_gamepad">Connect a gamepad to play</string>
     <string name="save_unreadable">The save of %1$s exists but cannot be read. Progress in this session will not be kept if you play without saving.</string>
     <string name="save_play_without_saving">Play without saving</string>
     <string name="save_write_failed">The save of %1$s was not written. Retry, or choose another save folder.</string>
@@ -53,7 +54,7 @@
     <string name="config_unreachable_options">The config folder cannot be reached: changes here are not saved.</string>
     <string name="settings_save_folder">Save folder</string>
     <string name="settings_save_folder_app_storage">App storage</string>
-    <string name="settings_save_folder_unavailable">Not accessible. Tap to choose the folder again.</string>
+    <string name="settings_save_folder_unavailable">Not accessible. Choose it again.</string>
     <plurals name="settings_copy_offer">
         <item quantity="one">Copy %1$d save from app storage to this folder? Saves already in the folder are never replaced.</item>
         <item quantity="other">Copy %1$d saves from app storage to this folder? Saves already in the folder are never replaced.</item>
@@ -73,7 +74,7 @@
     <string name="settings_rom_folders_empty">No ROM folder yet.</string>
     <string name="settings_rom_folder_add">Add folder</string>
     <string name="settings_rom_folder_remove">Remove</string>
-    <string name="settings_rom_folder_unavailable">Not accessible. Tap to choose the folder again.</string>
+    <string name="settings_rom_folder_unavailable">Not accessible. Choose it again.</string>
     <string name="settings_rom_folder_overlap">Already in your ROM folders.</string>
     <string name="settings_rom_folder_no_access">Access to this folder could not be kept. Choose another folder.</string>
     <string name="settings_rom_folder_remove_title">Remove %1$s?</string>
@@ -133,7 +134,7 @@
     <string name="settings_credits">Game titles from libretro-database, CC BY-SA 4.0</string>
     <string name="settings_set_up_again">Set up again</string>
     <string name="settings_bios_folder">BIOS folder</string>
-    <string name="settings_bios_folder_none">No BIOS folder. Tap to choose one.</string>
+    <string name="settings_bios_folder_none">No BIOS folder. Select to choose one.</string>
     <string name="settings_bios_picker_prompt">Choose your BIOS folder</string>
     <string name="settings_bios_removed">The BIOS folder is no longer used. Its files were not touched.</string>
     <string name="settings_bios_checking">Checking…</string>
@@ -487,4 +488,21 @@
     <string name="config_import_apply">Apply</string>
     <string name="config_import_done">Config applied to %1$s.</string>
     <string name="sound_unavailable">Sound unavailable</string>
+
+    <!-- Folder browser, used where the system has no folder picker -->
+    <string name="folder_browser_title_rom">ROM folder</string>
+    <string name="folder_browser_title_save">Save folder</string>
+    <string name="folder_browser_title_bios">BIOS folder</string>
+    <string name="folder_browser_title_config">Config folder</string>
+    <string name="folder_browser_internal_storage">Internal storage</string>
+    <string name="folder_browser_removable_storage">SD card or USB drive %1$s</string>
+    <string name="folder_browser_access_explanation">This device has no folder picker, so OmniRetro shows its own. To list your folders, it needs access to the files on this device: allow OmniRetro on the next screen. You can withdraw that access later in the device settings.</string>
+    <string name="folder_browser_allow_access">Allow access to files</string>
+    <string name="folder_browser_access_refused">Access to files was not allowed, so no folder can be chosen. Try again, or go back: nothing was changed.</string>
+    <string name="folder_browser_access_refused_for_good">Access to files was refused, and Android no longer asks. Allow storage access in OmniRetro\'s settings, or go back: nothing was changed.</string>
+    <string name="folder_browser_no_settings_screen">This device has no screen to allow access to files, so no folder can be chosen here. Go back: nothing was changed.</string>
+    <string name="folder_browser_use_folder">Use this folder</string>
+    <string name="folder_browser_loading">Reading the folder…</string>
+    <string name="folder_browser_empty">No folder here. You can still use this one.</string>
+    <string name="folder_browser_unreadable">This folder cannot be read. Go back and choose another one.</string>
 </resources>

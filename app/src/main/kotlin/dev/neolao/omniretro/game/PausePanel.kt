@@ -51,6 +51,7 @@ import dev.neolao.omniretro.ui.FOCUS_RING_ROOM
 import dev.neolao.omniretro.ui.GroupNote
 import dev.neolao.omniretro.ui.ScreenHeader
 import dev.neolao.omniretro.ui.focusRing
+import dev.neolao.omniretro.ui.startFocus
 import dev.neolao.omniretro.ui.systemName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -112,6 +113,8 @@ class PauseActions(
     val onRecalibrateTilt: () -> Unit,
     val onRestart: () -> Unit,
     val onQuit: () -> Unit,
+    /** A television has no touch controls to set. */
+    val television: Boolean,
 )
 
 @Composable
@@ -297,6 +300,7 @@ internal fun PausePage(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     maxWidth: Dp = PAGE_WIDTH,
+    contentModifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
@@ -307,7 +311,7 @@ internal fun PausePage(
             .padding(bottom = 12.dp),
     ) {
         ScreenHeader(title, onBack = onBack)
-        Column(Modifier.padding(horizontal = 12.dp), content = content)
+        Column(contentModifier.padding(horizontal = 12.dp), content = content)
     }
 }
 
@@ -324,6 +328,7 @@ private fun Menu(
             oneScreen = actions.oneScreen,
             discCount = actions.discs.size,
             canRecalibrateTilt = actions.canRecalibrateTilt,
+            touchControls = !actions.television,
         )
     val columns = windowColumns(groups.size)
     MenuTitle(actions.gameTitle, actions.system)
@@ -480,7 +485,7 @@ private fun Grid(
     if (mode == SlotMode.Save) {
         title = stringResource(R.string.pause_save_slot)
     }
-    PausePage(title, onBack, maxWidth = maxWidth) {
+    PausePage(title, onBack, maxWidth = maxWidth, contentModifier = Modifier.startFocus(slots != null)) {
         if (slots == null) {
             Text(stringResource(R.string.pause_slots_loading), Modifier.padding(8.dp))
             return@PausePage

@@ -29,7 +29,6 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -135,6 +134,7 @@ import dev.neolao.omniretro.settings.ConfigStore
 import dev.neolao.omniretro.settings.CoreOptionsStore
 import dev.neolao.omniretro.settings.DsLastScreens
 import dev.neolao.omniretro.settings.FastForwardSpeed
+import dev.neolao.omniretro.settings.FolderRole
 import dev.neolao.omniretro.settings.GameId
 import dev.neolao.omniretro.settings.PadMappings
 import dev.neolao.omniretro.settings.SaveEvent
@@ -146,6 +146,7 @@ import dev.neolao.omniretro.settings.chooseSaveFolder
 import dev.neolao.omniretro.settings.defaultPadMapping
 import dev.neolao.omniretro.settings.isHdCapable
 import dev.neolao.omniretro.settings.loadGameStart
+import dev.neolao.omniretro.settings.registerFolderPicker
 import dev.neolao.omniretro.settings.saveRoot
 import dev.neolao.omniretro.settings.settingsFile
 import dev.neolao.omniretro.settings.tickMillis
@@ -183,11 +184,14 @@ import dev.neolao.omniretro.touch.playedLayout
 import dev.neolao.omniretro.touch.profileOptions
 import dev.neolao.omniretro.touch.splitScreen
 import dev.neolao.omniretro.touch.touchArea
+import dev.neolao.omniretro.touch.touchInUse
 import dev.neolao.omniretro.ui.AppButton
 import dev.neolao.omniretro.ui.ButtonKind
 import dev.neolao.omniretro.ui.EdgeToEdgeBars
 import dev.neolao.omniretro.ui.OmniRetroTheme
+import dev.neolao.omniretro.ui.isTelevision
 import dev.neolao.omniretro.ui.sizeAndLimitText
+import dev.neolao.omniretro.ui.startFocus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -326,8 +330,7 @@ class GameActivity : ComponentActivity() {
     /** The player answered the DeSmuME save offer of this game: it is not made again in this session. */
     private var dsvAnswered = false
     private var folderMessage by mutableStateOf<String?>(null)
-    private val folderPicker =
-        registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { onFolderPicked(it) }
+    private val folderPicker = registerFolderPicker { onFolderPicked(it) }
     private var gamepadPresent by mutableStateOf(false)
     private var vibrateOnTouch by mutableStateOf(true)
     private var touchLayoutVersion by mutableStateOf(0)
@@ -350,6 +353,9 @@ class GameActivity : ComponentActivity() {
     private val playerPads by lazy { PlayerPads(players) }
     private val rumbleState = RumbleState()
     private val rumbleMotors by lazy { RumbleMotors(this) }
+
+    // A fixed fact of the device, read once.
+    private val television by lazy { isTelevision(this) }
     private val tiltAvailable by lazy { TiltSensor.isAvailable(this) }
     private val tiltOutput = TiltOutput { stick, x, y -> retroView?.motion(stick, x, y) }
 
@@ -428,7 +434,9 @@ class GameActivity : ComponentActivity() {
         if (system == DS_SYSTEM) {
             shownDsScreen = dsLastScreens.get(gameKey)
         }
-        requestedOrientation = Settings(this).gameOrientation.requested
+        if (!television) {
+            requestedOrientation = Settings(this).gameOrientation.requested
+        }
         loadLibraryTitles()
         val aside = openAppFolder("set-aside") { setAsideFolder(filesDir, system) }
         val backups = openAppFolder("backups") { backupsFolder(filesDir, system, create = true) }
@@ -758,7 +766,7 @@ class GameActivity : ComponentActivity() {
 
     private fun pickFolder(purpose: PickPurpose) {
         pendingPick = purpose
-        folderPicker.launch(null)
+        folderPicker.launch(FolderRole.Save)
     }
 
     /** After the picker: the folder is probed and adopted, then the save is read from it. */
@@ -1114,7 +1122,7 @@ class GameActivity : ComponentActivity() {
         val wanted =
             rumbleState.wanted(
                 padOf = { playerPads.deviceOf(it) },
-                touchOnPort0 = !gamepadPresent,
+                touchOnPort0 = touchInUse(gamepadPresent, television),
             )
         rumbleMotors.apply(wanted)
     }
@@ -1128,7 +1136,7 @@ class GameActivity : ComponentActivity() {
     }
 
     private fun offeredTiltControls(): List<TiltControl> {
-        if (!tiltAvailable) {
+        if (!tiltAvailable || television) {
             return emptyList()
         }
         return tiltControlsOf(system)
@@ -1175,6 +1183,12 @@ class GameActivity : ComponentActivity() {
         val change = playerPads.sync(devices.associate { it.id to it.controllerNumber })
         applyRumble()
         applyTilt()
+        if (state == GameState.WaitingForGamepad) {
+            if (!mustWaitForGamepad(television, playerPads)) {
+                runAgain()
+            }
+            return
+        }
         if (state != GameState.Running) {
             return
         }
@@ -1295,9 +1309,8 @@ class GameActivity : ComponentActivity() {
             if (resume != null && !restore(view, resume.state, resume.disc)) {
                 toast(R.string.resume_failed)
             }
-            saves?.markStarted()
             if (state == GameState.Loading) {
-                state = GameState.Running
+                runOrWait()
             }
             applyFastForward()
             if (saveRam != null && !refused) {
@@ -1384,8 +1397,8 @@ class GameActivity : ComponentActivity() {
         } else {
             return
         }
-        // Paused meanwhile: the report replaces the pause panel; any other screen is a problem shown first.
-        if (state != GameState.Running && state != GameState.Paused) {
+        // Paused or waiting meanwhile: the report replaces that screen; any other screen is a problem shown first.
+        if (!state.hasStarted()) {
             return
         }
         state = shown
@@ -1443,7 +1456,7 @@ class GameActivity : ComponentActivity() {
                         .hidingAll(unusedFaceButtons + tiltedControls)
                         .applyTo(defaultPlacement, area)
                 }
-            val touch = !gamepadPresent
+            val touch = touchInUse(gamepadPresent, television)
             val slot =
                 pictureSlot(
                     touch,
@@ -1456,7 +1469,7 @@ class GameActivity : ComponentActivity() {
             val layout = pictureLayout(slot, LocalDensity.current.density, placement.landscape, size, display)
             if (view != null && state != GameState.Error) {
                 AndroidView(factory = { view.surface }, modifier = pictureModifier(layout.rect))
-                val started = state == GameState.Running || state == GameState.Paused
+                val started = state.hasStarted()
                 LaunchedEffect(view, ds, started) {
                     if (started) {
                         pushDsView(view, ds)
@@ -1528,6 +1541,11 @@ class GameActivity : ComponentActivity() {
                                 stringResource(R.string.dsv_convert_yes) to { convertDsvThenStart(s) },
                                 stringResource(R.string.dsv_convert_no) to { startWithoutDsv() },
                             ),
+                    )
+                GameState.WaitingForGamepad ->
+                    SaveProblemScreen(
+                        message = stringResource(R.string.game_waiting_for_gamepad),
+                        actions = listOf(stringResource(R.string.game_back) to { quitWhenIdle() }),
                     )
                 GameState.Error -> ErrorScreen()
                 GameState.SaveUnreadable ->
@@ -1740,11 +1758,21 @@ class GameActivity : ComponentActivity() {
         }
     }
 
-    /** Back to the game: the emulation runs again and the touch controls come back. */
+    /** Back to the game, or to the wait for a gamepad ([runOrWait]). */
     private fun runAgain() {
         screenshot = null
-        state = GameState.Running
+        runOrWait()
         applyFastForward()
+    }
+
+    /** Both ways into Running go through here: a television game without a gamepad on port 0 waits instead. */
+    private fun runOrWait() {
+        if (mustWaitForGamepad(television, playerPads)) {
+            state = GameState.WaitingForGamepad
+            return
+        }
+        saves?.markStarted()
+        state = GameState.Running
     }
 
     private fun applyFastForward() {
@@ -2111,6 +2139,7 @@ class GameActivity : ComponentActivity() {
             onOption = { option, value -> changeGameOption(option, value) },
             onDisplay = { changeGameDisplay(it) },
             onTilt = { changeGameTilt(it) },
+            television = television,
         )
 
     private suspend fun redrawWithoutAdvancing(
@@ -2330,6 +2359,7 @@ class GameActivity : ComponentActivity() {
         onRecalibrateTilt = { recalibrateTilt() },
         onRestart = { restart() },
         onQuit = { quitWhenIdle() },
+        television = television,
     )
 
     // A state action still running owns the pause: leaving now would let it act on another screen.
@@ -2499,7 +2529,7 @@ class GameActivity : ComponentActivity() {
     @Composable
     private fun ErrorScreen() {
         Column(
-            modifier = Modifier.fillMaxSize().padding(16.dp),
+            modifier = Modifier.fillMaxSize().padding(16.dp).startFocus(),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

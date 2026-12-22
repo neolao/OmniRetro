@@ -51,6 +51,7 @@ import dev.neolao.omniretro.ui.ButtonKind
 import dev.neolao.omniretro.ui.GroupNote
 import dev.neolao.omniretro.ui.GroupSubtitle
 import dev.neolao.omniretro.ui.ListRow
+import dev.neolao.omniretro.ui.startFocus
 
 /**
  * What the game options screen shows and does for the played game: its option [rows], its own display fields over the
@@ -72,6 +73,8 @@ class GameOptionsActions(
     val onOption: (CoreOption, String?) -> Unit,
     val onDisplay: (DisplayOverrides) -> Unit,
     val onTilt: (TiltSetting) -> Unit,
+    /** A television has no side bands to set: they belong to the touch controls. */
+    val television: Boolean,
 )
 
 private enum class DisplayField(
@@ -101,6 +104,8 @@ private val DS_FIELDS =
         DisplayField.HybridRatio,
         DisplayField.Gap,
     )
+
+private val BAND_FIELDS = setOf(DisplayField.Bands, DisplayField.BandWidth)
 
 /** Whether a DS row is worth showing: the small screen size and the gap only when a layout in force uses them. */
 private fun isShown(
@@ -147,7 +152,8 @@ fun GameOptionsScreen(
     var editingField by remember { mutableStateOf<DisplayField?>(null) }
     var editingHeld by remember { mutableStateOf(false) }
     var editingTilt by remember { mutableStateOf<TiltField?>(null) }
-    PausePage(stringResource(R.string.pause_game_options), onBack) {
+    val television = actions.television
+    PausePage(stringResource(R.string.pause_game_options), onBack, contentModifier = Modifier.startFocus()) {
         if (actions.rows.isEmpty()) {
             GroupNote(stringResource(R.string.core_options_empty), Modifier.padding(4.dp))
         }
@@ -184,7 +190,7 @@ fun GameOptionsScreen(
         }
         GroupSubtitle(stringResource(R.string.game_options_display))
         for (field in DisplayField.entries) {
-            if (!isShown(field, actions)) {
+            if (!isShown(field, actions) || (television && field in BAND_FIELDS)) {
                 continue
             }
             ListRow(

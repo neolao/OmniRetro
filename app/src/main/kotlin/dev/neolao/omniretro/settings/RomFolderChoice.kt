@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
-import android.util.Log
 import dev.neolao.omniretro.folder.StoreReadTree
 import dev.neolao.omniretro.folder.TreeFolder
 import dev.neolao.omniretro.library.RomFolderSource
@@ -13,7 +12,6 @@ import dev.neolao.omniretro.library.addRomFolder
 import dev.neolao.omniretro.library.replaceRomFolder
 import java.io.IOException
 
-private const val LOG_TAG = "OmniRetro"
 private const val READ = Intent.FLAG_GRANT_READ_URI_PERMISSION
 
 /** Serializes the changes of the ROM folder list, a read then a write of the preferences. */
@@ -68,10 +66,7 @@ fun chooseRomFolder(
         if (updated == null) {
             return RomFolderResult.Overlaps
         }
-        try {
-            context.contentResolver.takePersistableUriPermission(tree, READ)
-        } catch (e: SecurityException) {
-            Log.w(LOG_TAG, "Cannot keep access to $tree", e)
+        if (!keepAccess(context, tree, READ)) {
             return RomFolderResult.NoAccess
         }
         settings.romFolderUris = updated

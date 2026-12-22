@@ -17,6 +17,7 @@ import dev.neolao.omniretro.R
 import dev.neolao.omniretro.ui.AppButton
 import dev.neolao.omniretro.ui.ButtonKind
 import dev.neolao.omniretro.ui.sizeText
+import dev.neolao.omniretro.ui.startFocus
 import dev.neolao.omniretro.update.Release
 import dev.neolao.omniretro.update.UpdateFailure
 import dev.neolao.omniretro.update.UpdateState
@@ -64,6 +65,7 @@ private fun AvailableDialog(
             AppButton(
                 ButtonKind.Text,
                 onClick = onUpdate,
+                modifier = Modifier.startFocus(),
             ) { Text(stringResource(R.string.update_install)) }
         },
         dismissButton = {
@@ -96,6 +98,7 @@ private fun DownloadingDialog(
             AppButton(
                 ButtonKind.Text,
                 onClick = onCancel,
+                modifier = Modifier.startFocus(),
             ) { Text(stringResource(R.string.update_cancel)) }
         },
     )
@@ -110,7 +113,9 @@ private fun PermissionDialog(
         onDismissRequest = onLater,
         text = { Text(stringResource(R.string.update_permission)) },
         confirmButton = {
-            AppButton(ButtonKind.Text, onClick = onOpenSettings) { Text(stringResource(R.string.update_open_settings)) }
+            AppButton(ButtonKind.Text, onClick = onOpenSettings, modifier = Modifier.startFocus()) {
+                Text(stringResource(R.string.update_open_settings))
+            }
         },
         dismissButton = {
             AppButton(
@@ -133,6 +138,7 @@ private fun FailedDialog(
             AppButton(
                 ButtonKind.Text,
                 onClick = onRetry,
+                modifier = Modifier.startFocus(),
             ) { Text(stringResource(R.string.update_retry)) }
         },
         dismissButton = {

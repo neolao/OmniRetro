@@ -1,10 +1,6 @@
 package dev.neolao.omniretro.settings
 
-import android.content.Context
-import android.content.Intent
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,19 +41,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-// The value of DocumentsContract.EXTRA_PROMPT (API 26), ignored by the picker of older versions.
-private const val EXTRA_PROMPT = "android.provider.extra.PROMPT"
-
-/** The system folder picker, told it is for the BIOS folder. */
-private class PickBiosFolder(
-    private val prompt: String,
-) : ActivityResultContracts.OpenDocumentTree() {
-    override fun createIntent(
-        context: Context,
-        input: Uri?,
-    ): Intent = super.createIntent(context, input).putExtra(EXTRA_PROMPT, prompt)
-}
-
 /**
  * The BIOS folder row, shared by Settings and the setup: tap it to choose or change the folder, Remove forgets it.
  * [onChosenChange] reports whether a folder is set, each time the state changes.
@@ -95,9 +78,8 @@ fun BiosFolderRow(
         }
     }
 
-    val prompt = stringResource(R.string.settings_bios_picker_prompt)
     val picker =
-        rememberLauncherForActivityResult(remember(prompt) { PickBiosFolder(prompt) }) { uri ->
+        rememberFolderPicker { uri ->
             if (uri != null) {
                 choose(uri)
             }
@@ -111,7 +93,7 @@ fun BiosFolderRow(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             ListRow(
                 label = folderText(folder),
-                onClick = { picker.launch(null) },
+                onClick = { picker.launch(FolderRole.Bios) },
                 modifier = chooseModifier.weight(1f),
             )
             if (folder != BiosFolderState.None) {

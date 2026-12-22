@@ -40,6 +40,10 @@ fun releaseUnneededGrant(
     uri: String,
     held: Int,
 ) {
+    // An own tree holds no system grant: its access is the storage access of the app.
+    if (isOwnTree(context, Uri.parse(uri))) {
+        return
+    }
     val settings = Settings(context)
     val id = romFolderId(uri)
     val needed =

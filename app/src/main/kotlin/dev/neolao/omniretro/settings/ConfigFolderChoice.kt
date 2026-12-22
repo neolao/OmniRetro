@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import android.util.Log
 import dev.neolao.omniretro.OmniRetroApplication
 import dev.neolao.omniretro.folder.TreeFolder
 import dev.neolao.omniretro.library.Game
@@ -16,7 +15,6 @@ import dev.neolao.omniretro.share.MadeOn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private const val LOG_TAG = "OmniRetro"
 private const val READ_WRITE = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
 
 /** What this device and app version are, as written into the files made in the config folder and the shared configs. */
@@ -43,10 +41,7 @@ fun localConfigStore(context: Context): LocalConfigStore {
 fun configRoot(context: Context): ConfigRoot {
     val stored = Settings(context).configFolderUri
     val resolver = context.contentResolver
-    val permitted =
-        resolver.persistedUriPermissions.any {
-            it.uri.toString() == stored && it.isReadPermission && it.isWritePermission
-        }
+    val permitted = hasAccess(context, stored, write = true)
     return resolveConfigRoot(stored, permitted) { uri ->
         val root = TreeFolder.root(resolver, Uri.parse(uri))
         ConfigRoot.Chosen(root, root.displayName())
@@ -85,10 +80,7 @@ fun chooseConfigFolder(
 ): ConfigChoice {
     val resolver = context.contentResolver
     val settings = Settings(context)
-    try {
-        resolver.takePersistableUriPermission(tree, READ_WRITE)
-    } catch (e: SecurityException) {
-        Log.w(LOG_TAG, "Cannot keep access to $tree", e)
+    if (!keepAccess(context, tree, READ_WRITE)) {
         return ConfigChoice.Refused
     }
     val previous = settings.configFolderUri

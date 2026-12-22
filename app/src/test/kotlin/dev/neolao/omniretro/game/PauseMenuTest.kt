@@ -22,27 +22,59 @@ class PauseMenuTest {
             )
         assertEquals(
             expected,
-            pauseGroups(hasProfiles = true, oneScreen = false, discCount = 0, canRecalibrateTilt = false),
+            pauseGroups(
+                hasProfiles = true,
+                oneScreen = false,
+                discCount = 0,
+                canRecalibrateTilt = false,
+                touchControls = true,
+            ),
         )
     }
 
     @Test
     fun `groups leave out the touch profile when there are no profiles and keep the other entries`() {
-        val settings = pauseGroups(hasProfiles = false, oneScreen = false, discCount = 0, canRecalibrateTilt = false)[2]
+        val settings =
+            pauseGroups(
+                hasProfiles = false,
+                oneScreen = false,
+                discCount = 0,
+                canRecalibrateTilt = false,
+                touchControls = true,
+            )[2]
         assertEquals(listOf(PauseEntry.Display, PauseEntry.GameOptions, PauseEntry.TouchControls), settings)
         assertEquals(
             4,
-            pauseGroups(hasProfiles = false, oneScreen = false, discCount = 0, canRecalibrateTilt = false).size,
+            pauseGroups(
+                hasProfiles = false,
+                oneScreen = false,
+                discCount = 0,
+                canRecalibrateTilt = false,
+                touchControls = true,
+            ).size,
         )
         assertEquals(
             listOf(PauseEntry.Restart, PauseEntry.Quit),
-            pauseGroups(hasProfiles = false, oneScreen = false, discCount = 0, canRecalibrateTilt = false).last(),
+            pauseGroups(
+                hasProfiles = false,
+                oneScreen = false,
+                discCount = 0,
+                canRecalibrateTilt = false,
+                touchControls = true,
+            ).last(),
         )
     }
 
     @Test
     fun `groups offer the screen switch first among the settings only on one screen`() {
-        val withSwitch = pauseGroups(hasProfiles = false, oneScreen = true, discCount = 0, canRecalibrateTilt = false)
+        val withSwitch =
+            pauseGroups(
+                hasProfiles = false,
+                oneScreen = true,
+                discCount = 0,
+                canRecalibrateTilt = false,
+                touchControls = true,
+            )
 
         assertEquals(
             listOf(PauseEntry.SwitchScreen, PauseEntry.Display, PauseEntry.GameOptions, PauseEntry.TouchControls),
@@ -55,14 +87,29 @@ class PauseMenuTest {
                 oneScreen = false,
                 discCount = 0,
                 canRecalibrateTilt = false,
+                touchControls = true,
             ).flatten()
         assertFalse(entries.contains(PauseEntry.SwitchScreen))
     }
 
     @Test
     fun `groups offer the disc change after the screen switch only with two discs or more`() {
-        val two = pauseGroups(hasProfiles = false, oneScreen = true, discCount = 2, canRecalibrateTilt = false)
-        val three = pauseGroups(hasProfiles = false, oneScreen = false, discCount = 3, canRecalibrateTilt = false)
+        val two =
+            pauseGroups(
+                hasProfiles = false,
+                oneScreen = true,
+                discCount = 2,
+                canRecalibrateTilt = false,
+                touchControls = true,
+            )
+        val three =
+            pauseGroups(
+                hasProfiles = false,
+                oneScreen = false,
+                discCount = 3,
+                canRecalibrateTilt = false,
+                touchControls = true,
+            )
 
         assertEquals(
             listOf(
@@ -87,6 +134,7 @@ class PauseMenuTest {
                     oneScreen = false,
                     discCount = count,
                     canRecalibrateTilt = false,
+                    touchControls = true,
                 ).flatten()
             assertFalse(entries.contains(PauseEntry.ChangeDisc))
         }
@@ -116,11 +164,55 @@ class PauseMenuTest {
 
     @Test
     fun `groups end the settings with the tilt recalibration only when asked`() {
-        val with = pauseGroups(hasProfiles = true, oneScreen = false, discCount = 0, canRecalibrateTilt = true)
-        val without = pauseGroups(hasProfiles = true, oneScreen = false, discCount = 0, canRecalibrateTilt = false)
+        val with =
+            pauseGroups(
+                hasProfiles = true,
+                oneScreen = false,
+                discCount = 0,
+                canRecalibrateTilt = true,
+                touchControls = true,
+            )
+        val without =
+            pauseGroups(
+                hasProfiles = true,
+                oneScreen = false,
+                discCount = 0,
+                canRecalibrateTilt = false,
+                touchControls = true,
+            )
 
         assertEquals(PauseEntry.RecalibrateTilt, with[2].last())
         assertEquals(without[2] + PauseEntry.RecalibrateTilt, with[2])
         assertFalse(without.flatten().contains(PauseEntry.RecalibrateTilt))
+    }
+
+    @Test
+    fun `groups leave out every touch entry without touch controls`() {
+        val entries =
+            pauseGroups(
+                hasProfiles = true,
+                oneScreen = false,
+                discCount = 0,
+                canRecalibrateTilt = true,
+                touchControls = false,
+            )
+        assertEquals(listOf(PauseEntry.Display, PauseEntry.GameOptions), entries[2])
+    }
+
+    @Test
+    fun `groups keep the other settings and the four groups without touch controls`() {
+        val groups =
+            pauseGroups(
+                hasProfiles = false,
+                oneScreen = true,
+                discCount = 2,
+                canRecalibrateTilt = false,
+                touchControls = false,
+            )
+        assertEquals(
+            listOf(PauseEntry.SwitchScreen, PauseEntry.ChangeDisc, PauseEntry.Display, PauseEntry.GameOptions),
+            groups[2],
+        )
+        assertEquals(4, groups.size)
     }
 }
