@@ -81,8 +81,8 @@ android {
         applicationId = "dev.neolao.omniretro"
         minSdk = 23
         targetSdk = 35
-        versionCode = 14
-        versionName = "0.13.0"
+        versionCode = 15
+        versionName = "0.14.0"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
 

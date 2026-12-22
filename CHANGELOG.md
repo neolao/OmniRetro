@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-22
+
 ### Added
 - OmniRetro runs on Android TV: it appears in the TV's launcher, and its library and settings, folders included, are used entirely with the remote. Each screen opens with something selected, and holding OK on a game opens its menu. Games are played with a gamepad and no touch control shows; without one, a message asks to connect it and the game starts as soon as it is there. Settings that need a touchscreen, side bands and tilt are hidden on a TV. The app still needs a 64-bit Android: it does not install on a 32-bit TV or streaming stick.
 - On a device without Android's folder picker, as on many TVs, OmniRetro shows its own folder browser for the ROM, save, BIOS and config folders. It asks for the access to files only then, and a refusal changes nothing. On such a device, **Open ROM** and the import and export of a game's config are hidden.
@@ -152,7 +154,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A save the emulator did not take (for example a file from another emulator), or that the game erased or rewrote right after starting, was silently replaced by the game's blank save when leaving the game. The game now pauses and explains it, naming the sizes, the original file is never overwritten, and you can quit or play on with your progress set aside.
 - Force-stopping OmniRetro during a game no longer shows "stopped unexpectedly" at the next launch; the crash screen appears only after a real crash of the game (on Android 11 and later, which record why the game ended).
 
-[Unreleased]: https://github.com/neolao/OmniRetro/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/neolao/OmniRetro/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/neolao/OmniRetro/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/neolao/OmniRetro/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/neolao/OmniRetro/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/neolao/OmniRetro/compare/v0.11.0...v0.12.0
