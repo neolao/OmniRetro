@@ -1,5 +1,5 @@
 ---
-status: todo
+status: blocked
 ---
 # Choose The Core Of A System
 
@@ -14,3 +14,8 @@ When several cores can play the same system (for example melonDS, DeSmuME and No
 
 ## Notes
 Open questions: one choice per system only, or also per game; what happens to saves (save RAM) when the core changes, since formats can differ between cores (melonDS and DeSmuME for example); per-core display and core options, which today are stored per system; how a second core is bundled (app size, ADR 020/021 tables are one row per system and the core id is written in every save state); whether a core missing for the device's ABI is hidden. Related: rom/RomResolver.kt `Core`, jniLibs/README.md, item 054 (first system with several candidate cores).
+
+## Blocked
+2026-12-23: no console has a second core today, so the choice would never show: each of the 16 libraries in `app/src/main/jniLibs/arm64-v8a` plays its own consoles only. The choice screen, the per-core state and save rules and the per-core options are all needed only once a console has two cores; building them first gives code nobody can use or try, and which second core to add (and its cost in app size) is the Product Owner's call.
+- To decide: which console gets a second core first. A candidate that costs no new binary: Game Boy and Game Boy Color with mGBA, already bundled for the Game Boy Advance, next to Gambatte (that mGBA plays them is believed, not checked here). Otherwise a new core adds its size to the APK for every device (about 1 to 30 MB each, to measure), for example DeSmuME next to melonDS on the Nintendo DS.
+- The open questions of the notes (one choice per console or per game, what happens to saves when the core changes, per-core display and options) are settled with that first pair, then `/vibe:feature 065` puts the item back in play.
