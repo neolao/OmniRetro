@@ -293,4 +293,12 @@ class DsOptionChangesTest {
             dsOptionChanges(stacked, third),
         )
     }
+
+    @Test
+    fun `each view tells its screen layout`() {
+        assertEquals(DsLayout.STACKED, DsView.Stacked(true, DsGap.NONE).layout)
+        assertEquals(DsLayout.SIDE_BY_SIDE, DsView.SideBySide(false).layout)
+        assertEquals(DsLayout.HYBRID, DsView.Hybrid(DsScreen.TOP, DsHybridRatio.HALF).layout)
+        assertEquals(DsLayout.ONE_SCREEN, DsView.OneScreen(DsScreen.BOTTOM).layout)
+    }
 }

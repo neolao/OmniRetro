@@ -233,4 +233,16 @@ class TouchProfileSetTest {
     }
 
     private fun escapedLayoutText(): String = java.net.URLEncoder.encode(layoutAt(0.1f).encode(), "UTF-8")
+
+    @Test
+    fun `keeping some layouts blanks the others and keeps the rest of the set`() {
+        val screen = TouchControl.Action(1, TouchAction.Screen)
+        val withScreen = CustomLayout((GBA_PAD + screen).associateWith { ControlSpot(0.5f, 0.5f, 1f) })
+        val (two, second) = start.create("Fight", TouchProfile(9, "x", withScreen), ::profileName)
+        val set = two.setDefault(second.id)
+        val kept = set.keepingLayouts { it == withScreen }
+        assertEquals(listOf(null, withScreen), kept.profiles.map { it.layout })
+        assertEquals(listOf("Default", "Fight"), kept.profiles.map { it.name })
+        assertEquals(second.id, kept.defaultId)
+    }
 }

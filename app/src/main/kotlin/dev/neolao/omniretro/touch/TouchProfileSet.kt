@@ -150,6 +150,20 @@ data class TouchProfileSet(
         return titles[key] ?: assignment.gameName
     }
 
+    /** The same profiles, those whose own layout does not pass [keep] going back to the default placement. */
+    fun keepingLayouts(keep: (CustomLayout) -> Boolean): TouchProfileSet =
+        copy(
+            profiles =
+                profiles.map { profile ->
+                    val layout = profile.layout
+                    if (layout != null && !keep(layout)) {
+                        profile.copy(layout = null)
+                    } else {
+                        profile
+                    }
+                },
+        )
+
     fun unassign(gameKey: String): TouchProfileSet = copy(assignments = assignments - gameKey)
 
     private fun mapProfile(

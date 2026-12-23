@@ -145,24 +145,34 @@ fun dsScreensOf(ids: DsStoredIds): DsScreensSetting {
 
 /** The layout in force: the setting resolved with the orientation and, on one screen, the screen shown. */
 sealed class DsView {
+    abstract val layout: DsLayout
+
     data class Stacked(
         val swap: Boolean,
         val gap: DsGap,
-    ) : DsView()
+    ) : DsView() {
+        override val layout get() = DsLayout.STACKED
+    }
 
     data class SideBySide(
         val swap: Boolean,
-    ) : DsView()
+    ) : DsView() {
+        override val layout get() = DsLayout.SIDE_BY_SIDE
+    }
 
     /** [big] is the screen drawn large, the other one is drawn small beside it. */
     data class Hybrid(
         val big: DsScreen,
         val ratio: DsHybridRatio,
-    ) : DsView()
+    ) : DsView() {
+        override val layout get() = DsLayout.HYBRID
+    }
 
     data class OneScreen(
         val shown: DsScreen,
-    ) : DsView()
+    ) : DsView() {
+        override val layout get() = DsLayout.ONE_SCREEN
+    }
 }
 
 /** A part of the picture as fractions of its width and height. */

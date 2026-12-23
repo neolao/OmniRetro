@@ -1,5 +1,7 @@
 package dev.neolao.omniretro.touch
 
+import dev.neolao.omniretro.display.DsLayout
+
 private val GBA_PAD =
     listOf(
         TouchControl.Dpad,
@@ -125,9 +127,27 @@ private val SNES_PAD =
         TouchControl.Select,
     )
 
+private const val NDS_STACKED = "nds_stacked"
+private const val NDS_SIDE = "nds_side"
+private const val NDS_HYBRID = "nds_hybrid"
+private const val NDS_ONE = "nds_one"
+
+/** The pad id of a Nintendo DS game drawn in [layout]: each screen layout keeps its own touch layouts. */
+fun dsPadId(layout: DsLayout): String =
+    when (layout) {
+        DsLayout.STACKED -> NDS_STACKED
+        DsLayout.SIDE_BY_SIDE -> NDS_SIDE
+        DsLayout.HYBRID -> NDS_HYBRID
+        DsLayout.ONE_SCREEN -> NDS_ONE
+    }
+
+/** The screen layout whose pad id is [padId]; null for any other id, the former `nds` one included. */
+fun dsLayoutOfPadId(padId: String): DsLayout? = DsLayout.entries.firstOrNull { dsPadId(it) == padId }
+
 /**
  * The default controls of the pad [padId], in drawing order: exactly its buttons. A pad id is a system id as the game
- * library names it, or [verticalPadId] of a system. Null for an id with no known pad: it has no touch controls.
+ * library names it, [verticalPadId] of a system, or [dsPadId] of a Nintendo DS screen layout. Null for an id with no
+ * known pad: it has no touch controls.
  */
 fun padOf(padId: String): List<TouchControl.Default>? =
     when (padId) {
@@ -138,7 +158,7 @@ fun padOf(padId: String): List<TouchControl.Default>? =
         "psp" -> PSP_PAD
         "n64" -> N64_PAD
         "sms", "gg", "ngp", "ngc" -> ONE_PILL_PAD
-        "snes", "nds" -> SNES_PAD
+        "snes", "nds", NDS_STACKED, NDS_SIDE, NDS_HYBRID, NDS_ONE -> SNES_PAD
         "atari2600" -> ATARI_2600_PAD
         "atari7800" -> ATARI_7800_PAD
         "lynx" -> LYNX_PAD
@@ -151,7 +171,7 @@ fun padOf(padId: String): List<TouchControl.Default>? =
 /** The pad id of [system] held vertically. */
 fun verticalPadId(system: String): String = system + VERTICAL_SUFFIX
 
-/** Every pad id a game of [system] can show: its own, then the vertical one when the console has it. */
+/** The pad ids of [system] whose buttons can differ: its own, then the vertical one when the console has it. */
 fun padIdsOf(system: String): List<String> {
     val vertical = verticalPadId(system)
     if (padOf(vertical) == null) {

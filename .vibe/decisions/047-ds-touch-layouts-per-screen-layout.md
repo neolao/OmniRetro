@@ -1,0 +1,10 @@
+---
+date: 2026-12-23
+status: accepted
+---
+# Nintendo DS touch layouts per screen layout
+**Context:** A Nintendo DS touch layout was kept per console and orientation only (ADR 026 gives each orientation its own screen layout). A layout made in One large screen then applied in Stacked: the Switch screen button stayed visible, and the L and R buttons placed below a one-screen picture ended up on the lower screen.
+**Decision:** A DS game's touch pad id follows the screen layout in force: `nds_stacked`, `nds_side`, `nds_hybrid`, `nds_one` (`dsPadId`), all with the SNES pad. Touch profiles, their default, per-game choices and opacity are stored per pad id and orientation, as for any other pad, so the Switch screen button, which can only be added in One large screen, only exists in those layouts. The settings screen of the console shows the default profile per screen layout and orientation. Before a pad id has anything stored, it starts from what was saved under the former `nds` id (profiles, or the older single layout), by a heuristic applied per profile: a layout holding a Switch screen button goes to One large screen only; any other layout goes to the default screen layout of its orientation only (portrait: Stacked, landscape: Side by side). Elsewhere the profile keeps its name, default, games and opacity but has the default placement; Big + small starts from the plain default profile. The first change writes the new key and ends the derivation; the `nds` keys are never written again nor deleted.
+**Reason:** One unit, "console + screen layout + orientation", with no new storage format and the same code for every console.
+**Limit:** A layout made in One large screen without a Switch screen button lands in Stacked or Side by side; Reset or the next edit fixes it for good.
+**Rejected alternatives:** Adapting one layout to the screen layout in force (the player's placement would change under them); dropping the old layouts (the player loses their work); copying the old layout to every screen layout (controls over the lower screen).

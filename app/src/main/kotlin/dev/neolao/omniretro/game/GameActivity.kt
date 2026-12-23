@@ -74,6 +74,7 @@ import dev.neolao.omniretro.bios.systemDirectory
 import dev.neolao.omniretro.display.ArcadeView
 import dev.neolao.omniretro.display.DS_SYSTEM
 import dev.neolao.omniretro.display.DisplaySettings
+import dev.neolao.omniretro.display.DsLayout
 import dev.neolao.omniretro.display.DsScreen
 import dev.neolao.omniretro.display.DsView
 import dev.neolao.omniretro.display.PictureRect
@@ -180,6 +181,8 @@ import dev.neolao.omniretro.touch.TouchPlacement
 import dev.neolao.omniretro.touch.TouchProfile
 import dev.neolao.omniretro.touch.applyTo
 import dev.neolao.omniretro.touch.availableActions
+import dev.neolao.omniretro.touch.dsLayoutOfPadId
+import dev.neolao.omniretro.touch.dsPadId
 import dev.neolao.omniretro.touch.faceButtonsToHide
 import dev.neolao.omniretro.touch.hasGamepad
 import dev.neolao.omniretro.touch.hidingAll
@@ -1473,7 +1476,7 @@ class GameActivity : ComponentActivity() {
             val ds = dsView(landscape)
             val held = wonderSwan()
             val arcade = arcade()
-            val padId = padIdOf(held, arcade)
+            val padId = padIdOf(ds, held, arcade)
             val size = gameSize(landscape)
             // A DS, a vertical WonderSwan and a vertical arcade game keep their picture clear of the controls below it in portrait; in landscape they are drawn over the picture.
             val touchLayout =
@@ -1489,9 +1492,9 @@ class GameActivity : ComponentActivity() {
                     splitScreen(content, gestureInsets, touchLayout, pad)
                 }
             val area = touchArea(content, gestureInsets)
-            // The profile follows the orientation: turning the phone switches to the one resolved for it.
+            // padId is a key: two Nintendo DS screen layouts can share a default placement.
             val profile =
-                remember(defaultPlacement, touchLayoutVersion) {
+                remember(padId, defaultPlacement, touchLayoutVersion) {
                     profiles.resolve(padId, gameKey, defaultPlacement.landscape)
                 }
             val saved = profile.layout
@@ -1988,11 +1991,15 @@ class GameActivity : ComponentActivity() {
         return arcadeView(arcadeGame)
     }
 
-    /** The id of the touch pad in force: the one of [held] on a WonderSwan, of [arcade] on an arcade game, else the system's. */
+    /** The id the touch controls and their profiles are kept by: the view's own when the console has one, else the system's. */
     private fun padIdOf(
+        ds: DsView?,
         held: WonderSwanView?,
         arcade: ArcadeView?,
     ): String {
+        if (ds != null) {
+            return dsPadId(ds.layout)
+        }
         if (held != null) {
             return held.padId
         }
@@ -2278,7 +2285,7 @@ class GameActivity : ComponentActivity() {
         profileId,
         area,
         opacity,
-        availableActions(statesAvailable, rewind != null, isOneScreen()),
+        availableActions(statesAvailable, rewind != null, dsLayoutOfPadId(padId) == DsLayout.ONE_SCREEN),
         vibrateOnTouch,
         padId,
     ) { id, landscape, change, opacity -> saveTouchLayout(padId, id, landscape, change, opacity) }

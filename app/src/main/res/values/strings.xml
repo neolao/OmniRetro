@@ -355,6 +355,7 @@
     <string name="profiles_delete_message">This profile will be deleted.</string>
     <string name="profiles_delete_games_message">These games use it and will use the default profile: %1$s.</string>
     <string name="settings_touch_profiles">Touch profiles — %1$s</string>
+    <string name="settings_touch_profiles_ds">%1$s — %2$s</string>
     <string name="pause_touch_controls">Touch controls</string>
     <string name="touch_edit_select">Select a button</string>
     <string name="touch_edit_previous">Previous control</string>

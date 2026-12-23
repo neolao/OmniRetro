@@ -1,5 +1,6 @@
 package dev.neolao.omniretro.settings
 
+import dev.neolao.omniretro.display.DS_SYSTEM
 import dev.neolao.omniretro.library.GameKey
 import dev.neolao.omniretro.touch.CustomLayout
 import dev.neolao.omniretro.touch.DeleteResult
@@ -7,7 +8,9 @@ import dev.neolao.omniretro.touch.TouchProfile
 import dev.neolao.omniretro.touch.TouchProfileSet
 import dev.neolao.omniretro.touch.decodeCustomLayout
 import dev.neolao.omniretro.touch.decodeTouchProfileSet
+import dev.neolao.omniretro.touch.dsLayoutOfPadId
 import dev.neolao.omniretro.touch.encode
+import dev.neolao.omniretro.touch.formerDsProfilesFor
 import dev.neolao.omniretro.touch.padOf
 
 private const val PROFILES_KEY = "touch_profiles_v1_"
@@ -16,7 +19,8 @@ private const val LEGACY_LAYOUT_KEY = "touch_layout_v1_"
 /**
  * The touch profiles of every system and orientation, one settings key each, read fresh at every call. A key that is
  * missing or unreadable reads as one default profile holding the layout still stored under the former
- * `touch_layout_v1_<system>_<orientation>` key; the first change writes the profiles and ends that migration.
+ * `touch_layout_v1_<system>_<orientation>` key; the first change writes the profiles and ends that migration. A Nintendo
+ * DS screen layout can start from what was saved under the former `nds` id (see [formerDsSetFor]).
  * A game is named by its [dev.neolao.omniretro.library.GameKey] text.
  */
 class TouchProfiles(
@@ -178,7 +182,23 @@ class TouchProfiles(
         if (decoded != null) {
             return decoded
         }
+        val former = formerDsSetFor(system, landscape)
+        if (former != null) {
+            return former
+        }
         return TouchProfileSet.initial(decodeCustomLayout(store.get(legacyKey(system, landscape)), pad), defaultName)
+    }
+
+    /** The former `nds` profiles as the screen layout of [padId] takes them; null when it takes none, or for another pad id. */
+    private fun formerDsSetFor(
+        padId: String,
+        landscape: Boolean,
+    ): TouchProfileSet? {
+        val layout = dsLayoutOfPadId(padId)
+        if (layout == null) {
+            return null
+        }
+        return formerDsProfilesFor(layout, landscape, load(DS_SYSTEM, landscape))
     }
 
     private fun load(

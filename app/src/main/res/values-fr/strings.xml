@@ -354,6 +354,7 @@
     <string name="profiles_delete_message">Ce profil sera supprimé.</string>
     <string name="profiles_delete_games_message">Ces jeux l\'utilisent et utiliseront le profil par défaut : %1$s.</string>
     <string name="settings_touch_profiles">Profils tactiles — %1$s</string>
+    <string name="settings_touch_profiles_ds">%1$s — %2$s</string>
     <string name="pause_touch_controls">Commandes tactiles</string>
     <string name="touch_edit_select">Sélectionnez un bouton</string>
     <string name="touch_edit_previous">Commande précédente</string>
