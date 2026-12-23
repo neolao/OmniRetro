@@ -11,7 +11,7 @@ data class PadsChange(
  * remaining pad becomes player 1 when the first one leaves; a pad beyond the [players] of the system has no port.
  */
 class PlayerPads(
-    private val players: Int,
+    private var players: Int,
 ) {
     private val numbers = mutableMapOf<Int, Int>()
 
@@ -33,9 +33,18 @@ class PlayerPads(
                 .filter { (deviceId, port) -> port != null && deviceId !in devices }
                 .map { (_, port) -> port!! + 1 }
                 .sorted()
-        val portChanged = before.any { (deviceId, port) -> port != null && port != portOf(deviceId) }
-        return PadsChange(lostPlayers, portChanged)
+        return PadsChange(lostPlayers, portsChangedSince(before))
     }
+
+    /** Takes [count] players from now on; true when a pad that had a port lost it. */
+    fun changePlayers(count: Int): Boolean {
+        val before = numbers.keys.associateWith { portOf(it) }
+        players = count
+        return portsChangedSince(before)
+    }
+
+    private fun portsChangedSince(before: Map<Int, Int?>): Boolean =
+        before.any { (deviceId, port) -> port != null && port != portOf(deviceId) }
 
     /** The core port of the device, null when it is no numbered pad or ranks beyond the players of the system. */
     fun portOf(deviceId: Int): Int? {

@@ -1,0 +1,10 @@
+---
+date: 2026-12-23
+status: accepted
+---
+# Up to four players, with a multitap chosen per game
+**Context:** ADR 038 plays two gamepads on a home console. The engine reads four ports, but on some consoles players 3 and 4 exist only through an adapter, which each core plugs in its own way.
+**Decision:** This replaces the number of players of ADR 038; the rest of it stands. NES, PC Engine, PC Engine CD, Nintendo 64 and Arcade take four gamepads as they are: their cores read four ports, and FCEUmm plugs the NES adapter for the games it lists (ports 3 and 4 must be set to its "Auto" controller). For Super Nintendo, PlayStation, Mega Drive and Sega CD the player picks the adapter in the options of the game, none by default: the multitap in port 2 (Super Nintendo) or port 1 (PlayStation), the Team Player in port 1 or the 4-Way Play (Mega Drive, Sega CD); each is an adapter of its own in the stored setting, so a config shared from one console never plugs the adapter of another. Mega Drive and Sega CD always count four gamepads, because the core adds two players by itself for a J-Cart cartridge. Super Nintendo and PlayStation take more than two gamepads only with it. The app owns the multitap option of the PlayStation core, hidden from the core options. Master System, Atari 2600 and Atari 7800 keep two players, handhelds one. Every port gets the controller of the console (ADR 021).
+**Reason:** An adapter plugged for every game breaks some: on PlayStation, player 2 moves to a socket that a two-player game does not read. Only the player knows what the game supports, and the two Mega Drive adapters are not interchangeable.
+**Limits:** A game may look for the adapter only when it starts, so it may have to be restarted. A Mega Drive, NES or other game for two players still counts a third gamepad as a player when it disconnects, which pauses the game.
+**Rejected alternatives:** Plugging the adapter as soon as a third gamepad is connected (a two-player game would lose player 2 because of an unused gamepad); a list of the games that support it (no source was found for the four consoles); a setting per console (it would break its two-player games).

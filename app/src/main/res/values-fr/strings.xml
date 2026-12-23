@@ -322,6 +322,12 @@
     <string name="console_held">Console tenue</string>
     <string name="tilt_control">Contrôle par inclinaison</string>
     <string name="tilt_sensitivity">Sensibilité de l\'inclinaison</string>
+    <string name="multitap_title">Joueurs 3 et 4</string>
+    <string name="multitap_none">Aucun</string>
+    <string name="multitap_on">Multitap</string>
+    <string name="multitap_team_player">Team Player</string>
+    <string name="multitap_four_way_play">4-Way Play</string>
+    <string name="multitap_hint">Seulement pour les jeux à 3 ou 4 joueurs. Si le jeu ne voit pas les joueurs 3 et 4, redémarrez-le.</string>
     <string name="tilt_touch_only">L\'inclinaison ne fonctionne qu\'avec les commandes tactiles</string>
     <string name="tilt_degrees">%1$d°</string>
     <string name="pause_recalibrate_tilt">Recalibrer l\'inclinaison</string>

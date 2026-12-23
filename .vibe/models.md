@@ -336,7 +336,7 @@ The words of an input name that are not printed on a pad, from string resources 
 |---|---|---|
 | lostPlayers | List<Int> | 1-based players whose pad left, sorted; the game pauses on the first while running |
 | portChanged | Boolean | a pad that had a port lost it or got another one; its held input is released |
-Returned by `PlayerPads.sync`; a pad's port is its rank among the connected numbered pads, none beyond `playersOf(system)` (ADR 038). Defined in: `app/src/main/kotlin/dev/neolao/omniretro/game/PlayerPads.kt`
+Returned by `PlayerPads.sync`; a pad's port is its rank among the connected numbered pads, none beyond `playersOf(system, multitap)` (ADR 038, 050). Defined in: `app/src/main/kotlin/dev/neolao/omniretro/game/PlayerPads.kt`
 
 ## SaveResult
 | Field | Type | Notes |

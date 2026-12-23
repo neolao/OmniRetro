@@ -166,3 +166,73 @@ class PlayerPadsDeviceOfTest {
         assertNull(pads.deviceOf(-1))
     }
 }
+
+class PlayerPadsPlayersTest {
+    @Test
+    fun `four pads play the four ports`() {
+        val pads = PlayerPads(4)
+        pads.sync(mapOf(10 to 1, 11 to 2, 12 to 3, 13 to 4))
+
+        assertEquals(listOf(0, 1, 2, 3), listOf(10, 11, 12, 13).map { pads.portOf(it) })
+    }
+
+    @Test
+    fun `a fifth pad has no port`() {
+        val pads = PlayerPads(4)
+        pads.sync(mapOf(10 to 1, 11 to 2, 12 to 3, 13 to 4, 14 to 5))
+
+        assertNull(pads.portOf(14))
+        assertNull(pads.deviceOf(4))
+    }
+
+    @Test
+    fun `raising the players gives the third pad a port without telling a change`() {
+        val pads = PlayerPads(2)
+        pads.sync(mapOf(10 to 1, 11 to 2, 12 to 3))
+
+        val portLost = pads.changePlayers(4)
+
+        assertEquals(2, pads.portOf(12))
+        assertFalse(portLost)
+    }
+
+    @Test
+    fun `lowering the players takes the port of the pads beyond and tells it`() {
+        val pads = PlayerPads(4)
+        pads.sync(mapOf(10 to 1, 11 to 2, 12 to 3, 13 to 4))
+
+        val portLost = pads.changePlayers(2)
+
+        assertNull(pads.portOf(12))
+        assertNull(pads.portOf(13))
+        assertEquals(1, pads.portOf(11))
+        assertTrue(portLost)
+    }
+
+    @Test
+    fun `keeping the players tells no change`() {
+        val pads = PlayerPads(2)
+        pads.sync(mapOf(10 to 1, 11 to 2))
+
+        assertFalse(pads.changePlayers(2))
+    }
+
+    @Test
+    fun `a third pad leaving with two players loses nothing`() {
+        val pads = PlayerPads(2)
+        pads.sync(mapOf(10 to 1, 11 to 2, 12 to 3))
+
+        val change = pads.sync(mapOf(10 to 1, 11 to 2))
+
+        assertEquals(emptyList<Int>(), change.lostPlayers)
+        assertFalse(change.portChanged)
+    }
+
+    @Test
+    fun `a third pad leaving with four players loses player 3`() {
+        val pads = PlayerPads(4)
+        pads.sync(mapOf(10 to 1, 11 to 2, 12 to 3))
+
+        assertEquals(listOf(3), pads.sync(mapOf(10 to 1, 11 to 2)).lostPlayers)
+    }
+}

@@ -2,6 +2,7 @@ package dev.neolao.omniretro.share
 
 import dev.neolao.omniretro.options.CoreOption
 import dev.neolao.omniretro.options.GameOverrides
+import dev.neolao.omniretro.options.effectiveMultitap
 
 /** The game an import is aimed at: the one whose menu was opened. */
 data class ImportTarget(
@@ -37,10 +38,10 @@ enum class DisplayField {
     ConsoleHeld,
     TiltControl,
     TiltAngle,
+    Multitap,
 }
 
-/** One display field whose override changes; a null value follows the system, except for the tilt
- * fields, whose values are never null. */
+/** One display field whose override changes; a null value follows the system, except for the tilt and the adapter, never null. */
 data class DisplayChange(
     val field: DisplayField,
     val old: String?,
@@ -83,7 +84,8 @@ fun planImport(
             skipped.add(key)
         }
     }
-    val overrides = GameOverrides(applied, config.overrides.display, config.overrides.tilt)
+    val multitap = effectiveMultitap(target.system, config.overrides.multitap)
+    val overrides = GameOverrides(applied, config.overrides.display, config.overrides.tilt, multitap)
     return ImportPlan(
         overrides = overrides,
         changes = optionChanges(catalog, system, current, overrides),
@@ -198,6 +200,7 @@ private fun displayChanges(
             Triple(DisplayField.ConsoleHeld, before.consoleHeld.id, after.consoleHeld.id),
             Triple(DisplayField.TiltControl, currentGame.tilt.control.id, importedGame.tilt.control.id),
             Triple(DisplayField.TiltAngle, currentGame.tilt.angle.toString(), importedGame.tilt.angle.toString()),
+            Triple(DisplayField.Multitap, currentGame.multitap.id, importedGame.multitap.id),
         )
     return pairs.filter { it.second != it.third }.map { DisplayChange(it.first, it.second, it.third) }
 }

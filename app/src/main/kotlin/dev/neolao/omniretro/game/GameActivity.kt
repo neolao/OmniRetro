@@ -102,10 +102,14 @@ import dev.neolao.omniretro.library.arcadeKey
 import dev.neolao.omniretro.options.CoreOption
 import dev.neolao.omniretro.options.DisplayOverrides
 import dev.neolao.omniretro.options.GameOverrides
+import dev.neolao.omniretro.options.MULTITAPS
+import dev.neolao.omniretro.options.Multitap
 import dev.neolao.omniretro.options.TiltControl
 import dev.neolao.omniretro.options.TiltSetting
 import dev.neolao.omniretro.options.changedValues
+import dev.neolao.omniretro.options.effectiveMultitap
 import dev.neolao.omniretro.options.listedOptions
+import dev.neolao.omniretro.options.multitapCoreOptions
 import dev.neolao.omniretro.options.optionRows
 import dev.neolao.omniretro.options.startOptionValues
 import dev.neolao.omniretro.options.withOption
@@ -364,8 +368,7 @@ class GameActivity : ComponentActivity() {
 
     // Read when the screen resumes: the input handlers run for every gamepad event.
     private var padRouting = PadRouting(PadMapping(emptyMap()), emptyMap())
-    private val players by lazy { playersOf(system) }
-    private val playerPads by lazy { PlayerPads(players) }
+    private val playerPads by lazy { PlayerPads(players()) }
     private val rumbleState = RumbleState()
     private val rumbleMotors by lazy { RumbleMotors(this) }
 
@@ -634,6 +637,7 @@ class GameActivity : ComponentActivity() {
         systemOptionValues = start.values
         systemDisplay = start.systemDisplay
         overrides = start.overrides
+        playerPads.changePlayers(players())
         display = overrides.display.over(systemDisplay)
         configReached = start.reached
         if (!start.reached) {
@@ -1377,8 +1381,8 @@ class GameActivity : ComponentActivity() {
      * Must run before a state is restored (ADR 021).
      */
     private suspend fun chooseController(view: CoreSession) {
-        for (port in 0 until players) {
-            val id = controllerIdOf(system, view.offeredControllers(port))
+        for (port in 0 until players()) {
+            val id = controllerIdOf(system, port, multitap(), view.offeredControllers(port))
             if (id != null) {
                 view.setControllerType(port, id)
             }
@@ -2020,6 +2024,7 @@ class GameActivity : ComponentActivity() {
         if (held != null) {
             options.putAll(held.coreOptions)
         }
+        options.putAll(multitapCoreOptions(system, multitap()))
         return options
     }
 
@@ -2175,7 +2180,36 @@ class GameActivity : ComponentActivity() {
         }
     }
 
-    /** Takes back every override of this game, core options, display and tilt, and applies the system values. */
+    /** Saves this game's adapter for players 3 and 4 and plugs it at once; a game may need a restart to see it. */
+    private fun changeGameMultitap(value: Multitap) {
+        stateAction(PauseWork(PauseEntry.GameOptions)) {
+            saveConfig { it.changeGame(configGame()) { current -> current.copy(multitap = value) } }
+            overrides = overrides.copy(multitap = value)
+            applyMultitap()
+        }
+    }
+
+    private fun multitap(): Multitap = effectiveMultitap(system, overrides.multitap)
+
+    private fun players(): Int = playersOf(system, multitap())
+
+    /** Gives the pads the ports of the new number of players, and tells the core the adapter and the controllers. */
+    private suspend fun applyMultitap() {
+        val portLost = playerPads.changePlayers(players())
+        val view = retroView
+        if (view == null) {
+            return
+        }
+        if (portLost) {
+            releaseGamepad(view)
+        }
+        for ((key, value) in multitapCoreOptions(system, multitap())) {
+            changeOption(view, key, value)
+        }
+        chooseController(view)
+    }
+
+    /** Takes back every override of this game, core options, display, tilt and adapter, and applies the system values. */
     private fun resetGameOptions() {
         stateAction(PauseWork(PauseEntry.GameOptions)) {
             val view = retroView
@@ -2186,6 +2220,7 @@ class GameActivity : ComponentActivity() {
             saveConfig { it.resetGame(configGame()) }
             overrides = GameOverrides.NONE
             pushOptions(before, GameOverrides.NONE)
+            applyMultitap()
             redrawWithoutAdvancing(view, systemDisplay)
         }
     }
@@ -2202,10 +2237,13 @@ class GameActivity : ComponentActivity() {
             hasConsoleHeld = wonderSwan() != null,
             tiltControls = offeredTiltControls(),
             tilt = overrides.tilt.copy(control = tiltControl()),
+            multitaps = MULTITAPS[system].orEmpty(),
+            multitap = multitap(),
             gamepadPresent = gamepadPresent,
             onOption = { option, value -> changeGameOption(option, value) },
             onDisplay = { changeGameDisplay(it) },
             onTilt = { changeGameTilt(it) },
+            onMultitap = { changeGameMultitap(it) },
             television = television,
         )
 

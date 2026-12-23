@@ -120,4 +120,5 @@ private fun fieldLabel(field: DisplayField): Int =
         DisplayField.ConsoleHeld -> R.string.console_held
         DisplayField.TiltControl -> R.string.tilt_control
         DisplayField.TiltAngle -> R.string.tilt_sensitivity
+        DisplayField.Multitap -> R.string.multitap_title
     }

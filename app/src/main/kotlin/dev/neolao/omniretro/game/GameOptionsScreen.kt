@@ -25,6 +25,7 @@ import dev.neolao.omniretro.display.PicturePosition
 import dev.neolao.omniretro.options.CoreOption
 import dev.neolao.omniretro.options.DisplayOverrides
 import dev.neolao.omniretro.options.DsOrientationOverride
+import dev.neolao.omniretro.options.Multitap
 import dev.neolao.omniretro.options.OptionRow
 import dev.neolao.omniretro.options.OptionSource
 import dev.neolao.omniretro.options.OverrideChoice
@@ -69,10 +70,14 @@ class GameOptionsActions(
     /** What the tilt can drive in this game; empty when the phone cannot sense it. */
     val tiltControls: List<TiltControl>,
     val tilt: TiltSetting,
+    /** The adapters for players 3 and 4 this console offers; empty when it needs none. */
+    val multitaps: List<Multitap>,
+    val multitap: Multitap,
     val gamepadPresent: Boolean,
     val onOption: (CoreOption, String?) -> Unit,
     val onDisplay: (DisplayOverrides) -> Unit,
     val onTilt: (TiltSetting) -> Unit,
+    val onMultitap: (Multitap) -> Unit,
     /** A television has no side bands to set: they belong to the touch controls. */
     val television: Boolean,
 )
@@ -151,6 +156,7 @@ fun GameOptionsScreen(
     var editing by remember { mutableStateOf<OptionRow?>(null) }
     var editingField by remember { mutableStateOf<DisplayField?>(null) }
     var editingHeld by remember { mutableStateOf(false) }
+    var editingMultitap by remember { mutableStateOf(false) }
     var editingTilt by remember { mutableStateOf<TiltField?>(null) }
     val television = actions.television
     PausePage(stringResource(R.string.pause_game_options), onBack, contentModifier = Modifier.startFocus()) {
@@ -188,6 +194,9 @@ fun GameOptionsScreen(
         if (actions.tiltControls.isNotEmpty()) {
             TiltRows(actions, onEdit = { editingTilt = it })
         }
+        if (actions.multitaps.isNotEmpty()) {
+            MultitapRow(actions, onEdit = { editingMultitap = true })
+        }
         GroupSubtitle(stringResource(R.string.game_options_display))
         for (field in DisplayField.entries) {
             if (!isShown(field, actions) || (television && field in BAND_FIELDS)) {
@@ -218,6 +227,9 @@ fun GameOptionsScreen(
     if (editingHeld) {
         HeldDialog(actions, onDone = { editingHeld = false })
     }
+    if (editingMultitap) {
+        MultitapDialog(actions, onDone = { editingMultitap = false })
+    }
     editingTilt?.let { field ->
         TiltDialog(field, actions, onDone = { editingTilt = null })
     }
@@ -229,6 +241,44 @@ fun GameOptionsScreen(
         )
     }
 }
+
+@Composable
+private fun MultitapRow(
+    actions: GameOptionsActions,
+    onEdit: () -> Unit,
+) {
+    var text = multitapLabel(actions.multitap)
+    if (actions.multitap != Multitap.NONE) {
+        text += "\n" + stringResource(R.string.multitap_hint)
+    }
+    ListRow(stringResource(R.string.multitap_title), onClick = onEdit, supporting = text)
+}
+
+@Composable
+private fun MultitapDialog(
+    actions: GameOptionsActions,
+    onDone: () -> Unit,
+) {
+    ChoiceDialog(
+        title = stringResource(R.string.multitap_title),
+        labels = actions.multitaps.map { multitapLabel(it) },
+        selected = actions.multitaps.indexOf(actions.multitap),
+        onPick = {
+            actions.onMultitap(actions.multitaps[it])
+            onDone()
+        },
+        onDismiss = onDone,
+    )
+}
+
+@Composable
+private fun multitapLabel(multitap: Multitap): String =
+    when (multitap) {
+        Multitap.NONE -> stringResource(R.string.multitap_none)
+        Multitap.MULTITAP -> stringResource(R.string.multitap_on)
+        Multitap.TEAM_PLAYER -> stringResource(R.string.multitap_team_player)
+        Multitap.FOUR_WAY_PLAY -> stringResource(R.string.multitap_four_way_play)
+    }
 
 private enum class TiltField { Control, Angle }
 

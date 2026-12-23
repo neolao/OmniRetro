@@ -323,6 +323,12 @@
     <string name="console_held">Console held</string>
     <string name="tilt_control">Tilt control</string>
     <string name="tilt_sensitivity">Tilt sensitivity</string>
+    <string name="multitap_title">Players 3 and 4</string>
+    <string name="multitap_none">None</string>
+    <string name="multitap_on">Multitap</string>
+    <string name="multitap_team_player">Team Player</string>
+    <string name="multitap_four_way_play">4-Way Play</string>
+    <string name="multitap_hint">For games with 3 or 4 players only. If the game does not see players 3 and 4, restart it.</string>
     <string name="tilt_touch_only">Tilt works with the touch controls only</string>
     <string name="tilt_degrees">%1$d°</string>
     <string name="pause_recalibrate_tilt">Recalibrate tilt</string>

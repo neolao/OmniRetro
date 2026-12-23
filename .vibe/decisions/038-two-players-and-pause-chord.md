@@ -1,6 +1,6 @@
 ---
 date: 2026-12-18
-status: accepted
+status: superseded by 050 (number of players only)
 ---
 # Two players per home console and a pause combination per pad
 **Context:** Backlog item 010 asks that each gamepad control a different player and that a configurable button combination open the pause menu.

@@ -42,6 +42,7 @@ private val HIDDEN_OPTION_PREFIXES: Map<String, List<String>> =
                 "melonds_screen_gap",
             ),
         "pcecd" to listOf("pce_fast_cdbios"),
+        "psx" to listOf(PSX_MULTITAP_OPTION),
         "ws" to WONDERSWAN_HIDDEN,
         "wsc" to WONDERSWAN_HIDDEN,
     )

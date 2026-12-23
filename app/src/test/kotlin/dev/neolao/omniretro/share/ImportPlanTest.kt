@@ -12,6 +12,7 @@ import dev.neolao.omniretro.options.DisplayOverrides
 import dev.neolao.omniretro.options.DsOrientationOverride
 import dev.neolao.omniretro.options.DsOverrides
 import dev.neolao.omniretro.options.GameOverrides
+import dev.neolao.omniretro.options.Multitap
 import dev.neolao.omniretro.options.TiltControl
 import dev.neolao.omniretro.options.TiltSetting
 import dev.neolao.omniretro.options.listedOptions
@@ -34,7 +35,8 @@ private fun config(
     name: String = "Super Game",
     key: String = "gba:0badc0de",
     tilt: TiltSetting = TiltSetting.OFF,
-) = GameConfig(system, core, name, key, DEVICE, GameOverrides(options, display, tilt))
+    multitap: Multitap = Multitap.NONE,
+) = GameConfig(system, core, name, key, DEVICE, GameOverrides(options, display, tilt, multitap))
 
 private fun plan(
     config: GameConfig,
@@ -247,5 +249,33 @@ class ImportPlanTest {
     @Test
     fun `an unchanged tilt is not listed`() {
         assertEquals(emptyList<DisplayChange>(), plan(config()).display)
+    }
+
+    @Test
+    fun `a change of the adapter is listed and applied`() {
+        val target = ImportTarget("snes", "snes9x", "Super Game", "snes:0badc0de")
+        val imported = config(system = "snes", core = "snes9x", key = "snes:0badc0de", multitap = Multitap.MULTITAP)
+        val result = planImport(imported, target, emptyList(), emptyMap(), GameOverrides.NONE)
+
+        assertEquals(Multitap.MULTITAP, result.overrides.multitap)
+        assertEquals(listOf(DisplayChange(DisplayField.Multitap, "none", "multitap")), result.display)
+    }
+
+    @Test
+    fun `an adapter the console of the game does not offer is dropped`() {
+        val result = plan(config(multitap = Multitap.MULTITAP))
+
+        assertEquals(Multitap.NONE, result.overrides.multitap)
+        assertEquals(emptyList<DisplayChange>(), result.display)
+    }
+
+    @Test
+    fun `the team player of a mega drive config is dropped on a super nintendo game`() {
+        val target = ImportTarget("snes", "snes9x", "Super Game", "snes:0badc0de")
+        val imported =
+            config(system = "md", core = "genesis_plus_gx", key = "md:0badc0de", multitap = Multitap.TEAM_PLAYER)
+        val result = planImport(imported, target, emptyList(), emptyMap(), GameOverrides.NONE)
+
+        assertEquals(Multitap.NONE, result.overrides.multitap)
     }
 }

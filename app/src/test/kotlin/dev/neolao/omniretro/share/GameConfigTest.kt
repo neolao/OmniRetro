@@ -11,6 +11,7 @@ import dev.neolao.omniretro.options.DisplayOverrides
 import dev.neolao.omniretro.options.DsOrientationOverride
 import dev.neolao.omniretro.options.DsOverrides
 import dev.neolao.omniretro.options.GameOverrides
+import dev.neolao.omniretro.options.Multitap
 import dev.neolao.omniretro.options.TiltControl
 import dev.neolao.omniretro.options.TiltSetting
 import org.json.JSONObject
@@ -342,5 +343,25 @@ class GameConfigTest {
         val json = JSONObject(encodeConfig(CONFIG))
         json.put("tilt", JSONObject().put("control", "twist").put("angle", "big"))
         assertEquals(TiltSetting.OFF, decodeConfig(json.toString())?.overrides?.tilt)
+    }
+
+    @Test
+    fun `an adapter survives the text and is absent when none`() {
+        val adapted = CONFIG.copy(system = "md", overrides = OVERRIDES.copy(multitap = Multitap.FOUR_WAY_PLAY))
+        val json = JSONObject(encodeConfig(adapted))
+
+        assertEquals("fourWayPlay", json.getString("multitap"))
+        assertEquals(adapted, decodeConfig(encodeConfig(adapted)))
+        assertFalse(JSONObject(encodeConfig(CONFIG)).has("multitap"))
+    }
+
+    @Test
+    fun `a config without the multitap key or with an unknown one reads none`() {
+        val json = JSONObject(encodeConfig(CONFIG))
+        assertEquals(Multitap.NONE, decodeConfig(json.toString())?.overrides?.multitap)
+        json.put("multitap", "laser")
+        assertEquals(Multitap.NONE, decodeConfig(json.toString())?.overrides?.multitap)
+        json.put("multitap", 3)
+        assertEquals(Multitap.NONE, decodeConfig(json.toString())?.overrides?.multitap)
     }
 }

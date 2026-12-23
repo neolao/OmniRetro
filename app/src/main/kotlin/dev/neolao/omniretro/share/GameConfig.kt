@@ -13,6 +13,7 @@ import dev.neolao.omniretro.options.DisplayOverrides
 import dev.neolao.omniretro.options.DsOrientationOverride
 import dev.neolao.omniretro.options.DsOverrides
 import dev.neolao.omniretro.options.GameOverrides
+import dev.neolao.omniretro.options.Multitap
 import dev.neolao.omniretro.options.TiltControl
 import dev.neolao.omniretro.options.TiltSetting
 import org.json.JSONException
@@ -72,6 +73,9 @@ fun encodeConfig(config: GameConfig): String {
             .put("display", encodeDisplay(config.overrides.display))
     if (config.overrides.tilt != TiltSetting.OFF) {
         root.put("tilt", encodeTilt(config.overrides.tilt))
+    }
+    if (config.overrides.multitap != Multitap.NONE) {
+        root.put("multitap", config.overrides.multitap.id)
     }
     return root.toString(2)
 }
@@ -150,7 +154,12 @@ fun decodeConfig(text: String): GameConfig? {
         gameName,
         gameKey,
         madeOn,
-        GameOverrides(values, shown, decodeTilt(root.opt("tilt") as? JSONObject)),
+        GameOverrides(
+            values,
+            shown,
+            decodeTilt(root.opt("tilt") as? JSONObject),
+            Multitap.fromId(root.opt("multitap") as? String),
+        ),
     )
 }
 

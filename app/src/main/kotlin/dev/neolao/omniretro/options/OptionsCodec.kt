@@ -62,7 +62,7 @@ fun decodeValues(text: String?): Map<String, String> {
     return values
 }
 
-/** Text of game overrides: a version line, then `o TAB key TAB value`, `d TAB field TAB id` and `t TAB field TAB value` (tilt) lines. */
+/** Text of game overrides: a version line, then `o TAB key TAB value`, `d TAB field TAB id` and `t TAB field TAB value` (tilt) and `m TAB adapter TAB id` lines. */
 fun encodeGameOverrides(game: GameOverrides): String {
     val lines = mutableListOf(VERSION)
     for ((key, value) in game.options) {
@@ -96,6 +96,9 @@ fun encodeGameOverrides(game: GameOverrides): String {
     if (game.tilt.angle != TiltSetting.DEFAULT_ANGLE) {
         lines.add("t${SEPARATOR}angle$SEPARATOR${game.tilt.angle}")
     }
+    if (game.multitap != Multitap.NONE) {
+        lines.add("m${SEPARATOR}adapter$SEPARATOR${game.multitap.id}")
+    }
     return lines.joinToString("\n")
 }
 
@@ -105,6 +108,7 @@ fun decodeGameOverrides(text: String?): GameOverrides {
     val options = LinkedHashMap<String, String>()
     var display = DisplayOverrides.NONE
     var tilt = TiltSetting.OFF
+    var multitap = Multitap.NONE
     for (line in lines) {
         val fields = line.split(SEPARATOR)
         if (fields.size != 3) {
@@ -114,10 +118,11 @@ fun decodeGameOverrides(text: String?): GameOverrides {
             "o" -> options[fields[1]] = fields[2]
             "d" -> display = withDisplayField(display, fields[1], fields[2])
             "t" -> tilt = withTiltField(tilt, fields[1], fields[2])
+            "m" -> multitap = Multitap.fromId(fields[2])
             else -> return GameOverrides.NONE
         }
     }
-    return GameOverrides(options, display, tilt)
+    return GameOverrides(options, display, tilt, multitap)
 }
 
 private fun withTiltField(
