@@ -43,7 +43,7 @@
 | Pause › Display | Display | `game/PausePanel.kt:548`, `settings/DisplayControls.kt` | picture settings over the game | `.ux/captures/baseline/pause-display.png` |
 | Pause › Game options | Game options | `game/GameOptionsScreen.kt` | per-game core options and display overrides (side bands included) | none |
 | Pause › Touch profiles | Touch profile: X | `game/ProfileDialog.kt` | choose/manage touch profiles | none |
-| Touch controls editor | Pause › Touch controls | `game/TouchEditScreen.kt` | move and resize touch buttons | none |
+| Touch controls editor | Pause › Touch controls | `game/TouchEditScreen.kt` | select, move (drag, arrows, TalkBack actions) and resize touch buttons | none |
 | Save problem / error screen | automatic on a save or load error | `game/GameActivity.kt:2002` | explain and choose what to do | none — error path |
 
 ## Reusable components
@@ -61,7 +61,7 @@
 | `AppButton`, `ListRow` | `ui/AppButton.kt`, `ui/Rows.kt` | every button and list row | enabled, disabled, busy (spinner, taps ignored, focus kept, announced "In progress") |
 | `BusyDialog` | `ui/Busy.kt` | copy of saves, config export and read | cannot be dismissed |
 | `ConfigUnreachableGroup` | `settings/ConfigUnreachableGroup.kt` | console screen without the config folder | error line under the group title |
-| `SliderRow` | `ui/SliderRow.kt` | touch editor size and opacity, side band width (console Display, pause Display, game options dialog) | enabled/disabled, stepped or continuous |
+| `SliderRow` | `ui/SliderRow.kt` | touch editor size and opacity, side band width (console Display, pause Display, game options dialog) | enabled/disabled, stepped or continuous; says its name and value to TalkBack |
 
 ## Interaction patterns in use
 
@@ -76,4 +76,5 @@
 - Closed by item 056 (2026-12-08): literal overlay colours, hand-copied headers/rows, mixed row heights, missing focus indication, no light theme, gamepad unable to reach tabs/Settings/game menu.
 - Hardcoded percent label `game/TouchEditScreen.kt` (backlog 058).
 - Closed by item 057 (2026-12-23): empty messages during the first scan (F16), core options and display hidden without the config folder (F17), no busy state on a restore, the pause entries, Rescan and config import/export (F18, F29), no Retry on a failed save copy (F30).
+- Closed by item 059 (2026-12-23): touch controls moved by dragging only (F19), sliders without a name or value for TalkBack (F22).
 - Confirmations still drawn two ways: inline pages in the pause panel vs `AlertDialog` in the library (audit F15), now both themed.

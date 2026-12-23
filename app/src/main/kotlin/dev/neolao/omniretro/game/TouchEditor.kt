@@ -28,7 +28,7 @@ import dev.neolao.omniretro.touch.showing
 import dev.neolao.omniretro.touch.snapCentre
 import dev.neolao.omniretro.touch.snapSize
 
-/** How far one press of an arrow moves the selected control, in dp. */
+/** One nudge: an arrow press or a TalkBack action. */
 const val NUDGE_DP = 8f
 
 /** What Done does to the stored layout of the edited system and orientation. */
@@ -116,7 +116,7 @@ data class TouchEditor(
     }
 
     /** Selects the shown control [step] (1 or -1) places after the selected one in drawing order, wrapping round. */
-    fun selectNext(step: Int): TouchEditor {
+    fun selectBy(step: Int): TouchEditor {
         val shown =
             layout
                 .applyTo(defaultPlacement, area)
@@ -126,11 +126,10 @@ data class TouchEditor(
             return this
         }
         val at = shown.indexOf(selected)
-        var next = (at + step).mod(shown.size)
         if (at < 0 && step < 0) {
-            next = shown.lastIndex
+            return copy(selected = shown.last())
         }
-        return copy(selected = shown[next])
+        return copy(selected = shown[(at + step).mod(shown.size)])
     }
 
     /** Moves the selected control by ([dx], [dy]) dp, without snapping; nothing without a selection. */
@@ -166,8 +165,15 @@ data class TouchEditor(
     private fun CustomLayout.boundsOf(control: TouchControl): Rect =
         applyTo(defaultPlacement, area).controls.getValue(control).bounds
 
-    /** This editor with the toolbar at [rect], dp in the area's coordinates; controls under it move below it. */
-    fun withPanel(rect: Rect): TouchEditor = copy(layout = layout.clearOf(rect, area), panel = rect)
+    /**
+     * This editor with the toolbar at [rect], dp in the area's coordinates; controls under it move below it. A control
+     * the player left alone is placed again from its entry spot, so a toolbar that was taller leaves no trace.
+     */
+    fun withPanel(rect: Rect): TouchEditor {
+        val shown = shownEntry.spots
+        val untouched = entry.spots.filterKeys { it in layout.spots && layout.spots[it] == shown[it] }
+        return copy(layout = layout.copy(spots = layout.spots + untouched).clearOf(rect, area), panel = rect)
+    }
 
     private fun CustomLayout.awayFromPanel(): CustomLayout {
         val forbidden = panel

@@ -925,47 +925,47 @@ class TouchEditorTest {
     }
 
     @Test
-    fun `selectNext takes the first shown control when nothing is selected`() {
-        assertEquals(TouchControl.Dpad, editor().selectNext(1).selected)
+    fun `selectBy takes the first shown control when nothing is selected`() {
+        assertEquals(TouchControl.Dpad, editor().selectBy(1).selected)
     }
 
     @Test
-    fun `selectNext backwards takes the last shown control when nothing is selected`() {
-        assertEquals(TouchControl.Select, editor().selectNext(-1).selected)
+    fun `selectBy backwards takes the last shown control when nothing is selected`() {
+        assertEquals(TouchControl.Select, editor().selectBy(-1).selected)
     }
 
     @Test
-    fun `selectNext goes to the following control in drawing order`() {
-        assertEquals(TouchControl.B, editor().select(TouchControl.A).selectNext(1).selected)
+    fun `selectBy goes to the following control in drawing order`() {
+        assertEquals(TouchControl.B, editor().select(TouchControl.A).selectBy(1).selected)
     }
 
     @Test
-    fun `selectNext backwards goes to the preceding control`() {
-        assertEquals(TouchControl.A, editor().select(TouchControl.B).selectNext(-1).selected)
+    fun `selectBy backwards goes to the preceding control`() {
+        assertEquals(TouchControl.A, editor().select(TouchControl.B).selectBy(-1).selected)
     }
 
     @Test
-    fun `selectNext wraps from the last control to the first`() {
-        assertEquals(TouchControl.Dpad, editor().select(TouchControl.Select).selectNext(1).selected)
+    fun `selectBy wraps from the last control to the first`() {
+        assertEquals(TouchControl.Dpad, editor().select(TouchControl.Select).selectBy(1).selected)
     }
 
     @Test
-    fun `selectNext backwards wraps from the first control to the last`() {
-        assertEquals(TouchControl.Select, editor().select(TouchControl.Dpad).selectNext(-1).selected)
+    fun `selectBy backwards wraps from the first control to the last`() {
+        assertEquals(TouchControl.Select, editor().select(TouchControl.Dpad).selectBy(-1).selected)
     }
 
     @Test
-    fun `selectNext skips a hidden control`() {
+    fun `selectBy skips a hidden control`() {
         val hidden = editor().select(TouchControl.A).hide()
 
-        assertEquals(TouchControl.B, hidden.select(TouchControl.Dpad).selectNext(1).selected)
+        assertEquals(TouchControl.B, hidden.select(TouchControl.Dpad).selectBy(1).selected)
     }
 
     @Test
-    fun `selectNext keeps the editor when no control is shown`() {
+    fun `selectBy keeps the editor when no control is shown`() {
         val none = editor().pad.fold(editor()) { current, control -> current.select(control).hide() }
 
-        assertEquals(none, none.selectNext(1))
+        assertEquals(none, none.selectBy(1))
     }
 
     @Test
@@ -1076,5 +1076,51 @@ class TouchEditorTest {
     @Test
     fun `nudge makes the editor dirty`() {
         assertTrue(editor().select(TouchControl.Dpad).nudge(8f, 0f).dirty)
+    }
+
+    @Test
+    fun `a toolbar that grows then shrinks over an untouched layout changes nothing`() {
+        val tall = editor().withPanel(Rect(0f, 0f, 360f, 420f))
+        val short = tall.withPanel(PANEL)
+
+        assertTrue(
+            tall.layout.spots
+                .getValue(TouchControl.Dpad)
+                .y > 0.5f,
+        )
+        assertEquals(
+            0.5f,
+            short.layout.spots
+                .getValue(TouchControl.Dpad)
+                .y,
+            DELTA,
+        )
+        assertFalse(short.dirty)
+        assertEquals(LayoutChange.Keep, short.layoutChange)
+    }
+
+    @Test
+    fun `a toolbar that shrinks keeps what the player moved`() {
+        val moved = editor().withPanel(Rect(0f, 0f, 360f, 420f)).select(TouchControl.Dpad).nudge(8f, 0f)
+
+        val back = moved.withPanel(PANEL)
+
+        assertEquals(moved.layout.spots.getValue(TouchControl.Dpad), back.layout.spots.getValue(TouchControl.Dpad))
+    }
+
+    @Test
+    fun `a toolbar that grows then shrinks puts back the controls the player did not touch`() {
+        val edited = editor().withPanel(PANEL).select(TouchControl.B).nudge(-8f, 0f)
+
+        val back = edited.withPanel(Rect(0f, 0f, 360f, 420f)).withPanel(PANEL)
+
+        assertEquals(
+            0.5f,
+            back.layout.spots
+                .getValue(TouchControl.Dpad)
+                .y,
+            DELTA,
+        )
+        assertEquals(edited.layout.spots.getValue(TouchControl.B), back.layout.spots.getValue(TouchControl.B))
     }
 }

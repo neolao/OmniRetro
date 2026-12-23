@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 - The app shows that it is working, or why something is missing. The Systems and Search tabs show how the search for games goes instead of "No system yet" or "No game matches" during the first scan. Restoring a previous save, Rescan, exporting or importing a config and the actions of the pause menu show a turning circle while they run, and what cannot be used meanwhile is greyed out. When the config folder cannot be reached, a console's screen says so in place of its display settings and core options. When copying saves to a new folder fails, wholly or for some of them, **Retry** starts it again.
+- The touch controls can be edited without dragging. In **Touch controls**, two arrows select each button in turn, and with a gamepad or a remote **Move** lets the D-pad move the selected one. With TalkBack, the selected button can be moved too, and the size and opacity sliders say their name and value.
+
+### Fixed
+- In French with a large font, the touch controls editor no longer runs off the screen: **Cancel** and **Done** are always visible, and the rest scrolls.
 
 ## [0.16.0] - 2026-12-22
 
