@@ -6,12 +6,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import dev.neolao.omniretro.R
 import dev.neolao.omniretro.options.ValueChoice
 import dev.neolao.omniretro.ui.AppButton
 import dev.neolao.omniretro.ui.ButtonKind
+import dev.neolao.omniretro.ui.ListRow
 import dev.neolao.omniretro.ui.startFocus
 
 /** A list of [labels] to pick one from, [selected] being the one in force; [onPick] gets the picked index. */
@@ -46,6 +51,40 @@ fun ChoiceDialog(
             ) { Text(stringResource(R.string.settings_cancel)) }
         },
     )
+}
+
+/** A row showing the [current] one of [values], as [labelOf] names it, that opens a [ChoiceDialog] of them; [onPick] gets the picked one. */
+@Composable
+fun <T> ChoiceRow(
+    title: String,
+    values: List<T>,
+    current: T,
+    labelOf: @Composable (T) -> String,
+    onPick: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    var open by remember { mutableStateOf(false) }
+    ListRow(
+        label = title,
+        trailing = labelOf(current),
+        showChevron = true,
+        enabled = enabled,
+        modifier = modifier,
+        onClick = { open = true },
+    )
+    if (open) {
+        ChoiceDialog(
+            title = title,
+            labels = values.map { labelOf(it) },
+            selected = values.indexOf(current),
+            onPick = { index ->
+                onPick(values[index])
+                open = false
+            },
+            onDismiss = { open = false },
+        )
+    }
 }
 
 /** The text of one entry of an option's value list. */

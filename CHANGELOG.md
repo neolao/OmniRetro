@@ -12,6 +12,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - On the Nintendo DS, each screen layout (stacked, side by side, big + small, one large screen) keeps its own touch controls and touch profiles, in portrait and in landscape: controls placed for one large screen no longer end up on the lower screen of another layout, and the **Switch screen** button shows with one large screen only. Controls placed before this version go to the screen layout they were most likely made for: one large screen when they hold the **Switch screen** button, else the first choice of the orientation (stacked in portrait, side by side in landscape).
 - PC Engine CD games (CD-ROM², Super CD-ROM² and Arcade CD-ROM²), in CHD (`.chd`) or CUE/BIN (`.cue` with its `.bin` files) format, in a ROM folder named like the console ("PC Engine CD", "PCE-CD", "TurboGrafx-CD"…). They play with sound, saves, save states, rewind and **Change disc**, like the other disc games. They need the `syscard3.pce` BIOS (Super System Card 3) in the BIOS folder or a ROM folder: without it the game does not start and a message says so. Games that only run with the Games Express card are not supported.
 
+### Changed
+- The picture filter takes one line instead of five in the pause menu's **Display** page and in each console's display settings: the line shows the filter in use and opens the list to choose from.
+
 ### Fixed
 - In French with a large font, the touch controls editor no longer runs off the screen: **Cancel** and **Done** are always visible, and the rest scrolls.
 

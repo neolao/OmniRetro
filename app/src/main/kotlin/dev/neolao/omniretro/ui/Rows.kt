@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -29,6 +30,9 @@ val MIN_TOUCH_TARGET = 48.dp
 
 /** The height of a row of a list or settings group. */
 val ROW_MIN_HEIGHT = 64.dp
+
+/** The opacity Material gives to disabled content. */
+private const val DISABLED_ALPHA = 0.38f
 
 @Composable
 private fun RowTexts(
@@ -103,11 +107,12 @@ fun CheckboxRow(
 /**
  * A full-width row that acts on a tap; a [trailing] value shows muted, a [showChevron] says it opens a screen.
  * While [busy] a tap does nothing, the row keeps its look and its focus, and a spinner ends it.
+ * A row that is not [enabled] shows dimmed and is read as disabled; without [onClick] it only informs, at full strength.
  */
 @Composable
 fun ListRow(
     label: String,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     supporting: String? = null,
     trailing: String? = null,
@@ -115,14 +120,20 @@ fun ListRow(
     enabled: Boolean = true,
     busy: Boolean = false,
 ) {
+    val contentAlpha = if (enabled) 1f else DISABLED_ALPHA
+    var action: Modifier = Modifier
+    if (onClick != null) {
+        action = Modifier.clickable(enabled = enabled, role = Role.Button, onClick = idleOnly(busy, onClick))
+    }
     Row(
         modifier
             .fillMaxWidth()
             .focusRing(MaterialTheme.shapes.small)
             .busySemantics(busy)
-            .clickable(enabled = enabled, role = Role.Button, onClick = idleOnly(busy, onClick))
+            .then(action)
             .heightIn(min = ROW_MIN_HEIGHT)
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+            .padding(horizontal = 8.dp, vertical = 8.dp)
+            .alpha(contentAlpha),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

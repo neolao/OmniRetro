@@ -114,17 +114,17 @@ fun RomFoldersSection(
             GroupNote(stringResource(R.string.settings_rom_folders_empty))
         }
         for (row in rows) {
-            val isUnreachable = row.id in libraryState.unreachable
             var unavailableText: String? = null
-            if (isUnreachable) {
+            var pickAgain: (() -> Unit)? = null
+            if (row.id in libraryState.unreachable) {
                 unavailableText = stringResource(R.string.settings_rom_folder_unavailable)
+                pickAgain = { pick(row.uri) }
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 ListRow(
                     label = row.name,
                     supporting = unavailableText,
-                    enabled = isUnreachable,
-                    onClick = { pick(row.uri) },
+                    onClick = pickAgain,
                     modifier = Modifier.weight(1f),
                 )
                 AppButton(ButtonKind.Destructive, onClick = { removing = row }) {

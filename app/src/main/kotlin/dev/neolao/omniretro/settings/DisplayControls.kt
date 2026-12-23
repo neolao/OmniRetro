@@ -54,7 +54,7 @@ fun isHdCapable(context: Context): Boolean = supportsGles3(context)
 
 /**
  * The picture filter, HD mode, aspect ratio, integer scaling and side bands of one system, shared by the settings and the pause panel.
- * A control that does not apply stays visible with its reason; the side bands and their width slider are left out on a television, the slider shown only while side bands are on. [firstFocus] goes to the first choice.
+ * A control that does not apply stays visible with its reason; the side bands and their width slider are left out on a television, the slider shown only while side bands are on. [firstFocus] goes to the first control that can be used.
  */
 @Composable
 fun DisplayControls(
@@ -66,17 +66,19 @@ fun DisplayControls(
     firstFocus: FocusRequester? = null,
 ) {
     Column {
-        GroupSubtitle(stringResource(R.string.display_filter))
-        for ((index, filter) in Filter.entries.withIndex()) {
-            val focus = if (index == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier
-            Choice(
-                label = filterLabel(filter, screen),
-                selected = value.filter == filter,
-                enabled = !value.hdMode,
-                onClick = { onChange(value.copy(filter = filter)) },
-                modifier = focus,
-            )
-        }
+        val filterUsable = !value.hdMode
+        val focus = if (firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier
+        val filterFocus = if (filterUsable) focus else Modifier
+        val hdFocus = if (filterUsable) Modifier else focus
+        ChoiceRow(
+            title = stringResource(R.string.display_filter),
+            values = Filter.entries,
+            current = value.filter,
+            labelOf = { filterLabel(it, screen) },
+            onPick = { onChange(value.copy(filter = it)) },
+            modifier = filterFocus,
+            enabled = filterUsable,
+        )
         if (value.hdMode) {
             GroupNote(stringResource(R.string.display_filter_replaced))
         }
@@ -84,6 +86,7 @@ fun DisplayControls(
             label = stringResource(R.string.display_hd_mode),
             checked = value.hdMode,
             onCheckedChange = { onChange(value.copy(hdMode = it)) },
+            modifier = hdFocus,
         )
         GroupSubtitle(stringResource(R.string.display_hd_quality))
         val shownQuality = effectiveQuality(value, hdCapable)

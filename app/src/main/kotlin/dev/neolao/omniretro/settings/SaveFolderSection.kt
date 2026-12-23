@@ -113,12 +113,12 @@ fun SaveFolderSection(
     // The folder may have been disconnected while away: check it each time the screen is shown.
     RefreshOnResume(scope) { refresh() }
 
+    var chooseAgain: (() -> Unit)? = null
+    if (root is SaveRoot.Unavailable) {
+        chooseAgain = { picker.launch(FolderRole.Save) }
+    }
     Column {
-        ListRow(
-            label = folderState(root),
-            enabled = root is SaveRoot.Unavailable,
-            onClick = { picker.launch(FolderRole.Save) },
-        )
+        ListRow(label = folderState(root), onClick = chooseAgain)
         AppButton(
             ButtonKind.Secondary,
             onClick = { picker.launch(FolderRole.Save) },
