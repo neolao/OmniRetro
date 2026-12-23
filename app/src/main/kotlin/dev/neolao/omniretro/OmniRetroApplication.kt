@@ -24,6 +24,7 @@ import dev.neolao.omniretro.library.GameDatabase
 import dev.neolao.omniretro.library.GameKey
 import dev.neolao.omniretro.library.GameRecordStore
 import dev.neolao.omniretro.library.Library
+import dev.neolao.omniretro.library.SerialDatabase
 import dev.neolao.omniretro.library.StoredRecords
 import dev.neolao.omniretro.library.countPlayable
 import dev.neolao.omniretro.library.decodeRecords
@@ -35,6 +36,7 @@ import dev.neolao.omniretro.library.titlesByKey
 import dev.neolao.omniretro.library.visibleGames
 import dev.neolao.omniretro.library.writeIndexFile
 import dev.neolao.omniretro.rom.KNOWN_SYSTEMS
+import dev.neolao.omniretro.rom.SERIAL_SYSTEMS
 import dev.neolao.omniretro.save.saveLock
 import dev.neolao.omniretro.settings.Settings
 import dev.neolao.omniretro.settings.readBiosFolder
@@ -86,10 +88,17 @@ class OmniRetroApplication :
         KNOWN_SYSTEMS.associateWith { system -> assets.open("gamedb/$system.tsv").use { GameDatabase.parse(it) } }
     }
 
+    private val serials by lazy {
+        SERIAL_SYSTEMS.associateWith { system ->
+            assets.open("gamedb/serial-$system.tsv").use { SerialDatabase.parse(it) }
+        }
+    }
+
     val arcadeList by lazy { assets.open("gamedb/arcade.tsv").use { ArcadeList.parse(it) } }
 
     /** From the saved index; blocking, call off the main thread. */
-    fun libraryTitles(): Map<GameKey, String> = titlesByKey(readIndexFile(indexFile()), databases, KNOWN_SYSTEMS)
+    fun libraryTitles(): Map<GameKey, String> =
+        titlesByKey(readIndexFile(indexFile()), databases, serials, KNOWN_SYSTEMS)
 
     private fun indexFile() = File(filesDir, "library/index.tsv")
 
@@ -110,7 +119,7 @@ class OmniRetroApplication :
             load = { readIndexFile(indexFile()) },
             save = { writeIndexFile(indexFile(), it) },
             romFolders = ::romFolders,
-            gamesOf = { visibleGames(it, databases, KNOWN_SYSTEMS, ::isBiosFile) },
+            gamesOf = { visibleGames(it, databases, serials, KNOWN_SYSTEMS, ::isBiosFile) },
             countOf = { countPlayable(it, KNOWN_SYSTEMS, ::isBiosFile) },
             scan = {
                 folders,

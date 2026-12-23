@@ -203,6 +203,10 @@ A game of a disc console: PlayStation, Sega CD and PC Engine CD, stored as a `.c
 **Do not confuse with:** ROM (a cartridge file, copied before the core runs it).
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`, `app/src/main/kotlin/dev/neolao/omniretro/rom/FolderHint.kt`, `app/src/main/kotlin/dev/neolao/omniretro/rom/DiscLaunch.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/CoreSession.kt`, `app/src/main/kotlin/dev/neolao/omniretro/MainActivity.kt`, `app/src/main/assets/gamedb/psp.tsv`_
 
+## Serial (disc serial)
+The number a disc carries that names its game and region (`SLUS-00708` for PlayStation, `ULUS-10041` for PSP, the product number of a Sega CD header). OmniRetro reads it in the disc to find the game's title, and never uses it to name a save (ADR 049).
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/rom/DiscSerial.kt`, `app/src/main/kotlin/dev/neolao/omniretro/library/SerialDatabase.kt`_
+
 ## Disc set
 One game made of several disc files: a `.cue` and its `.bin` tracks, or several discs listed by an `.m3u` or named alike but for "(Disc 1)", "(Disc 2)"… (the `.m3u` decides when they disagree). The library lists it once, keyed by its disc 1 (a `.cue`'s CRC is the `.cue` file's); its save and save states are named after the set, and its save takes over disc 1's when it has none. The core gets every file of the set, with an `.m3u` (the player's or a generated one) when there are several discs; the pause panel's **Change disc** swaps them.
 **Do not confuse with:** Disc image (one file of a set), Disc sheet (the text file that lists the set's files).

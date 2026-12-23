@@ -4,6 +4,9 @@ package dev.neolao.omniretro.library
  * What the scan knows of one ROM file. [system] is null for a zip that holds no game: it is kept so
  * that an unchanged zip is not read again. [crc] is an unsigned CRC32; the title is never stored.
  * [references] are the file names a `.cue` or `.m3u` lists, empty for any other file.
+ * [serial] is `SLPS-01204` for a disc game whose header gives it; empty when none is to be read (the disc has none the
+ * app can find, or the file is an `.m3u`, a `.pbp`, a `.cso` or a zip); null when not read yet (not a game of a serial
+ * system, or the read failed or the disc file is not there or not complete yet), so the next scan tries again.
  */
 data class LibraryEntry(
     val size: Long,
@@ -12,6 +15,7 @@ data class LibraryEntry(
     val system: String?,
     val fileName: String,
     val references: List<String> = emptyList(),
+    val serial: String? = null,
 )
 
 /** The entries of one ROM folder by path relative to it; [reachable] false when the last scan could not read it. */
@@ -40,9 +44,10 @@ fun LibraryIndex.referencesBeside(
         .associate { it.fileName to it.references }
 }
 
-private const val HEADER = "omniretro-library\t8"
+private const val HEADER = "omniretro-library\t9"
 private const val FOLDER_LINE = "F"
 private const val ENTRY_LINE = "E"
+private const val SERIAL_MARK = "="
 private const val CRC_DIGITS = 8
 
 /** The CRC32 as the 8 lowercase hex digits shared by the index and the game keys. */
@@ -77,6 +82,7 @@ fun encodeLibraryIndex(index: LibraryIndex): String {
             text.append(fields.joinToString("\t"))
             text.append('\t').append(escape(entry.system.orEmpty()))
             text.append('\t').append(escape(entry.fileName))
+            text.append('\t').append(encodeSerial(entry.serial))
             for (reference in entry.references) {
                 text.append('\t').append(escape(reference))
             }
@@ -118,7 +124,7 @@ fun decodeLibraryIndex(text: String): LibraryIndex {
 }
 
 private fun decodeEntry(fields: List<String>): LibraryEntry? {
-    if (fields.size < 7) {
+    if (fields.size < 8) {
         return null
     }
     val size = fields[2].toLongOrNull()
@@ -128,7 +134,24 @@ private fun decodeEntry(fields: List<String>): LibraryEntry? {
         return null
     }
     val system = unescape(fields[5]).ifEmpty { null }
-    return LibraryEntry(size, lastModified, crc, system, unescape(fields[6]), fields.drop(7).map(::unescape))
+    val serial = decodeSerial(fields[7])
+    val references = fields.drop(8).map(::unescape)
+    return LibraryEntry(size, lastModified, crc, system, unescape(fields[6]), references, serial)
+}
+
+/** Nothing for a serial not read, `=` for a disc without one, `=` and the serial otherwise. */
+private fun encodeSerial(serial: String?): String {
+    if (serial == null) {
+        return ""
+    }
+    return SERIAL_MARK + escape(serial)
+}
+
+private fun decodeSerial(field: String): String? {
+    if (field.isEmpty()) {
+        return null
+    }
+    return unescape(field.removePrefix(SERIAL_MARK))
 }
 
 private fun escape(value: String): String =

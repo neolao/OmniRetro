@@ -4,6 +4,7 @@ import dev.neolao.omniretro.folder.ReadTree
 import dev.neolao.omniretro.folder.TreeNode
 import dev.neolao.omniretro.rom.ARCADE_SYSTEM
 import dev.neolao.omniretro.rom.Platform
+import dev.neolao.omniretro.rom.SERIAL_SYSTEMS
 import dev.neolao.omniretro.rom.ZipGame
 import dev.neolao.omniretro.rom.contentCrc
 import dev.neolao.omniretro.rom.folderNamesOf
@@ -11,6 +12,7 @@ import dev.neolao.omniretro.rom.inArcadeFolder
 import dev.neolao.omniretro.rom.isDiscSheet
 import dev.neolao.omniretro.rom.isZip
 import dev.neolao.omniretro.rom.mayHaveHeader
+import dev.neolao.omniretro.rom.namesByLowercase
 import dev.neolao.omniretro.rom.platformOf
 import dev.neolao.omniretro.rom.readZipGame
 import dev.neolao.omniretro.rom.sheetReferences
@@ -105,6 +107,8 @@ private class FolderScan(
         children: List<TreeNode>,
         prefix: String,
     ) {
+        val files = children.filter { !it.isFolder }.associateBy { it.name }
+        val siblings = namesByLowercase(files.keys.toList()).mapValues { files.getValue(it.value) }
         for (node in children) {
             if (isIgnoredName(node.name)) {
                 continue
@@ -113,7 +117,7 @@ private class FolderScan(
             if (node.isFolder) {
                 scanSubfolder(node, path)
             } else if (isCandidate(node.name, path) || alsoRead(node.name, node.size)) {
-                scanFile(node, path)
+                scanFile(node, path, siblings)
             }
         }
     }
@@ -136,20 +140,44 @@ private class FolderScan(
     private fun scanFile(
         node: TreeNode,
         path: String,
+        siblings: Map<String, TreeNode>,
     ) {
         // Size and date are trusted as given: a provider that reports none (0 and 0) hides a same-size edit.
         val known = before[path]
         if (known != null && known.size == node.size && known.lastModified == node.lastModified) {
-            found(path, known, read = false)
+            found(path, withSerial(known, node, siblings), read = false)
             return
         }
         try {
-            found(path, readEntry(tree, node, folderNamesOf(rootName, path), isArcadeGame), read = true)
+            val entry = readEntry(tree, node, folderNamesOf(rootName, path), isArcadeGame)
+            found(path, withSerial(entry, node, siblings), read = true)
         } catch (e: IOException) {
             // The previous entry stays: its size or date differ, so the next scan tries this file again.
             if (known != null) {
                 entries[path] = known
             }
+        }
+    }
+
+    /**
+     * [entry] with the serial of its disc image when its system has serials and none was read yet. A read that
+     * fails or finds the image unfinished leaves it null so the next scan tries again; any other error of a reader
+     * gives the empty serial, so one disc never costs the scan. The entry is never dropped.
+     */
+    private fun withSerial(
+        entry: LibraryEntry,
+        node: TreeNode,
+        siblings: Map<String, TreeNode>,
+    ): LibraryEntry {
+        if (entry.system !in SERIAL_SYSTEMS || entry.serial != null) {
+            return entry
+        }
+        try {
+            return entry.copy(serial = readDiscSerial(tree, node, entry, siblings))
+        } catch (e: IOException) {
+            return entry
+        } catch (e: RuntimeException) {
+            return entry.copy(serial = "")
         }
     }
 

@@ -19,6 +19,9 @@ class FakeReadTree(
     val unreadable = mutableSetOf<String>()
     val unlistable = mutableSetOf<String>()
 
+    /** Files whose open fails with a SecurityException, which a document provider may throw. */
+    val forbidden = mutableSetOf<String>()
+
     /** Files whose stream throws an IOException after this many bytes. */
     val breaksAfter = mutableMapOf<String, Int>()
 
@@ -64,6 +67,9 @@ class FakeReadTree(
 
     override fun open(id: String): InputStream {
         opened += id
+        if (id in forbidden) {
+            throw SecurityException("no permission on $id")
+        }
         if (id in unreadable) {
             throw IOException("cannot read $id")
         }

@@ -134,7 +134,7 @@ class BiosTest {
         assertEquals(setOf("dumps/x.bin"), entries.keys)
         assertEquals(goodCrc, entries.getValue("dumps/x.bin").crc)
         assertEquals(null, entries.getValue("dumps/x.bin").system)
-        assertEquals(emptyList<Any>(), visibleGames(index, emptyMap(), listOf("gba")) { _, _, _ -> false })
+        assertEquals(emptyList<Any>(), visibleGames(index, emptyMap(), emptyMap(), listOf("gba")) { _, _, _ -> false })
     }
 
     @Test
@@ -529,7 +529,13 @@ class BiosTest {
             }
 
         val index = scanLibrary(listOf(RomFolderSource("roms", tree) { "ROMs" }), LibraryIndex()) {}
-        val games = visibleGames(index, emptyMap(), listOf("gg")) { name, size, c -> isBios(catalog, name, size, c) }
+        val games =
+            visibleGames(
+                index,
+                emptyMap(),
+                emptyMap(),
+                listOf("gg"),
+            ) { name, size, c -> isBios(catalog, name, size, c) }
 
         assertEquals(listOf("other"), games.map { it.title })
         val candidates = romFolderCandidates(index, catalog)
@@ -675,6 +681,7 @@ class BiosTest {
         val games =
             visibleGames(
                 index,
+                emptyMap(),
                 emptyMap(),
                 listOf("arcade"),
             ) { name, size, crc -> isBios(BIOS_CATALOG, name, size, crc) }

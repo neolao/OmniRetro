@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.neolao.omniretro.cover.coverUrl
 import dev.neolao.omniretro.library.Game
 import dev.neolao.omniretro.ui.COVER_RATIO
 import dev.neolao.omniretro.ui.FOCUS_RING_ROOM
@@ -54,8 +55,8 @@ fun GameCardRow(
                         .gameClick(game, ui),
                 ) {
                     GameCover(
-                        game.system,
                         game.title,
+                        game.coverUrl(),
                         ui.download,
                         ui.missing,
                         MaterialTheme.shapes.medium,

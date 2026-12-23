@@ -109,7 +109,7 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/game/GameSaves.kt`
 | Field | Type | Notes |
 |---|---|---|
 | folders | Map<String, FolderIndex> | by ROM folder id (`authority|treeDocumentId`) |
-Stored with the header `omniretro-library\t7`; another version reads as an empty index (full rescan).
+Stored with the header `omniretro-library\t9`; another version reads as an empty index (full rescan).
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryIndex.kt`
 
 ## FolderIndex
@@ -127,19 +127,21 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryIndex.kt`
 | crc | Long | unsigned CRC32 of the ROM content (of the game entry for a zip), after a SNES copier header, an Atari 7800 header or a Lynx header (ADR 025); for an arcade zip, the CRC32 of its lowercase romset name (`arcadeKey`, ADR 033) |
 | system | String? | null for a zip without game, a corrupt zip, or a non-ROM file indexed for BIOS detection; a `.bin` is `md`, `atari2600` or `atari7800`, a `.chd` `psx`, `segacd` or `pcecd`, only under a folder name of that system (folder hint, ADR 025); a zip is `arcade` under an `arcade` or `fbneo` folder, or when it holds no playable ROM and the arcade list knows its name |
 | fileName | String | the file's name, used for the save name |
-| references | List<String> | the file names a `.cue` (FILE lines) or `.m3u` (disc lines) lists, empty for any other file; stored after fileName in index v8; a sheet's crc is the CRC32 of the sheet itself |
+| references | List<String> | the file names a `.cue` (FILE lines) or `.m3u` (disc lines) lists, empty for any other file; stored after the serial in index v9; a sheet's crc is the CRC32 of the sheet itself |
+| serial | String? | the serial read in a PlayStation, PSP or Sega CD disc; empty when it has none, null when not read; stored before the references in index v9 (ADR 049) |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryIndex.kt`
 
 ## Game
 | Field | Type | Notes |
 |---|---|---|
-| title | String | libretro database name, else file name without extension |
+| title | String | the serial list's title of a PlayStation, PSP or Sega CD disc (ADR 049), else the libretro database name, else the set name or the file name without extension |
 | folderId | String | ROM folder id |
 | path | String | relative to the ROM folder |
 | fileName | String | names the save |
 | system | String | e.g. `gba` |
 | crc | Long | content CRC32 from the index; with system, makes the game's `GameKey`; the launch keeps the zip entry of this CRC |
-| setName | String? | the disc set's name (ADR 036) when the game is the first disc of one, null for a one-file game; `saveBaseName()` returns it, else the file's game name, and it is the title when the database names nothing |
+| setName | String? | the disc set's name (ADR 036) when the game is the first disc of one, null for a one-file game; `saveBaseName()` returns it, else the file's game name, and it is the title when no list names the game |
+| coverTitle | String | the title its box art is named after: the title, or the one of disc 1 for a game on several discs |
 A disc set is one `Game` described by its first disc (path, fileName, crc), so favorites, history and keys of a "(Disc 1)" file are kept.
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/Game.kt`
 

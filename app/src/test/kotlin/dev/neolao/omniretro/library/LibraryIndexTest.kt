@@ -1,6 +1,7 @@
 package dev.neolao.omniretro.library
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LibraryIndexTest {
@@ -97,23 +98,91 @@ class LibraryIndexTest {
 
     @Test
     fun `gives an empty index for a version 5 index so the library is scanned again`() {
-        val version5 = encodeLibraryIndex(index).replaceFirst("omniretro-library\t8", "omniretro-library\t5")
+        val version5 = encodeLibraryIndex(index).replaceFirst("omniretro-library\t9", "omniretro-library\t5")
 
         assertEquals(LibraryIndex(), decodeLibraryIndex(version5))
     }
 
     @Test
     fun `gives an empty index for a version 6 index written before Nintendo 64 and PSP zips were read`() {
-        val version6 = encodeLibraryIndex(index).replaceFirst("omniretro-library\t8", "omniretro-library\t6")
+        val version6 = encodeLibraryIndex(index).replaceFirst("omniretro-library\t9", "omniretro-library\t6")
 
         assertEquals(LibraryIndex(), decodeLibraryIndex(version6))
     }
 
     @Test
     fun `gives an empty index for a version 7 index written before the cue and m3u sheets were read`() {
-        val version7 = encodeLibraryIndex(index).replaceFirst("omniretro-library\t8", "omniretro-library\t7")
+        val version7 = encodeLibraryIndex(index).replaceFirst("omniretro-library\t9", "omniretro-library\t7")
 
         assertEquals(LibraryIndex(), decodeLibraryIndex(version7))
+    }
+
+    @Test
+    fun `gives an empty index for a version 8 index written before the serial`() {
+        val version8 = encodeLibraryIndex(index).replaceFirst("omniretro-library\t9", "omniretro-library\t8")
+
+        assertEquals(LibraryIndex(), decodeLibraryIndex(version8))
+    }
+
+    @Test
+    fun `round trips a serial with and without references`() {
+        val withSerial =
+            LibraryIndex(
+                mapOf(
+                    "f" to
+                        FolderIndex(
+                            true,
+                            mapOf(
+                                "a.chd" to LibraryEntry(1, 2, 3, "psx", "a.chd", serial = "SLPS-01204"),
+                                "b.cue" to LibraryEntry(1, 2, 3, "psx", "b.cue", listOf("b.bin"), "T-93175"),
+                                "c.chd" to LibraryEntry(1, 2, 3, "psx", "c.chd"),
+                            ),
+                        ),
+                ),
+            )
+
+        val entries = decodeLibraryIndex(encodeLibraryIndex(withSerial)).folders.getValue("f").entries
+
+        assertEquals("SLPS-01204", entries.getValue("a.chd").serial)
+        assertEquals(listOf("b.bin"), entries.getValue("b.cue").references)
+        assertEquals("T-93175", entries.getValue("b.cue").serial)
+        assertEquals(null, entries.getValue("c.chd").serial)
+        assertEquals(withSerial, decodeLibraryIndex(encodeLibraryIndex(withSerial)))
+    }
+
+    @Test
+    fun `tells a serial not read, a disc without serial and a serial apart`() {
+        val entries =
+            mapOf(
+                "none.chd" to LibraryEntry(1, 2, 3, "psx", "none.chd", serial = null),
+                "empty.chd" to LibraryEntry(1, 2, 3, "psx", "empty.chd", serial = ""),
+                "full.chd" to LibraryEntry(1, 2, 3, "psx", "full.chd", serial = "SLPS-01204"),
+            )
+
+        val text = encodeLibraryIndex(LibraryIndex(mapOf("f" to FolderIndex(true, entries))))
+        val decoded = decodeLibraryIndex(text).folders.getValue("f").entries
+
+        assertTrue(text.contains("\tpsx\tnone.chd\t\n"))
+        assertTrue(text.contains("\tpsx\tempty.chd\t=\n"))
+        assertTrue(text.contains("\tpsx\tfull.chd\t=SLPS-01204\n"))
+        assertEquals(null, decoded.getValue("none.chd").serial)
+        assertEquals("", decoded.getValue("empty.chd").serial)
+        assertEquals("SLPS-01204", decoded.getValue("full.chd").serial)
+    }
+
+    @Test
+    fun `puts the serial before the references so a reference is never read as one`() {
+        val text = "omniretro-library\t9\nF\tf\t1\nE\tb.cue\t1\t2\t00000003\tpsx\tb.cue\t\tb.bin\n"
+
+        val entry =
+            decodeLibraryIndex(text)
+                .folders
+                .getValue("f")
+                .entries
+                .getValue("b.cue")
+
+        assertEquals(null, entry.serial)
+        assertEquals(listOf("b.bin"), entry.references)
     }
 
     @Test

@@ -22,7 +22,6 @@ import dev.neolao.omniretro.cover.CustomCover
 import dev.neolao.omniretro.cover.MissingCovers
 import dev.neolao.omniretro.cover.coverHue
 import dev.neolao.omniretro.cover.coverInitials
-import dev.neolao.omniretro.cover.coverUrl
 
 private const val NOT_FOUND = 404
 
@@ -34,14 +33,14 @@ private const val PLACEHOLDER_VALUE = 0.55f
 
 /**
  * The box art of a game over its placeholder (initials on a colour of its title). A [custom] cover, the player's own
- * file, is shown whatever [download] says. Otherwise the art is fetched only when [download] is on and not already
+ * file, is shown whatever [download] says. Otherwise the art at [url] is fetched only when [download] is on and not already
  * known missing; a failed fetch leaves the placeholder. It is clipped to [shape] with a
  * 1 dp outline. The row title labels it.
  */
 @Composable
 fun GameCover(
-    system: String,
     title: String,
+    url: String?,
     download: Boolean,
     missing: MissingCovers,
     shape: Shape,
@@ -50,7 +49,6 @@ fun GameCover(
 ) {
     val color = remember(title) { Color.hsv(coverHue(title).toFloat(), PLACEHOLDER_SATURATION, PLACEHOLDER_VALUE) }
     val initials = remember(title) { coverInitials(title) }
-    val url = remember(system, title) { coverUrl(system, title) }
     val frame = MaterialTheme.colorScheme.outlineVariant
     Box(
         modifier.clip(shape).background(color).border(1.dp, frame, shape),

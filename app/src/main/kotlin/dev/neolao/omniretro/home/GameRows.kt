@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
+import dev.neolao.omniretro.cover.coverUrl
 import dev.neolao.omniretro.library.Game
 import dev.neolao.omniretro.ui.GameCover
 import dev.neolao.omniretro.ui.ROW_MIN_HEIGHT
@@ -130,8 +131,8 @@ fun GameRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         GameCover(
-            game.system,
             game.title,
+            game.coverUrl(),
             ui.download,
             ui.missing,
             MaterialTheme.shapes.small,

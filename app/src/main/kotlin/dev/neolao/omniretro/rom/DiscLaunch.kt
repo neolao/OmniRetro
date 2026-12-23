@@ -16,8 +16,6 @@ data class DiscM3u(
 
 /** The virtual folder of every file of a set: a core finds a sheet's files beside it, and the names match exactly. */
 private const val DISC_FOLDER = "/disc/"
-private const val M3U = "m3u"
-private const val CUE = "cue"
 
 /**
  * The launch of the disc game [fileName] of [system] among the [siblings] of its folder (ADR 036): every file of its set under

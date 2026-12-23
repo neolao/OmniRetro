@@ -1,5 +1,6 @@
 package dev.neolao.omniretro.cover
 
+import dev.neolao.omniretro.library.Game
 import dev.neolao.omniretro.rom.thumbnailsOf
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
@@ -23,6 +24,9 @@ fun coverUrl(
     val name = title.map { if (it in FORBIDDEN_IN_NAME) '_' else it }.joinToString("")
     return "$THUMBNAILS_URL$repository/master/Named_Boxarts/${percentEncode(name)}.png"
 }
+
+/** The box art of the game, named after its [Game.coverTitle]; null for a system without thumbnails. */
+fun Game.coverUrl(): String? = coverUrl(system, coverTitle)
 
 private fun percentEncode(text: String): String {
     val encoded = StringBuilder()

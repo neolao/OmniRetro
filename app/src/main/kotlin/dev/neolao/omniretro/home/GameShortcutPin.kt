@@ -56,7 +56,7 @@ private suspend fun coverIcon(
     customCover: File?,
 ): IconCompat {
     val fallback = IconCompat.createWithResource(context, R.mipmap.ic_launcher)
-    val cover: Any? = customCover ?: coverUrl(game.system, game.title)
+    val cover: Any? = customCover ?: game.coverUrl()
     if (cover == null) {
         return fallback
     }

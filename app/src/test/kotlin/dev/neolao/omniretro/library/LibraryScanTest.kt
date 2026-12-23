@@ -1,7 +1,10 @@
 package dev.neolao.omniretro.library
 
 import dev.neolao.omniretro.rom.RomResolution
+import dev.neolao.omniretro.rom.isoVolume
 import dev.neolao.omniretro.rom.prepareRom
+import dev.neolao.omniretro.rom.rawFrames
+import dev.neolao.omniretro.rom.resourceBytes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -54,7 +57,7 @@ class LibraryScanTest {
     private fun foundPaths() = found.map { it.path to it.read }
 
     private fun titles(index: LibraryIndex) =
-        visibleGames(index, database, listOf("gba")) { _, _, _ -> false }.map {
+        visibleGames(index, database, emptyMap(), listOf("gba")) { _, _, _ -> false }.map {
             it.title
         }
 
@@ -244,7 +247,12 @@ class LibraryScanTest {
         assertEquals(listOf("a", "Known Game (World)"), titles(both))
         assertEquals(
             2,
-            visibleGames(both, database, listOf("gba")) { _, _, _ -> false }.map { it.folderId }.distinct().size,
+            visibleGames(
+                both,
+                database,
+                emptyMap(),
+                listOf("gba"),
+            ) { _, _, _ -> false }.map { it.folderId }.distinct().size,
         )
 
         val onlyTwo = scan(both, "two" to two)
@@ -259,7 +267,7 @@ class LibraryScanTest {
 
         assertEquals(
             emptyList<String>(),
-            visibleGames(index, database, listOf("nes")) { _, _, _ -> false }.map { it.title },
+            visibleGames(index, database, emptyMap(), listOf("nes")) { _, _, _ -> false }.map { it.title },
         )
     }
 
@@ -279,7 +287,7 @@ class LibraryScanTest {
     fun `a game carries what launching it needs`() {
         val index = scan(LibraryIndex(), "roms" to nominalTree())
         val game =
-            visibleGames(index, database, listOf("gba")) { _, _, _ -> false }.first {
+            visibleGames(index, database, emptyMap(), listOf("gba")) { _, _, _ -> false }.first {
                 it.title ==
                     "Zipped Game (Europe)"
             }
@@ -423,7 +431,12 @@ class LibraryScanTest {
         val b = FakeReadTree().apply { put("a.gba", known) }
 
         val games =
-            visibleGames(scan(LibraryIndex(), "roms2" to b, "roms1" to a), database, listOf("gba")) { _, _, _ -> false }
+            visibleGames(
+                scan(LibraryIndex(), "roms2" to b, "roms1" to a),
+                database,
+                emptyMap(),
+                listOf("gba"),
+            ) { _, _, _ -> false }
 
         assertEquals(listOf("Known Game (World)").let { it + it + it }, games.map { it.title })
         assertEquals(
@@ -679,7 +692,7 @@ class LibraryScanTest {
                 "md/pack.zip",
                 "megadrive/Hacks/hack.bin",
             ),
-            visibleGames(index, emptyMap(), listOf("md")) { _, _, _ -> false }
+            visibleGames(index, emptyMap(), emptyMap(), listOf("md")) { _, _, _ -> false }
                 .map {
                     it.path
                 }.sorted(),
@@ -732,6 +745,7 @@ class LibraryScanTest {
         val game =
             visibleGames(
                 index,
+                emptyMap(),
                 emptyMap(),
                 listOf("md"),
             ) { _, _, _ -> false }.single { it.path == "md/pack.zip" }
@@ -892,7 +906,7 @@ class LibraryScanTest {
     private val discOneCrc = 0x5996FA31L
 
     private fun discGames(index: LibraryIndex) =
-        visibleGames(index, emptyMap(), listOf("psx", "psp")) { _, _, _ -> false }
+        visibleGames(index, emptyMap(), emptyMap(), listOf("psx", "psp")) { _, _, _ -> false }
 
     private fun scanDiscs(tree: FakeReadTree) = scan(LibraryIndex(), "roms" to tree)
 
@@ -909,7 +923,6 @@ class LibraryScanTest {
         assertEquals(listOf("Bushido Blade 2"), games.map { it.title })
         assertEquals(cueCrc, games.single().crc)
         assertEquals("psx", games.single().system)
-        assertTrue("PlayStation/Bushido Blade 2.bin" !in tree.opened)
     }
 
     @Test
@@ -1056,5 +1069,296 @@ class LibraryScanTest {
             }
 
         assertEquals(listOf("empty", "garbage", "missing"), discGames(scanDiscs(tree)).map { it.title })
+    }
+
+    private val psxVolume = isoVolume(listOf("SYSTEM.CNF;1" to "BOOT = cdrom:\\SLUS_012.34;1".toByteArray()))
+    private val otherPsxVolume = isoVolume(listOf("SYSTEM.CNF;1" to "BOOT = cdrom:\\SLES_005.81;1".toByteArray()))
+    private val psxBin = rawFrames(psxVolume, 2)
+    private val serialTitles =
+        mapOf(
+            "psx" to
+                SerialDatabase(
+                    mapOf(
+                        "SLUS-01234" to "Serial Game (USA)",
+                        "SLES-00581" to "Set Game (Europe) (Disc 1)",
+                        "ULUS-10041" to "Portable Game (USA)",
+                    ),
+                ),
+            "psp" to SerialDatabase(mapOf("ULUS-10041" to "Portable Game (USA)")),
+        )
+
+    private fun entryOf(
+        index: LibraryIndex,
+        path: String,
+    ) = index.folders
+        .getValue("roms")
+        .entries
+        .getValue(path)
+
+    private fun serialTitlesOf(index: LibraryIndex) =
+        visibleGames(index, emptyMap(), serialTitles, listOf("psx", "psp")) { _, _, _ -> false }.map { it.title }
+
+    @Test
+    fun `reads the serial of a chd and shows the title of the serial list`() {
+        val tree = FakeReadTree().apply { put("PlayStation/whatever name.chd", resourceBytes("psx-cdlz.chd")) }
+
+        val index = scanDiscs(tree)
+
+        assertEquals("SLUS-01234", entryOf(index, "PlayStation/whatever name.chd").serial)
+        assertEquals(listOf("Serial Game (USA)"), serialTitlesOf(index))
+    }
+
+    @Test
+    fun `reads the serial of a chd without changing its crc`() {
+        val bytes = resourceBytes("psx-cdlz.chd")
+        val tree = FakeReadTree().apply { put("PlayStation/a.chd", bytes) }
+
+        val entry = entryOf(scanDiscs(tree), "PlayStation/a.chd")
+
+        assertEquals(CRC32().apply { update(bytes) }.value, entry.crc)
+    }
+
+    @Test
+    fun `reads the serial of the first file of a cue found among the siblings whatever its case`() {
+        val tree =
+            FakeReadTree().apply {
+                put(
+                    "PlayStation/Game.cue",
+                    "FILE \"GAME (Track 1).BIN\" BINARY\nFILE \"track2.bin\" BINARY\n".toByteArray(),
+                )
+                put("PlayStation/game (track 1).bin", psxBin)
+                put("PlayStation/track2.bin", rawFrames(otherPsxVolume, 2))
+            }
+
+        val index = scanDiscs(tree)
+
+        assertEquals("SLUS-01234", entryOf(index, "PlayStation/Game.cue").serial)
+        assertEquals(
+            cueCrcOf("FILE \"GAME (Track 1).BIN\" BINARY\nFILE \"track2.bin\" BINARY\n"),
+            entryOf(index, "PlayStation/Game.cue").crc,
+        )
+        assertTrue("PlayStation/track2.bin" !in tree.opened)
+    }
+
+    private fun cueCrcOf(text: String) = CRC32().apply { update(text.toByteArray()) }.value
+
+    @Test
+    fun `reads the serial of a PSP iso`() {
+        val umd = isoVolume(listOf("UMD_DATA.BIN;1" to "ULUS10041|0000|1.00|".toByteArray()))
+        val tree = FakeReadTree().apply { put("PSP/game.iso", umd) }
+
+        val index = scanDiscs(tree)
+
+        assertEquals("ULUS-10041", entryOf(index, "PSP/game.iso").serial)
+        assertEquals(listOf("Portable Game (USA)"), serialTitlesOf(index))
+    }
+
+    @Test
+    fun `names an m3u set by the serial of its first disc without reading anything for the m3u`() {
+        val tree =
+            FakeReadTree().apply {
+                put("PlayStation/Saga.m3u", "Saga A.cue\nSaga B.cue\n".toByteArray())
+                put("PlayStation/Saga A.cue", "FILE \"Saga A.bin\" BINARY\n".toByteArray())
+                put("PlayStation/Saga B.cue", "FILE \"Saga B.bin\" BINARY\n".toByteArray())
+                put("PlayStation/Saga A.bin", rawFrames(otherPsxVolume, 2))
+                put("PlayStation/Saga B.bin", psxBin)
+            }
+
+        val index = scanDiscs(tree)
+
+        assertEquals("", entryOf(index, "PlayStation/Saga.m3u").serial)
+        assertEquals("SLES-00581", entryOf(index, "PlayStation/Saga A.cue").serial)
+        assertEquals(listOf("Set Game (Europe)"), serialTitlesOf(index))
+    }
+
+    @Test
+    fun `keeps the file name title for a serial the list does not know`() {
+        val tree =
+            FakeReadTree().apply {
+                put("PlayStation/Unlisted.cue", "FILE \"u.bin\" BINARY\n".toByteArray())
+                put(
+                    "PlayStation/u.bin",
+                    rawFrames(
+                        isoVolume(
+                            listOf(
+                                "SYSTEM.CNF;1" to "BOOT = cdrom:\\SCUS_941.63;1".toByteArray(),
+                            ),
+                        ),
+                        2,
+                    ),
+                )
+            }
+
+        val index = scanDiscs(tree)
+
+        assertEquals("SCUS-94163", entryOf(index, "PlayStation/Unlisted.cue").serial)
+        assertEquals(listOf("Unlisted"), serialTitlesOf(index))
+    }
+
+    @Test
+    fun `gives an empty serial to a disc whose header holds none`() {
+        val tree =
+            FakeReadTree().apply {
+                put("PlayStation/a.cue", "FILE \"a.bin\" BINARY\n".toByteArray())
+                put("PlayStation/a.bin", ByteArray(2048 * 20) { 7 })
+                put("PlayStation/b.chd", ByteArray(200) { 7 })
+            }
+
+        val index = scanDiscs(tree)
+
+        assertEquals("", entryOf(index, "PlayStation/a.cue").serial)
+        assertEquals("", entryOf(index, "PlayStation/b.chd").serial)
+    }
+
+    @Test
+    fun `gives an empty serial to a pbp, a cso and a zip without reading a header`() {
+        val tree =
+            FakeReadTree().apply {
+                put("PlayStation/a.pbp", ByteArray(100))
+                put("PSP/b.cso", ByteArray(100))
+                put("PlayStation/c.zip", zipOf("c.pbp" to ByteArray(100)))
+            }
+
+        val index = scanDiscs(tree)
+
+        assertEquals("", entryOf(index, "PlayStation/a.pbp").serial)
+        assertEquals("", entryOf(index, "PSP/b.cso").serial)
+        assertEquals("", entryOf(index, "PlayStation/c.zip").serial)
+    }
+
+    @Test
+    fun `tries again at the next scan a disc image that ends before the bytes the serial needs`() {
+        val tree =
+            FakeReadTree().apply {
+                put("PlayStation/a.cue", "FILE \"a.bin\" BINARY\n".toByteArray())
+                put("PlayStation/a.bin", psxBin.copyOf(10_000))
+                put("PlayStation/b.chd", resourceBytes("psx-cdlz.chd").copyOf(5000))
+                put("PSP/c.iso", isoVolume(listOf("UMD_DATA.BIN;1" to "ULUS10041|0000".toByteArray())).copyOf(20_000))
+            }
+        val first = scanDiscs(tree)
+        tree.put("PlayStation/a.bin", psxBin)
+        tree.opened.clear()
+
+        val second = scan(first, "roms" to tree)
+
+        assertEquals(null, entryOf(first, "PlayStation/a.cue").serial)
+        assertEquals(null, entryOf(first, "PlayStation/b.chd").serial)
+        assertEquals(null, entryOf(first, "PSP/c.iso").serial)
+        assertEquals("SLUS-01234", entryOf(second, "PlayStation/a.cue").serial)
+        assertEquals(null, entryOf(second, "PlayStation/b.chd").serial)
+        assertEquals(setOf("PlayStation/a.bin", "PlayStation/b.chd", "PSP/c.iso"), tree.opened.toSet())
+    }
+
+    @Test
+    fun `takes the first file of a cue as the launch does, the first of two names that differ by case`() {
+        val tree =
+            FakeReadTree().apply {
+                put("PlayStation/a.cue", "FILE \"A.bin\" BINARY\n".toByteArray())
+                put("PlayStation/a.bin", psxBin)
+                put("PlayStation/A.bin", rawFrames(otherPsxVolume, 2))
+            }
+
+        assertEquals("SLUS-01234", entryOf(scanDiscs(tree), "PlayStation/a.cue").serial)
+    }
+
+    @Test
+    fun `does not strip a folder from the file a cue names, which the launch would not find either`() {
+        val tree =
+            FakeReadTree().apply {
+                put("PlayStation/a.cue", "FILE \"disc/a.bin\" BINARY\n".toByteArray())
+                put("PlayStation/a.bin", psxBin)
+            }
+
+        assertEquals(null, entryOf(scanDiscs(tree), "PlayStation/a.cue").serial)
+    }
+
+    @Test
+    fun `gives an empty serial, never read again, to a cue that lists no file`() {
+        val tree = FakeReadTree().apply { put("PlayStation/a.cue", "REM nothing\n".toByteArray()) }
+        val first = scanDiscs(tree)
+        tree.opened.clear()
+
+        val second = scan(first, "roms" to tree)
+
+        assertEquals("", entryOf(first, "PlayStation/a.cue").serial)
+        assertEquals(emptyList<String>(), tree.opened)
+        assertEquals("", entryOf(second, "PlayStation/a.cue").serial)
+    }
+
+    @Test
+    fun `gives an empty serial to the one file a provider forbids and still scans the others`() {
+        val tree =
+            FakeReadTree().apply {
+                put("PlayStation/a.cue", "FILE \"a.bin\" BINARY\n".toByteArray())
+                put("PlayStation/a.bin", psxBin)
+                put("PlayStation/b.chd", resourceBytes("psx-cdlz.chd"))
+            }
+        tree.forbidden += "PlayStation/a.bin"
+
+        val index = scanDiscs(tree)
+
+        assertEquals("", entryOf(index, "PlayStation/a.cue").serial)
+        assertEquals("SLUS-01234", entryOf(index, "PlayStation/b.chd").serial)
+    }
+
+    @Test
+    fun `gives no serial to a game of a system without serials`() {
+        val index = scan(LibraryIndex(), "roms" to nominalTree())
+
+        assertEquals(null, entryOf(index, "known.gba").serial)
+    }
+
+    @Test
+    fun `does not read the serial of an unchanged file again`() {
+        val tree =
+            FakeReadTree().apply {
+                put("PlayStation/a.cue", "FILE \"a.bin\" BINARY\n".toByteArray())
+                put("PlayStation/a.bin", psxBin)
+                put("PlayStation/b.chd", resourceBytes("psx-cdlz.chd"))
+                put("PlayStation/c.cue", "FILE \"c.bin\" BINARY\n".toByteArray())
+                put("PlayStation/c.bin", ByteArray(2048 * 20) { 7 })
+            }
+        val first = scanDiscs(tree)
+        tree.opened.clear()
+
+        val second = scan(first, "roms" to tree)
+
+        assertEquals(emptyList<String>(), tree.opened)
+        assertEquals(first, second)
+    }
+
+    @Test
+    fun `reads the serial again at the next scan when the bin has arrived after the cue`() {
+        val tree = FakeReadTree().apply { put("PlayStation/a.cue", "FILE \"a.bin\" BINARY\n".toByteArray()) }
+        val first = scanDiscs(tree)
+        tree.put("PlayStation/a.bin", psxBin)
+        tree.opened.clear()
+        found.clear()
+
+        val second = scan(first, "roms" to tree)
+
+        assertEquals(null, entryOf(first, "PlayStation/a.cue").serial)
+        assertEquals("SLUS-01234", entryOf(second, "PlayStation/a.cue").serial)
+        assertEquals(setOf("PlayStation/a.bin"), tree.opened.toSet())
+        assertEquals(entryOf(first, "PlayStation/a.cue").crc, entryOf(second, "PlayStation/a.cue").crc)
+    }
+
+    @Test
+    fun `keeps the entry and its crc when the header cannot be read`() {
+        val tree =
+            FakeReadTree().apply {
+                put("PlayStation/a.cue", "FILE \"a.bin\" BINARY\n".toByteArray())
+                put("PlayStation/a.bin", psxBin)
+            }
+        tree.unreadable += "PlayStation/a.bin"
+
+        val first = scanDiscs(tree)
+        tree.unreadable.clear()
+        tree.opened.clear()
+        val second = scan(first, "roms" to tree)
+
+        assertEquals(cueCrcOf("FILE \"a.bin\" BINARY\n"), entryOf(first, "PlayStation/a.cue").crc)
+        assertEquals(null, entryOf(first, "PlayStation/a.cue").serial)
+        assertEquals("SLUS-01234", entryOf(second, "PlayStation/a.cue").serial)
     }
 }

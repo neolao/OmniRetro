@@ -61,7 +61,7 @@ class LibraryTest {
             romFolders = { folders.map { RomFolderSource(it, null) { "ROMs" } } },
             gamesOf = {
                 gamesOfFailure?.let { failure -> throw failure }
-                visibleGames(it, emptyMap(), listOf("gba")) { _, _, _ -> false }
+                visibleGames(it, emptyMap(), emptyMap(), listOf("gba")) { _, _, _ -> false }
             },
             countOf = { countPlayable(it, listOf("gba")) { _, _, _ -> false } },
             scan = { _, previous, onEntry ->

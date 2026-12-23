@@ -11,12 +11,19 @@ class DiscSet(
     val hidden: Set<String>,
 )
 
-private const val CUE = "cue"
-private const val M3U = "m3u"
+internal const val CUE = "cue"
+internal const val M3U = "m3u"
 private const val BYTE_ORDER_MARK = "\uFEFF"
 private val DISC_EXTENSIONS = setOf(CUE, "chd", "pbp")
 private val DISC_NUMBER = Regex("""^(.*?) ?\(Disc (\d+)\)(.*)\.([^.]+)$""", RegexOption.IGNORE_CASE)
+private val DISC_MARK = Regex("""\s*\(disc\s?\d+( of \d+)?\)""", RegexOption.IGNORE_CASE)
 private val CUE_FILE_LINE = Regex("""^FILE\s+(.+)$""", RegexOption.IGNORE_CASE)
+
+/** [title] without its first "(Disc N)" or "(Disc N of M)" mark wherever it sits; the tags after it stay. */
+fun withoutDiscMark(title: String): String = title.replaceFirst(DISC_MARK, "")
+
+/** True when [title] holds a mark [withoutDiscMark] removes. */
+fun hasDiscMark(title: String): Boolean = DISC_MARK.containsMatchIn(title)
 
 /** True for a text file that lists the files of a disc game, whose content the library reads. */
 fun isDiscSheet(fileName: String): Boolean = fileName.substringAfterLast('.', "").lowercase() in setOf(CUE, M3U)

@@ -125,7 +125,7 @@ private val psp =
 /** No extension places the discs: a `.chd`, `.cue`, `.m3u` or `.pbp` goes by its folder (see [folderSystemOf]). */
 private val psx =
     Platform(
-        "psx",
+        PSX_SYSTEM,
         Core.PCSX_REARMED,
         ScreenKind.Television,
         GameSize(320, 240),
@@ -161,6 +161,8 @@ const val SEGA_CD_SYSTEM = "segacd"
 const val PC_ENGINE_CD_SYSTEM = "pcecd"
 
 const val PSP_SYSTEM = "psp"
+
+const val PSX_SYSTEM = "psx"
 
 /** The picture size of an arcade game the arcade list does not know; each listed game has its own. */
 val ARCADE_DEFAULT_SIZE = GameSize(320, 224)

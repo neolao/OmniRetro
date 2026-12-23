@@ -186,4 +186,16 @@ class DiscSetTest {
         assertEquals(listOf("Disc A.CHD", "disc b.chd"), sets.single().discs)
         assertEquals(setOf("Saga.m3u", "disc b.chd"), sets.single().hidden)
     }
+
+    @Test
+    fun `removes a disc mark in any of its spellings and keeps the tags after it`() {
+        assertEquals("X (USA)", withoutDiscMark("X (Disc 1 of 2) (USA)"))
+        assertEquals("X", withoutDiscMark("X (Disc1)"))
+        assertEquals("X (Rev 1)", withoutDiscMark("X (disc 2) (Rev 1)"))
+    }
+
+    @Test
+    fun `keeps a title without a disc mark as it is`() {
+        assertEquals("Disc World (USA)", withoutDiscMark("Disc World (USA)"))
+    }
 }

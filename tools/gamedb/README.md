@@ -18,7 +18,15 @@ so `GameDatabaseTest` parses the shipped file and checks that no data line is dr
 
 ## Disc lists
 
-`psx.tsv`, `segacd.tsv`, `pcecd.tsv` and `psp.tsv` are header-only: they hold the comment line and no data line, so a disc game is titled by its file name. Looking a disc up by its serial is backlog item 086.
+`psx.tsv`, `segacd.tsv`, `pcecd.tsv` and `psp.tsv` are header-only: they hold the comment line and no data line. A PlayStation, Sega CD or PSP disc is titled by its serial (see Serial lists), a PC Engine CD one, or one whose serial is unknown, by its file name.
+
+## Serial lists
+
+`serial-psx.tsv`, `serial-segacd.tsv` and `serial-psp.tsv` map a disc's serial (`SLPS-01204`, `T-93175`, `ULUS-10041`) to its title. They come from the libretro-database Redump dats (`metadat/redump/`, licence CC-BY-SA-4.0), pinned at commit ede7f0e392cc58af98e9755363bafa3e0bc6bc01.
+
+Regenerate: `python3 -I tools/gamedb/generate_serials.py [--disc-serials] "<dat file>" app/src/main/assets/gamedb/serial-psx.tsv "libretro/libretro-database@ede7f0e392cc58af98e9755363bafa3e0bc6bc01 metadat/redump/Sony - PlayStation.dat" CC-BY-SA-4.0`, with the dats `Sony - PlayStation`, `Sega - Mega-CD - Sega CD` and `Sony - PlayStation Portable` for `serial-psx`, `serial-segacd` and `serial-psp`; `--disc-serials` for the PlayStation and PSP lists, which keep only keys of the form `AAAA-ddddd` (what a disc carries): `AAAA-ddddd<anything>` counts as `AAAA-ddddd` when that base is not listed itself (`SLES-03137-T`), any other serial is left out. The script exits non-zero when a serial is empty or has a space, or a title has a tab.
+
+Format: a `# source: ...; licence: ...` first line, then `SERIAL<TAB>title`, in the order of the dat. A game with several serials (comma separated in the dat) gives one line per serial, a game without serial none. When several games share a serial, the first one in the dat wins, a name without `(Rev` before the others; but a serial shared by games of different names (`T-93175`) or with no region in common (`4401`) is left out, since it would give a wrong title (so is, in the Sega CD list, the serial of a game that another region has without a serial, as `4407`), and one shared by the discs of a game loses its `(Disc N)`. `SerialDatabase` ignores a line that does not fit, and keeps the last line of a serial.
 
 ## Arcade list
 
