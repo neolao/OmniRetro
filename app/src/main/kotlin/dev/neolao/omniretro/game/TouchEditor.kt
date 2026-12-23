@@ -28,6 +28,9 @@ import dev.neolao.omniretro.touch.showing
 import dev.neolao.omniretro.touch.snapCentre
 import dev.neolao.omniretro.touch.snapSize
 
+/** How far one press of an arrow moves the selected control, in dp. */
+const val NUDGE_DP = 8f
+
 /** What Done does to the stored layout of the edited system and orientation. */
 sealed interface LayoutChange {
     /** The player changed no control: what is stored stays as it is. */
@@ -110,6 +113,43 @@ data class TouchEditor(
             held = heldGuides(moved.boundsOf(control), candidates)
         }
         return copy(layout = moved, selected = control, guides = held, snapEngaged = held.isNewSince(guides))
+    }
+
+    /** Selects the shown control [step] (1 or -1) places after the selected one in drawing order, wrapping round. */
+    fun selectNext(step: Int): TouchEditor {
+        val shown =
+            layout
+                .applyTo(defaultPlacement, area)
+                .controls.keys
+                .toList()
+        if (shown.isEmpty()) {
+            return this
+        }
+        val at = shown.indexOf(selected)
+        var next = (at + step).mod(shown.size)
+        if (at < 0 && step < 0) {
+            next = shown.lastIndex
+        }
+        return copy(selected = shown[next])
+    }
+
+    /** Moves the selected control by ([dx], [dy]) dp, without snapping; nothing without a selection. */
+    fun nudge(
+        dx: Float,
+        dy: Float,
+    ): TouchEditor {
+        val control = selected
+        if (control == null) {
+            return this
+        }
+        val centre =
+            layout
+                .applyTo(defaultPlacement, area)
+                .controls
+                .getValue(control)
+                .center
+        val moved = layout.movedTo(control, Point(centre.x + dx, centre.y + dy), area).awayFromPanel()
+        return copy(layout = moved, guides = Guides(), snapEngaged = false)
     }
 
     /** The finger left the control: no guide stays. */

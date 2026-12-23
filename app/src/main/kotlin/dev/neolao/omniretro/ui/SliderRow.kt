@@ -21,6 +21,10 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 
 /**
@@ -45,7 +49,8 @@ fun SliderRow(
     var held by remember { mutableStateOf<Float?>(null) }
     val thumb = held ?: value
     Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.widthIn(min = 64.dp))
+        // The slider says its name and value itself: the two texts are only for the eyes.
+        Text(label, Modifier.widthIn(min = 64.dp).clearAndSetSemantics {})
         Slider(
             thumb,
             {
@@ -57,7 +62,10 @@ fun SliderRow(
             Modifier
                 .weight(1f)
                 .padding(horizontal = 8.dp)
-                .onPreviewKeyEvent { keyMovesSlider(it, thumb, range, steps, enabled, onValueChange) }
+                .semantics {
+                    contentDescription = label
+                    stateDescription = valueText
+                }.onPreviewKeyEvent { keyMovesSlider(it, thumb, range, steps, enabled, onValueChange) }
                 .focusRing(MaterialTheme.shapes.small),
             interactionSource = source,
             enabled = enabled,
@@ -68,7 +76,7 @@ fun SliderRow(
                 onDragEnd()
             },
         )
-        Text(valueText, Modifier.widthIn(min = 44.dp))
+        Text(valueText, Modifier.widthIn(min = 44.dp).clearAndSetSemantics {})
     }
 }
 

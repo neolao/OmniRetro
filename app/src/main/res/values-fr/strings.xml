@@ -356,6 +356,15 @@
     <string name="settings_touch_profiles">Profils tactiles — %1$s</string>
     <string name="pause_touch_controls">Commandes tactiles</string>
     <string name="touch_edit_select">Sélectionnez un bouton</string>
+    <string name="touch_edit_previous">Commande précédente</string>
+    <string name="touch_edit_next">Commande suivante</string>
+    <string name="touch_edit_move">Déplacer</string>
+    <string name="touch_edit_stop">Arrêter</string>
+    <string name="touch_edit_move_hint">Déplacer, puis les flèches. OK arrête.</string>
+    <string name="touch_edit_move_left">Déplacer à gauche</string>
+    <string name="touch_edit_move_right">Déplacer à droite</string>
+    <string name="touch_edit_move_up">Déplacer vers le haut</string>
+    <string name="touch_edit_move_down">Déplacer vers le bas</string>
     <string name="touch_edit_size">Taille</string>
     <string name="touch_edit_opacity">Opacité</string>
     <string name="touch_edit_reset">Réinitialiser</string>

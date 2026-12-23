@@ -357,6 +357,15 @@
     <string name="settings_touch_profiles">Touch profiles — %1$s</string>
     <string name="pause_touch_controls">Touch controls</string>
     <string name="touch_edit_select">Select a button</string>
+    <string name="touch_edit_previous">Previous control</string>
+    <string name="touch_edit_next">Next control</string>
+    <string name="touch_edit_move">Move</string>
+    <string name="touch_edit_stop">Stop</string>
+    <string name="touch_edit_move_hint">Move, then use the arrows. OK stops.</string>
+    <string name="touch_edit_move_left">Move left</string>
+    <string name="touch_edit_move_right">Move right</string>
+    <string name="touch_edit_move_up">Move up</string>
+    <string name="touch_edit_move_down">Move down</string>
     <string name="touch_edit_size">Size</string>
     <string name="touch_edit_opacity">Opacity</string>
     <string name="touch_edit_reset">Reset</string>

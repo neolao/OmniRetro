@@ -923,4 +923,158 @@ class TouchEditorTest {
 
         assertEquals(setOf(PadButton.X, PadButton.Y), (added.selected as TouchControl.Combo).buttons)
     }
+
+    @Test
+    fun `selectNext takes the first shown control when nothing is selected`() {
+        assertEquals(TouchControl.Dpad, editor().selectNext(1).selected)
+    }
+
+    @Test
+    fun `selectNext backwards takes the last shown control when nothing is selected`() {
+        assertEquals(TouchControl.Select, editor().selectNext(-1).selected)
+    }
+
+    @Test
+    fun `selectNext goes to the following control in drawing order`() {
+        assertEquals(TouchControl.B, editor().select(TouchControl.A).selectNext(1).selected)
+    }
+
+    @Test
+    fun `selectNext backwards goes to the preceding control`() {
+        assertEquals(TouchControl.A, editor().select(TouchControl.B).selectNext(-1).selected)
+    }
+
+    @Test
+    fun `selectNext wraps from the last control to the first`() {
+        assertEquals(TouchControl.Dpad, editor().select(TouchControl.Select).selectNext(1).selected)
+    }
+
+    @Test
+    fun `selectNext backwards wraps from the first control to the last`() {
+        assertEquals(TouchControl.Select, editor().select(TouchControl.Dpad).selectNext(-1).selected)
+    }
+
+    @Test
+    fun `selectNext skips a hidden control`() {
+        val hidden = editor().select(TouchControl.A).hide()
+
+        assertEquals(TouchControl.B, hidden.select(TouchControl.Dpad).selectNext(1).selected)
+    }
+
+    @Test
+    fun `selectNext keeps the editor when no control is shown`() {
+        val none = editor().pad.fold(editor()) { current, control -> current.select(control).hide() }
+
+        assertEquals(none, none.selectNext(1))
+    }
+
+    @Test
+    fun `nudge moves the selected control by exactly the delta`() {
+        val moved = editor().select(TouchControl.Dpad).nudge(8f, -8f)
+
+        val centre =
+            moved.layout
+                .applyTo(PLACEMENT, AREA)
+                .controls
+                .getValue(TouchControl.Dpad)
+                .center
+        assertEquals(188f, centre.x, DELTA)
+        assertEquals(392f, centre.y, DELTA)
+    }
+
+    @Test
+    fun `two nudges add up`() {
+        val moved = editor().select(TouchControl.Dpad).nudge(8f, 0f).nudge(8f, 0f)
+
+        val centre =
+            moved.layout
+                .applyTo(PLACEMENT, AREA)
+                .controls
+                .getValue(TouchControl.Dpad)
+                .center
+        assertEquals(196f, centre.x, DELTA)
+    }
+
+    @Test
+    fun `nudge keeps the control inside the touch area on the left`() {
+        val moved = editor().select(TouchControl.Dpad).nudge(-1000f, 0f)
+
+        assertEquals(
+            AREA.left,
+            moved.layout
+                .applyTo(PLACEMENT, AREA)
+                .controls
+                .getValue(TouchControl.Dpad)
+                .bounds.left,
+            DELTA,
+        )
+    }
+
+    @Test
+    fun `nudge keeps the control inside the touch area at the bottom`() {
+        val moved = editor().select(TouchControl.Dpad).nudge(0f, 1000f)
+
+        assertEquals(
+            AREA.bottom,
+            moved.layout
+                .applyTo(PLACEMENT, AREA)
+                .controls
+                .getValue(TouchControl.Dpad)
+                .bounds.bottom,
+            DELTA,
+        )
+    }
+
+    @Test
+    fun `nudge keeps the control below the toolbar`() {
+        val moved = editor().withPanel(PANEL).select(TouchControl.Dpad).nudge(0f, -1000f)
+
+        val top =
+            moved.layout
+                .applyTo(PLACEMENT, AREA)
+                .controls
+                .getValue(TouchControl.Dpad)
+                .bounds.top
+        assertTrue(top >= PANEL.bottom - DELTA)
+    }
+
+    @Test
+    fun `nudge keeps the editor without a selection`() {
+        assertEquals(editor(), editor().nudge(8f, 8f))
+    }
+
+    @Test
+    fun `nudge does not snap although the magnet is on`() {
+        // B's centre line is 4 dp right of where an 8 dp nudge lands A: a drag would snap onto it.
+        val layout =
+            CustomLayout(
+                mapOf(
+                    TouchControl.A to ControlSpot(0.5f, 0.5f, 1f),
+                    TouchControl.B to ControlSpot(0.5f + 12f / 360f, 0.8f, 1f),
+                ),
+            )
+        val start = TouchEditor(PLACEMENT, AREA, layout, 1f).select(TouchControl.A)
+        val before =
+            start.layout
+                .applyTo(PLACEMENT, AREA)
+                .controls
+                .getValue(TouchControl.A)
+                .center
+
+        val moved = start.nudge(8f, 0f)
+
+        val after =
+            moved.layout
+                .applyTo(PLACEMENT, AREA)
+                .controls
+                .getValue(TouchControl.A)
+                .center
+        assertEquals(before.x + 8f, after.x, DELTA)
+        assertEquals(Guides(), moved.guides)
+    }
+
+    @Test
+    fun `nudge makes the editor dirty`() {
+        assertTrue(editor().select(TouchControl.Dpad).nudge(8f, 0f).dirty)
+    }
 }

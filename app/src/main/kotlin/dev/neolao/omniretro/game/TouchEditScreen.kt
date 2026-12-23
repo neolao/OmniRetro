@@ -16,10 +16,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,12 +39,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -50,9 +58,15 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
 import dev.neolao.omniretro.touch.Circle
@@ -179,6 +193,7 @@ fun TouchEditScreen(
             editor,
             system,
             push,
+            { latest.editor },
             actions,
             onCancel,
             onDone,
@@ -270,6 +285,7 @@ private fun Toolbar(
     editor: TouchEditor,
     system: String,
     onChange: (TouchEditor) -> Unit,
+    current: () -> TouchEditor,
     actions: List<TouchAction>,
     onCancel: () -> Unit,
     onDone: () -> Unit,
@@ -287,6 +303,10 @@ private fun Toolbar(
     if (selected != null) {
         name = descriptionText(selected, system)
     }
+    var nudges = emptyList<CustomAccessibilityAction>()
+    if (selected != null) {
+        nudges = nudgeActions(current, onChange)
+    }
     Column(
         modifier
             .widthIn(max = TOOLBAR_MAX_WIDTH)
@@ -298,9 +318,17 @@ private fun Toolbar(
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            Text(
+                name,
+                Modifier.weight(1f).semantics {
+                    liveRegion = LiveRegionMode.Polite
+                    customActions = nudges
+                },
+                style = MaterialTheme.typography.titleSmall,
+            )
             AppButton(ButtonKind.Text, { onChange(editor.toggleMagnet()) }) { Text(stringResource(magnetLabel)) }
         }
+        SelectionRow(editor, onChange, current)
         SliderRow(
             stringResource(R.string.touch_edit_size),
             editor.selectedRelativeSize,
@@ -330,6 +358,97 @@ private fun Toolbar(
             }
         }
     }
+}
+
+/** The four ways a TalkBack player moves the selected control; one that cannot move it further reports failure. */
+@Composable
+private fun nudgeActions(
+    current: () -> TouchEditor,
+    onChange: (TouchEditor) -> Unit,
+): List<CustomAccessibilityAction> {
+    val moves =
+        listOf(
+            R.string.touch_edit_move_left to Offset(-NUDGE_DP, 0f),
+            R.string.touch_edit_move_right to Offset(NUDGE_DP, 0f),
+            R.string.touch_edit_move_up to Offset(0f, -NUDGE_DP),
+            R.string.touch_edit_move_down to Offset(0f, NUDGE_DP),
+        )
+    return moves.map { (label, delta) ->
+        CustomAccessibilityAction(stringResource(label)) {
+            val before = current()
+            val after = before.nudge(delta.x, delta.y)
+            onChange(after)
+            after.layout != before.layout
+        }
+    }
+}
+
+/** Previous and next control, and for a gamepad or a remote the Move button that makes the arrows move the control. */
+@Composable
+private fun SelectionRow(
+    editor: TouchEditor,
+    onChange: (TouchEditor) -> Unit,
+    current: () -> TouchEditor,
+) {
+    var moving by remember { mutableStateOf(false) }
+    LaunchedEffect(editor.selected) {
+        if (editor.selected == null) {
+            moving = false
+        }
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        IconButton({ onChange(current().selectNext(-1)) }, Modifier.focusRing(CircleShape)) {
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, stringResource(R.string.touch_edit_previous))
+        }
+        IconButton({ onChange(current().selectNext(1)) }, Modifier.focusRing(CircleShape)) {
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, stringResource(R.string.touch_edit_next))
+        }
+        if (LocalInputModeManager.current.inputMode == InputMode.Keyboard) {
+            var label = R.string.touch_edit_move
+            if (moving) {
+                label = R.string.touch_edit_stop
+            }
+            AppButton(
+                ButtonKind.Secondary,
+                {
+                    if (!moving && current().selected == null) {
+                        onChange(current().selectNext(1))
+                    }
+                    moving = !moving
+                },
+                // A touch takes the focus away: the arrows must not still move the control when it comes back.
+                Modifier
+                    .onFocusChanged { moving = moving && it.hasFocus }
+                    .onPreviewKeyEvent { moving && arrowMoves(it, current, onChange) },
+            ) { Text(stringResource(label)) }
+            Text(
+                stringResource(R.string.touch_edit_move_hint),
+                Modifier.weight(1f).padding(start = 8.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+}
+
+/** An arrow key moves the selected control by one step on key down, key repeat included; its key up is consumed too. */
+private fun arrowMoves(
+    event: KeyEvent,
+    current: () -> TouchEditor,
+    onChange: (TouchEditor) -> Unit,
+): Boolean {
+    var delta = Offset.Zero
+    when (event.key) {
+        Key.DirectionLeft -> delta = Offset(-NUDGE_DP, 0f)
+        Key.DirectionRight -> delta = Offset(NUDGE_DP, 0f)
+        Key.DirectionUp -> delta = Offset(0f, -NUDGE_DP)
+        Key.DirectionDown -> delta = Offset(0f, NUDGE_DP)
+        else -> return false
+    }
+    if (event.type == KeyEventType.KeyDown) {
+        onChange(current().nudge(delta.x, delta.y))
+    }
+    return true
 }
 
 /** Hide or remove the selected button, add a button, bring a hidden one back. */
