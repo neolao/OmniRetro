@@ -37,8 +37,11 @@ data class LibraryState(
     val found: Int = 0,
     val completedScans: Int = 0,
 ) {
-    /** No empty-list message during the first scan, which may still find games. */
-    val showEmptyState: Boolean get() = loaded && games.isEmpty() && (scanned || !scanning)
+    /** True until the index is read, and during the first scan: the list may still fill up. */
+    val mayStillFindGames: Boolean get() = !loaded || (scanning && !scanned)
+
+    /** No empty-list message while the list may still fill up. */
+    val showEmptyState: Boolean get() = games.isEmpty() && !mayStillFindGames
 }
 
 /**

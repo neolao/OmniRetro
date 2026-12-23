@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,9 +39,11 @@ import dev.neolao.omniretro.share.encodeConfig
 import dev.neolao.omniretro.share.exportFileName
 import dev.neolao.omniretro.share.planImport
 import dev.neolao.omniretro.ui.AppButton
+import dev.neolao.omniretro.ui.BusyDialog
 import dev.neolao.omniretro.ui.ButtonKind
 import dev.neolao.omniretro.ui.startFocus
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -55,6 +58,11 @@ class ConfigShare(
     val export: (Game) -> Unit,
     val import: (Game) -> Unit,
 )
+
+// A busy dialog shows only after this: a quick export or read leaves no flash.
+private const val BUSY_DIALOG_DELAY_MS = 300L
+
+private enum class ConfigWork { Exporting, Reading, Applying }
 
 private class PendingImport(
     val game: Game,
@@ -75,29 +83,53 @@ fun rememberConfigShare(games: List<Game>): ConfigShare {
     var targetKey by rememberSaveable { mutableStateOf<String?>(null) }
     var pending by remember { mutableStateOf<PendingImport?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
+    var work by remember { mutableStateOf<ConfigWork?>(null) }
     val invalid = stringResource(R.string.config_import_invalid)
     val failed = stringResource(R.string.config_export_failed)
+
+    // One work at a time, shown while it runs.
+    fun start(
+        started: ConfigWork,
+        action: suspend () -> Unit,
+    ) {
+        if (work != null) {
+            return
+        }
+        work = started
+        scope.launch {
+            try {
+                action()
+            } finally {
+                work = null
+            }
+        }
+    }
+
+    suspend fun read(
+        uri: Uri,
+        game: Game?,
+    ) {
+        val config = withContext(Dispatchers.IO) { readConfigText(context, uri)?.let { decodeConfig(it) } }
+        if (game == null || config == null) {
+            notice = invalid
+            return
+        }
+        val plan = planFor(activeConfigStore(context), catalogs, game, config)
+        if (plan == null) {
+            notice = unreachable
+        } else {
+            pending = PendingImport(game, config, plan)
+        }
+    }
     val picker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) {
                 val game = games.firstOrNull { it.key.text == targetKey }
-                scope.launch {
-                    val config = withContext(Dispatchers.IO) { readConfigText(context, uri)?.let { decodeConfig(it) } }
-                    if (game == null || config == null) {
-                        notice = invalid
-                        return@launch
-                    }
-                    val plan = planFor(activeConfigStore(context), catalogs, game, config)
-                    if (plan == null) {
-                        notice = unreachable
-                    } else {
-                        pending = PendingImport(game, config, plan)
-                    }
-                }
+                start(ConfigWork.Reading) { read(uri, game) }
             }
         }
     val export: (Game) -> Unit = { game ->
-        scope.launch {
+        start(ConfigWork.Exporting) {
             val shared = writeConfig(context, activeConfigStore(context), game)
             if (shared == null) {
                 notice = failed
@@ -107,20 +139,22 @@ fun rememberConfigShare(games: List<Game>): ConfigShare {
         }
     }
     val import: (Game) -> Unit = { game ->
-        targetKey = game.key.text
-        picker.launch(arrayOf("application/json", "*/*"))
+        if (work == null) {
+            targetKey = game.key.text
+            picker.launch(arrayOf("application/json", "*/*"))
+        }
     }
     ConfigDialogs(
         pending = pending,
         notice = notice,
+        work = work,
         onApply = { applied ->
-            val title = applied.game.title
-            scope.launch {
+            start(ConfigWork.Applying) {
                 val id = idOf(applied.game)
                 val written = activeConfigStore(context).changeGame(id) { applied.plan.overrides }
                 pending = null
                 if (written is ConfigResult.Ready) {
-                    notice = context.getString(R.string.config_import_done, title)
+                    notice = context.getString(R.string.config_import_done, applied.game.title)
                 } else {
                     notice = unreachable
                 }
@@ -136,12 +170,25 @@ fun rememberConfigShare(games: List<Game>): ConfigShare {
 private fun ConfigDialogs(
     pending: PendingImport?,
     notice: String?,
+    work: ConfigWork?,
     onApply: (PendingImport) -> Unit,
     onCancel: () -> Unit,
     onCloseNotice: () -> Unit,
 ) {
     if (pending != null) {
-        ConfigImportDialog(pending.config, pending.plan, { onApply(pending) }, onCancel)
+        ConfigImportDialog(
+            pending.config,
+            pending.plan,
+            applying = work == ConfigWork.Applying,
+            onApply = { onApply(pending) },
+            onCancel = onCancel,
+        )
+    }
+    if (work == ConfigWork.Exporting) {
+        DelayedBusyDialog(stringResource(R.string.config_exporting))
+    }
+    if (work == ConfigWork.Reading) {
+        DelayedBusyDialog(stringResource(R.string.config_reading))
     }
     if (notice != null) {
         AlertDialog(
@@ -155,6 +202,18 @@ private fun ConfigDialogs(
                 ) { Text(stringResource(R.string.close)) }
             },
         )
+    }
+}
+
+@Composable
+private fun DelayedBusyDialog(text: String) {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(BUSY_DIALOG_DELAY_MS)
+        shown = true
+    }
+    if (shown) {
+        BusyDialog(text)
     }
 }
 

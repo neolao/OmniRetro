@@ -236,7 +236,7 @@ fun LibraryScreen(
                         LibraryTab.Home -> HomeTab(state, records, ui, openRom) { tab = LibraryTab.Settings }
                         LibraryTab.Systems ->
                             SystemsTab(
-                                state.games,
+                                state,
                                 system,
                                 systemReturn,
                                 systemsList,
@@ -244,7 +244,7 @@ fun LibraryScreen(
                                 onSystemChange = { if (it == null) leaveSystem() else system = it },
                                 onReturnHandled = { systemReturn = null },
                             )
-                        LibraryTab.Search -> SearchTab(state.games, query, ui) { query = it }
+                        LibraryTab.Search -> SearchTab(state, query, ui) { query = it }
                         LibraryTab.Settings ->
                             SettingsScreen(theme, onThemeChange, updateState, onCheckUpdates, saveSync)
                     }

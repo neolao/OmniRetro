@@ -39,6 +39,10 @@ fun DisplaySection(
     var read by remember { mutableStateOf<ConfigResult<DisplaySettings>?>(null) }
     LaunchedEffect(config) { read = config?.systemDisplay(system) }
     val display = (read as? ConfigResult.Ready)?.value
+    if (read is ConfigResult.Unreachable) {
+        ConfigUnreachableGroup(stringResource(R.string.settings_display, systemName(system)))
+        return
+    }
     if (config == null || display == null) {
         return
     }

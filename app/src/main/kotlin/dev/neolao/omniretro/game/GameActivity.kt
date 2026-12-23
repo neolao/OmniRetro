@@ -293,7 +293,9 @@ class GameActivity : ComponentActivity() {
     /** The index of the disc in the drive, read when the pause opens. */
     private var currentDisc by mutableIntStateOf(0)
     private var screenshot: Deferred<ByteArray>? = null
-    private var stateBusy = false
+
+    /** The pause action running, which the panel shows and which refuses the others; null when none runs. */
+    private var pauseWork by mutableStateOf<PauseWork?>(null)
     private var display by mutableStateOf(DisplaySettings.DEFAULT)
     private var systemDisplay by mutableStateOf(DisplaySettings.DEFAULT)
     private var overrides by mutableStateOf(GameOverrides.NONE)
@@ -898,18 +900,18 @@ class GameActivity : ComponentActivity() {
      * Writes the save RAM off the main thread; on failure shows the retry screen, on the first conflict
      * of the session the conflict screen, else runs [onSaved]. The autosave goes right after a written save,
      * with the save RAM it took; its failure is only logged, and toasted when the screen is closing.
-     * A [periodic] write leaves the rewind and the autosave alone.
+     * A [periodic] write leaves the rewind and the autosave alone. Returns the running write, null when none started.
      */
     private fun saveThen(
         periodic: Boolean = false,
         onSaved: () -> Unit,
-    ) {
+    ): Job? {
         // After an engine failure there is nothing to read from the core: the problem screen stays, Back just closes.
         if (state == GameState.Error) {
             onSaved()
-            return
+            return null
         }
-        lifecycleScope.launch {
+        return lifecycleScope.launch {
             if (!periodic) {
                 rewind?.stopAndJoin()
             }
@@ -1690,9 +1692,13 @@ class GameActivity : ComponentActivity() {
             layout(rect.width, rect.height) { placeable.place(0, 0) }
         }
 
+    private fun retrySave() {
+        saveThen { if (closing) finish() }
+    }
+
     @Composable
     private fun SaveWriteFailedScreen() {
-        val retry = stringResource(R.string.save_retry) to { saveThen { if (closing) finish() } }
+        val retry = stringResource(R.string.save_retry) to { retrySave() }
         val quit = stringResource(R.string.save_quit_anyway) to { finish() }
         val choose = stringResource(R.string.save_choose_folder) to { pickFolder(PickPurpose.MoveSession) }
         SaveProblemScreen(
@@ -1780,7 +1786,7 @@ class GameActivity : ComponentActivity() {
 
     /** Inserts the disc at [index]; the game stays paused and a notice says it, or the panel says it failed. */
     private fun changeDisc(index: Int) {
-        stateAction {
+        stateAction(PauseWork(PauseEntry.ChangeDisc)) {
             val view = retroView
             val changed = view != null && readFromCore { view.changeDisc(index) } == true
             if (changed) {
@@ -1887,7 +1893,7 @@ class GameActivity : ComponentActivity() {
     }
 
     private fun fastForwardAndResume() {
-        if (stateBusy) {
+        if (pauseWork != null) {
             return
         }
         toggleFastForward()
@@ -2049,6 +2055,7 @@ class GameActivity : ComponentActivity() {
      * while another kind of state action runs is dropped, as such actions are, and not remembered.
      */
     private fun <T> applyLatest(
+        work: PauseWork,
         requests: LatestPending<T>,
         value: T,
         recordRequested: () -> Unit,
@@ -2059,7 +2066,7 @@ class GameActivity : ComponentActivity() {
             return
         }
         val started =
-            stateAction {
+            stateAction(work) {
                 try {
                     val view = retroView
                     var next = requests.take()
@@ -2081,7 +2088,12 @@ class GameActivity : ComponentActivity() {
 
     /** Saves the new display of the system and draws the paused picture with it, without advancing the game. */
     private fun changeDisplay(value: DisplaySettings) {
-        applyLatest(systemDisplayRequests, value, recordRequested = { systemDisplay = value }) { view, latest ->
+        applyLatest(
+            PauseWork(PauseEntry.Display),
+            systemDisplayRequests,
+            value,
+            recordRequested = { systemDisplay = value },
+        ) { view, latest ->
             saveConfig { it.setSystemDisplay(system, latest) }
             redrawWithoutAdvancing(view, overrides.display.over(latest))
         }
@@ -2112,7 +2124,7 @@ class GameActivity : ComponentActivity() {
         option: CoreOption,
         value: String?,
     ) {
-        stateAction {
+        stateAction(PauseWork(PauseEntry.GameOptions)) {
             val before = overrides
             val after = withOption(before, option.key, value)
             saveConfig { it.changeGame(configGame()) { current -> withOption(current, option.key, value) } }
@@ -2137,6 +2149,7 @@ class GameActivity : ComponentActivity() {
     /** Saves this game's own display fields and draws the paused picture with them. */
     private fun changeGameDisplay(value: DisplayOverrides) {
         applyLatest(
+            PauseWork(PauseEntry.GameOptions),
             gameDisplayRequests,
             value,
             recordRequested = { overrides = overrides.copy(display = value) },
@@ -2149,7 +2162,7 @@ class GameActivity : ComponentActivity() {
 
     /** Saves this game's tilt setting; the new setting applies when the game resumes. */
     private fun changeGameTilt(value: TiltSetting) {
-        stateAction {
+        stateAction(PauseWork(PauseEntry.GameOptions)) {
             saveConfig { it.changeGame(configGame()) { current -> current.copy(tilt = value) } }
             overrides = overrides.copy(tilt = value)
         }
@@ -2157,7 +2170,7 @@ class GameActivity : ComponentActivity() {
 
     /** Takes back every override of this game, core options, display and tilt, and applies the system values. */
     private fun resetGameOptions() {
-        stateAction {
+        stateAction(PauseWork(PauseEntry.GameOptions)) {
             val view = retroView
             if (view == null) {
                 return@stateAction
@@ -2236,7 +2249,7 @@ class GameActivity : ComponentActivity() {
     }
 
     private fun restart() {
-        stateAction {
+        stateAction(PauseWork(PauseEntry.Restart)) {
             val view = retroView
             if (view == null) {
                 return@stateAction
@@ -2377,6 +2390,7 @@ class GameActivity : ComponentActivity() {
         quick = quickRead,
         statesAvailable = statesAvailable,
         error = pauseError,
+        work = pauseWork,
         gameTitle = gameTitle,
         system = system,
         loadSlots = { states?.slots() },
@@ -2388,8 +2402,8 @@ class GameActivity : ComponentActivity() {
         discs = pauseDiscs,
         currentDisc = currentDisc,
         onChangeDisc = { changeDisc(it) },
-        onQuickSave = { saveState(StateKind.Quick, getString(R.string.pause_quick_saved)) },
-        onQuickLoad = { loadState(StateKind.Quick, getString(R.string.pause_quick_loaded)) },
+        onQuickSave = { quickSave() },
+        onQuickLoad = { quickLoad() },
         onSaveSlot = { saveState(StateKind.Slot(it), getString(R.string.pause_slot_saved, it)) },
         onLoadSlot = { loadState(StateKind.Slot(it), getString(R.string.pause_slot_loaded, it)) },
         display = systemDisplay,
@@ -2411,32 +2425,45 @@ class GameActivity : ComponentActivity() {
 
     // A state action still running owns the pause: leaving now would let it act on another screen.
     private fun resumeWhenIdle() {
-        if (stateBusy) {
+        if (pauseWork != null) {
             return
         }
         runAgain()
     }
 
     private fun quitWhenIdle() {
-        if (stateBusy) {
+        if (pauseWork != null) {
             return
         }
         closing = true
-        saveThen { finish() }
+        val saving = saveThen { finish() }
+        if (saving == null) {
+            return
+        }
+        // The save may end in a problem screen, and the game then go on: Quit must not stay busy.
+        pauseWork = PauseWork(PauseEntry.Quit)
+        saving.invokeOnCompletion {
+            if (!isFinishing) {
+                pauseWork = null
+            }
+        }
     }
 
-    /** Runs one state action at a time; its failure text stays in the panel. */
-    private fun stateAction(action: suspend () -> Unit): Boolean {
-        if (stateBusy) {
+    /** Runs one state action at a time, [work] showing in the panel meanwhile; its failure text stays there. */
+    private fun stateAction(
+        work: PauseWork,
+        action: suspend () -> Unit,
+    ): Boolean {
+        if (pauseWork != null) {
             return false
         }
-        stateBusy = true
+        pauseWork = work
         pauseError = null
         lifecycleScope.launch {
             try {
                 action()
             } finally {
-                stateBusy = false
+                pauseWork = null
             }
         }
         return true
@@ -2446,7 +2473,7 @@ class GameActivity : ComponentActivity() {
         kind: StateKind,
         message: String,
     ) {
-        stateAction {
+        stateAction(saveWork(kind)) {
             val view = retroView
             val current = states
             if (view == null || current == null) {
@@ -2473,7 +2500,7 @@ class GameActivity : ComponentActivity() {
         kind: StateKind,
         message: String,
     ) {
-        stateAction {
+        stateAction(loadWork(kind)) {
             val view = retroView
             val loading = states?.load(kind)
             val loaded =

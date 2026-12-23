@@ -1,23 +1,84 @@
 package dev.neolao.omniretro.game
 
+import dev.neolao.omniretro.state.StateKind
 import dev.neolao.omniretro.ui.WIDE_WINDOW_DP
 
-enum class PauseEntry {
-    Resume,
-    FastForward,
-    QuickSave,
-    QuickLoad,
-    SaveSlot,
-    LoadSlot,
+/** The entries of the pause menu; one that acts on the core or resumes the game [needsIdleCore]: it is refused while a pause action runs. */
+enum class PauseEntry(
+    val needsIdleCore: Boolean = false,
+) {
+    Resume(needsIdleCore = true),
+    FastForward(needsIdleCore = true),
+    QuickSave(needsIdleCore = true),
+    QuickLoad(needsIdleCore = true),
+    SaveSlot(needsIdleCore = true),
+    LoadSlot(needsIdleCore = true),
     SwitchScreen,
-    ChangeDisc,
+    ChangeDisc(needsIdleCore = true),
     Display,
     GameOptions,
     TouchControls,
     TouchProfile,
-    RecalibrateTilt,
-    Restart,
-    Quit,
+    RecalibrateTilt(needsIdleCore = true),
+    Restart(needsIdleCore = true),
+    Quit(needsIdleCore = true),
+}
+
+/** The pause action running: [slot] is the number of the state slot it works on. */
+data class PauseWork(
+    val entry: PauseEntry,
+    val slot: Int? = null,
+)
+
+enum class EntryAvailability { Ready, Busy, Refused }
+
+/** The work of saving the state [kind]. */
+fun saveWork(kind: StateKind): PauseWork {
+    if (kind is StateKind.Slot) {
+        return PauseWork(PauseEntry.SaveSlot, kind.number)
+    }
+    return PauseWork(PauseEntry.QuickSave)
+}
+
+/** The work of loading the state [kind]. */
+fun loadWork(kind: StateKind): PauseWork {
+    if (kind is StateKind.Slot) {
+        return PauseWork(PauseEntry.LoadSlot, kind.number)
+    }
+    return PauseWork(PauseEntry.QuickLoad)
+}
+
+/** [entry] while [work] runs: Busy when it is the work, Refused when it needs the idle core, else Ready. */
+fun availability(
+    entry: PauseEntry,
+    work: PauseWork?,
+): EntryAvailability {
+    if (work == null || !entry.needsIdleCore) {
+        return EntryAvailability.Ready
+    }
+    if (work.entry == entry) {
+        return EntryAvailability.Busy
+    }
+    return EntryAvailability.Refused
+}
+
+/** The slot [number] of [mode] while [work] runs: Busy when it is the one being worked on. */
+fun slotAvailability(
+    mode: SlotMode,
+    number: Int,
+    work: PauseWork?,
+): EntryAvailability {
+    if (work == null) {
+        return EntryAvailability.Ready
+    }
+    var own = loadWork(StateKind.Slot(number))
+    if (mode == SlotMode.Save) {
+        own = saveWork(StateKind.Slot(number))
+    }
+    if (work == own) {
+        return EntryAvailability.Busy
+    }
+    return EntryAvailability.Refused
 }
 
 /**

@@ -835,4 +835,25 @@ class SaveStoreTest {
         assertArrayEquals(byteArrayOf(9), File(dir("other"), "game.srm").readBytes())
         assertEquals(emptySet<String>(), files("backups"))
     }
+
+    @Test
+    fun `a retry report adds what the first try copied and no longer lists it as already there`() {
+        val first =
+            CopyReport(copied = listOf("gba/a.srm"), skipped = listOf("gba/s.srm"), failed = listOf("gba/b.srm"))
+        val retry =
+            CopyReport(copied = listOf("gba/b.srm"), skipped = listOf("gba/s.srm", "gba/a.srm"), failed = emptyList())
+        val merged = retry.joinedTo(first)
+        assertEquals(listOf("gba/a.srm", "gba/b.srm"), merged.copied)
+        assertEquals(listOf("gba/s.srm"), merged.skipped)
+        assertEquals(emptyList<String>(), merged.failed)
+    }
+
+    @Test
+    fun `a retry report keeps the failures of the retry only`() {
+        val first =
+            CopyReport(copied = listOf("gba/a.srm"), skipped = emptyList(), failed = listOf("gba/b.srm", "gba/c.srm"))
+        val retry =
+            CopyReport(copied = listOf("gba/b.srm"), skipped = listOf("gba/a.srm"), failed = listOf("gba/c.srm"))
+        assertEquals(listOf("gba/c.srm"), retry.joinedTo(first).failed)
+    }
 }

@@ -92,6 +92,9 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/save/SaveOpening.kt`
 | copied | List<String> | saves copied into the chosen folder |
 | skipped | List<String> | a save of that name was already there |
 | failed | List<String> | could not be read or written |
+
+After a retry, `joinedTo(earlier)` counts what the earlier tries copied as copied, not as already there.
+
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/save/SaveStore.kt`
 
 ## SaveOutcome
@@ -200,8 +203,9 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/GameRecords.kt`
 | hasFolders | Boolean | any ROM folder set |
 | loaded | Boolean | stored index read |
 | scanning | Boolean | a scan is running |
-| scanned | Boolean | a scan has ended in this process; the empty-list message waits for it |
+| scanned | Boolean | a scan has ended in this process; the no-game messages (empty list, no system, no match) wait for it |
 | found | Int | playable games confirmed by the running scan pass; 0 when no scan runs |
+| mayStillFindGames | Boolean | computed: true until the index is read and during the first scan |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/Library.kt`
 
 ## FoundEntry

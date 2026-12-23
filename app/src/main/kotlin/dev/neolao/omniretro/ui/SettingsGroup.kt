@@ -3,6 +3,7 @@ package dev.neolao.omniretro.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +50,9 @@ fun GroupSubtitle(title: String) {
     )
 }
 
+/** The room around a line of text in a [SettingsGroup]. */
+val GROUP_NOTE_PADDING = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+
 /** A muted explanation under a heading or a choice list inside a [SettingsGroup]. */
 @Composable
 fun GroupNote(
@@ -57,7 +61,7 @@ fun GroupNote(
 ) {
     Text(
         text,
-        modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+        modifier.padding(GROUP_NOTE_PADDING),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         style = MaterialTheme.typography.bodySmall,
     )

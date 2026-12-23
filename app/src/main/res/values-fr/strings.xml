@@ -473,6 +473,10 @@
     <string name="backups_restore_message">La sauvegarde actuelle est d\'abord gardée comme sauvegarde précédente.</string>
     <string name="backups_restored">Sauvegarde restaurée</string>
     <string name="backups_restore_failed">La sauvegarde n\'a pas pu être restaurée. Réessayez ou choisissez une autre sauvegarde précédente.</string>
+    <string name="busy">En cours</string>
+    <string name="backups_restoring">Restauration…</string>
+    <string name="config_exporting">Export de la configuration…</string>
+    <string name="config_reading">Lecture de la configuration…</string>
     <string name="settings_rom_rescan">Réanalyser</string>
     <string name="config_export_title">Exporter la configuration</string>
     <string name="config_export_failed">La configuration n\'a pas pu être exportée.</string>

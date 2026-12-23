@@ -1,5 +1,6 @@
 package dev.neolao.omniretro.game
 
+import dev.neolao.omniretro.state.StateKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -214,5 +215,81 @@ class PauseMenuTest {
             groups[2],
         )
         assertEquals(4, groups.size)
+    }
+
+    @Test
+    fun `every entry is ready while no work runs`() {
+        for (entry in PauseEntry.entries) {
+            assertEquals(EntryAvailability.Ready, availability(entry, null))
+        }
+    }
+
+    @Test
+    fun `the entry whose work runs is busy and the entries needing the idle core are refused`() {
+        val work = PauseWork(PauseEntry.QuickSave)
+        assertEquals(EntryAvailability.Busy, availability(PauseEntry.QuickSave, work))
+        val refused =
+            listOf(
+                PauseEntry.Resume,
+                PauseEntry.FastForward,
+                PauseEntry.QuickLoad,
+                PauseEntry.SaveSlot,
+                PauseEntry.LoadSlot,
+                PauseEntry.ChangeDisc,
+                PauseEntry.RecalibrateTilt,
+                PauseEntry.Restart,
+                PauseEntry.Quit,
+            )
+        for (entry in refused) {
+            assertEquals(entry.name, EntryAvailability.Refused, availability(entry, work))
+        }
+    }
+
+    @Test
+    fun `the settings entries stay ready while work runs`() {
+        val work = PauseWork(PauseEntry.Restart)
+        val ready =
+            listOf(
+                PauseEntry.SwitchScreen,
+                PauseEntry.Display,
+                PauseEntry.GameOptions,
+                PauseEntry.TouchControls,
+                PauseEntry.TouchProfile,
+            )
+        for (entry in ready) {
+            assertEquals(entry.name, EntryAvailability.Ready, availability(entry, work))
+        }
+    }
+
+    @Test
+    fun `display and game options stay ready while their own change applies, the others are refused`() {
+        for (own in listOf(PauseEntry.Display, PauseEntry.GameOptions)) {
+            val work = PauseWork(own)
+            assertEquals(EntryAvailability.Ready, availability(own, work))
+            assertEquals(EntryAvailability.Refused, availability(PauseEntry.Resume, work))
+            assertEquals(EntryAvailability.Refused, availability(PauseEntry.Quit, work))
+        }
+    }
+
+    @Test
+    fun `a slot is busy only for the mode and number being worked`() {
+        val work = PauseWork(PauseEntry.SaveSlot, slot = 2)
+        assertEquals(EntryAvailability.Busy, slotAvailability(SlotMode.Save, 2, work))
+        assertEquals(EntryAvailability.Refused, slotAvailability(SlotMode.Save, 3, work))
+        assertEquals(EntryAvailability.Refused, slotAvailability(SlotMode.Load, 2, work))
+    }
+
+    @Test
+    fun `a slot is ready while no work runs and refused during other work`() {
+        assertEquals(EntryAvailability.Ready, slotAvailability(SlotMode.Load, 1, null))
+        assertEquals(EntryAvailability.Refused, slotAvailability(SlotMode.Load, 1, PauseWork(PauseEntry.QuickLoad)))
+    }
+
+    @Test
+    fun `saving and loading a state give the work of their own entry, with the slot number`() {
+        assertEquals(PauseWork(PauseEntry.QuickSave), saveWork(StateKind.Quick))
+        assertEquals(PauseWork(PauseEntry.SaveSlot, slot = 3), saveWork(StateKind.Slot(3)))
+        assertEquals(PauseWork(PauseEntry.QuickLoad), loadWork(StateKind.Quick))
+        assertEquals(PauseWork(PauseEntry.LoadSlot, slot = 1), loadWork(StateKind.Slot(1)))
     }
 }

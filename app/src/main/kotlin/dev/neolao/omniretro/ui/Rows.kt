@@ -100,7 +100,10 @@ fun CheckboxRow(
     }
 }
 
-/** A full-width row that acts on a tap; a [trailing] value shows muted, a [showChevron] says it opens a screen. */
+/**
+ * A full-width row that acts on a tap; a [trailing] value shows muted, a [showChevron] says it opens a screen.
+ * While [busy] a tap does nothing, the row keeps its look and its focus, and a spinner ends it.
+ */
 @Composable
 fun ListRow(
     label: String,
@@ -110,12 +113,14 @@ fun ListRow(
     trailing: String? = null,
     showChevron: Boolean = false,
     enabled: Boolean = true,
+    busy: Boolean = false,
 ) {
     Row(
         modifier
             .fillMaxWidth()
             .focusRing(MaterialTheme.shapes.small)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .busySemantics(busy)
+            .clickable(enabled = enabled, role = Role.Button, onClick = idleOnly(busy, onClick))
             .heightIn(min = ROW_MIN_HEIGHT)
             .padding(horizontal = 8.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -128,6 +133,9 @@ fun ListRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium.merge(TextStyle(fontFeatureSettings = "tnum")),
             )
+        }
+        if (busy) {
+            BusySpinner()
         }
         if (showChevron) {
             Icon(

@@ -6,7 +6,7 @@
 ## UI stack
 
 - **Framework / UI layer:** Jetpack Compose (BOM 2024.10.01, `app/build.gradle.kts:153`) in three activities: `MainActivity` (library), `settings/SetupActivity` (setup), `game/GameActivity` (game, `:game` process). Manifest theme `@android:style/Theme.Material.NoActionBar` (`app/src/main/AndroidManifest.xml:15`).
-- **Component library / design system:** Material 3 themed by the "Console" style (`.ux/style.md`, ADR `.vibe/decisions/022-app-theme-tokens-and-focus.md`); shared pieces in `ui/` (`OmniRetroTheme`, `Palette`, `FocusRing`, `ScreenHeader`, `SettingsGroup`, `Rows`, `AppButton`, `StatusLine`, `SystemBars`, `ContentWidth`, `GameCover`, `SystemName`, `SliderRow`).
+- **Component library / design system:** Material 3 themed by the "Console" style (`.ux/style.md`, ADR `.vibe/decisions/022-app-theme-tokens-and-focus.md`); shared pieces in `ui/` (`OmniRetroTheme`, `Palette`, `FocusRing`, `ScreenHeader`, `SettingsGroup`, `Rows`, `AppButton`, `StatusLine`, `SystemBars`, `ContentWidth`, `GameCover`, `SystemName`, `SliderRow`, `Busy`).
 - **Styling approach:** theme tokens from `ui/Palette.kt` and `ui/OmniRetroTheme.kt` (colours, Lexend type scale, shapes); in-game touch buttons keep their own literals (`game/TouchControls.kt:60-64`).
 - **UI state management:** Compose state (`remember`/`rememberSaveable`) fed by the application object and stores; no ViewModel.
 - **Routing / navigation:** state-based, no NavHost: `enum Tab` in `home/LibraryScreen.kt:37-45,65`; save states/backups swapped in at `LibraryScreen.kt:76-85`; console screen `opened` state `settings/SettingsScreen.kt:38-43`; pause sub-screens sealed `PauseScreen` (`game/PauseNavigation.kt`, `game/PausePanel.kt:95-107`); setup `enum SetupStep` (`settings/SetupActivity.kt:31,46`); `BackHandler` on each sub-screen.
@@ -58,6 +58,9 @@
 | `ChoiceDialog` | `settings/OptionChoices.kt:17-37` | core options, game options | radio list, Cancel |
 | `Choice` | `settings/DisplayControls.kt:236` | radio rows | selected, enabled/disabled |
 | `DisplayControls` | `settings/DisplayControls.kt:63` | console screen, pause Display | enabled/disabled HD quality, band width slider shown while side bands are on |
+| `AppButton`, `ListRow` | `ui/AppButton.kt`, `ui/Rows.kt` | every button and list row | enabled, disabled, busy (spinner, taps ignored, focus kept, announced "In progress") |
+| `BusyDialog` | `ui/Busy.kt` | copy of saves, config export and read | cannot be dismissed |
+| `ConfigUnreachableGroup` | `settings/ConfigUnreachableGroup.kt` | console screen without the config folder | error line under the group title |
 | `SliderRow` | `ui/SliderRow.kt` | touch editor size and opacity, side band width (console Display, pause Display, game options dialog) | enabled/disabled, stepped or continuous |
 
 ## Interaction patterns in use
@@ -72,5 +75,5 @@
 
 - Closed by item 056 (2026-12-08): literal overlay colours, hand-copied headers/rows, mixed row heights, missing focus indication, no light theme, gamepad unable to reach tabs/Settings/game menu.
 - Hardcoded percent label `game/TouchEditScreen.kt` (backlog 058).
-- Systems and Search tabs show empty messages during the first scan (`home/Tabs.kt`, audit F16, backlog 057).
+- Closed by item 057 (2026-12-23): empty messages during the first scan (F16), core options and display hidden without the config folder (F17), no busy state on a restore, the pause entries, Rescan and config import/export (F18, F29), no Retry on a failed save copy (F30).
 - Confirmations still drawn two ways: inline pages in the pause panel vs `AlertDialog` in the library (audit F15), now both themed.

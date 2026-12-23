@@ -339,6 +339,14 @@ class LibraryTest {
         assertFalse(LibraryState(games = listOf(game), loaded = true).showEmptyState)
     }
 
+    @Test
+    fun `may still find games until the index is loaded, then only during the first scan`() {
+        assertTrue(LibraryState(loaded = false).mayStillFindGames)
+        assertTrue(LibraryState(loaded = true, scanning = true, scanned = false).mayStillFindGames)
+        assertFalse(LibraryState(loaded = true, scanning = true, scanned = true).mayStillFindGames)
+        assertFalse(LibraryState(loaded = true, scanning = false).mayStillFindGames)
+    }
+
     private fun found(
         name: String,
         read: Boolean = true,

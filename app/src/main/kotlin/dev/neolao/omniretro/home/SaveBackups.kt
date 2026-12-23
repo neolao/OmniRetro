@@ -2,7 +2,7 @@ package dev.neolao.omniretro.home
 
 import dev.neolao.omniretro.library.Game
 
-class BackupRow(
+data class BackupRow(
     val name: String,
     val date: String,
     val size: Int,

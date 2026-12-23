@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -46,11 +47,14 @@ import dev.neolao.omniretro.settings.DisplayControls
 import dev.neolao.omniretro.state.STATE_SLOT_COUNT
 import dev.neolao.omniretro.state.StateListing
 import dev.neolao.omniretro.ui.AppButton
+import dev.neolao.omniretro.ui.BusySpinner
 import dev.neolao.omniretro.ui.ButtonKind
 import dev.neolao.omniretro.ui.FOCUS_RING_ROOM
 import dev.neolao.omniretro.ui.GroupNote
 import dev.neolao.omniretro.ui.ScreenHeader
+import dev.neolao.omniretro.ui.busySemantics
 import dev.neolao.omniretro.ui.focusRing
+import dev.neolao.omniretro.ui.idleOnly
 import dev.neolao.omniretro.ui.startFocus
 import dev.neolao.omniretro.ui.systemName
 import kotlinx.coroutines.Dispatchers
@@ -72,6 +76,7 @@ private const val SLOTS_PER_ROW = 2
 /**
  * What the pause panel shows and does. [quick] is the quick save as stored, null while it is being read;
  * [statesAvailable] is false without a save folder; [error] is what the last action did wrong;
+ * [work] is the action running, whose entry shows busy while the ones needing the idle core are disabled;
  * [gameTitle] and [system] head the menu; [display] is the picture setting of the game's system, drawn for its
  * [screen] and [gameSize].
  */
@@ -79,6 +84,7 @@ class PauseActions(
     val quick: StateListing?,
     val statesAvailable: Boolean,
     val error: String?,
+    val work: PauseWork?,
     val gameTitle: String,
     val system: String,
     val loadSlots: suspend () -> List<StateListing>?,
@@ -231,12 +237,13 @@ fun PausePanel(actions: PauseActions) {
                     message = stringResource(R.string.pause_restart_message),
                     confirm = stringResource(R.string.pause_restart),
                     confirmKind = ButtonKind.Destructive,
+                    availability = availability(PauseEntry.Restart, actions.work),
                     onCancel = { screen = PauseScreen.Menu },
                     onConfirm = actions.onRestart,
                 )
             is PauseScreen.Grid -> {
                 LaunchedEffect(Unit) { slots = actions.loadSlots().orEmpty() }
-                Grid(current.mode, slots, onBack = { goBack() }) { number ->
+                Grid(current.mode, slots, actions.work, onBack = { goBack() }) { number ->
                     pick(current.mode, number, slots, actions) { screen = it }
                 }
             }
@@ -321,7 +328,15 @@ private fun Menu(
     onEntry: (PauseEntry) -> Unit,
 ) {
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { first.requestFocus() }
+    var focused by remember { mutableStateOf(false) }
+    val watchFocus = Modifier.onFocusChanged { focused = it.hasFocus }
+    val resumeReady = availability(PauseEntry.Resume, actions.work) == EntryAvailability.Ready
+    // Resume cannot take the focus while an action runs: it gets it at the end, unless another entry has it.
+    LaunchedEffect(resumeReady) {
+        if (resumeReady && !focused) {
+            first.requestFocus()
+        }
+    }
     val groups =
         pauseGroups(
             hasProfiles = actions.profiles != null,
@@ -334,7 +349,7 @@ private fun Menu(
     MenuTitle(actions.gameTitle, actions.system)
     if (columns == 1) {
         Column(
-            Modifier.widthIn(max = MENU_WIDTH).fillMaxWidth(),
+            watchFocus.widthIn(max = MENU_WIDTH).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(GROUP_GAP),
         ) {
             for (group in groups) {
@@ -343,7 +358,7 @@ private fun Menu(
         }
         return
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(GROUP_GAP)) {
+    Row(watchFocus.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(GROUP_GAP)) {
         for (group in groups) {
             MenuGroup(group, actions, first, onEntry, Modifier.weight(1f))
         }
@@ -385,12 +400,14 @@ private fun MenuGroup(
             if (entry == PauseEntry.Resume) {
                 focus = Modifier.focusRequester(first)
             }
+            val entryState = availability(entry, actions.work)
             Column {
                 AppButton(
                     entryKind(entry),
                     { onEntry(entry) },
                     focus.fillMaxWidth(),
-                    enabled = entryEnabled(entry, actions),
+                    enabled = entryEnabled(entry, actions) && entryState != EntryAvailability.Refused,
+                    busy = entryState == EntryAvailability.Busy,
                 ) { Text(entryLabel(entry, actions)) }
                 entryHint(entry, actions)?.let { GroupNote(it) }
             }
@@ -471,6 +488,7 @@ private fun fastForwardLabel(fastForward: FastForward): String {
 private fun Grid(
     mode: SlotMode,
     slots: List<StateListing>?,
+    work: PauseWork?,
     onBack: () -> Unit,
     onPick: (Int) -> Unit,
 ) {
@@ -494,7 +512,16 @@ private fun Grid(
             Row(horizontalArrangement = Arrangement.spacedBy(ENTRY_GAP), modifier = Modifier.padding(vertical = 4.dp)) {
                 for (number in row) {
                     val read = slots.getOrNull(number - 1)
-                    Slot(number, read, mode.actionable(read), Modifier.weight(1f)) { onPick(number) }
+                    val slotState = slotAvailability(mode, number, work)
+                    Slot(
+                        number,
+                        read,
+                        actionable = mode.actionable(read) && slotState != EntryAvailability.Refused,
+                        busy = slotState == EntryAvailability.Busy,
+                        Modifier.weight(1f),
+                    ) {
+                        onPick(number)
+                    }
                 }
             }
         }
@@ -506,26 +533,37 @@ private fun Slot(
     number: Int,
     read: StateListing?,
     actionable: Boolean,
+    busy: Boolean,
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
     val shape = MaterialTheme.shapes.medium
-    OutlinedButton(
-        onClick,
-        modifier.height(SLOT_HEIGHT).focusRing(shape),
-        enabled = actionable,
-        shape = shape,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(stringResource(R.string.pause_slot, number))
-            if (read is StateListing.Present) {
-                Picture(read.summary.png)
-                Text(formatDate(read.summary.takenAt), style = MaterialTheme.typography.bodySmall)
-            } else if (read is StateListing.Unreadable) {
-                Text(stringResource(R.string.pause_slot_unreadable), style = MaterialTheme.typography.bodySmall)
-            } else {
-                Text(stringResource(R.string.pause_slot_empty), style = MaterialTheme.typography.bodySmall)
+    Box(modifier) {
+        OutlinedButton(
+            idleOnly(busy, onClick),
+            Modifier
+                .fillMaxWidth()
+                .height(SLOT_HEIGHT)
+                .focusRing(shape)
+                .busySemantics(busy),
+            enabled = actionable,
+            shape = shape,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(stringResource(R.string.pause_slot, number))
+                if (read is StateListing.Present) {
+                    Picture(read.summary.png)
+                    Text(formatDate(read.summary.takenAt), style = MaterialTheme.typography.bodySmall)
+                } else if (read is StateListing.Unreadable) {
+                    Text(stringResource(R.string.pause_slot_unreadable), style = MaterialTheme.typography.bodySmall)
+                } else {
+                    Text(stringResource(R.string.pause_slot_empty), style = MaterialTheme.typography.bodySmall)
+                }
             }
+        }
+        // In the corner: the picture and the date of a filled slot leave no room.
+        if (busy) {
+            BusySpinner(Modifier.align(Alignment.TopEnd).padding(8.dp))
         }
     }
 }
@@ -560,6 +598,7 @@ private fun Confirmation(
             message = message,
             confirm = stringResource(R.string.pause_overwrite),
             confirmKind = ButtonKind.Destructive,
+            availability = slotAvailability(SlotMode.Save, screen.slot, actions.work),
             onCancel = onCancel,
             onConfirm = { actions.onSaveSlot(screen.slot) },
         )
@@ -570,12 +609,13 @@ private fun Confirmation(
         message = stringResource(R.string.pause_load_message, date),
         confirm = stringResource(R.string.pause_load),
         confirmKind = ButtonKind.Primary,
+        availability = slotAvailability(SlotMode.Load, screen.slot, actions.work),
         onCancel = onCancel,
         onConfirm = { actions.onLoadSlot(screen.slot) },
     )
 }
 
-/** A question with Cancel, which has the focus, and a [confirm] button of the given kind. */
+/** A question with Cancel, which has the focus, and a [confirm] button of the given kind, shown as [availability] says. */
 @Composable
 private fun ConfirmPage(
     title: String,
@@ -584,6 +624,7 @@ private fun ConfirmPage(
     confirmKind: ButtonKind,
     onCancel: () -> Unit,
     onConfirm: () -> Unit,
+    availability: EntryAvailability = EntryAvailability.Ready,
 ) {
     val cancelFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { cancelFocus.requestFocus() }
@@ -594,7 +635,12 @@ private fun ConfirmPage(
                 Text(stringResource(R.string.settings_cancel))
             }
             Box(Modifier.padding(start = 12.dp)) {
-                AppButton(confirmKind, onConfirm) { Text(confirm) }
+                AppButton(
+                    confirmKind,
+                    onConfirm,
+                    enabled = availability != EntryAvailability.Refused,
+                    busy = availability == EntryAvailability.Busy,
+                ) { Text(confirm) }
             }
         }
     }

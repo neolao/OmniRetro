@@ -126,7 +126,7 @@ private fun ScanProgress(state: LibraryState) {
 /** The systems with their game counts; a chosen system shows its games instead. */
 @Composable
 fun SystemsTab(
-    games: List<Game>,
+    state: LibraryState,
     system: String?,
     /** The system whose games were left last, null once its row took the focus back or on a first visit. */
     returnTo: String?,
@@ -136,6 +136,7 @@ fun SystemsTab(
     onSystemChange: (String?) -> Unit,
     onReturnHandled: () -> Unit,
 ) {
+    val games = state.games
     if (system != null) {
         val ofSystem = remember(games, system) { gamesOfSystem(games, system) }
         Column(Modifier.fillMaxSize()) {
@@ -147,8 +148,11 @@ fun SystemsTab(
     val counts = remember(games) { systemGameCounts(games).entries.toList() }
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(stringResource(R.string.library_tab_systems))
+        ScanProgress(state)
         if (counts.isEmpty()) {
-            Text(stringResource(R.string.library_no_system), Modifier.padding(16.dp))
+            if (state.showEmptyState) {
+                Text(stringResource(R.string.library_no_system), Modifier.padding(16.dp))
+            }
             return@Column
         }
         // Back from a system's games, the focus returns once to the row that opened them.
@@ -183,11 +187,12 @@ fun SystemsTab(
 
 @Composable
 fun SearchTab(
-    games: List<Game>,
+    state: LibraryState,
     query: String,
     ui: GameUi,
     onQueryChange: (String) -> Unit,
 ) {
+    val games = state.games
     val results = remember(games, query) { searchGames(games, query) }
     val focusManager = LocalFocusManager.current
     Column(Modifier.fillMaxSize()) {
@@ -205,10 +210,13 @@ fun SearchTab(
             singleLine = true,
             shape = MaterialTheme.shapes.small,
         )
+        ScanProgress(state)
         if (query.isBlank()) {
             Text(stringResource(R.string.library_search_prompt), Modifier.padding(horizontal = 16.dp))
         } else if (results.isEmpty()) {
-            Text(stringResource(R.string.library_search_no_match), Modifier.padding(horizontal = 16.dp))
+            if (!state.mayStillFindGames) {
+                Text(stringResource(R.string.library_search_no_match), Modifier.padding(horizontal = 16.dp))
+            }
         } else {
             GameList(results, ui, Modifier.weight(1f))
         }

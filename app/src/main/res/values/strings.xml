@@ -474,6 +474,10 @@
     <string name="backups_restore_message">The current save is kept as a previous save first.</string>
     <string name="backups_restored">Save restored</string>
     <string name="backups_restore_failed">The save could not be restored. Try again, or pick another previous save.</string>
+    <string name="busy">In progress</string>
+    <string name="backups_restoring">Restoring…</string>
+    <string name="config_exporting">Exporting the config…</string>
+    <string name="config_reading">Reading the config…</string>
     <string name="settings_rom_rescan">Rescan</string>
     <string name="config_export_title">Export config</string>
     <string name="config_export_failed">The config could not be exported.</string>

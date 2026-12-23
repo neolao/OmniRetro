@@ -139,10 +139,13 @@ fun RomFoldersSection(
             AppButton(
                 ButtonKind.Secondary,
                 onClick = { library.requestScan() },
-                enabled = canRescan(libraryState.scanning),
+                busy = libraryState.scanning,
                 modifier = Modifier.padding(top = 8.dp),
             ) {
                 Text(stringResource(R.string.settings_rom_rescan))
+            }
+            if (libraryState.scanning) {
+                GroupNote(stringResource(R.string.library_scanning, libraryState.found))
             }
         }
         refusal?.let { GroupNote(it) }
@@ -198,6 +201,3 @@ internal fun RefreshOnResume(
         onDispose { lifecycle.removeObserver(observer) }
     }
 }
-
-/** A rescan is refused while a scan is running: the library would only queue another one. */
-fun canRescan(scanning: Boolean): Boolean = !scanning

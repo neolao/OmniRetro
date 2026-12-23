@@ -581,7 +581,11 @@ data class CopyReport(
     val copied: List<String>,
     val skipped: List<String>,
     val failed: List<String>,
-)
+) {
+    /** This report of a retry joined to the [earlier] tries: what they copied counts as copied, not as already there. */
+    fun joinedTo(earlier: CopyReport): CopyReport =
+        CopyReport(earlier.copied + copied, skipped - earlier.copied.toSet(), failed)
+}
 
 internal fun isSaveName(name: String): Boolean =
     hasSaveExtension(name) && !name.startsWith(SCRATCH_PREFIX) && !name.contains(CONFLICT_MARK)

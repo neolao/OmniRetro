@@ -43,6 +43,10 @@ fun CoreOptionsSection(
     var read by remember { mutableStateOf<ConfigResult<Map<String, String>>?>(null) }
     LaunchedEffect(config) { read = config?.systemValues(system) }
     val values = (read as? ConfigResult.Ready)?.value
+    if (read is ConfigResult.Unreachable) {
+        ConfigUnreachableGroup(stringResource(R.string.settings_core_options, systemName(system)))
+        return
+    }
     if (config == null || values == null) {
         return
     }

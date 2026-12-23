@@ -33,7 +33,7 @@ A folder the user added in Settings so its games, subfolders included, appear in
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/settings/RomFolderChoice.kt`, `app/src/main/kotlin/dev/neolao/omniretro/library/RomFolders.kt`_
 
 ## Library
-The games found in the ROM folders, one per file, browsed from the home screen: recent games and favorites on Home, games grouped by system, and a search by title words; each game shows its cover, its title and its favorite star. It is rebuilt by a scan each time the home screen comes back; a file unchanged in size and date is not read again. During a scan, games appear as they are confirmed and the home shows how many were found; a vanished file leaves the list only when the scan ends.
+The games found in the ROM folders, one per file, browsed from the home screen: recent games and favorites on Home, games grouped by system, and a search by title words; each game shows its cover, its title and its favorite star. It is rebuilt by a scan each time the home screen comes back; a file unchanged in size and date is not read again. During a scan, games appear as they are confirmed and Home, Systems, Search and the Rescan button show how many were found; a vanished file leaves the list only when the scan ends.
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/library/Library.kt`, `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryScan.kt`, `app/src/main/kotlin/dev/neolao/omniretro/library/Browse.kt`, `app/src/main/kotlin/dev/neolao/omniretro/home/Tabs.kt`_
 
 ## Favorite
@@ -95,7 +95,7 @@ The save state written each time the game screen is left, right after the save, 
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/state/StateStore.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/GameStates.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/GameActivity.kt`_
 
 ## Pause panel
-What Back (or a gamepad's pause combination) opens during a game: the emulation stops and the panel shows the game's title over grouped buttons: Resume; fast forward, quick save, quick load, save to slot, load slot; display, game options, touch controls (and the touch profile when there are profiles); restart and quit. The groups sit side by side on a landscape or wide screen and stack otherwise, and the panel is always dark, whatever the theme. Restart asks for confirmation and starts the game over from the beginning, keeping the in-game save.
+What Back (or a gamepad's pause combination) opens during a game: the emulation stops and the panel shows the game's title over grouped buttons: Resume; fast forward, quick save, quick load, save to slot, load slot; display, game options, touch controls (and the touch profile when there are profiles); restart and quit. The groups sit side by side on a landscape or wide screen and stack otherwise, and the panel is always dark, whatever the theme. Restart asks for confirmation and starts the game over from the beginning, keeping the in-game save. While an action runs, its entry shows a spinner and the ones that need the emulator at rest are greyed out.
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/game/PausePanel.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/PauseMenu.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/PauseNavigation.kt`_
 
 ## Pause combination

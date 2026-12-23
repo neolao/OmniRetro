@@ -54,6 +54,7 @@ fun SaveBackupsScreen(
     var asking by remember { mutableStateOf<BackupRow?>(null) }
     var failed by remember { mutableStateOf<BackupRow?>(null) }
     var restored by remember { mutableStateOf(false) }
+    var restoringRow by remember { mutableStateOf<BackupRow?>(null) }
     LaunchedEffect(game, saveFolderVersion) {
         load = null
         load = source.load(game)
@@ -61,19 +62,27 @@ fun SaveBackupsScreen(
 
     fun restore(row: BackupRow) {
         asking = null
+        if (restoringRow != null) {
+            return
+        }
         failed = null
         restored = false
+        restoringRow = row
         scope.launch {
-            when (source.restore(game, row.name)) {
-                RestoreOutcome.Restored -> {
-                    restored = true
-                    load = source.load(game)
+            try {
+                when (source.restore(game, row.name)) {
+                    RestoreOutcome.Restored -> {
+                        load = source.load(game)
+                        restored = true
+                    }
+                    RestoreOutcome.Failed -> {
+                        load = source.load(game)
+                        failed = row
+                    }
+                    RestoreOutcome.Unreachable -> load = BackupsLoad.Unreachable
                 }
-                RestoreOutcome.Failed -> {
-                    failed = row
-                    load = source.load(game)
-                }
-                RestoreOutcome.Unreachable -> load = BackupsLoad.Unreachable
+            } finally {
+                restoringRow = null
             }
         }
     }
@@ -96,7 +105,12 @@ fun SaveBackupsScreen(
             when (val current = load) {
                 null -> Loading(R.string.backups_loading)
                 BackupsLoad.Unreachable -> Unreachable(R.string.backups_unreachable, onChooseFolder)
-                is BackupsLoad.Rows -> Rows(current.rows) { asking = it }
+                is BackupsLoad.Rows ->
+                    Rows(current.rows, restoringRow) {
+                        if (restoringRow == null) {
+                            asking = it
+                        }
+                    }
             }
         }
     }
@@ -108,6 +122,7 @@ fun SaveBackupsScreen(
 @Composable
 private fun Rows(
     rows: List<BackupRow>,
+    restoringRow: BackupRow?,
     onPick: (BackupRow) -> Unit,
 ) {
     if (rows.isEmpty()) {
@@ -118,7 +133,11 @@ private fun Rows(
         items(rows, key = { it.name }) { row ->
             val label =
                 stringResource(R.string.backups_item, row.date, LocalContext.current.sizeText(row.size.toLong()))
-            ListRow(label = label, onClick = { onPick(row) })
+            var supporting: String? = null
+            if (row == restoringRow) {
+                supporting = stringResource(R.string.backups_restoring)
+            }
+            ListRow(label = label, onClick = { onPick(row) }, supporting = supporting, busy = row == restoringRow)
         }
     }
 }

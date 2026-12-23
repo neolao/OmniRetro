@@ -20,31 +20,37 @@ import dev.neolao.omniretro.share.GameConfig
 import dev.neolao.omniretro.share.ImportPlan
 import dev.neolao.omniretro.ui.AppButton
 import dev.neolao.omniretro.ui.ButtonKind
+import dev.neolao.omniretro.ui.idleOnly
 import dev.neolao.omniretro.ui.systemName
 
 /**
  * What importing [config] will do, to confirm: the phone it was made on, the warnings when it was made for another
- * system, core or game, the changes and the options that are not applied. Cancel has the focus.
+ * system, core or game, the changes and the options that are not applied. Cancel has the focus. While [applying],
+ * Apply is busy and Cancel does nothing.
  */
 @Composable
 fun ConfigImportDialog(
     config: GameConfig,
     plan: ImportPlan,
+    applying: Boolean,
     onApply: () -> Unit,
     onCancel: () -> Unit,
 ) {
     val cancelFocus = remember { FocusRequester() }
+    val cancel = idleOnly(applying, onCancel)
     AlertDialog(
-        onDismissRequest = onCancel,
+        onDismissRequest = cancel,
         title = { Text(stringResource(R.string.config_import_title)) },
         text = { ConfigImportBody(config, plan) },
         dismissButton = {
-            AppButton(ButtonKind.Text, onClick = onCancel, modifier = Modifier.focusRequester(cancelFocus)) {
+            AppButton(ButtonKind.Text, onClick = cancel, modifier = Modifier.focusRequester(cancelFocus)) {
                 Text(stringResource(R.string.settings_cancel))
             }
         },
         confirmButton = {
-            AppButton(ButtonKind.Text, onClick = onApply) { Text(stringResource(R.string.config_import_apply)) }
+            AppButton(ButtonKind.Text, onClick = onApply, busy = applying) {
+                Text(stringResource(R.string.config_import_apply))
+            }
         },
     )
     LaunchedEffect(config) { cancelFocus.requestFocus() }
