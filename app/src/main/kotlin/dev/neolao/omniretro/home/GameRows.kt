@@ -135,6 +135,7 @@ fun GameRow(
             ui.download,
             ui.missing,
             MaterialTheme.shapes.small,
+            ui.customCoverOf(game),
             Modifier.size(ROW_COVER),
         )
         Text(

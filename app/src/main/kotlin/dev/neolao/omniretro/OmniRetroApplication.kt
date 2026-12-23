@@ -16,6 +16,7 @@ import dev.neolao.omniretro.bios.isBios
 import dev.neolao.omniretro.bios.mayBeBios
 import dev.neolao.omniretro.bios.refreshBios
 import dev.neolao.omniretro.bios.systemDirectory
+import dev.neolao.omniretro.cover.CustomCovers
 import dev.neolao.omniretro.cover.MissingCovers
 import dev.neolao.omniretro.library.ArcadeList
 import dev.neolao.omniretro.library.Game
@@ -151,6 +152,11 @@ class OmniRetroApplication :
         val open = biosOpener(folder.tree) { id -> sources.firstOrNull { it.id == id }?.tree }
         val outcome = refreshBios(BIOS_CATALOG, index, folder.outcome.pass, previous, systemDirectory(filesDir), open)
         return BiosSnapshot(outcome, folder.outcome.state)
+    }
+
+    /** On this device only: neither synced nor in an exported config. */
+    val customCovers: CustomCovers by lazy {
+        CustomCovers(File(filesDir, "custom-covers"), CoroutineScope(SupervisorJob() + Dispatchers.IO))
     }
 
     /** The favorites and launch history, kept in their own preferences file apart from the rebuildable index. */

@@ -13,9 +13,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.network.HttpException
+import coil.request.ImageRequest
+import dev.neolao.omniretro.cover.CustomCover
 import dev.neolao.omniretro.cover.MissingCovers
 import dev.neolao.omniretro.cover.coverHue
 import dev.neolao.omniretro.cover.coverInitials
@@ -30,8 +33,9 @@ private const val PLACEHOLDER_SATURATION = 0.5f
 private const val PLACEHOLDER_VALUE = 0.55f
 
 /**
- * The box art of a game over its placeholder (initials on a colour of its title). The art is fetched only when
- * [download] is on and not already known missing; a failed fetch leaves the placeholder. It is clipped to [shape] with a
+ * The box art of a game over its placeholder (initials on a colour of its title). A [custom] cover, the player's own
+ * file, is shown whatever [download] says. Otherwise the art is fetched only when [download] is on and not already
+ * known missing; a failed fetch leaves the placeholder. It is clipped to [shape] with a
  * 1 dp outline. The row title labels it.
  */
 @Composable
@@ -41,6 +45,7 @@ fun GameCover(
     download: Boolean,
     missing: MissingCovers,
     shape: Shape,
+    custom: CustomCover?,
     modifier: Modifier = Modifier,
 ) {
     val color = remember(title) { Color.hsv(coverHue(title).toFloat(), PLACEHOLDER_SATURATION, PLACEHOLDER_VALUE) }
@@ -52,7 +57,24 @@ fun GameCover(
         contentAlignment = Alignment.Center,
     ) {
         Text(initials, color = Color.White)
-        if (download && url != null && url !in missing) {
+        if (custom != null) {
+            val context = LocalContext.current
+            // A replaced cover keeps its file name: its change is in the cache key, so it is read again.
+            val request =
+                remember(custom) {
+                    ImageRequest
+                        .Builder(context)
+                        .data(custom.file)
+                        .memoryCacheKey("${custom.file.path}:${custom.changedAt}")
+                        .build()
+                }
+            AsyncImage(
+                model = request,
+                contentDescription = null,
+                modifier = Modifier.matchParentSize(),
+                contentScale = ContentScale.Crop,
+            )
+        } else if (download && url != null && url !in missing) {
             AsyncImage(
                 model = url,
                 contentDescription = null,

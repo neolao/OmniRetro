@@ -205,6 +205,7 @@ class MainActivity : ComponentActivity() {
                     onToggleFavorite = { app.records.toggleFavorite(it.key) },
                     onAddToHome = ::addToHome,
                     states = states,
+                    covers = app.customCovers,
                     backups = backups,
                     saveFolderVersion = saveFolderVersion,
                     onChooseSaveFolder = { folderPicker.launch(FolderRole.Save) },
@@ -285,7 +286,14 @@ class MainActivity : ComponentActivity() {
 
     private fun addToHome(game: Game) {
         lifecycleScope.launch {
-            if (!pinGameShortcut(this@MainActivity, game, MainActivity::class.java)) {
+            if (!pinGameShortcut(
+                    this@MainActivity,
+                    game,
+                    MainActivity::class.java,
+                    app.customCovers.byGame.value[game.key]
+                        ?.file,
+                )
+            ) {
                 message = getString(R.string.shortcut_failed)
             }
         }

@@ -14,18 +14,20 @@ import dev.neolao.omniretro.cover.coverUrl
 import dev.neolao.omniretro.library.Game
 import dev.neolao.omniretro.library.crcText
 import dev.neolao.omniretro.library.key
+import java.io.File
 
 private const val ICON_SIZE = 192
 
 fun canPinShortcut(context: Context): Boolean = ShortcutManagerCompat.isRequestPinShortcutSupported(context)
 
-/** Icon = cover if cached on disk (no download), else app icon; false when the launcher refuses. */
+/** Icon = the custom cover, else the cover if cached on disk (no download), else app icon; false when the launcher refuses. */
 suspend fun pinGameShortcut(
     context: Context,
     game: Game,
     target: Class<*>,
+    customCover: File?,
 ): Boolean {
-    val icon = coverIcon(context, game)
+    val icon = coverIcon(context, game, customCover)
     val intent =
         Intent(ACTION_PLAY_GAME)
             .setClass(context, target)
@@ -51,16 +53,17 @@ suspend fun pinGameShortcut(
 private suspend fun coverIcon(
     context: Context,
     game: Game,
+    customCover: File?,
 ): IconCompat {
     val fallback = IconCompat.createWithResource(context, R.mipmap.ic_launcher)
-    val url = coverUrl(game.system, game.title)
-    if (url == null) {
+    val cover: Any? = customCover ?: coverUrl(game.system, game.title)
+    if (cover == null) {
         return fallback
     }
     val request =
         ImageRequest
             .Builder(context)
-            .data(url)
+            .data(cover)
             .networkCachePolicy(CachePolicy.DISABLED)
             .allowHardware(false)
             .size(ICON_SIZE)

@@ -5,8 +5,6 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -15,7 +13,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.FileProvider
@@ -38,17 +35,13 @@ import dev.neolao.omniretro.share.decodeConfig
 import dev.neolao.omniretro.share.encodeConfig
 import dev.neolao.omniretro.share.exportFileName
 import dev.neolao.omniretro.share.planImport
-import dev.neolao.omniretro.ui.AppButton
 import dev.neolao.omniretro.ui.BusyDialog
-import dev.neolao.omniretro.ui.ButtonKind
-import dev.neolao.omniretro.ui.startFocus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
-import java.io.InputStream
 
 private const val SHARED_DIR = "shared"
 private const val MAX_CONFIG_BYTES = 1 shl 20
@@ -191,17 +184,7 @@ private fun ConfigDialogs(
         DelayedBusyDialog(stringResource(R.string.config_reading))
     }
     if (notice != null) {
-        AlertDialog(
-            onDismissRequest = onCloseNotice,
-            text = { Text(notice) },
-            confirmButton = {
-                AppButton(
-                    ButtonKind.Text,
-                    onClick = onCloseNotice,
-                    modifier = Modifier.startFocus(),
-                ) { Text(stringResource(R.string.close)) }
-            },
-        )
+        NoticeDialog(notice, onCloseNotice)
     }
 }
 
@@ -246,46 +229,7 @@ private suspend fun planFor(
 private fun readConfigText(
     context: Context,
     uri: Uri,
-): String? {
-    try {
-        val stream = context.contentResolver.openInputStream(uri)
-        if (stream == null) {
-            return null
-        }
-        val bytes = stream.use { readUpTo(it, MAX_CONFIG_BYTES + 1) }
-        if (bytes.size > MAX_CONFIG_BYTES) {
-            return null
-        }
-        return String(bytes, Charsets.UTF_8)
-    } catch (_: IOException) {
-        return null
-    } catch (_: SecurityException) {
-        return null
-    } catch (_: IllegalArgumentException) {
-        return null
-    } catch (_: IllegalStateException) {
-        return null
-    } catch (_: UnsupportedOperationException) {
-        return null
-    }
-}
-
-/** At most [limit] bytes of [stream]. */
-private fun readUpTo(
-    stream: InputStream,
-    limit: Int,
-): ByteArray {
-    val buffer = ByteArray(limit)
-    var filled = 0
-    while (filled < limit) {
-        val count = stream.read(buffer, filled, limit - filled)
-        if (count < 0) {
-            break
-        }
-        filled += count
-    }
-    return buffer.copyOf(filled)
-}
+): String? = readPickedDocument(context.contentResolver, uri, MAX_CONFIG_BYTES)?.toString(Charsets.UTF_8)
 
 /** Writes the config of [game] under the cache and returns its content URI, or null when it cannot be written. */
 private suspend fun writeConfig(

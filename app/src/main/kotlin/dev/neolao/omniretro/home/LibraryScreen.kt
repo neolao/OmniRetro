@@ -24,6 +24,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,6 +44,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
+import dev.neolao.omniretro.cover.CustomCovers
 import dev.neolao.omniretro.cover.MissingCovers
 import dev.neolao.omniretro.library.Game
 import dev.neolao.omniretro.library.GameRecords
@@ -87,6 +89,7 @@ fun LibraryScreen(
     onToggleFavorite: (Game) -> Unit,
     onAddToHome: (Game) -> Unit,
     states: GameStatesSource,
+    covers: CustomCovers,
     backups: GameBackupsSource,
     saveFolderVersion: Int,
     onChooseSaveFolder: () -> Unit,
@@ -122,8 +125,10 @@ fun LibraryScreen(
     var statesGame by remember { mutableStateOf<Game?>(null) }
     var backupsGame by remember { mutableStateOf<Game?>(null) }
     val configShare = rememberConfigShare(state.games)
+    val coverPicker = rememberCoverPicker(covers)
+    val customCovers by covers.byGame.collectAsState()
     val ui =
-        GameUi(records.favorites, download, missing, onLaunch, onToggleFavorite) { game, opener ->
+        GameUi(records.favorites, download, missing, customCovers, onLaunch, onToggleFavorite) { game, opener ->
             openedMenu = OpenedMenu(game, opener)
         }
     val openedStates = statesGame
@@ -156,6 +161,14 @@ fun LibraryScreen(
             exportConfig = { configShare.export(game) }
             importConfig = { configShare.import(game) }
         }
+        var chooseCover: (() -> Unit)? = null
+        if (pickerAvailable) {
+            chooseCover = { coverPicker.choose(game) }
+        }
+        var removeCover: (() -> Unit)? = null
+        if (ui.customCoverOf(game) != null) {
+            removeCover = { coverPicker.remove(game) }
+        }
         val actions =
             GameMenuActions(
                 onPlay = { onLaunch(game) },
@@ -164,6 +177,8 @@ fun LibraryScreen(
                 onRestoreSave = { backupsGame = game },
                 onExportConfig = exportConfig,
                 onImportConfig = importConfig,
+                onChooseCover = chooseCover,
+                onRemoveCover = removeCover,
                 onAddToHome = addToHome,
                 onDismiss = close,
             )

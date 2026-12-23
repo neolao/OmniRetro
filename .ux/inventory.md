@@ -51,7 +51,7 @@
 | Component | Source | Used for | States / variants supported |
 |---|---|---|---|
 | `OmniRetroTheme` | `ui/OmniRetroTheme.kt:11` | every activity | dark only |
-| `GameCover` | `ui/GameCover.kt:28-55` | cards and rows | placeholder (initials on a hue), art loaded, art known missing |
+| `GameCover` | `ui/GameCover.kt:28-55` | cards and rows | placeholder (initials on a hue), art loaded, art known missing, custom cover |
 | `FavoriteStar` | `home/GameRows.kt:31` | cards and rows | on, off |
 | `GameRow` / `GameCardRow` | `home/GameRows.kt:71`, `home/GameCards.kt:25` | lists, Home rows | default; long press opens Game menu |
 | `GameMenu` | `home/GameMenu.kt:34` | long press on a game | bottom sheet of entries |

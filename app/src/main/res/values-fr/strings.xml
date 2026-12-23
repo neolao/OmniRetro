@@ -490,6 +490,15 @@
     <string name="config_export_title">Exporter la configuration</string>
     <string name="config_export_failed">La configuration n\'a pas pu être exportée.</string>
     <string name="config_import_title">Importer la configuration</string>
+    <string name="game_menu_choose_cover">Choisir une image de jaquette</string>
+    <string name="game_menu_change_cover">Changer l\'image de la jaquette</string>
+    <string name="game_menu_remove_cover">Retirer la jaquette personnalisée</string>
+    <string name="cover_image_invalid">Ce fichier n\'est pas une image que l\'appli sait lire. La jaquette précédente est conservée.</string>
+    <string name="cover_save_failed">La jaquette n\'a pas pu être enregistrée. La précédente est conservée.</string>
+    <string name="cover_remove_title">Retirer la jaquette de %1$s ?</string>
+    <string name="cover_remove_message">La jaquette automatique revient. Votre image n\'est pas conservée.</string>
+    <string name="cover_remove_confirm">Retirer</string>
+    <string name="cover_remove_failed">La jaquette n\'a pas pu être retirée.</string>
     <string name="config_import_invalid">Ce fichier n\'est pas une configuration de jeu OmniRetro.</string>
     <string name="config_import_made_on">Créée sur %1$s %2$s, Android %3$s, OmniRetro %4$s</string>
     <string name="config_import_made_for">Créée pour %1$s</string>

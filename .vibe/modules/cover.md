@@ -1,5 +1,5 @@
 # Module: cover
-**Role:** Pure (no Android types) box-art rules: the libretro-thumbnails "Named_Boxarts" URL of a game from its system and title (forbidden name characters replaced by `_`, percent-encoded, over HTTPS from GitHub), the placeholder initials and hue of a title, and the in-process set of cover URLs the server answered "not found" for.
-**Files:** `app/src/main/kotlin/dev/neolao/omniretro/cover/Cover.kt`
-**Exports:** `coverUrl(system, title): String?` (null for a system without thumbnails repository), `coverInitials(title)`, `coverHue(title)`, `MissingCovers` (`add`, `contains`)
-**Depends on:** `modules/rom.md`
+**Role:** Pure (no Android types) box-art rules: the libretro-thumbnails "Named_Boxarts" URL of a game from its system and title (forbidden name characters replaced by `_`, percent-encoded, over HTTPS from GitHub), the placeholder initials and hue of a title, and the in-process set of cover URLs the server answered "not found" for. Custom covers (item 063): `CustomCovers` keeps the images the player chose, one JPEG per game key in `filesDir/custom-covers` (`<system>-<crc8hex>.jpg`, other names ignored), written aside then renamed so a failure keeps the previous one; each entry carries `changedAt`, which grows at each replacement as the file keeps its name. They are on this device only: not in the save folder, Google Drive or an exported config. A picked image is prepared by `home/CoverImage.kt`.
+**Files:** `app/src/main/kotlin/dev/neolao/omniretro/cover/Cover.kt`, `app/src/main/kotlin/dev/neolao/omniretro/cover/CustomCovers.kt`
+**Exports:** `coverUrl(system, title): String?` (null for a system without thumbnails repository), `coverInitials(title)`, `coverHue(title)`, `MissingCovers` (`add`, `contains`), `CustomCovers(dir, scope)` (`byGame`, `set(key, jpeg)`, `remove(key)`), `CustomCover` (`file`, `changedAt`)
+**Depends on:** `modules/rom.md`, `modules/library.md` (`GameKey`)

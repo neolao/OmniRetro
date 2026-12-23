@@ -1,5 +1,6 @@
 package dev.neolao.omniretro.home
 
+import dev.neolao.omniretro.cover.CustomCover
 import dev.neolao.omniretro.cover.MissingCovers
 import dev.neolao.omniretro.library.Game
 import dev.neolao.omniretro.library.GameKey
@@ -14,14 +15,17 @@ data class OpenedMenu(
     val opener: MenuOpener,
 )
 
-/** What every game card and row needs besides the game: its star state, its cover options and its three actions: launch, star, menu. */
+/** What every game card and row needs besides the game: its star state, its cover options and custom covers and its three actions: launch, star, menu. */
 class GameUi(
     private val favorites: Set<GameKey>,
     val download: Boolean,
     val missing: MissingCovers,
+    private val customCovers: Map<GameKey, CustomCover>,
     val onLaunch: (Game) -> Unit,
     val onToggleFavorite: (Game) -> Unit,
     val onMenu: (Game, MenuOpener) -> Unit,
 ) {
     fun isFavorite(game: Game): Boolean = game.key in favorites
+
+    fun customCoverOf(game: Game): CustomCover? = customCovers[game.key]
 }

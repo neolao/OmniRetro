@@ -42,6 +42,10 @@ class GameMenuActions(
     /** Null where the system folder picker is missing: it stands in for the file pickers and the share sheet, so the entry is not shown. */
     val onExportConfig: (() -> Unit)?,
     val onImportConfig: (() -> Unit)?,
+    /** Null where the file picker is missing; the entry reads "Change" when [onRemoveCover] shows a cover is set. */
+    val onChooseCover: (() -> Unit)?,
+    /** Null when no custom cover is set. */
+    val onRemoveCover: (() -> Unit)?,
     /** Null when the launcher cannot pin a shortcut: the entry is then not shown. */
     val onAddToHome: (() -> Unit)?,
     val onDismiss: () -> Unit,
@@ -116,6 +120,22 @@ fun GameMenu(
                 MenuEntry(stringResource(R.string.game_menu_import_config)) {
                     actions.onDismiss()
                     importConfig()
+                }
+            }
+            actions.onChooseCover?.let { chooseCover ->
+                var label = R.string.game_menu_choose_cover
+                if (actions.onRemoveCover != null) {
+                    label = R.string.game_menu_change_cover
+                }
+                MenuEntry(stringResource(label)) {
+                    actions.onDismiss()
+                    chooseCover()
+                }
+            }
+            actions.onRemoveCover?.let { removeCover ->
+                MenuEntry(stringResource(R.string.game_menu_remove_cover)) {
+                    actions.onDismiss()
+                    removeCover()
                 }
             }
         }

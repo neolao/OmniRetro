@@ -491,6 +491,15 @@
     <string name="config_export_title">Export config</string>
     <string name="config_export_failed">The config could not be exported.</string>
     <string name="config_import_title">Import config</string>
+    <string name="game_menu_choose_cover">Choose cover image</string>
+    <string name="game_menu_change_cover">Change cover image</string>
+    <string name="game_menu_remove_cover">Remove custom cover</string>
+    <string name="cover_image_invalid">This file is not an image the app can read. The previous cover is kept.</string>
+    <string name="cover_save_failed">The cover could not be saved. The previous cover is kept.</string>
+    <string name="cover_remove_title">Remove the cover of %1$s?</string>
+    <string name="cover_remove_message">The automatic cover comes back. Your image is not kept.</string>
+    <string name="cover_remove_confirm">Remove</string>
+    <string name="cover_remove_failed">The cover could not be removed.</string>
     <string name="config_import_invalid">This file is not an OmniRetro game config.</string>
     <string name="config_import_made_on">Made on %1$s %2$s, Android %3$s, OmniRetro %4$s</string>
     <string name="config_import_made_for">Made for %1$s</string>
