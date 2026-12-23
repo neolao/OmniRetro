@@ -56,10 +56,10 @@
 | `GameRow` / `GameCardRow` | `home/GameRows.kt:71`, `home/GameCards.kt:25` | lists, Home rows | default; long press opens Game menu |
 | `GameMenu` | `home/GameMenu.kt:34` | long press on a game | bottom sheet of entries |
 | `ChoiceDialog` | `settings/OptionChoices.kt:24` | core options, game options | radio list, Cancel |
-| `ChoiceRow` | `settings/OptionChoices.kt:58` | picture filter (console Display, pause Display) | current value on the row, opens `ChoiceDialog`; enabled/disabled |
+| `ChoiceRow` | `settings/OptionChoices.kt:58` | picture filter, HD quality, aspect ratio, picture position (console Display, pause Display) | current value on the row, opens `ChoiceDialog`; enabled/disabled |
 | `Choice` | `settings/DisplayControls.kt:247` | radio rows | selected, enabled/disabled |
 | `DisplayControls` | `settings/DisplayControls.kt:60` | console screen, pause Display | enabled/disabled HD quality, band width slider shown while side bands are on |
-| `AppButton`, `ListRow` | `ui/AppButton.kt`, `ui/Rows.kt` | every button and list row | enabled, disabled (dimmed), a row without action only informs, busy (spinner, taps ignored, focus kept, announced "In progress") |
+| `AppButton`, `ListRow` | `ui/AppButton.kt`, `ui/Rows.kt` | every button and list row | title on up to two lines, enabled, disabled (dimmed), a row without action only informs, busy (spinner, taps ignored, focus kept, announced "In progress") |
 | `BusyDialog` | `ui/Busy.kt` | copy of saves, config export and read | cannot be dismissed |
 | `ConfigUnreachableGroup` | `settings/ConfigUnreachableGroup.kt` | console screen without the config folder | error line under the group title |
 | `SliderRow` | `ui/SliderRow.kt` | touch editor size and opacity, side band width (console Display, pause Display, game options dialog) | enabled/disabled, stepped or continuous; says its name and value to TalkBack |

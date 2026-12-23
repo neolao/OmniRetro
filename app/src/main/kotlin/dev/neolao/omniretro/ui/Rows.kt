@@ -34,6 +34,9 @@ val ROW_MIN_HEIGHT = 64.dp
 /** The opacity Material gives to disabled content. */
 private const val DISABLED_ALPHA = 0.38f
 
+/** So a long title stays whole at a large font size. */
+private const val LABEL_MAX_LINES = 2
+
 @Composable
 private fun RowTexts(
     label: String,
@@ -43,7 +46,7 @@ private fun RowTexts(
     Column(modifier) {
         Text(
             label,
-            maxLines = 1,
+            maxLines = LABEL_MAX_LINES,
             overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
         )

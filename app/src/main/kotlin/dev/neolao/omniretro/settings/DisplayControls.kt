@@ -88,45 +88,41 @@ fun DisplayControls(
             onCheckedChange = { onChange(value.copy(hdMode = it)) },
             modifier = hdFocus,
         )
-        GroupSubtitle(stringResource(R.string.display_hd_quality))
-        val shownQuality = effectiveQuality(value, hdCapable)
-        for (quality in HdQuality.entries) {
-            Choice(
-                label = qualityLabel(quality),
-                selected = shownQuality == quality,
-                enabled = value.hdMode && hdCapable,
-                onClick = { onChange(value.copy(hdQuality = quality)) },
-            )
-        }
+        ChoiceRow(
+            title = stringResource(R.string.display_hd_quality),
+            values = HdQuality.entries,
+            current = effectiveQuality(value, hdCapable),
+            labelOf = { qualityLabel(it) },
+            onPick = { onChange(value.copy(hdQuality = it)) },
+            enabled = value.hdMode && hdCapable,
+        )
         if (!value.hdMode) {
             GroupNote(stringResource(R.string.display_hd_quality_needs_hd))
         }
         if (!hdCapable) {
             GroupNote(stringResource(R.string.display_hd_quality_low_only))
         }
-        GroupSubtitle(stringResource(R.string.display_aspect))
-        for (aspect in AspectRatio.entries) {
-            Choice(
-                label = aspectLabel(aspect, gameSize),
-                selected = value.aspect == aspect,
-                onClick = { onChange(value.copy(aspect = aspect)) },
-            )
-        }
+        ChoiceRow(
+            title = stringResource(R.string.display_aspect),
+            values = AspectRatio.entries,
+            current = value.aspect,
+            labelOf = { aspectLabel(it, gameSize) },
+            onPick = { onChange(value.copy(aspect = it)) },
+        )
         SwitchRow(
             label = stringResource(R.string.display_integer_scaling),
             description = stringResource(R.string.display_integer_scaling_hint),
             checked = value.integerScaling,
             onCheckedChange = { onChange(value.copy(integerScaling = it)) },
         )
-        GroupSubtitle(stringResource(R.string.display_position))
+        ChoiceRow(
+            title = stringResource(R.string.display_position),
+            values = PicturePosition.entries,
+            current = value.picturePosition,
+            labelOf = { positionLabel(it) },
+            onPick = { onChange(value.copy(picturePosition = it)) },
+        )
         GroupNote(stringResource(R.string.display_position_hint))
-        for (position in PicturePosition.entries) {
-            Choice(
-                label = positionLabel(position),
-                selected = value.picturePosition == position,
-                onClick = { onChange(value.copy(picturePosition = position)) },
-            )
-        }
         if (!rememberIsTelevision()) {
             SwitchRow(
                 label = stringResource(R.string.display_side_bands),
