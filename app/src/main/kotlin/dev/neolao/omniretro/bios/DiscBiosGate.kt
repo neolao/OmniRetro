@@ -1,21 +1,19 @@
 package dev.neolao.omniretro.bios
 
+import dev.neolao.omniretro.rom.PC_ENGINE_CD_SYSTEM
+import dev.neolao.omniretro.rom.SEGA_CD_SYSTEM
 import java.io.File
-
-private const val BIOS_USA = "bios_CD_U.bin"
-private const val BIOS_EUROPE = "bios_CD_E.bin"
-private const val BIOS_JAPAN = "bios_CD_J.bin"
 
 private val REGION_BIOS =
     mapOf(
-        "usa" to BIOS_USA,
-        "europe" to BIOS_EUROPE,
-        "japan" to BIOS_JAPAN,
+        "usa" to SEGA_CD_BIOS_USA,
+        "europe" to SEGA_CD_BIOS_EUROPE,
+        "japan" to SEGA_CD_BIOS_JAPAN,
     )
 
 private val TAG_GROUP = Regex("\\(([^()]*)\\)")
 
-/** What a Sega CD launch may do: start, or stop because no BIOS among [fileNames] is usable. */
+/** What a disc launch may do: start, or stop because no BIOS among [fileNames] is usable. */
 sealed interface BiosGate {
     data object Go : BiosGate
 
@@ -34,7 +32,7 @@ sealed interface BiosGate {
  * The BIOS files a Sega CD game may start with, by the regions in the tag groups of its [gameFileName] ("(USA, Europe)").
  * A game with no region tag, or tagged World, accepts any of the three.
  */
-fun segaCdBiosFor(gameFileName: String): List<String> {
+private fun segaCdBiosFor(gameFileName: String): List<String> {
     val regions = LinkedHashSet<String>()
     for (group in TAG_GROUP.findAll(gameFileName)) {
         for (word in group.groupValues[1].split(',')) {
@@ -50,18 +48,28 @@ fun segaCdBiosFor(gameFileName: String): List<String> {
     return regions.toList()
 }
 
-/**
- * Whether the Sega CD game [gameFileName] may start. [usable] are the BIOS files of the system directory the core can
- * use, [wrongVersion] the ones the BIOS check saw with another content. One usable BIOS is enough; else a wrong version
- * wins over a missing file.
- */
-fun checkSegaCdBios(
+/** The BIOS files the [system] game [gameFileName] may start with, one being enough; empty when its system needs no BIOS. */
+fun discBiosFor(
+    system: String,
     gameFileName: String,
+): List<String> =
+    when (system) {
+        SEGA_CD_SYSTEM -> segaCdBiosFor(gameFileName)
+        PC_ENGINE_CD_SYSTEM -> listOf(PC_ENGINE_CD_BIOS)
+        else -> emptyList()
+    }
+
+/**
+ * Whether a game that needs one of the BIOS files [needed] (see [discBiosFor]) may start. [usable] are the BIOS files of
+ * the system directory the core can use, [wrongVersion] the ones the BIOS check saw with another content. One usable
+ * BIOS is enough; else a wrong version wins over a missing file. A game that needs none may start.
+ */
+fun checkDiscBios(
+    needed: List<String>,
     usable: Set<String>,
     wrongVersion: Set<String>,
 ): BiosGate {
-    val needed = segaCdBiosFor(gameFileName)
-    if (needed.any { it in usable }) {
+    if (needed.isEmpty() || needed.any { it in usable }) {
         return BiosGate.Go
     }
     val wrong = needed.filter { it in wrongVersion }

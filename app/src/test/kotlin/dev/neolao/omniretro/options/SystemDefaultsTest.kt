@@ -237,6 +237,15 @@ class SystemDefaultsTest {
     }
 
     @Test
+    fun `the card choice option is hidden on the PC Engine CD and still listed on the PC Engine`() {
+        val keys = listOf("pce_fast_cdbios", "pce_fast_cddavolume")
+        val catalog = keys.map { CoreOption(it, it, listOf("a", "b"), "a") }
+
+        assertEquals(listOf("pce_fast_cddavolume"), listedOptions(catalog, "pcecd").map { it.key })
+        assertEquals(keys, listedOptions(catalog, "pce").map { it.key })
+    }
+
+    @Test
     fun `the Neo Geo Pocket and the PC Engine have no option default`() {
         for (system in listOf("pce", "ngp", "ngc")) {
             assertEquals(system, emptyMap<String, String>(), started(system, emptyList()))

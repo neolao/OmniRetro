@@ -64,6 +64,7 @@ internal val BUTTON_LABELS_BY_SYSTEM: Map<String, Map<PadButton, String>> =
         "atari7800" to ATARI_7800_LABELS,
         "lynx" to LYNX_LABELS,
         "pce" to PC_ENGINE_LABELS,
+        "pcecd" to PC_ENGINE_LABELS,
         "ngp" to NEO_GEO_POCKET_LABELS,
         "ngc" to NEO_GEO_POCKET_LABELS,
         "ws" to WONDERSWAN_LABELS,

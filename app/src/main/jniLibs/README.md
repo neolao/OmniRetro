@@ -1,6 +1,6 @@
 # Bundled Libretro cores
 
-The cores are prebuilt binaries, vendored for `arm64-v8a`, `x86_64` and `armeabi-v7a`: from LemuroidCores 1.17.0 (`lemuroid_core_<name>`) except where the table says otherwise. Genesis Plus GX is the only one we change and build (ADR 046).
+The cores are prebuilt binaries, vendored for `arm64-v8a`, `x86_64` and `armeabi-v7a`: from LemuroidCores 1.17.0 (`lemuroid_core_<name>`) except where the table says otherwise. Genesis Plus GX (ADR 046) and Mednafen PCE Fast (ADR 048) are the only ones we change and build.
 
 The dates in the table are those of the 64-bit files. The `armeabi-v7a` files of the libretro buildbot cores are the nightlies of 2026-12-21 (PPSSPP: 2026-12-22); those of LemuroidCores have the same version as the 64-bit ones.
 
@@ -15,7 +15,7 @@ The dates in the table are those of the 64-bit files. The `armeabi-v7a` files of
 | Stella | `libstella_libretro_android.so` | Atari 2600 | GPL-2.0 (not verified against the core sources); libretro buildbot nightly of 2026-12-09, not LemuroidCores |
 | ProSystem | `libprosystem_libretro_android.so` | Atari 7800 | GPL-2.0 (not verified against the core sources); libretro buildbot nightly of 2026-12-09, not LemuroidCores |
 | Handy | `libhandy_libretro_android.so` | Atari Lynx | zlib (not verified against the core sources); libretro buildbot nightly of 2026-12-09, not LemuroidCores |
-| Mednafen PCE Fast | `libmednafen_pce_fast_libretro_android.so` | PC Engine | GPL-2.0 (not verified against the core sources); libretro buildbot nightly of 2026-12-12, not LemuroidCores |
+| Mednafen PCE Fast | `libmednafen_pce_fast_libretro_android.so` | PC Engine, PC Engine CD | GPL-2.0 (not verified against the core sources); built by us from the commit of the libretro buildbot nightly of 2026-12-12 (`2e08e70`) with `tools/cores/mednafen_pce_fast.patch`: `tools/cores/build-mednafen-pce-fast.sh` rebuilds the three files |
 | Mednafen NGP | `libmednafen_ngp_libretro_android.so` | Neo Geo Pocket, Neo Geo Pocket Color | GPL-2.0 (not verified against the core sources); libretro buildbot nightly of 2026-12-12, not LemuroidCores |
 | Mednafen WonderSwan | `libmednafen_wswan_libretro_android.so` | WonderSwan, WonderSwan Color | GPL-2.0 (not verified against the core sources); libretro buildbot nightly of 2026-12-12, not LemuroidCores |
 | FinalBurn Neo | `libfbneo_libretro_android.so` | Arcade | non-commercial FBNeo licence (https://github.com/finalburnneo/FBNeo/blob/master/src/license.txt); libretro buildbot nightly of 2026-12-14, not LemuroidCores |

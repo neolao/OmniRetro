@@ -66,6 +66,31 @@ class DiscLaunchTest {
     }
 
     @Test
+    fun `launches a PC Engine CD cue on the PC Engine core`() {
+        val result = launch("P.cue", listOf("P.cue", "P.bin"), mapOf("P.cue" to listOf("P.bin")), system = "pcecd")
+
+        assertEquals(Core.MEDNAFEN_PCE_FAST, (result as RomResolution.Disc).core)
+        assertEquals("pcecd", result.system)
+        assertEquals(listOf("P.cue", "P.bin"), result.files.map { it.virtualPath.substringAfterLast('/') })
+    }
+
+    @Test
+    fun `launches a PC Engine CD set named by Disc N through a written m3u`() {
+        val result =
+            launch("P (Disc 1).chd", listOf("P (Disc 2).chd", "P (Disc 1).chd"), system = "pcecd") as RomResolution.Disc
+
+        assertEquals("pcecd", result.system)
+        assertEquals(DiscM3u("/disc/P.m3u", "P (Disc 1).chd\nP (Disc 2).chd\n"), result.generatedM3u)
+    }
+
+    @Test
+    fun `a PC Engine CD cue with a missing bin is a missing disc file`() {
+        val result = launch("P.cue", listOf("P.cue"), mapOf("P.cue" to listOf("P.bin")), system = "pcecd")
+
+        assertEquals(RomResolution.Failure.MissingDiscFile("P.cue", "P.bin"), result)
+    }
+
+    @Test
     fun `launches a set named by Disc N through a written m3u listing the discs, first`() {
         val result =
             launch("F (Disc 1).chd", listOf("F (Disc 2).chd", "F (Disc 1).chd", "Other.chd")) as RomResolution.Disc

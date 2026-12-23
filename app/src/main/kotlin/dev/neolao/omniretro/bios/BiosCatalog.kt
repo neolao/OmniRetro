@@ -50,6 +50,11 @@ data class BiosEntry(
 /** The Neo Geo BIOS romset zip, which the games of the Neo Geo need next to them or in the system directory. */
 const val NEOGEO_BIOS_FILE = "neogeo.zip"
 
+internal const val SEGA_CD_BIOS_USA = "bios_CD_U.bin"
+internal const val SEGA_CD_BIOS_EUROPE = "bios_CD_E.bin"
+internal const val SEGA_CD_BIOS_JAPAN = "bios_CD_J.bin"
+internal const val PC_ENGINE_CD_BIOS = "syscard3.pce"
+
 /** The BIOS files of the playable systems. */
 val BIOS_CATALOG: List<BiosEntry> =
     listOf(
@@ -71,9 +76,10 @@ val BIOS_CATALOG: List<BiosEntry> =
         BiosEntry("psx", "scph7001.bin", 524288, setOf(0x502224B6L), required = false),
         BiosEntry("psx", "scph5501.bin", 524288, setOf(0x8D8CB7E4L), required = false),
         BiosEntry("psx", "scph1001.bin", 524288, setOf(0x37157331L, 0x55847D8CL), required = false),
-        BiosEntry("segacd", "bios_CD_U.bin", 131072, setOf(0xC6D10268L, 0x9F6F6276L), required = true),
-        BiosEntry("segacd", "bios_CD_E.bin", 131072, setOf(0x529AC15AL), required = true),
-        BiosEntry("segacd", "bios_CD_J.bin", 131072, setOf(0x9D2DA8F2L), required = true),
+        BiosEntry("segacd", SEGA_CD_BIOS_USA, 131072, setOf(0xC6D10268L, 0x9F6F6276L), required = true),
+        BiosEntry("segacd", SEGA_CD_BIOS_EUROPE, 131072, setOf(0x529AC15AL), required = true),
+        BiosEntry("segacd", SEGA_CD_BIOS_JAPAN, 131072, setOf(0x9D2DA8F2L), required = true),
+        BiosEntry("pcecd", PC_ENGINE_CD_BIOS, 262144, setOf(0x6D9A73EFL), required = true),
         BiosEntry("arcade", NEOGEO_BIOS_FILE, null, emptySet(), required = true),
     )
 

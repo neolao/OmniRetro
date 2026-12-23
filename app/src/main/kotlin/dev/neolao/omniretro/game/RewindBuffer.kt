@@ -27,12 +27,13 @@ fun rewindMemoryMb(
     return ((total + MEGABYTE - 1) / MEGABYTE).toInt()
 }
 
-/** The last [capacity] snapshots, the oldest dropped to make room; the newest comes out first. */
+/** The last [capacity] snapshots, fewer when together they exceed the memory budget: the oldest go first. The newest comes out first. */
 class RewindBuffer(
     val capacity: Int,
 ) {
     private val slots = arrayOfNulls<ByteArray>(capacity)
     private var oldest = 0
+    private var heldBytes = 0L
 
     var size = 0
         private set
@@ -41,13 +42,22 @@ class RewindBuffer(
         if (capacity == 0) {
             return
         }
-        if (size == capacity) {
-            slots[oldest] = null
-            oldest = (oldest + 1) % capacity
-            size--
+        while (size > 0 && (size == capacity || heldBytes + snapshot.size > BUDGET_BYTES)) {
+            dropOldest()
+        }
+        if (snapshot.size > BUDGET_BYTES) {
+            return
         }
         slots[(oldest + size) % capacity] = snapshot
         size++
+        heldBytes += snapshot.size
+    }
+
+    private fun dropOldest() {
+        heldBytes -= slots[oldest]?.size ?: 0
+        slots[oldest] = null
+        oldest = (oldest + 1) % capacity
+        size--
     }
 
     fun peekNewest(): ByteArray? {
@@ -64,6 +74,7 @@ class RewindBuffer(
         }
         slots[(oldest + size - 1) % capacity] = null
         size--
+        heldBytes -= newest.size
         return newest
     }
 
@@ -71,6 +82,7 @@ class RewindBuffer(
         slots.fill(null)
         oldest = 0
         size = 0
+        heldBytes = 0
     }
 }
 
@@ -85,6 +97,7 @@ data class RewindEstimate(
  * nes, snes, gb and gbc: state sizes measured on the emulator (fceumm 13726, snes9x 823407, gambatte 35050 and 84202 bytes).
  * md, sms and gg: 1036288 bytes measured on the emulator, the same state size for the three (Genesis Plus GX).
  * atari2600, atari7800 and lynx: measured on the emulator (stella 3059, prosystem 49221, handy 134422 bytes).
+ * pcecd: measured on the emulator (mednafen_pce_fast 415222 bytes with a disc; a game that uses the Arcade Card adds 2 MB while it runs).
  * pce, ngp, ngc, ws and wsc: measured on the emulator (mednafen_pce_fast 80586, mednafen_ngp 31743, mednafen_wswan 86923 bytes).
  * arcade: measured on the emulator with Gridlee (fbneo 36773 bytes); the state size of FBNeo depends on the game's board.
  */
@@ -98,6 +111,7 @@ val REWIND_SNAPSHOT_BYTES: Map<String, Int> =
         "md" to 1012 * 1024,
         "segacd" to 1012 * 1024,
         "psx" to 4352 * 1024,
+        "pcecd" to 406 * 1024,
         "sms" to 1012 * 1024,
         "gg" to 1012 * 1024,
         "atari2600" to 3 * 1024,

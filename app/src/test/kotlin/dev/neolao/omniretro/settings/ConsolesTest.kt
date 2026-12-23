@@ -30,6 +30,7 @@ class ConsolesTest {
                 Console("psp", R.string.system_psp),
                 Console("psx", R.string.system_psx),
                 Console("segacd", R.string.system_segacd),
+                Console("pcecd", R.string.system_pcecd),
                 Console("arcade", R.string.system_arcade),
             ),
             consoles(),

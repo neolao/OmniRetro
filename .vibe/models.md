@@ -4,15 +4,15 @@
 | Variant | Fields | Notes |
 |---|---|---|
 | Prepared | file: File, core: Core, system: String | ROM written in the target folder under its base name; system = save subfolder (`gba`) |
-| Disc | files: List<DiscFile>, core: Core, system: String, discNames: List<String>, generatedM3u: DiscM3u? | a game of an extension in its platform's `inPlaceExtensions` (`.chd`, `.cue`, `.m3u` for `psx` and `segacd`, `.pbp` for `psx` too, `.iso` and `.cso` for `psp`), read in place from its ROM-folder documents: every file of its disc set (ADR 036), in order, the first being the game (its extension picks the disc reader); discNames are the disc entries as their sheet spells them, one per disc; generatedM3u lists the discs of a set with no `.m3u`, written to the cache and sent first by the launcher; a zipped disc or a PSP `.pbp` is `Prepared` |
+| Disc | files: List<DiscFile>, core: Core, system: String, discNames: List<String>, generatedM3u: DiscM3u? | a game of an extension in its platform's `inPlaceExtensions` (`.chd`, `.cue`, `.m3u` for `psx`, `segacd` and `pcecd`, `.pbp` for `psx` too, `.iso` and `.cso` for `psp`), read in place from its ROM-folder documents: every file of its disc set (ADR 036), in order, the first being the game (its extension picks the disc reader); discNames are the disc entries as their sheet spells them, one per disc; generatedM3u lists the discs of a set with no `.m3u`, written to the cache and sent first by the launcher; a zipped disc or a PSP `.pbp` is `Prepared` |
 | Failure.Unsupported | fileName | no bundled core for the extension, a picked `.bin` or `.chd`, a file whose platform is not the system the library listed, or zip without a supported entry |
 | Failure.CorruptZip | fileName | unreadable or truncated zip |
 | Failure.MissingDiscFile | fileName, missingFileName | a disc game whose `.cue` or `.m3u` lists a file its folder does not hold |
 | Failure.Empty | fileName | zero-byte file or entry |
 | Failure.Unreadable | fileName | the picked document could not be opened or read |
 | Failure.MissingParent | fileName, parentFileName | an arcade clone whose parent romset zip is not in the same folder |
-| Failure.MissingBios | fileName, biosFileNames: List<String> | none of these BIOS files is usable (one is enough): `neogeo.zip` for a Neo Geo arcade game, the region BIOS of a Sega CD game |
-| Failure.WrongVersionBios | fileName, biosFileNames: List<String> | a Sega CD game whose region BIOS is present under its name with other content |
+| Failure.MissingBios | fileName, biosFileNames: List<String> | none of these BIOS files is usable (one is enough): `neogeo.zip` for a Neo Geo arcade game, the region BIOS of a Sega CD game, `syscard3.pce` for a PC Engine CD game |
+| Failure.WrongVersionBios | fileName, biosFileNames: List<String> | a Sega CD or PC Engine CD game whose BIOS is present under its name with other content |
 | Failure.NeedsGles3 | fileName, system: String | the game's core needs OpenGL ES 3 and the phone lacks it (`CoreGate.NeedsGles3`, ADR 034) |
 | Failure.CoreFilesFailed | fileName, system: String, reason: AssetsFailure | the core's bundled files could not be put in place (`CoreGate.AssetsFailed`); `AssetsFailure` is NoSpace, Rejected (an archive entry would leave the scratch folder) or Io |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`
@@ -44,7 +44,7 @@ Built by `discSetsOf(names, references, readsInPlace)` over one folder; when an 
 | STELLA | id `stella`, plays `.a26` (and a `.bin` under an Atari 2600 folder); `libstella_libretro_android.so` |
 | PROSYSTEM | id `prosystem`, plays `.a78` (and a `.bin` under an Atari 7800 folder); `libprosystem_libretro_android.so` |
 | HANDY | id `handy`, plays `.lnx`, `.lyx`; `libhandy_libretro_android.so` |
-| MEDNAFEN_PCE_FAST | id `mednafen_pce_fast`, plays `.pce`; `libmednafen_pce_fast_libretro_android.so` |
+| MEDNAFEN_PCE_FAST | id `mednafen_pce_fast`, plays `.pce` and PC Engine CD discs, patched by us for the disk control (ADR 048); `libmednafen_pce_fast_libretro_android.so` |
 | MEDNAFEN_NGP | id `mednafen_ngp`, plays `.ngp`, `.ngc`; `libmednafen_ngp_libretro_android.so` |
 | MEDNAFEN_WSWAN | id `mednafen_wswan`, plays `.ws`, `.wsc`; `libmednafen_wswan_libretro_android.so` |
 | FBNEO | id `fbneo`, plays arcade zips (no extension, placed by the library, ADR 033); `libfbneo_libretro_android.so` |
@@ -125,7 +125,7 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryIndex.kt`
 | size | Long | bytes, as the provider reports it |
 | lastModified | Long | ms; with size, decides whether the file is read again |
 | crc | Long | unsigned CRC32 of the ROM content (of the game entry for a zip), after a SNES copier header, an Atari 7800 header or a Lynx header (ADR 025); for an arcade zip, the CRC32 of its lowercase romset name (`arcadeKey`, ADR 033) |
-| system | String? | null for a zip without game, a corrupt zip, or a non-ROM file indexed for BIOS detection; a `.bin` is `md`, `atari2600` or `atari7800`, a `.chd` `psx` or `segacd`, only under a folder name of that system (folder hint, ADR 025); a zip is `arcade` under an `arcade` or `fbneo` folder, or when it holds no playable ROM and the arcade list knows its name |
+| system | String? | null for a zip without game, a corrupt zip, or a non-ROM file indexed for BIOS detection; a `.bin` is `md`, `atari2600` or `atari7800`, a `.chd` `psx`, `segacd` or `pcecd`, only under a folder name of that system (folder hint, ADR 025); a zip is `arcade` under an `arcade` or `fbneo` folder, or when it holds no playable ROM and the arcade list knows its name |
 | fileName | String | the file's name, used for the save name |
 | references | List<String> | the file names a `.cue` (FILE lines) or `.m3u` (disc lines) lists, empty for any other file; stored after fileName in index v8; a sheet's crc is the CRC32 of the sheet itself |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryIndex.kt`
@@ -225,8 +225,8 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/library/LibraryScan.kt`
 | screen | ScreenKind | Handheld or Television |
 | size | GameSize | native picture size |
 | thumbnails | String | libretro-thumbnails repository of its box art (`Nintendo_-_Game_Boy_Advance`) |
-| inPlaceExtensions | Set<String> | extensions of the images read in place (`discResolution`): `chd` for `psx` and `segacd`, `iso` and `cso` for `psp`; anything else, zipped or not, is copied; default empty |
-One row per file extension in the single platform table (gba, nes, sfc and smc for snes, gb, gbc, md, gen and smd for md, sms, gg, nds, a26 for atari2600, a78 for atari7800, lnx and lyx for lynx, pce, ngp, ngc, ws, wsc, z64, n64 and v64 for n64 (MUPEN64PLUS_NEXT, Television, 320x240, `Nintendo_-_Nintendo_64`), iso, cso and pbp for psp (PPSSPP, Handheld, 480x272, `Sony_-_PlayStation_Portable`)); `.bin` and `.chd` have no row and are resolved by the folder hint or the listed system (`.bin` to md, atari2600 or atari7800; `.chd` to psx or segacd). `PLATFORMS` adds the platforms no extension reaches: PlayStation (PCSX_REARMED, Television, 320x240, `Sony_-_PlayStation`, `chd` in place), Sega CD (GENESIS_PLUS_GX, Television, 320x224, `Sega_-_Mega-CD_-_Sega_CD`, `chd` in place) and arcade (FBNEO, Television, `ARCADE_DEFAULT_SIZE` 320x224, `FBNeo_-_Arcade_Games`).
+| inPlaceExtensions | Set<String> | extensions of the images read in place (`discResolution`): `chd`, `cue` and `m3u` for `psx` (with `pbp`), `segacd` and `pcecd`, `iso` and `cso` for `psp`; anything else, zipped or not, is copied; default empty |
+One row per file extension in the single platform table (gba, nes, sfc and smc for snes, gb, gbc, md, gen and smd for md, sms, gg, nds, a26 for atari2600, a78 for atari7800, lnx and lyx for lynx, pce, ngp, ngc, ws, wsc, z64, n64 and v64 for n64 (MUPEN64PLUS_NEXT, Television, 320x240, `Nintendo_-_Nintendo_64`), iso, cso and pbp for psp (PPSSPP, Handheld, 480x272, `Sony_-_PlayStation_Portable`)); `.bin` and `.chd` have no row and are resolved by the folder hint or the listed system (`.bin` to md, atari2600 or atari7800; `.chd` to psx, segacd or pcecd). `PLATFORMS` adds the platforms no extension reaches: PlayStation (PCSX_REARMED, Television, 320x240, `Sony_-_PlayStation`), Sega CD (GENESIS_PLUS_GX, Television, 320x224, `Sega_-_Mega-CD_-_Sega_CD`), PC Engine CD (MEDNAFEN_PCE_FAST, Television, 256x224, `NEC_-_PC_Engine_CD_-_TurboGrafx-CD`) and arcade (FBNEO, Television, `ARCADE_DEFAULT_SIZE` 320x224, `FBNeo_-_Arcade_Games`).
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`
 
 ## RomFolderSource
@@ -538,18 +538,18 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/settings/ThemeChoice.kt`
 | fileName | String | name the core looks for in the system directory |
 | size | Long? | bytes; null for a file known by its name only (`neogeo.zip`) |
 | crcs | Set<Long> | unsigned CRC32 of each accepted version; empty for a file known by name and size (`firmware.bin`) |
-| required | Boolean | true when games do not start without it (Sega CD region BIOS, `neogeo.zip`) |
+| required | Boolean | true when games do not start without it (Sega CD region BIOS, `syscard3.pce`, `neogeo.zip`) |
 One row per file in `BIOS_CATALOG`.
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/bios/BiosCatalog.kt`
 
 ## BiosGate
 | Variant | Fields | Notes |
 |---|---|---|
-| Go | — | a BIOS of the game's region is usable in the system directory |
-| Missing | fileNames: List<String> | none of the region BIOS files is on the phone |
-| WrongVersion | fileNames: List<String> | a region BIOS is present under its name with other content; wins over Missing |
-Decided by `checkSegaCdBios` before a Sega CD launch.
-Defined in: `app/src/main/kotlin/dev/neolao/omniretro/bios/SegaCdGate.kt`
+| Go | — | a BIOS the game may start with is usable in the system directory |
+| Missing | fileNames: List<String> | none of the BIOS files the game may start with is on the phone |
+| WrongVersion | fileNames: List<String> | one of them is present under its name with other content; wins over Missing |
+Decided by `checkDiscBios` before a Sega CD or PC Engine CD launch.
+Defined in: `app/src/main/kotlin/dev/neolao/omniretro/bios/DiscBiosGate.kt`
 
 ## CoreRequirement
 | Variant | Fields | Notes |

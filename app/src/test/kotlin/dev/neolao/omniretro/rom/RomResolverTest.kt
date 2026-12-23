@@ -704,6 +704,7 @@ class RomResolverTest {
                 "psp",
                 "psx",
                 "segacd",
+                "pcecd",
                 "arcade",
             ),
             KNOWN_SYSTEMS,
@@ -791,6 +792,47 @@ class RomResolverTest {
             ),
             disc,
         )
+    }
+
+    @Test
+    fun `a disc of a PC Engine CD folder plays on pcecd whatever its extension`() {
+        val folders =
+            listOf("PC Engine CD", "PCE-CD", "TurboGrafx-CD", "NEC - PC Engine CD & TurboGrafx CD")
+        for (folder in folders) {
+            for (name in listOf("x.cue", "x.chd", "x.m3u")) {
+                val platform = platformOf(name, listOf("Games", folder))
+                assertEquals("$folder $name", "pcecd", platform?.system)
+                assertEquals(Core.MEDNAFEN_PCE_FAST, platform?.core)
+            }
+        }
+    }
+
+    @Test
+    fun `a disc in a PC Engine folder is not placed and a pce file stays a HuCard in a PC Engine CD folder`() {
+        for (name in listOf("x.cue", "x.chd", "x.m3u")) {
+            assertNull(name, platformOf(name, listOf("PC Engine")))
+        }
+        assertEquals("pce", platformOf("x.pce", listOf("PC Engine CD"))?.system)
+        assertEquals("pce", platformOf("x.pce", listOf("Games"))?.system)
+    }
+
+    @Test
+    fun `the PC Engine CD is known with its screen, size and thumbnails`() {
+        assertEquals(ScreenKind.Television, screenOf("pcecd"))
+        assertEquals(GameSize(256, 224), gameSizeOf("pcecd"))
+        assertEquals("NEC_-_PC_Engine_CD_-_TurboGrafx-CD", thumbnailsOf("pcecd"))
+        assertEquals("pcecd", PC_ENGINE_CD_SYSTEM)
+    }
+
+    @Test
+    fun `a PC Engine CD image is read in place and a PC Engine CD pbp is not`() {
+        for (name in listOf("G.cue", "G.chd", "G.m3u")) {
+            val disc = discResolution("pcecd", name) { "content://d" }
+            assertEquals(name, "pcecd", disc?.system)
+            assertEquals(name, Core.MEDNAFEN_PCE_FAST, disc?.core)
+        }
+        assertNull(discResolution("pcecd", "G.pbp") { "content://d" })
+        assertNull(discResolution("pcecd", "G.pce") { "content://d" })
     }
 
     @Test

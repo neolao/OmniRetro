@@ -173,6 +173,14 @@ class ButtonLabelsTest {
     }
 
     @Test
+    fun `the pc engine cd shows the pc engine labels`() {
+        for (button in listOf(PadButton.A, PadButton.B, PadButton.Start, PadButton.Select)) {
+            assertEquals(button.name, buttonLabel("pce", button), buttonLabel("pcecd", button))
+        }
+        assertEquals("Run", buttonLabel("pcecd", PadButton.Start))
+    }
+
+    @Test
     fun `the sega cd shows the mega drive labels`() {
         assertEquals("A", buttonLabel("segacd", PadButton.Y))
         assertEquals("B", buttonLabel("segacd", PadButton.B))

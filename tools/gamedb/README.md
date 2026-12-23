@@ -18,7 +18,7 @@ so `GameDatabaseTest` parses the shipped file and checks that no data line is dr
 
 ## Disc lists
 
-`psx.tsv`, `segacd.tsv` and `psp.tsv` are header-only: they hold the comment line and no data line, so a disc game is titled by its file name. Looking a disc up by its serial is backlog item 034.
+`psx.tsv`, `segacd.tsv`, `pcecd.tsv` and `psp.tsv` are header-only: they hold the comment line and no data line, so a disc game is titled by its file name. Looking a disc up by its serial is backlog item 086.
 
 ## Arcade list
 

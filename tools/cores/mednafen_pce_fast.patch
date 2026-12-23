@@ -1,0 +1,88 @@
+diff --git a/libretro.c b/libretro.c
+index f1655bc..afafc00 100644
+--- a/libretro.c
++++ b/libretro.c
+@@ -1525,6 +1525,66 @@ end:
+  static CDIFVec CDInterfaces;	// FIXME: Cleanup on error out.
+ // TODO: LoadCommon()
+ 
++/* OmniRetro: disk control over the discs of an M3U. An index past the last disc means an empty drive. */
++static unsigned disc_index   = 0;
++static bool     disc_ejected = false;
++
++static bool RETRO_CALLCONV disc_set_eject_state(bool ejected)
++{
++   if (ejected == disc_ejected)
++      return true;
++   if (ejected || disc_index >= CDInterfaces.n)
++      PCECD_Drive_SetDisc(true, NULL, false);
++   else
++      PCECD_Drive_SetDisc(false, CDInterfaces.items[disc_index], false);
++   disc_ejected = ejected;
++   return true;
++}
++
++static bool RETRO_CALLCONV disc_get_eject_state(void)
++{
++   return disc_ejected;
++}
++
++static unsigned RETRO_CALLCONV disc_get_image_index(void)
++{
++   return disc_index;
++}
++
++static bool RETRO_CALLCONV disc_set_image_index(unsigned index)
++{
++   if (!disc_ejected)
++      return false;
++   disc_index = index;
++   return true;
++}
++
++static unsigned RETRO_CALLCONV disc_get_num_images(void)
++{
++   return CDInterfaces.n;
++}
++
++/* The set of discs is the one of the loaded content. */
++static bool RETRO_CALLCONV disc_replace_image_index(unsigned index, const struct retro_game_info *info)
++{
++   return false;
++}
++
++static bool RETRO_CALLCONV disc_add_image_index(void)
++{
++   return false;
++}
++
++static struct retro_disk_control_callback disc_control = {
++   disc_set_eject_state,
++   disc_get_eject_state,
++   disc_get_image_index,
++   disc_set_image_index,
++   disc_get_num_images,
++   disc_replace_image_index,
++   disc_add_image_index,
++};
++
+ static bool MDFNI_LoadCD(const char *path, const char *ext)
+ {
+    bool ret = false;
+@@ -1818,6 +1878,7 @@ void retro_init(void)
+       perf_get_cpu_features_cb = NULL;
+ 
+    environ_cb(RETRO_ENVIRONMENT_SET_SUPPORT_ACHIEVEMENTS, &yes);
++   environ_cb(RETRO_ENVIRONMENT_SET_DISK_CONTROL_INTERFACE, &disc_control);
+ 
+    setting_initial_scanline = 0;
+    setting_last_scanline = 242;
+@@ -2309,6 +2370,8 @@ void retro_unload_game(void)
+    for(i = 0; i < CDInterfaces.n; i++)
+       CDIF_Close(CDInterfaces.items[i]);
+    cdifvec_clear(&CDInterfaces);
++   disc_index   = 0;
++   disc_ejected = false;
+ }
+ 
+ static void update_input(void)

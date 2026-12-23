@@ -25,6 +25,7 @@ val SYSTEM_NAMES: Map<String, Int> =
         "ws" to R.string.system_ws,
         "wsc" to R.string.system_wsc,
         "segacd" to R.string.system_segacd,
+        "pcecd" to R.string.system_pcecd,
         "psx" to R.string.system_psx,
         "n64" to R.string.system_n64,
         "psp" to R.string.system_psp,

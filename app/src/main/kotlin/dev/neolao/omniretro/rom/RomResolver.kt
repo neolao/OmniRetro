@@ -143,10 +143,22 @@ private val segaCd =
         inPlaceExtensions = setOf("chd", "cue", "m3u"),
     )
 
+private val pceCd =
+    Platform(
+        PC_ENGINE_CD_SYSTEM,
+        Core.MEDNAFEN_PCE_FAST,
+        ScreenKind.Television,
+        GameSize(256, 224),
+        "NEC_-_PC_Engine_CD_-_TurboGrafx-CD",
+        inPlaceExtensions = setOf("chd", "cue", "m3u"),
+    )
+
 /** The system of arcade games; no file extension places it: the library lists a zip there (ADR 033). */
 const val ARCADE_SYSTEM = "arcade"
 
 const val SEGA_CD_SYSTEM = "segacd"
+
+const val PC_ENGINE_CD_SYSTEM = "pcecd"
 
 const val PSP_SYSTEM = "psp"
 
@@ -202,7 +214,7 @@ private val PLATFORM_BY_EXTENSION =
         "cso" to psp,
     )
 
-private val PLATFORMS: List<Platform> = PLATFORM_BY_EXTENSION.values.distinct() + psx + segaCd + arcade
+private val PLATFORMS: List<Platform> = PLATFORM_BY_EXTENSION.values.distinct() + psx + segaCd + pceCd + arcade
 
 /** The system folder names of everything that can be played, each once. */
 val KNOWN_SYSTEMS: List<String> = PLATFORMS.map { it.system }.distinct()

@@ -152,7 +152,7 @@ fun dsLayoutOfPadId(padId: String): DsLayout? = DsLayout.entries.firstOrNull { d
 fun padOf(padId: String): List<TouchControl.Default>? =
     when (padId) {
         "gba" -> GBA_PAD
-        "nes", "gb", "gbc", "pce" -> TWO_BUTTON_PAD
+        "nes", "gb", "gbc", "pce", "pcecd" -> TWO_BUTTON_PAD
         "md", "segacd" -> MEGA_DRIVE_PAD
         "psx" -> PSX_PAD
         "psp" -> PSP_PAD

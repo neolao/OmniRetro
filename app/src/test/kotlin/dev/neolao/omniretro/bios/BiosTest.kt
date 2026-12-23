@@ -726,6 +726,24 @@ class BiosTest {
     }
 
     @Test
+    fun `the PC Engine CD needs the System Card 3, found by size and crc under any name`() {
+        val card = biosOf("pcecd", "syscard3.pce")
+
+        assertEquals(BiosEntry("pcecd", "syscard3.pce", 262144, setOf(0x6D9A73EFL), required = true), card)
+        assertTrue(card.accepts("Super System Card.pce", 262144, 0x6D9A73EFL))
+        assertFalse(card.accepts("syscard3.pce", 262144, otherCrc))
+        assertFalse(card.accepts("syscard3.pce", 131072, 0x6D9A73EFL))
+        assertTrue(isBios(BIOS_CATALOG, "card.bin", 262144, 0x6D9A73EFL))
+    }
+
+    @Test
+    fun `a System Card 3 file with an unknown crc is a wrong version`() {
+        val statuses = matchBios(BIOS_CATALOG, listOf(BiosCandidate(rom, "syscard3.pce", 262144, otherCrc)))
+
+        assertEquals(BiosStatus.WrongVersion, statuses.getValue(biosOf("pcecd", "syscard3.pce")))
+    }
+
+    @Test
     fun `either known dump of a bios with several versions is found`() {
         val scph1001 = biosOf("psx", "scph1001.bin")
         for (crc in listOf(0x37157331L, 0x55847D8CL)) {

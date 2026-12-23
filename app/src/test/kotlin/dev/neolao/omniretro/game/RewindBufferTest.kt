@@ -73,6 +73,51 @@ class RewindBufferTest {
     }
 
     @Test
+    fun `drops the oldest snapshots once bigger ones no longer fit in 64 MB together`() {
+        val buffer = RewindBuffer(100)
+        buffer.push(bytes(1))
+        buffer.push(bytes(2))
+        val big = ByteArray(20 * 1024 * 1024)
+        repeat(3) { buffer.push(big) }
+        assertEquals(5, buffer.size)
+        buffer.push(big)
+        assertEquals(3, buffer.size)
+    }
+
+    @Test
+    fun `snapshots of exactly 64 MB together are all kept and one more byte drops the oldest`() {
+        val buffer = RewindBuffer(100)
+        val half = ByteArray(32 * 1024 * 1024)
+        repeat(2) { buffer.push(half) }
+        assertEquals(2, buffer.size)
+        buffer.push(bytes(1))
+        assertEquals(2, buffer.size)
+        assertArrayEquals(bytes(1), buffer.popNewest())
+    }
+
+    @Test
+    fun `room given back by popped snapshots is used again`() {
+        val buffer = RewindBuffer(100)
+        val big = ByteArray(20 * 1024 * 1024)
+        repeat(3) { buffer.push(big) }
+        buffer.popNewest()
+        buffer.push(bytes(1))
+        buffer.push(big)
+        assertEquals(4, buffer.size)
+        buffer.clear()
+        repeat(3) { buffer.push(big) }
+        assertEquals(3, buffer.size)
+    }
+
+    @Test
+    fun `a snapshot bigger than 64 MB is not kept and leaves no older one`() {
+        val buffer = RewindBuffer(3)
+        buffer.push(bytes(1))
+        buffer.push(ByteArray(64 * 1024 * 1024 + 1))
+        assertEquals(0, buffer.size)
+    }
+
+    @Test
     fun `capacity is ten snapshots per second of window`() {
         assertEquals(100, rewindCapacity(10, 400 * 1024))
     }
@@ -117,6 +162,7 @@ class RewindBufferTest {
                 "wsc" to 85 * 1024,
                 "segacd" to 1012 * 1024,
                 "psx" to 4352 * 1024,
+                "pcecd" to 406 * 1024,
                 "arcade" to 36 * 1024,
             ),
             REWIND_SNAPSHOT_BYTES,
@@ -152,6 +198,7 @@ class RewindBufferTest {
             "wsc",
             "psx",
             "segacd",
+            "pcecd",
         )) {
             assertEquals(system, true, rewinds(system))
         }

@@ -28,7 +28,8 @@ private val WONDERSWAN_HIDDEN = listOf("wswan_rotate_")
 
 /**
  * The key prefixes of the options a system does not show: the screen layout of the Nintendo DS is owned by the app (see
- * [dev.neolao.omniretro.display.DsView]), and so is the rotation of the WonderSwan (ADR 031). A hidden option is never listed, imported or read from a stored value: at
+ * [dev.neolao.omniretro.display.DsView]), and so is the rotation of the WonderSwan (ADR 031). The System Card choice of the PC Engine CD would name a BIOS the app
+ * does not look for (ADR 048). A hidden option is never listed, imported or read from a stored value: at
  * start the core's default stands unless the app owns it.
  */
 private val HIDDEN_OPTION_PREFIXES: Map<String, List<String>> =
@@ -40,6 +41,7 @@ private val HIDDEN_OPTION_PREFIXES: Map<String, List<String>> =
                 "melonds_hybrid_",
                 "melonds_screen_gap",
             ),
+        "pcecd" to listOf("pce_fast_cdbios"),
         "ws" to WONDERSWAN_HIDDEN,
         "wsc" to WONDERSWAN_HIDDEN,
     )

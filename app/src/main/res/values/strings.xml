@@ -238,6 +238,7 @@
     <string name="system_gbc">Game Boy Color</string>
     <string name="system_md">Mega Drive</string>
     <string name="system_segacd">Sega CD</string>
+    <string name="system_pcecd">PC Engine CD</string>
     <string name="system_psx">PlayStation</string>
     <string name="system_n64">Nintendo 64</string>
     <string name="system_psp">PSP</string>

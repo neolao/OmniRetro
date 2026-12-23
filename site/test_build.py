@@ -39,6 +39,16 @@ class SiteTest(unittest.TestCase):
         self.assertCountEqual(build.consoles(strings, strings), names)
         self.assertIn(f"from {len(names)} systems", readme)
 
+    def test_the_readme_lists_every_required_bios_and_no_other(self):
+        readme = (build.ROOT / "README.md").read_text("utf-8")
+        table = readme.split("\n### BIOS files\n")[1].split("\n## ")[0]
+        names = [name for row in re.findall(r"^\| .+", table, re.MULTILINE) for name in re.findall(r"`([^`]+)`", row)]
+        catalog = (build.ROOT / "app/src/main/kotlin/dev/neolao/omniretro/bios/BiosCatalog.kt").read_text("utf-8")
+        constants = dict(re.findall(r'const val (\w+) = "([^"]+)"', catalog))
+        required = re.findall(r'BiosEntry\("\w+", (\w+), .*required = true\)', catalog)
+        self.assertEqual(catalog.count("required = true)"), len(required))
+        self.assertCountEqual([constants[name] for name in required], names)
+
     def test_lists_every_console_of_the_app(self):
         english, french = self.pages()
         strings = (build.ROOT / "app/src/main/res/values/strings.xml").read_text("utf-8")

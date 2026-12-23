@@ -6,6 +6,17 @@ private val DISC_FOLDER_NAMES =
     mapOf(
         "psx" to PSX_FOLDER_NAMES,
         "segacd" to setOf("segacd", "megacd", "segamegacd", "segacdmegacd", "segamegacdsegacd", "scd"),
+        "pcecd" to
+            setOf(
+                "pcecd",
+                "pcenginecd",
+                "turbografxcd",
+                "turbografx16cd",
+                "tg16cd",
+                "tgcd",
+                "pcenginecdrom",
+                "necpcenginecdturbografxcd",
+            ),
     )
 
 /**

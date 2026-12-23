@@ -32,7 +32,8 @@ import dev.neolao.omniretro.bios.BiosStatus
 import dev.neolao.omniretro.bios.CoreGate
 import dev.neolao.omniretro.bios.NEOGEO_BIOS_FILE
 import dev.neolao.omniretro.bios.checkCore
-import dev.neolao.omniretro.bios.checkSegaCdBios
+import dev.neolao.omniretro.bios.checkDiscBios
+import dev.neolao.omniretro.bios.discBiosFor
 import dev.neolao.omniretro.bios.prepareAssets
 import dev.neolao.omniretro.bios.systemDirectory
 import dev.neolao.omniretro.bios.usableBios
@@ -77,7 +78,6 @@ import dev.neolao.omniretro.rom.AssetsFailure
 import dev.neolao.omniretro.rom.Core
 import dev.neolao.omniretro.rom.DiscFile
 import dev.neolao.omniretro.rom.RomResolution
-import dev.neolao.omniretro.rom.SEGA_CD_SYSTEM
 import dev.neolao.omniretro.rom.discLaunch
 import dev.neolao.omniretro.rom.prepareRom
 import dev.neolao.omniretro.rom.readsInPlace
@@ -597,7 +597,7 @@ class MainActivity : ComponentActivity() {
             return null
         }
         val (tree, file) = found
-        val biosFailure = segaCdBiosFailure(game)
+        val biosFailure = discBiosFailure(game)
         val disc = discOf(game, tree)
         val resolution =
             if (biosFailure != null) {
@@ -696,8 +696,9 @@ class MainActivity : ComponentActivity() {
     }
 
     // Usable is judged on the copies the core will read; the BIOS check only tells a wrong version from a missing file.
-    private fun segaCdBiosFailure(game: Game): RomResolution.Failure? {
-        if (game.system != SEGA_CD_SYSTEM) {
+    private fun discBiosFailure(game: Game): RomResolution.Failure? {
+        val needed = discBiosFor(game.system, game.fileName)
+        if (needed.isEmpty()) {
             return null
         }
         val usable = usableBios(BIOS_CATALOG, systemDirectory(filesDir))
@@ -706,7 +707,7 @@ class MainActivity : ComponentActivity() {
                 .filter { it.status is BiosStatus.WrongVersion }
                 .map { it.entry.fileName }
                 .toSet()
-        return when (val gate = checkSegaCdBios(game.fileName, usable, wrong)) {
+        return when (val gate = checkDiscBios(needed, usable, wrong)) {
             is BiosGate.Go -> null
             is BiosGate.Missing -> RomResolution.Failure.MissingBios(game.fileName, gate.fileNames)
             is BiosGate.WrongVersion -> RomResolution.Failure.WrongVersionBios(game.fileName, gate.fileNames)

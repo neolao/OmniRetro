@@ -669,6 +669,12 @@ class TouchPadTest {
     }
 
     @Test
+    fun `the pc engine cd pad is the pc engine pad`() {
+        assertEquals(pad("pce"), pad("pcecd"))
+        assertEquals(listOf("Dpad", "A", "B", "Start", "Select"), names(pad("pcecd")))
+    }
+
+    @Test
     fun `the sega cd pad is the mega drive pad`() {
         assertEquals(pad("md"), pad("segacd"))
     }
