@@ -16,7 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Up to four players, each with a gamepad: directly on NES, PC Engine, PC Engine CD, Nintendo 64 and Arcade, and with the adapter chosen per game under **Game options** > **Players 3 and 4** on Super Nintendo and PlayStation (**Multitap**), Mega Drive and Sega CD (**Team Player** or **4-Way Play**), in the games that support it. Games for two players play as before.
 
 ### Changed
-- The picture filter, HD quality, aspect ratio and picture position each take one line instead of a list in the pause menu's **Display** page and in each console's display settings: the line shows the choice in use and opens the list to choose from.
+- The picture filter, HD quality, aspect ratio and picture position each take one line instead of a list in the pause menu's **Display** page and in each console's display settings: the line shows the choice in use and opens the list to choose from. The Nintendo DS screen layout, small screen size and gap do the same in the console's display settings.
 
 ### Fixed
 - In French with a large font, the touch controls editor no longer runs off the screen: **Cancel** and **Done** are always visible, and the rest scrolls.

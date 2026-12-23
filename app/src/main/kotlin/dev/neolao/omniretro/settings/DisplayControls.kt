@@ -169,14 +169,14 @@ private fun DsOrientationControls(
         }
     }
     GroupSubtitle(title)
-    GroupSubtitle(stringResource(R.string.ds_screens_title))
-    for (layout in DsLayout.entries) {
-        Choice(
-            label = dsLayoutLabel(layout),
-            selected = half.layout == layout,
-            onClick = { change(half.copy(layout = layout)) },
-        )
-    }
+    ChoiceRow(
+        title = stringResource(R.string.ds_screens_title),
+        values = DsLayout.entries,
+        current = half.layout,
+        labelOf = { dsLayoutLabel(it) },
+        onPick = { change(half.copy(layout = it)) },
+        valueBelow = true,
+    )
     SwitchRow(
         label = stringResource(R.string.ds_swap),
         description = dsSwapHint(half.layout),
@@ -184,24 +184,24 @@ private fun DsOrientationControls(
         onCheckedChange = { change(half.copy(swap = it)) },
     )
     if (half.layout == DsLayout.HYBRID) {
-        GroupSubtitle(stringResource(R.string.ds_hybrid_ratio))
-        for (ratio in DsHybridRatio.entries) {
-            Choice(
-                label = dsRatioLabel(ratio),
-                selected = value.hybridRatio == ratio,
-                onClick = { onChange(value.copy(hybridRatio = ratio)) },
-            )
-        }
+        ChoiceRow(
+            title = stringResource(R.string.ds_hybrid_ratio),
+            values = DsHybridRatio.entries,
+            current = value.hybridRatio,
+            labelOf = { dsRatioLabel(it) },
+            onPick = { onChange(value.copy(hybridRatio = it)) },
+            valueBelow = true,
+        )
     }
     if (half.layout == DsLayout.STACKED) {
-        GroupSubtitle(stringResource(R.string.ds_gap))
-        for (gap in DsGap.entries) {
-            Choice(
-                label = dsGapLabel(gap),
-                selected = value.gap == gap,
-                onClick = { onChange(value.copy(gap = gap)) },
-            )
-        }
+        ChoiceRow(
+            title = stringResource(R.string.ds_gap),
+            values = DsGap.entries,
+            current = value.gap,
+            labelOf = { dsGapLabel(it) },
+            onPick = { onChange(value.copy(gap = it)) },
+            valueBelow = true,
+        )
     }
 }
 

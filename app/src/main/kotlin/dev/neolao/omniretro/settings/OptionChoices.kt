@@ -53,7 +53,10 @@ fun ChoiceDialog(
     )
 }
 
-/** A row showing the [current] one of [values], as [labelOf] names it, that opens a [ChoiceDialog] of them; [onPick] gets the picked one. */
+/**
+ * A row showing the [current] one of [values], as [labelOf] names it, that opens a [ChoiceDialog] of them; [onPick] gets
+ * the picked one. [valueBelow] puts the value under the title, for values too long to share its line.
+ */
 @Composable
 fun <T> ChoiceRow(
     title: String,
@@ -63,11 +66,16 @@ fun <T> ChoiceRow(
     onPick: (T) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    valueBelow: Boolean = false,
 ) {
     var open by remember { mutableStateOf(false) }
+    val value = labelOf(current)
+    val supporting = value.takeIf { valueBelow }
+    val trailing = value.takeUnless { valueBelow }
     ListRow(
         label = title,
-        trailing = labelOf(current),
+        supporting = supporting,
+        trailing = trailing,
         showChevron = true,
         enabled = enabled,
         modifier = modifier,
