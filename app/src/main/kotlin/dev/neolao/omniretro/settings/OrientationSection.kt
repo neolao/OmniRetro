@@ -10,7 +10,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import dev.neolao.omniretro.R
 import dev.neolao.omniretro.ui.GroupNote
-import dev.neolao.omniretro.ui.GroupSubtitle
 
 /** How the game screen turns: with the phone, or kept landscape or portrait. */
 @Composable
@@ -18,33 +17,23 @@ fun OrientationSection() {
     val settings = Settings(LocalContext.current)
     var chosen by remember { mutableStateOf(settings.gameOrientation) }
     Column {
-        GroupSubtitle(stringResource(R.string.settings_orientation))
+        ChoiceRow(
+            title = stringResource(R.string.settings_orientation),
+            values = GameOrientation.entries,
+            current = chosen,
+            labelOf = { stringResource(orientationLabel(it)) },
+            onPick = {
+                chosen = it
+                settings.gameOrientation = it
+            },
+        )
         GroupNote(stringResource(R.string.settings_orientation_explanation))
-        OrientationChoice(R.string.settings_orientation_auto, GameOrientation.AUTO, chosen) {
-            chosen = it
-            settings.gameOrientation = it
-        }
-        OrientationChoice(R.string.settings_orientation_landscape, GameOrientation.LANDSCAPE, chosen) {
-            chosen = it
-            settings.gameOrientation = it
-        }
-        OrientationChoice(R.string.settings_orientation_portrait, GameOrientation.PORTRAIT, chosen) {
-            chosen = it
-            settings.gameOrientation = it
-        }
     }
 }
 
-@Composable
-private fun OrientationChoice(
-    label: Int,
-    orientation: GameOrientation,
-    chosen: GameOrientation,
-    onChoose: (GameOrientation) -> Unit,
-) {
-    Choice(
-        label = stringResource(label),
-        selected = orientation == chosen,
-        onClick = { onChoose(orientation) },
-    )
-}
+private fun orientationLabel(orientation: GameOrientation): Int =
+    when (orientation) {
+        GameOrientation.AUTO -> R.string.settings_orientation_auto
+        GameOrientation.LANDSCAPE -> R.string.settings_orientation_landscape
+        GameOrientation.PORTRAIT -> R.string.settings_orientation_portrait
+    }

@@ -218,10 +218,12 @@
     <string name="settings_save_write_closing">Seulement à la fermeture du jeu</string>
     <string name="settings_save_write_periodic">Aussi toutes les quelques minutes</string>
     <string name="settings_save_interval">Toutes les %1$d min</string>
+    <string name="settings_save_interval_title">Intervalle d\'écriture</string>
     <string name="settings_appearance">Apparence</string>
     <string name="settings_playing">Jeu</string>
     <string name="settings_library">Bibliothèque</string>
     <string name="settings_folders">Dossiers</string>
+    <string name="settings_theme">Thème</string>
     <string name="settings_theme_light">Clair</string>
     <string name="settings_theme_dark">Sombre</string>
     <string name="settings_theme_automatic">Automatique</string>

@@ -12,7 +12,6 @@ import dev.neolao.omniretro.R
 import dev.neolao.omniretro.game.largestRewindEstimate
 import dev.neolao.omniretro.game.rewindMemoryMb
 import dev.neolao.omniretro.ui.GroupNote
-import dev.neolao.omniretro.ui.GroupSubtitle
 import dev.neolao.omniretro.ui.SwitchRow
 import dev.neolao.omniretro.ui.systemName
 
@@ -32,18 +31,17 @@ fun RewindSection() {
                 settings.rewindEnabled = it
             },
         )
-        GroupSubtitle(stringResource(R.string.settings_rewind_window))
-        for (choice in RewindWindow.entries) {
-            Choice(
-                label = stringResource(R.string.settings_rewind_window_value, choice.seconds),
-                selected = choice == window,
-                enabled = enabled,
-                onClick = {
-                    window = choice
-                    settings.rewindWindow = choice
-                },
-            )
-        }
+        ChoiceRow(
+            title = stringResource(R.string.settings_rewind_window),
+            values = RewindWindow.entries,
+            current = window,
+            labelOf = { stringResource(R.string.settings_rewind_window_value, it.seconds) },
+            onPick = {
+                window = it
+                settings.rewindWindow = it
+            },
+            enabled = enabled,
+        )
         GroupNote(memoryText(window, settings.rewindSnapshotBytes))
     }
 }
