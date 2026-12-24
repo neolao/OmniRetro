@@ -39,7 +39,8 @@ class KeptCovers(
     val byGame: StateFlow<Map<GameKey, KeptCover>> = current
 
     init {
-        scope.launch(Dispatchers.IO) { lock.withLock { current.value = listCovers() } }
+        // What was set or removed before the listing got the lock is newer than the files it read.
+        scope.launch(Dispatchers.IO) { lock.withLock { current.value = listCovers() + current.value } }
     }
 
     /** Keeps [jpeg], an image of any format, as the cover of [key]; false, with the previous cover kept, when it cannot be written. */
