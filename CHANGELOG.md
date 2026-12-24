@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-24
+
 ### Added
 - Games with no cover in the libretro collection can get one from ScreenScraper, found by the content of the game. Turn on **Covers from ScreenScraper** in **Settings** and type the developer access of ScreenScraper (and, optionally, your own account): nothing is built into the app. Covers found stay on the phone until you delete them from Settings, and a custom cover always wins. When ScreenScraper is out of quota, closed or refuses the access, Settings says so and the library goes on with the covers it has. Arcade games are not covered.
 - The Game Boy and the Game Boy Color can run on mGBA, the emulator of the Game Boy Advance, instead of Gambatte: pick it in the console's **Emulator** row of **Settings**. The in-game save is the same for both, so a game goes from one to the other without losing its progress. Save states stay with the emulator that made them: the Save states screen and the pause menu say "From another emulator (Gambatte)", they are not loaded, and they work again when you go back. A game left in the other emulator starts again from its in-game save. mGBA draws no Super Game Boy border here.
@@ -192,7 +194,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A save the emulator did not take (for example a file from another emulator), or that the game erased or rewrote right after starting, was silently replaced by the game's blank save when leaving the game. The game now pauses and explains it, naming the sizes, the original file is never overwritten, and you can quit or play on with your progress set aside.
 - Force-stopping OmniRetro during a game no longer shows "stopped unexpectedly" at the next launch; the crash screen appears only after a real crash of the game (on Android 11 and later, which record why the game ended).
 
-[Unreleased]: https://github.com/neolao/OmniRetro/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/neolao/OmniRetro/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/neolao/OmniRetro/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/neolao/OmniRetro/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/neolao/OmniRetro/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/neolao/OmniRetro/compare/v0.14.0...v0.15.0
