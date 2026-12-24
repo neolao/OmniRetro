@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-24
+
 ### Added
 - The app shows that it is working, or why something is missing. The Systems and Search tabs show how the search for games goes instead of "No system yet" or "No game matches" during the first scan. Restoring a previous save, Rescan, exporting or importing a config and the actions of the pause menu show a turning circle while they run, and what cannot be used meanwhile is greyed out. When the config folder cannot be reached, a console's screen says so in place of its display settings and core options. When copying saves to a new folder fails, wholly or for some of them, **Retry** starts it again.
 - The touch controls can be edited without dragging. In **Touch controls**, two arrows select each button in turn, and with a gamepad or a remote **Move** lets the D-pad move the selected one. With TalkBack, the selected button can be moved too, and the size and opacity sliders say their name and value.
@@ -186,7 +188,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A save the emulator did not take (for example a file from another emulator), or that the game erased or rewrote right after starting, was silently replaced by the game's blank save when leaving the game. The game now pauses and explains it, naming the sizes, the original file is never overwritten, and you can quit or play on with your progress set aside.
 - Force-stopping OmniRetro during a game no longer shows "stopped unexpectedly" at the next launch; the crash screen appears only after a real crash of the game (on Android 11 and later, which record why the game ended).
 
-[Unreleased]: https://github.com/neolao/OmniRetro/compare/v0.16.0...HEAD
+[Unreleased]: https://github.com/neolao/OmniRetro/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/neolao/OmniRetro/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/neolao/OmniRetro/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/neolao/OmniRetro/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/neolao/OmniRetro/compare/v0.13.0...v0.14.0
