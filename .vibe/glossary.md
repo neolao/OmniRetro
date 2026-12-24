@@ -5,9 +5,9 @@ A game file (`.gba`, `.nes`, `.sfc`/`.smc`, `.gb`, `.gbc`, `.md`/`.gen`/`.smd`, 
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`, `app/src/main/kotlin/dev/neolao/omniretro/MainActivity.kt`, `app/src/main/kotlin/dev/neolao/omniretro/library/ArcadeLaunch.kt`_
 
 ## Core
-An emulator for one system, bundled in the app as a native library and run embedded through LibretroDroid. Each supported ROM extension maps to one core; arcade games, which no extension places, run on FinalBurn Neo.
-**Do not confuse with:** an external emulator (a separate app, not yet supported).
-_Sources: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/GameActivity.kt`_
+An emulator for one system, bundled in the app as a native library and run embedded through LibretroDroid. Each console has a default core, and the Game Boy and Game Boy Color offer a second one, chosen per console in its Emulator row (ADR 051); arcade games, which no extension places, run on FinalBurn Neo.
+**Do not confuse with:** an external emulator (a separate app, ADR 040).
+_Sources: `app/src/main/kotlin/dev/neolao/omniretro/rom/RomResolver.kt`, `app/src/main/kotlin/dev/neolao/omniretro/rom/SystemCores.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/GameActivity.kt`_
 
 ## Save (in-game save, save RAM)
 The battery-backed memory a game writes itself, stored as `<system>/<game name>.srm` in the save folder, named after the file the user opened (the zip's name for a zip), as RetroArch does. OmniRetro reads it fresh before the game starts and writes it whenever the game screen is left.
@@ -76,7 +76,7 @@ An on-screen analog stick of the touch controls (Nintendo 64, PSP, and both stic
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/touch/Sticks.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/TouchControls.kt`_
 
 ## Save state
-A snapshot of the whole emulator at one moment, with a screenshot and the time it was taken, kept as one file next to the game's save in the save folder so it syncs too. A game has four numbered slots, a quick slot and an autosave. A state that cannot be read, or that was made by another core, is reported as unreadable, never shown as empty. The player can delete one from the game menu's Save states screen; the save is never deleted.
+A snapshot of the whole emulator at one moment, with a screenshot and the time it was taken, kept as one file next to the game's save in the save folder so it syncs too. A game has four numbered slots, a quick slot and an autosave. A state that cannot be read is reported as unreadable, and one made by another core of the console as from that emulator, by name; neither is loaded nor shown as empty. The player can delete one from the game menu's Save states screen; the save is never deleted.
 **Do not confuse with:** the save (save RAM), which the game writes itself.
 _Sources: `app/src/main/kotlin/dev/neolao/omniretro/state/StateFile.kt`, `app/src/main/kotlin/dev/neolao/omniretro/state/StateStore.kt`, `app/src/main/kotlin/dev/neolao/omniretro/game/GameStates.kt`_
 

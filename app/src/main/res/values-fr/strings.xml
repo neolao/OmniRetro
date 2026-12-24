@@ -169,6 +169,8 @@
     <string name="settings_controls">Commandes</string>
     <string name="settings_emulator">Émulateur</string>
     <string name="settings_emulator_built_in">OmniRetro (intégré)</string>
+    <string name="settings_emulator_core_default">OmniRetro (%1$s, par défaut)</string>
+    <string name="settings_emulator_core">OmniRetro (%1$s)</string>
     <string name="settings_emulator_missing">%1$s (non installé)</string>
     <string name="external_missing">%1$s n\'est pas installé. Installez-le ou choisissez un autre émulateur pour %2$s.</string>
     <string name="slow_console_message">Les jeux %1$s peuvent être lents sur cet appareil.</string>
@@ -421,6 +423,8 @@
     <string name="pause_slots_loading">Lecture des emplacements…</string>
     <string name="pause_quick_unreadable">La sauvegarde rapide est illisible</string>
     <string name="pause_overwrite_unreadable_message">Son état est illisible.</string>
+    <string name="pause_quick_other_core">La sauvegarde rapide vient d\'un autre émulateur (%1$s)</string>
+    <string name="pause_overwrite_other_core_message">Son état vient d\'un autre émulateur (%1$s).</string>
     <string name="pause_overwrite_title">Écraser l\'emplacement %1$d ?</string>
     <string name="pause_overwrite_message">Il contient l\'état du %1$s.</string>
     <string name="pause_overwrite">Écraser</string>
@@ -435,6 +439,7 @@
     <string name="pause_load_failed">La sauvegarde d\'état n\'a pas pu être chargée.</string>
     <string name="pause_autosave_failed">Votre position dans le jeu n\'a pas pu être conservée.</string>
     <string name="resume_failed">Impossible de reprendre où vous vous étiez arrêté ; démarrage depuis votre sauvegarde</string>
+    <string name="resume_other_core">Vous aviez quitté ce jeu dans un autre émulateur (%1$s) : démarrage depuis votre sauvegarde</string>
     <string name="resume_choose_title">Quelle progression voulez-vous ?</string>
     <string name="resume_choose_left_off">Où je me suis arrêté (%1$s)</string>
     <string name="resume_choose_save">Sauvegarde du %1$s</string>
@@ -474,6 +479,7 @@
     <string name="states_auto">Sauvegarde auto</string>
     <string name="states_empty">Vide</string>
     <string name="states_unreadable">Illisible</string>
+    <string name="states_other_core">D\'un autre émulateur (%1$s)</string>
     <string name="states_loading">Lecture des sauvegardes d\'état…</string>
     <string name="states_unreachable">Le dossier de sauvegarde est inaccessible, les sauvegardes d\'état ne peuvent donc pas être listées.</string>
     <string name="states_delete">Supprimer</string>

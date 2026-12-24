@@ -82,6 +82,7 @@ import dev.neolao.omniretro.rom.discLaunch
 import dev.neolao.omniretro.rom.prepareRom
 import dev.neolao.omniretro.rom.readsInPlace
 import dev.neolao.omniretro.rom.sheetReferences
+import dev.neolao.omniretro.rom.withCore
 import dev.neolao.omniretro.save.FolderChoice
 import dev.neolao.omniretro.save.gameName
 import dev.neolao.omniretro.save.saveLock
@@ -557,7 +558,7 @@ class MainActivity : ComponentActivity() {
 
     /** Stops a prepared game whose core cannot run here or whose bundled files cannot be put in place. */
     private fun gateCore(opened: Opened): Opened {
-        val resolution = opened.resolution
+        val resolution = withChosenCore(opened.resolution)
         val core: Core
         val system: String
         if (resolution is RomResolution.Prepared) {
@@ -575,9 +576,22 @@ class MainActivity : ComponentActivity() {
             }
         val failure = coreFailure(gate, opened.displayName, system)
         if (failure == null) {
-            return opened
+            return Opened(opened.displayName, opened.title, opened.saveBaseName, resolution, opened.gameKey)
         }
         return Opened(opened.displayName, opened.title, opened.saveBaseName, failure, opened.gameKey)
+    }
+
+    /** [resolution] for the core the player chose for its console, which the game and the gate then use. */
+    private fun withChosenCore(resolution: RomResolution): RomResolution {
+        val system = systemOf(resolution)
+        if (system == null) {
+            return resolution
+        }
+        val chosen = Settings(this).chosenCore(system)
+        if (chosen == null) {
+            return resolution
+        }
+        return resolution.withCore(chosen)
     }
 
     private fun coreFailure(

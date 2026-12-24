@@ -16,7 +16,7 @@ import dev.neolao.omniretro.options.listedOptions
 import dev.neolao.omniretro.options.systemChoices
 import dev.neolao.omniretro.options.systemRows
 import dev.neolao.omniretro.options.systemValueToStore
-import dev.neolao.omniretro.rom.coreOf
+import dev.neolao.omniretro.rom.Core
 import dev.neolao.omniretro.ui.GroupNote
 import dev.neolao.omniretro.ui.ListRow
 import dev.neolao.omniretro.ui.SettingsGroup
@@ -24,21 +24,21 @@ import dev.neolao.omniretro.ui.systemName
 import kotlinx.coroutines.launch
 
 /**
- * The options of the core playing [system], with the value each has for the system in [config] (nothing is shown while
+ * The options of [core], the one playing [system], with the value each has for the system in [config] (nothing is shown while
  * it loads or when it cannot be reached); a change is saved at once.
  */
 @Composable
 fun CoreOptionsSection(
     system: String,
     config: ConfigStore?,
+    core: Core?,
 ) {
-    val core = coreOf(system)
     if (core == null) {
         return
     }
     val context = LocalContext.current
     val store = remember { CoreOptionsStore(settingsFile(context.applicationContext)) }
-    val catalog = remember { listedOptions(store.catalog(core.id), system) }
+    val catalog = remember(core) { listedOptions(store.catalog(core.id), system) }
     val scope = rememberCoroutineScope()
     var read by remember { mutableStateOf<ConfigResult<Map<String, String>>?>(null) }
     LaunchedEffect(config) { read = config?.systemValues(system) }

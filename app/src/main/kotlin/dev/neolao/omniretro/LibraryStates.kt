@@ -8,11 +8,11 @@ import dev.neolao.omniretro.home.StateEntry
 import dev.neolao.omniretro.home.StateRow
 import dev.neolao.omniretro.home.StatesLoad
 import dev.neolao.omniretro.library.Game
-import dev.neolao.omniretro.rom.coreOf
 import dev.neolao.omniretro.save.StateDeletion
 import dev.neolao.omniretro.save.StatesOpening
 import dev.neolao.omniretro.save.openStatesFolder
 import dev.neolao.omniretro.save.saveLock
+import dev.neolao.omniretro.settings.Settings
 import dev.neolao.omniretro.settings.saveRoot
 import dev.neolao.omniretro.state.deleteState
 import dev.neolao.omniretro.state.listStates
@@ -26,7 +26,7 @@ class LibraryStates(
     private val context: Context,
 ) : GameStatesSource {
     override suspend fun load(game: Game): StatesLoad {
-        val core = coreOf(game.system)
+        val core = Settings(context).chosenCore(game.system)
         if (core == null) {
             return StatesLoad.Unreachable
         }

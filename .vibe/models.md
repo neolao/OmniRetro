@@ -35,10 +35,10 @@ Built by `discSetsOf(names, references, readsInPlace)` over one folder; when an 
 ## Core
 | Value | Notes |
 |---|---|
-| MGBA | plays `.gba`; native library `libmgba_libretro_android.so` |
+| MGBA | plays `.gba`, and `.gb` and `.gbc` when chosen (ADR 051); native library `libmgba_libretro_android.so` |
 | FCEUMM | plays `.nes`; `libfceumm_libretro_android.so` |
 | SNES9X | plays `.sfc`, `.smc`; `libsnes9x_libretro_android.so` |
-| GAMBATTE | plays `.gb`, `.gbc`; `libgambatte_libretro_android.so` |
+| GAMBATTE | plays `.gb`, `.gbc` by default; `libgambatte_libretro_android.so` |
 | GENESIS_PLUS_GX | plays `.md`, `.gen`, `.smd` (and a `.bin` placed by the folder hint), `.sms`, `.gg`, and Sega CD discs (a `.chd` under a Sega CD folder); `libgenesis_plus_gx_libretro_android.so` |
 | MELONDS_DS | id `melondsds`, plays `.nds`; `libmelondsds_libretro_android.so` (libretro buildbot nightly, ADR 023) |
 | STELLA | id `stella`, plays `.a26` (and a `.bin` under an Atari 2600 folder); `libstella_libretro_android.so` |
@@ -348,7 +348,7 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/game/GameSaves.kt`
 ## StateFile
 | Field | Type | Notes |
 |---|---|---|
-| coreId | String | core that made the state, as `stateOwnerOf` names it (`Core.id`, or `<id>-32bit`); another one reads as unreadable |
+| coreId | String | core that made the state, as `stateOwnerOf` names it (`Core.id`, or `<id>-32bit`); another one reads as `OtherCore`, or unreadable when that core has no display name |
 | takenAt | Long | epoch ms, display only |
 | srmAtStart | ByteArray? | SHA-256 of the save RAM at session start |
 | srmAtWrite | ByteArray? | SHA-256 of the save RAM written with this state |
@@ -363,6 +363,7 @@ Encoded as magic `OMNISTATE`, version (2; version 1, without the disc field, is 
 | Loaded(file) | decoded state |
 | Missing | no file |
 | Unreadable(cause) | file present but not decodable; never treated as Missing |
+| OtherCore(coreName) | written by another core with a display name, given by `checkedCore`; never loaded |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/state/StateStore.kt`
 
 ## StateSummary
@@ -379,7 +380,8 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/state/StateFile.kt`
 |---|---|
 | Present(summary) | a valid state of this core, as a list row shows it |
 | Missing | no file |
-| Unreadable(cause) | file present but not decodable or of another core; never treated as Missing |
+| Unreadable(cause) | file present but not decodable, or of the same core at the other width or a core without a name; never treated as Missing |
+| OtherCore(coreName) | written by another core with a display name: occupied, never loaded |
 Given by `listState`, `listSlots` and `listStates` (pause slots, quick load hint, the library's Save states screen); loading still goes through `StateRead`.
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/state/StateStore.kt`
 
@@ -389,6 +391,7 @@ Defined in: `app/src/main/kotlin/dev/neolao/omniretro/state/StateStore.kt`
 | StartFromSave | switch off or no autosave |
 | Resume(file) | save RAM missing or matching one of the autosave's hashes |
 | AutosaveUnreadable | message, start from the save |
+| AutosaveOtherCore(coreName) | message naming the other core, start from the save |
 | Choose(file) | save RAM changed since the autosave: the player picks |
 | SaveUnreadable | save RAM unreadable: the existing unreadable-save handling applies |
 Defined in: `app/src/main/kotlin/dev/neolao/omniretro/state/StateStore.kt`

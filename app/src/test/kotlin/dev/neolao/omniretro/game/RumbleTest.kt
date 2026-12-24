@@ -1,5 +1,6 @@
 package dev.neolao.omniretro.game
 
+import dev.neolao.omniretro.rom.Core
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -146,21 +147,21 @@ class RumbleTest {
 
     @Test
     fun `the cores that rumble collect when enabled`() {
-        for (system in listOf("gb", "gbc", "gba", "n64", "psx")) {
-            assertTrue(system, collectsRumble(system = system, enabled = true))
+        for (core in listOf(Core.GAMBATTE, Core.MGBA, Core.MUPEN64PLUS_NEXT, Core.PCSX_REARMED)) {
+            assertTrue(core.id, collectsRumble(core, enabled = true))
         }
     }
 
     @Test
-    fun `the other cores and an unknown system do not collect`() {
-        for (system in listOf("nes", "md", "nds", "unknown")) {
-            assertFalse(system, collectsRumble(system = system, enabled = true))
+    fun `the other cores do not collect`() {
+        for (core in listOf(Core.FCEUMM, Core.GENESIS_PLUS_GX, Core.MELONDS_DS, Core.PPSSPP)) {
+            assertFalse(core.id, collectsRumble(core, enabled = true))
         }
     }
 
     @Test
     fun `a rumbling core does not collect when disabled`() {
-        assertFalse(collectsRumble(system = "gba", enabled = false))
+        assertFalse(collectsRumble(Core.MGBA, enabled = false))
     }
 
     private val pad = RumbleTarget.Pad(1)

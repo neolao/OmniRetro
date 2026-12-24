@@ -1,13 +1,23 @@
 package dev.neolao.omniretro.options
 
+import dev.neolao.omniretro.rom.Core
+
+private const val MGBA_SGB_BORDERS = "mgba_sgb_borders"
+
+/** The options only one core knows: a default for them is sent to that core alone. */
+private val CORE_OF_OPTION: Map<String, Core> = mapOf(MGBA_SGB_BORDERS to Core.MGBA)
+
 /**
  * The app's default value of a core option, per system: it replaces the core default where the core's own would leave
  * a feature of the app unused. One row per system that has one (ADR 020).
  * Genesis Plus GX ignores a BIOS it found unless "System Boot ROM" is enabled, and its Sega CD backup cartridge, whose saves
- * would be lost, is unplugged so that every game saves in the console's own memory.
+ * would be lost, is unplugged so that every game saves in the console's own memory. mGBA draws a Super Game Boy
+ * border around a Game Boy picture, which would change its size.
  */
 val SYSTEM_OPTION_DEFAULTS: Map<String, Map<String, String>> =
     mapOf(
+        "gb" to mapOf(MGBA_SGB_BORDERS to "OFF"),
+        "gbc" to mapOf(MGBA_SGB_BORDERS to "OFF"),
         "md" to mapOf("genesis_plus_gx_bios" to "enabled"),
         "segacd" to mapOf("genesis_plus_gx_bios" to "enabled", "genesis_plus_gx_cart_size" to "disabled"),
         "n64" to mapOf("mupen64plus-43screensize" to "320x240", "mupen64plus-FrameDuping" to "True"),
@@ -93,7 +103,7 @@ private fun withDefault(
 }
 
 /**
- * The values the core is told at start. A system default is sent even when the core has not declared its option yet
+ * The values [core] is told at start. A system default is sent even when the core has not declared its option yet
  * (the stored [catalog] is empty until the core ran once); a value of the system or the game replaces it. A hidden
  * option is never sent from them. [appValues] are the values the app owns (the Nintendo DS screen layout, the WonderSwan rotation);
  * they win over everything.
@@ -101,6 +111,7 @@ private fun withDefault(
 fun startOptionValues(
     catalog: List<CoreOption>,
     system: String,
+    core: Core,
     systemValues: Map<String, String>,
     game: GameOverrides,
     appValues: Map<String, String>,
@@ -109,12 +120,20 @@ fun startOptionValues(
         LinkedHashMap(valuesToApply(catalog, effectiveOptions(listedOptions(catalog, system), systemValues, game)))
     val defaults = SYSTEM_OPTION_DEFAULTS[system].orEmpty()
     for ((key, default) in defaults) {
-        if (catalog.none { it.key == key }) {
+        if (catalog.none { it.key == key } && isOptionOf(key, core)) {
             values[key] = layeredValue(key, game, systemValues, default)
         }
     }
     values.putAll(appValues)
     return values
+}
+
+private fun isOptionOf(
+    key: String,
+    core: Core,
+): Boolean {
+    val owner = CORE_OF_OPTION[key]
+    return owner == null || owner == core
 }
 
 private fun layeredValue(

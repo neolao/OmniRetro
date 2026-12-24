@@ -44,6 +44,9 @@ private fun contentOf(
     if (listing is StateListing.Unreadable) {
         return StateContent.Unreadable
     }
+    if (listing is StateListing.OtherCore) {
+        return StateContent.OtherCore(listing.coreName)
+    }
     return StateContent.Empty
 }
 

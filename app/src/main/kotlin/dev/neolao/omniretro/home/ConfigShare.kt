@@ -20,11 +20,11 @@ import dev.neolao.omniretro.R
 import dev.neolao.omniretro.library.Game
 import dev.neolao.omniretro.library.key
 import dev.neolao.omniretro.options.listedOptions
-import dev.neolao.omniretro.rom.coreOf
 import dev.neolao.omniretro.settings.ConfigResult
 import dev.neolao.omniretro.settings.ConfigStore
 import dev.neolao.omniretro.settings.CoreOptionsStore
 import dev.neolao.omniretro.settings.GameId
+import dev.neolao.omniretro.settings.Settings
 import dev.neolao.omniretro.settings.activeConfigStore
 import dev.neolao.omniretro.settings.deviceMadeOn
 import dev.neolao.omniretro.settings.settingsFile
@@ -107,7 +107,7 @@ fun rememberConfigShare(games: List<Game>): ConfigShare {
             notice = invalid
             return
         }
-        val plan = planFor(activeConfigStore(context), catalogs, game, config)
+        val plan = planFor(context, activeConfigStore(context), catalogs, game, config)
         if (plan == null) {
             notice = unreachable
         } else {
@@ -143,7 +143,7 @@ fun rememberConfigShare(games: List<Game>): ConfigShare {
         work = work,
         onApply = { applied ->
             start(ConfigWork.Applying) {
-                val id = idOf(applied.game)
+                val id = idOf(context, applied.game)
                 val written = activeConfigStore(context).changeGame(id) { applied.plan.overrides }
                 pending = null
                 if (written is ConfigResult.Ready) {
@@ -200,24 +200,33 @@ private fun DelayedBusyDialog(text: String) {
     }
 }
 
-private fun targetOf(game: Game): ImportTarget {
-    val core = coreOf(game.system)?.id.orEmpty()
+private fun targetOf(
+    context: Context,
+    game: Game,
+): ImportTarget {
+    val core = Settings(context).chosenCore(game.system)?.id.orEmpty()
     return ImportTarget(game.system, core, game.title, game.key.text)
 }
 
-private fun idOf(game: Game): GameId =
-    GameId(game.system, game.key.text, game.fileName, game.title, coreOf(game.system)?.id.orEmpty())
+private fun idOf(
+    context: Context,
+    game: Game,
+): GameId {
+    val core = Settings(context).chosenCore(game.system)?.id.orEmpty()
+    return GameId(game.system, game.key.text, game.fileName, game.title, core)
+}
 
 /** The plan to apply [config] to [game], or null when the config folder cannot be reached. */
 private suspend fun planFor(
+    context: Context,
     store: ConfigStore,
     catalogs: CoreOptionsStore,
     game: Game,
     config: GameConfig,
 ): ImportPlan? {
-    val target = targetOf(game)
+    val target = targetOf(context, game)
     val values = store.systemValues(game.system)
-    val overrides = store.game(idOf(game))
+    val overrides = store.game(idOf(context, game))
     if (values !is ConfigResult.Ready || overrides !is ConfigResult.Ready) {
         return null
     }
@@ -237,8 +246,8 @@ private suspend fun writeConfig(
     store: ConfigStore,
     game: Game,
 ): Uri? {
-    val target = targetOf(game)
-    val read = store.game(idOf(game))
+    val target = targetOf(context, game)
+    val read = store.game(idOf(context, game))
     if (read !is ConfigResult.Ready) {
         return null
     }

@@ -46,7 +46,7 @@ class KnownSystemsTest {
     @Test
     fun `every known system has its core in every vendored abi`() {
         for (system in KNOWN_SYSTEMS) {
-            val core = coreOf(system)!!
+            val core = defaultCoreOf(system)!!
             for (abi in listOf("arm64-v8a", "x86_64", "armeabi-v7a")) {
                 val file = File(appDir, "main/jniLibs/$abi/${core.libraryFileName}")
                 assertTrue("no ${core.libraryFileName} in $abi for $system", file.isFile)

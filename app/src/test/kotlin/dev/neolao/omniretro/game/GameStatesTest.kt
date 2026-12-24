@@ -197,4 +197,20 @@ class GameStatesTest {
             assertTrue(dir("main").list()!!.isEmpty())
             assertEquals(1, dir("other").list()!!.size)
         }
+
+    @Test
+    fun `a state written by another built in core is that core, kept, and never loaded`() =
+        runBlocking {
+            val gambatte = started(coreId = "gambatte")
+            gambatte.write(StateKind.Quick, png, ram, null) { state }
+            gambatte.write(StateKind.Slot(1), png, ram, null) { state }
+            val mgba = states("mgba")
+            mgba.start(FileFolder(dir("main")), null)
+
+            assertEquals(StateRead.OtherCore("Gambatte"), mgba.read(StateKind.Quick))
+            assertEquals(StateListing.OtherCore("Gambatte"), mgba.listing(StateKind.Quick))
+            assertEquals(StateListing.OtherCore("Gambatte"), mgba.slots()?.get(0))
+            assertTrue(mgba.load(StateKind.Quick) is StateLoading.Unreadable)
+            assertArrayEquals(state, readBack(StateKind.Quick).state)
+        }
 }

@@ -17,6 +17,11 @@ sealed interface StateContent {
     data object Empty : StateContent
 
     data object Unreadable : StateContent
+
+    /** Written by another built-in emulator of the console, named [coreName]. */
+    data class OtherCore(
+        val coreName: String,
+    ) : StateContent
 }
 
 class StateRow(

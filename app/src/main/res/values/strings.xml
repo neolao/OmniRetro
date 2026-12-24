@@ -170,6 +170,8 @@
     <string name="settings_controls">Controls</string>
     <string name="settings_emulator">Emulator</string>
     <string name="settings_emulator_built_in">OmniRetro (built in)</string>
+    <string name="settings_emulator_core_default">OmniRetro (%1$s, default)</string>
+    <string name="settings_emulator_core">OmniRetro (%1$s)</string>
     <string name="settings_emulator_missing">%1$s (not installed)</string>
     <string name="external_missing">%1$s is not installed. Install it or choose another emulator for %2$s.</string>
     <string name="slow_console_message">%1$s games may be slow on this device.</string>
@@ -422,6 +424,8 @@
     <string name="pause_slots_loading">Reading the slots…</string>
     <string name="pause_quick_unreadable">Quick save can\'t be read</string>
     <string name="pause_overwrite_unreadable_message">Its state can\'t be read.</string>
+    <string name="pause_quick_other_core">The quick save is from another emulator (%1$s)</string>
+    <string name="pause_overwrite_other_core_message">Its state is from another emulator (%1$s).</string>
     <string name="pause_overwrite_title">Overwrite slot %1$d?</string>
     <string name="pause_overwrite_message">It holds the state of %1$s.</string>
     <string name="pause_overwrite">Overwrite</string>
@@ -436,6 +440,7 @@
     <string name="pause_load_failed">The state could not be loaded.</string>
     <string name="pause_autosave_failed">Your place in the game could not be kept.</string>
     <string name="resume_failed">Couldn\'t resume where you left off; starting from your save</string>
+    <string name="resume_other_core">You left this game in another emulator (%1$s): starting from your save</string>
     <string name="resume_choose_title">Which progress do you want?</string>
     <string name="resume_choose_left_off">Where I left off (%1$s)</string>
     <string name="resume_choose_save">Save from %1$s</string>
@@ -475,6 +480,7 @@
     <string name="states_auto">Autosave</string>
     <string name="states_empty">Empty</string>
     <string name="states_unreadable">Unreadable</string>
+    <string name="states_other_core">From another emulator (%1$s)</string>
     <string name="states_loading">Reading the save states…</string>
     <string name="states_unreachable">The save folder cannot be reached, so the save states cannot be listed.</string>
     <string name="states_delete">Delete</string>

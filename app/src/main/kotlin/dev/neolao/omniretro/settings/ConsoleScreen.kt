@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
@@ -31,6 +32,8 @@ fun ConsoleScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    var core by remember { mutableStateOf(Settings(context).chosenCore(system)) }
     var gamepadOpen by remember { mutableStateOf(false) }
     var gamepadOpened by remember { mutableStateOf(false) }
     if (gamepadOpen) {
@@ -43,7 +46,7 @@ fun ConsoleScreen(
             ScreenHeader(systemName(system), onBack = onBack)
             // The focus starts on the first row, not on Back; from the gamepad screen it returns to its row.
             Column(Modifier.startFocus(enabled = !gamepadOpened)) {
-                EmulatorSection(system)
+                EmulatorSection(system, core, onCorePick = { core = it })
                 DisplaySection(system, config)
                 SettingsGroup(stringResource(R.string.settings_controls)) {
                     ListRow(
@@ -56,7 +59,7 @@ fun ConsoleScreen(
                         },
                     )
                 }
-                CoreOptionsSection(system, config)
+                CoreOptionsSection(system, config, core)
                 if (!rememberIsTelevision()) {
                     TouchProfilesSection(system)
                 }

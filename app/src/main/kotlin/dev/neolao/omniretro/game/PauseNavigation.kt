@@ -15,7 +15,8 @@ enum class SlotMode {
 }
 
 /** A slot holds a state when a file is there, even one that cannot be read: saving over it loses it. */
-fun isOccupied(listing: StateListing?): Boolean = listing is StateListing.Present || listing is StateListing.Unreadable
+fun isOccupied(listing: StateListing?): Boolean =
+    listing is StateListing.Present || listing is StateListing.Unreadable || listing is StateListing.OtherCore
 
 /** Where the pause panel is. */
 sealed interface PauseScreen {

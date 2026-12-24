@@ -1,5 +1,6 @@
 package dev.neolao.omniretro.options
 
+import dev.neolao.omniretro.rom.Core
 import dev.neolao.omniretro.rom.KNOWN_SYSTEMS
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -70,6 +71,7 @@ class MultitapTest {
             startOptionValues(
                 catalog,
                 "psx",
+                Core.PCSX_REARMED,
                 emptyMap(),
                 gameValue,
                 multitapCoreOptions("psx", Multitap.MULTITAP),

@@ -183,6 +183,7 @@ private fun statusText(content: StateContent): String =
         is StateContent.Filled -> content.date
         StateContent.Empty -> stringResource(R.string.states_empty)
         StateContent.Unreadable -> stringResource(R.string.states_unreadable)
+        is StateContent.OtherCore -> stringResource(R.string.states_other_core, content.coreName)
     }
 
 @Composable

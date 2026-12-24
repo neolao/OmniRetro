@@ -473,6 +473,9 @@ private fun entryHint(
     if (actions.quick is StateListing.Unreadable) {
         return stringResource(R.string.pause_quick_unreadable)
     }
+    if (actions.quick is StateListing.OtherCore) {
+        return stringResource(R.string.pause_quick_other_core, actions.quick.coreName)
+    }
     return null
 }
 
@@ -556,6 +559,9 @@ private fun Slot(
                     Text(formatDate(read.summary.takenAt), style = MaterialTheme.typography.bodySmall)
                 } else if (read is StateListing.Unreadable) {
                     Text(stringResource(R.string.pause_slot_unreadable), style = MaterialTheme.typography.bodySmall)
+                } else if (read is StateListing.OtherCore) {
+                    val name = read.coreName
+                    Text(stringResource(R.string.states_other_core, name), style = MaterialTheme.typography.bodySmall)
                 } else {
                     Text(stringResource(R.string.pause_slot_empty), style = MaterialTheme.typography.bodySmall)
                 }
@@ -592,6 +598,9 @@ private fun Confirmation(
         var message = stringResource(R.string.pause_overwrite_message, date)
         if (read is StateListing.Unreadable) {
             message = stringResource(R.string.pause_overwrite_unreadable_message)
+        }
+        if (read is StateListing.OtherCore) {
+            message = stringResource(R.string.pause_overwrite_other_core_message, read.coreName)
         }
         ConfirmPage(
             title = stringResource(R.string.pause_overwrite_title, screen.slot),

@@ -592,8 +592,8 @@ private fun writeRom(
 
 internal fun baseName(path: String): String = path.substringAfterLast('/').substringAfterLast('\\')
 
-/** The core playing a system folder name; null when the system is not playable. */
-fun coreOf(system: String): Core? = platformOfSystem(system)?.core
+/** The default core of a system folder name; null when the system is not playable. See [chosenCoreOf] for the one in use. */
+fun defaultCoreOf(system: String): Core? = platformOfSystem(system)?.core
 
 /** Why a core's bundled files are not in place. */
 enum class AssetsFailure { NoSpace, Rejected, Io }

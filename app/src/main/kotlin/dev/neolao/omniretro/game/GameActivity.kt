@@ -698,6 +698,10 @@ class GameActivity : ComponentActivity() {
                 toast(R.string.resume_failed)
                 startGame(loaded)
             }
+            is ResumeDecision.AutosaveOtherCore -> {
+                toast(getString(R.string.resume_other_core, decision.coreName))
+                startGame(loaded)
+            }
             is ResumeDecision.Choose -> {
                 val modified = saveModified(opening)
                 state = GameState.ChooseProgress(decision.file, modified, loaded)
@@ -1308,9 +1312,10 @@ class GameActivity : ComponentActivity() {
         val startWonderSwan = wonderSwan()
         appliedWonderSwan = startWonderSwan
         val appValues = appOptions(startView, startWonderSwan)
-        val variables = startVariables(startOptionValues(catalog, system, systemOptionValues, overrides, appValues))
+        val variables =
+            startVariables(startOptionValues(catalog, system, core, systemOptionValues, overrides, appValues))
         val view: CoreSession
-        val rumbleCollected = collectsRumble(system = system, enabled = Settings(this).gameVibration)
+        val rumbleCollected = collectsRumble(core, enabled = Settings(this).gameVibration)
         try {
             val discDescriptors = openDiscs()
             view =

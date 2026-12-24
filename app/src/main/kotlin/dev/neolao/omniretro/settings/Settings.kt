@@ -7,6 +7,9 @@ import dev.neolao.omniretro.display.DsStoredIds
 import dev.neolao.omniretro.display.defaultDisplayOf
 import dev.neolao.omniretro.display.displaySettingsOf
 import dev.neolao.omniretro.display.dsScreensOf
+import dev.neolao.omniretro.rom.Core
+import dev.neolao.omniretro.rom.chosenCoreOf
+import dev.neolao.omniretro.rom.storedCoreOf
 import dev.neolao.omniretro.touch.MAX_TOUCH_OPACITY
 import dev.neolao.omniretro.touch.MIN_TOUCH_OPACITY
 import java.io.File
@@ -34,6 +37,7 @@ private const val REWIND_WINDOW_KEY = "rewind_window"
 private const val REWIND_BUTTON_KEY = "rewind_button"
 private const val REWIND_SNAPSHOT_BYTES_KEY = "rewind_snapshot_bytes"
 private const val EXTERNAL_EMULATOR_KEY = "external_emulator_"
+private const val CORE_KEY = "core_"
 private const val SLOW_WARNING_SILENCED_KEY = "slow_warning_silenced_"
 private const val DISPLAY_FILTER_KEY = "display_filter_"
 private const val DISPLAY_HD_KEY = "display_hd_"
@@ -199,6 +203,14 @@ class Settings(
         system: String,
         id: String?,
     ) = store.set(EXTERNAL_EMULATOR_KEY + system, id)
+
+    /** The core running [system]'s games: the one stored when the system offers it, else its default. */
+    fun chosenCore(system: String): Core? = chosenCoreOf(system, string(CORE_KEY + system))
+
+    fun setCore(
+        system: String,
+        core: Core,
+    ) = store.set(CORE_KEY + system, storedCoreOf(system, core))
 
     fun slowWarningSilenced(system: String): Boolean = boolean(SLOW_WARNING_SILENCED_KEY + system, false)
 

@@ -85,4 +85,17 @@ class StateRowsTest {
         assertFalse(StateEntry.Quick.mentionsInGameSave())
         assertFalse(StateEntry.Slot2.mentionsInGameSave())
     }
+
+    @Test
+    fun `a state of another built in core shows that core's name`() {
+        val rows =
+            stateRows(
+                listOf(
+                    ListedState(StateKind.Slot(1), StateListing.OtherCore("mGBA")),
+                    ListedState(StateKind.Auto, StateListing.OtherCore("Gambatte")),
+                ),
+            ) { "" }
+        assertEquals(StateContent.OtherCore("mGBA"), rows[0].content)
+        assertEquals(StateContent.OtherCore("Gambatte"), rows[1].content)
+    }
 }

@@ -8,7 +8,6 @@ import dev.neolao.omniretro.OmniRetroApplication
 import dev.neolao.omniretro.folder.TreeFolder
 import dev.neolao.omniretro.library.Game
 import dev.neolao.omniretro.rom.KNOWN_SYSTEMS
-import dev.neolao.omniretro.rom.coreOf
 import dev.neolao.omniretro.save.FolderChoice
 import dev.neolao.omniretro.save.chooseFolder
 import dev.neolao.omniretro.share.MadeOn
@@ -123,7 +122,7 @@ suspend fun copyLocalConfigToFolder(
                 display = { Settings(context).display(it) },
                 games = games,
                 overridesOf = { options.game(it) },
-                coreOf = { coreOf(it)?.id },
+                coreOf = { Settings(context).chosenCore(it)?.id },
             )
         }
     val result = FolderConfigStore(root.folder, deviceMadeOn(context)).adopt(config)

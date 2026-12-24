@@ -27,15 +27,17 @@ class StateStoreTest {
     @get:Rule
     val tmp = TemporaryFolder()
 
-    private fun stateOf(marker: Int) =
-        StateFile(
-            "mgba",
-            marker.toLong(),
-            null,
-            null,
-            byteArrayOf(1),
-            byteArrayOf(marker.toByte()),
-        )
+    private fun stateOf(
+        marker: Int,
+        coreId: String = "mgba",
+    ) = StateFile(
+        coreId,
+        marker.toLong(),
+        null,
+        null,
+        byteArrayOf(1),
+        byteArrayOf(marker.toByte()),
+    )
 
     private fun marker(read: StateRead): Long = (read as StateRead.Loaded).file.takenAt
 
@@ -244,12 +246,69 @@ class StateStoreTest {
     }
 
     @Test
-    fun `lists a state of another core as unreadable`() {
-        writeState(FileFolder(tmp.root), "Game", StateKind.Slot(1), stateOf(1))
-        val listed = listStates(FileFolder(tmp.root), "Game", "snes9x")
+    fun `lists a state of a core with no name as unreadable`() {
+        writeState(FileFolder(tmp.root), "Game", StateKind.Slot(1), stateOf(1, "snes9x"))
+        val listed = listStates(FileFolder(tmp.root), "Game", "fceumm")
         val listing = listed[0].listing
         assertTrue(listing is StateListing.Unreadable)
-        assertEquals("State of core mgba, not snes9x", (listing as StateListing.Unreadable).cause.message)
+        assertEquals("State of core snes9x, not fceumm", (listing as StateListing.Unreadable).cause.message)
+    }
+
+    @Test
+    fun `lists a state of another built in core of the console as that core`() {
+        writeState(FileFolder(tmp.root), "Game", StateKind.Slot(1), stateOf(1, "gambatte"))
+        writeState(FileFolder(tmp.root), "Game", StateKind.Auto, stateOf(2, "mgba"))
+        val underMgba = listStates(FileFolder(tmp.root), "Game", "mgba")
+        val underGambatte = listStates(FileFolder(tmp.root), "Game", "gambatte")
+        assertEquals(StateListing.OtherCore("Gambatte"), underMgba[0].listing)
+        assertTrue(underMgba[5].listing is StateListing.Present)
+        assertTrue(underGambatte[0].listing is StateListing.Present)
+        assertEquals(StateListing.OtherCore("mGBA"), underGambatte[5].listing)
+        assertEquals(StateListing.OtherCore("Gambatte"), listSlots(FileFolder(tmp.root), "Game", "mgba")[0])
+        val quick = listState(FileFolder(tmp.root), "Game", StateKind.Slot(1), "mgba")
+        assertEquals(StateListing.OtherCore("Gambatte"), quick)
+    }
+
+    @Test
+    fun `the same core written at the other width is unreadable, not another core`() {
+        writeState(FileFolder(tmp.root), "Game", StateKind.Slot(1), stateOf(1, "genesis_plus_gx"))
+        writeState(FileFolder(tmp.root), "Game", StateKind.Slot(2), stateOf(2, "genesis_plus_gx-32bit"))
+        val listed = listStates(FileFolder(tmp.root), "Game", "genesis_plus_gx-32bit")
+        assertTrue(listed[0].listing is StateListing.Unreadable)
+        val back = listStates(FileFolder(tmp.root), "Game", "genesis_plus_gx")
+        assertTrue(back[1].listing is StateListing.Unreadable)
+    }
+
+    @Test
+    fun `a state of an unknown core id is unreadable`() {
+        writeState(FileFolder(tmp.root), "Game", StateKind.Slot(1), stateOf(1, "nonsense"))
+        assertTrue(listStates(FileFolder(tmp.root), "Game", "mgba")[0].listing is StateListing.Unreadable)
+    }
+
+    @Test
+    fun `a corrupt state is unreadable whatever core runs`() {
+        File(tmp.root, "Game.slot1.omstate").writeBytes(byteArrayOf(1, 2, 3))
+        assertTrue(listStates(FileFolder(tmp.root), "Game", "gambatte")[0].listing is StateListing.Unreadable)
+    }
+
+    @Test
+    fun `a read state of another built in core is that core and never loaded`() {
+        val dir = FileFolder(tmp.root)
+        writeState(dir, "Game", StateKind.Auto, stateOf(1, "gambatte"))
+        val read = readState(dir, "Game", StateKind.Auto)
+        assertEquals(StateRead.OtherCore("Gambatte"), checkedCore(read, "mgba"))
+        assertEquals(read, checkedCore(read, "gambatte"))
+    }
+
+    @Test
+    fun `a read state of the same core at another width or of an unknown id is unreadable`() {
+        val dir = FileFolder(tmp.root)
+        writeState(dir, "Game", StateKind.Quick, stateOf(1, "genesis_plus_gx"))
+        writeState(dir, "Game", StateKind.Auto, stateOf(2, "nonsense"))
+        val quick = checkedCore(readState(dir, "Game", StateKind.Quick), "genesis_plus_gx-32bit")
+        val auto = checkedCore(readState(dir, "Game", StateKind.Auto), "mgba")
+        assertTrue(quick is StateRead.Unreadable)
+        assertTrue(auto is StateRead.Unreadable)
     }
 
     @Test
@@ -416,5 +475,40 @@ class StateStoreTest {
     @Test
     fun `restart starts from the save when there is no autosave`() {
         assertEquals(ResumeDecision.StartFromSave, decideRestart(StateRead.Missing, SaveRead.Loaded(saved)))
+    }
+
+    private fun autosaveOf(coreId: String) =
+        StateRead.Loaded(StateFile(coreId, 1L, null, null, ByteArray(0), byteArrayOf(1)))
+
+    @Test
+    fun `reports an autosave of another core, not an unreadable one`() {
+        val decision = decideResume(true, StateRead.OtherCore("Gambatte"), SaveRead.Loaded(saved))
+        assertEquals(ResumeDecision.AutosaveOtherCore("Gambatte"), decision)
+    }
+
+    @Test
+    fun `an autosave of another core changes nothing when the switch is off`() {
+        val decision = decideResume(false, StateRead.OtherCore("mGBA"), SaveRead.Loaded(saved))
+        assertEquals(ResumeDecision.StartFromSave, decision)
+    }
+
+    @Test
+    fun `an autosave of another core is reported even when the save RAM is unreadable or missing`() {
+        val other = StateRead.OtherCore("mGBA")
+        val expected = ResumeDecision.AutosaveOtherCore("mGBA")
+        assertEquals(expected, decideResume(true, other, SaveRead.Missing))
+        assertEquals(expected, decideResume(true, other, SaveRead.Unreadable(IOException("bad"))))
+    }
+
+    @Test
+    fun `restart from an autosave of another core starts from the save and says so`() {
+        val decision = decideRestart(StateRead.OtherCore("Gambatte"), SaveRead.Loaded(saved))
+        assertEquals(ResumeDecision.AutosaveOtherCore("Gambatte"), decision)
+    }
+
+    @Test
+    fun `an autosave of the running core is still resumed`() {
+        val read = checkedCore(autosaveOf("mgba"), "mgba")
+        assertEquals(ResumeDecision.Resume((read as StateRead.Loaded).file), decideResume(true, read, SaveRead.Missing))
     }
 }

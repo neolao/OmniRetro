@@ -6,7 +6,7 @@ The dates in the table are those of the 64-bit files. The `armeabi-v7a` files of
 
 | Core | File | Systems | Licence |
 |---|---|---|---|
-| mGBA | `libmgba_libretro_android.so` | Game Boy Advance | MPL-2.0 |
+| mGBA | `libmgba_libretro_android.so` | Game Boy Advance, and Game Boy and Game Boy Color when chosen | MPL-2.0 |
 | FCEUmm | `libfceumm_libretro_android.so` | NES | GPL-2.0 (not verified against the core sources) |
 | Snes9x | `libsnes9x_libretro_android.so` | Super Nintendo | non-commercial Snes9x licence (not verified against the core sources) |
 | Gambatte | `libgambatte_libretro_android.so` | Game Boy, Game Boy Color | GPL-2.0 (not verified against the core sources) |

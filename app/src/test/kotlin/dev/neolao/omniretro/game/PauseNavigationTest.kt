@@ -51,6 +51,8 @@ class PauseNavigationTest {
         val unreadable = StateListing.Unreadable(IOException("bad"))
         assertEquals(true, SlotMode.Load.actionable(loaded))
         assertEquals(false, SlotMode.Load.actionable(unreadable))
+        assertEquals(false, SlotMode.Load.actionable(StateListing.OtherCore("Gambatte")))
+        assertEquals(true, SlotMode.Save.actionable(StateListing.OtherCore("Gambatte")))
         assertEquals(false, SlotMode.Load.actionable(StateListing.Missing))
         assertEquals(false, SlotMode.Load.actionable(null))
         assertEquals(true, SlotMode.Save.actionable(StateListing.Missing))
@@ -62,6 +64,7 @@ class PauseNavigationTest {
         val loaded = StateListing.Present(StateSummary("mgba", 1, byteArrayOf()))
         assertEquals(true, isOccupied(loaded))
         assertEquals(true, isOccupied(StateListing.Unreadable(IOException("bad"))))
+        assertEquals(true, isOccupied(StateListing.OtherCore("mGBA")))
         assertEquals(false, isOccupied(StateListing.Missing))
         assertEquals(false, isOccupied(null))
     }

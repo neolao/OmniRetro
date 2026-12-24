@@ -1,7 +1,6 @@
 package dev.neolao.omniretro.game
 
 import dev.neolao.omniretro.rom.Core
-import dev.neolao.omniretro.rom.coreOf
 import kotlin.math.roundToInt
 
 val RUMBLE_CORES: Set<Core> = setOf(Core.GAMBATTE, Core.MGBA, Core.MUPEN64PLUS_NEXT, Core.PCSX_REARMED)
@@ -13,9 +12,9 @@ private const val MAX_AMPLITUDE = 255
 private const val STRENGTH_SCALE = 0.5f
 
 fun collectsRumble(
-    system: String,
+    core: Core,
     enabled: Boolean,
-): Boolean = enabled && coreOf(system) in RUMBLE_CORES
+): Boolean = enabled && core in RUMBLE_CORES
 
 sealed interface RumbleTarget {
     data class Pad(

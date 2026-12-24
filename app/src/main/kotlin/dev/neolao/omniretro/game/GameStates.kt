@@ -52,7 +52,7 @@ sealed interface StateLoading {
 
 /**
  * The save states of one game screen: they go to the same folder as the save RAM. [coreId] is the core
- * that takes them; a state of another core is unreadable. [clock] gives epoch milliseconds.
+ * that takes them; a state of another core is never loaded. [clock] gives epoch milliseconds.
  */
 class GameStates(
     private val gameName: String,
@@ -147,7 +147,7 @@ class GameStates(
         }
     }
 
-    /** The state [kind] as stored, with a state of another core unreadable; null without a folder. */
+    /** The state [kind] as stored, [StateRead.OtherCore] or unreadable when another core wrote it; null without a folder. */
     suspend fun read(kind: StateKind): StateRead? {
         val source = folder
         if (source == null) {
@@ -181,6 +181,7 @@ class GameStates(
             null -> StateLoading.Unavailable
             StateRead.Missing -> StateLoading.Missing
             is StateRead.Unreadable -> StateLoading.Unreadable(read.cause)
+            is StateRead.OtherCore -> StateLoading.Unreadable(IOException("State of another core, ${read.coreName}"))
             is StateRead.Loaded -> StateLoading.Loaded(read.file.state, read.file.disc)
         }
     }

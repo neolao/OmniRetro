@@ -38,6 +38,11 @@ sealed interface StateRead {
     data class Unreadable(
         val cause: Exception,
     ) : StateRead
+
+    /** The file was written by another built-in core, [coreName]: kept, never loaded. */
+    data class OtherCore(
+        val coreName: String,
+    ) : StateRead
 }
 
 /** `<gameName>.slot<N>.omstate`, `<gameName>.quick.omstate` or `<gameName>.auto.omstate`. */
@@ -85,9 +90,14 @@ sealed interface StateListing {
     data class Unreadable(
         val cause: Exception,
     ) : StateListing
+
+    /** The file was written by another built-in core, [coreName]: occupied, never loaded. */
+    data class OtherCore(
+        val coreName: String,
+    ) : StateListing
 }
 
-/** [kind] as a list shows it: a state of a core other than [coreId] is unreadable. The state itself is not kept. */
+/** [kind] as a list shows it: a state of a core other than [coreId] is [StateListing.OtherCore] or unreadable. The state itself is not kept. */
 fun listState(
     dir: Folder,
     gameName: String,
@@ -107,6 +117,10 @@ fun listState(
     }
     val summary = (decoded as StateSummaryDecode.Valid).summary
     if (summary.coreId != coreId) {
+        val other = otherCoreNameOf(summary.coreId, coreId)
+        if (other != null) {
+            return StateListing.OtherCore(other)
+        }
         return StateListing.Unreadable(IOException("State of core ${summary.coreId}, not $coreId"))
     }
     return StateListing.Present(summary)
@@ -132,7 +146,7 @@ data class ListedState(
     val listing: StateListing,
 )
 
-/** Slots 1..[STATE_SLOT_COUNT], then quick, then auto; a state of a core other than [coreId] is unreadable. */
+/** Slots 1..[STATE_SLOT_COUNT], then quick, then auto; a state of a core other than [coreId] is [StateListing.OtherCore] or unreadable. */
 fun listStates(
     dir: Folder,
     gameName: String,
@@ -148,6 +162,10 @@ fun checkedCore(
     coreId: String,
 ): StateRead {
     if (read is StateRead.Loaded && read.file.coreId != coreId) {
+        val other = otherCoreNameOf(read.file.coreId, coreId)
+        if (other != null) {
+            return StateRead.OtherCore(other)
+        }
         return StateRead.Unreadable(IOException("State of core ${read.file.coreId}, not $coreId"))
     }
     return read
@@ -169,6 +187,11 @@ sealed interface ResumeDecision {
 
     /** The autosave cannot be read: say so, keep the file and start from the save RAM. */
     data object AutosaveUnreadable : ResumeDecision
+
+    /** The autosave comes from another built-in core: say so, keep the file and start from the save RAM. */
+    data class AutosaveOtherCore(
+        val coreName: String,
+    ) : ResumeDecision
 
     /** The save RAM changed since the autosave: let the player pick. */
     data class Choose(
@@ -202,6 +225,9 @@ fun decideResume(
     }
     if (autosave is StateRead.Unreadable) {
         return ResumeDecision.AutosaveUnreadable
+    }
+    if (autosave is StateRead.OtherCore) {
+        return ResumeDecision.AutosaveOtherCore(autosave.coreName)
     }
     val file = (autosave as StateRead.Loaded).file
     if (saveRam is SaveRead.Unreadable) {

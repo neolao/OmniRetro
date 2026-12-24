@@ -5,7 +5,7 @@ import dev.neolao.omniretro.display.DsView
 import dev.neolao.omniretro.display.coreOptions
 import dev.neolao.omniretro.rom.Core
 import dev.neolao.omniretro.rom.KNOWN_SYSTEMS
-import dev.neolao.omniretro.rom.coreOf
+import dev.neolao.omniretro.rom.defaultCoreOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -62,7 +62,8 @@ class SystemDefaultsTest {
         stored: Map<String, String> = emptyMap(),
         game: GameOverrides = GameOverrides.NONE,
         appValues: Map<String, String> = emptyMap(),
-    ) = startOptionValues(catalog, system, stored, game, appValues)
+        core: Core = checkNotNull(defaultCoreOf(system)),
+    ) = startOptionValues(catalog, system, core, stored, game, appValues)
 
     @Test
     fun `the first launch of a Mega Drive game sends the boot ROM before the core declared any option`() {
@@ -126,7 +127,7 @@ class SystemDefaultsTest {
 
     @Test
     fun `every system played by Genesis Plus GX has a default row`() {
-        val systems = KNOWN_SYSTEMS.filter { coreOf(it) == Core.GENESIS_PLUS_GX }
+        val systems = KNOWN_SYSTEMS.filter { defaultCoreOf(it) == Core.GENESIS_PLUS_GX }
         assertTrue(systems.isNotEmpty())
         for (system in systems) {
             assertTrue("$system has no default row", system in SYSTEM_OPTION_DEFAULTS)
@@ -255,7 +256,8 @@ class SystemDefaultsTest {
     @Test
     fun `the Nintendo DS layout options come from the view asked for`() {
         val view = DsView.SideBySide(true)
-        val values = startOptionValues(emptyList(), "nds", emptyMap(), GameOverrides.NONE, coreOptions(view))
+        val values =
+            startOptionValues(emptyList(), "nds", Core.MELONDS_DS, emptyMap(), GameOverrides.NONE, coreOptions(view))
         assertEquals("right-left", values.getValue("melonds_screen_layout1"))
         assertEquals("1", values.getValue("melonds_number_of_screen_layouts"))
         assertEquals("software", values.getValue("melonds_render_mode"))
@@ -268,6 +270,7 @@ class SystemDefaultsTest {
             startOptionValues(
                 emptyList(),
                 "nds",
+                Core.MELONDS_DS,
                 stored,
                 GameOverrides.NONE,
                 coreOptions(DsView.Stacked(false, DsGap.NONE)),
@@ -278,5 +281,42 @@ class SystemDefaultsTest {
     @Test
     fun `a system without a view sends no layout option`() {
         assertEquals(null, started("gb", emptyList())["melonds_screen_layout1"])
+    }
+
+    private val borders = "mgba_sgb_borders"
+
+    @Test
+    fun `mGBA playing a Game Boy game is told to turn off the Super Game Boy border`() {
+        for (system in listOf("gb", "gbc")) {
+            assertEquals(system, mapOf(borders to "OFF"), started(system, emptyList(), core = Core.MGBA))
+        }
+    }
+
+    @Test
+    fun `Gambatte playing a Game Boy game is told nothing`() {
+        for (system in listOf("gb", "gbc")) {
+            assertEquals(system, emptyMap<String, String>(), started(system, emptyList(), core = Core.GAMBATTE))
+        }
+    }
+
+    @Test
+    fun `a value of the player for the border wins over the app default with mGBA`() {
+        val stored = mapOf(borders to "ON")
+        val game = GameOverrides(mapOf(borders to "OFF"), DisplayOverrides.NONE)
+        assertEquals(stored, started("gb", emptyList(), stored, core = Core.MGBA))
+        assertEquals(mapOf(borders to "ON"), started("gbc", emptyList(), stored, core = Core.MGBA))
+        assertEquals(mapOf(borders to "OFF"), started("gb", emptyList(), stored, game, core = Core.MGBA))
+    }
+
+    @Test
+    fun `mGBA playing a Game Boy Advance game is told nothing`() {
+        assertEquals(emptyMap<String, String>(), started("gba", emptyList()))
+    }
+
+    @Test
+    fun `the border option is declared off by default for the Game Boy lists`() {
+        val declared = CoreOption(borders, "Super Game Boy Borders", listOf("ON", "OFF"), "ON")
+        assertEquals("OFF", listedOptions(listOf(declared), "gb").single().default)
+        assertEquals("ON", listedOptions(listOf(declared), "gba").single().default)
     }
 }
