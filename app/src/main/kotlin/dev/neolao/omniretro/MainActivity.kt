@@ -37,6 +37,7 @@ import dev.neolao.omniretro.bios.discBiosFor
 import dev.neolao.omniretro.bios.prepareAssets
 import dev.neolao.omniretro.bios.systemDirectory
 import dev.neolao.omniretro.bios.usableBios
+import dev.neolao.omniretro.cover.keptCoverOf
 import dev.neolao.omniretro.external.ExternalChoice
 import dev.neolao.omniretro.external.ExternalLaunch
 import dev.neolao.omniretro.external.GameLink
@@ -207,6 +208,8 @@ class MainActivity : ComponentActivity() {
                     onAddToHome = ::addToHome,
                     states = states,
                     covers = app.customCovers,
+                    fetchedCovers = app.fetchedCovers,
+                    onFetchCover = app.coverFetcher::request,
                     backups = backups,
                     saveFolderVersion = saveFolderVersion,
                     onChooseSaveFolder = { folderPicker.launch(FolderRole.Save) },
@@ -286,13 +289,18 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun addToHome(game: Game) {
+        val kept =
+            keptCoverOf(
+                app.customCovers.byGame.value[game.key],
+                app.fetchedCovers.byGame.value[game.key],
+                Settings(this).downloadCovers,
+            )
         lifecycleScope.launch {
             if (!pinGameShortcut(
                     this@MainActivity,
                     game,
                     MainActivity::class.java,
-                    app.customCovers.byGame.value[game.key]
-                        ?.file,
+                    kept?.file,
                 )
             ) {
                 message = getString(R.string.shortcut_failed)
@@ -344,6 +352,7 @@ class MainActivity : ComponentActivity() {
     // The folders may have changed since the last look: scan each time the screen comes back. A game that ended comes back here too, its save written.
     override fun onStart() {
         super.onStart()
+        app.coverFetcher.resume()
         library.requestScan()
         app.saveSync?.syncAll()
     }

@@ -16,8 +16,11 @@ import dev.neolao.omniretro.bios.isBios
 import dev.neolao.omniretro.bios.mayBeBios
 import dev.neolao.omniretro.bios.refreshBios
 import dev.neolao.omniretro.bios.systemDirectory
-import dev.neolao.omniretro.cover.CustomCovers
+import dev.neolao.omniretro.cover.CoverFetcher
+import dev.neolao.omniretro.cover.KeptCovers
 import dev.neolao.omniretro.cover.MissingCovers
+import dev.neolao.omniretro.cover.downloadImage
+import dev.neolao.omniretro.cover.lookupCover
 import dev.neolao.omniretro.library.ArcadeList
 import dev.neolao.omniretro.library.Game
 import dev.neolao.omniretro.library.GameDatabase
@@ -46,6 +49,7 @@ import dev.neolao.omniretro.sync.saveSyncOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
@@ -58,6 +62,7 @@ private const val RECORDS_FILE = "game_records"
 private const val FAVORITES_KEY = "favorites"
 private const val HISTORY_KEY = "history"
 private const val COVERS_CACHE_DIR = "covers"
+private const val COVER_LOOKUP_GAP_MS = 1_200L
 private const val COVERS_CACHE_BYTES = 100L * 1024 * 1024
 
 class OmniRetroApplication :
@@ -164,8 +169,25 @@ class OmniRetroApplication :
     }
 
     /** On this device only: neither synced nor in an exported config. */
-    val customCovers: CustomCovers by lazy {
-        CustomCovers(File(filesDir, "custom-covers"), CoroutineScope(SupervisorJob() + Dispatchers.IO))
+    val customCovers: KeptCovers by lazy {
+        KeptCovers(File(filesDir, "custom-covers"), CoroutineScope(SupervisorJob() + Dispatchers.IO))
+    }
+
+    /** The covers found on ScreenScraper, on this device only, until the player deletes them. */
+    val fetchedCovers: KeptCovers by lazy {
+        KeptCovers(File(filesDir, "fetched-covers"), CoroutineScope(SupervisorJob() + Dispatchers.IO))
+    }
+
+    val coverFetcher: CoverFetcher by lazy {
+        CoverFetcher(
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+            access = { Settings(this).wantedScreenScraperAccess() },
+            isKept = { customCovers.has(it) || fetchedCovers.has(it) },
+            lookup = ::lookupCover,
+            download = ::downloadImage,
+            store = { key, image -> fetchedCovers.set(key, image) },
+            delayBetween = { delay(COVER_LOOKUP_GAP_MS) },
+        )
     }
 
     /** The favorites and launch history, kept in their own preferences file apart from the rebuildable index. */

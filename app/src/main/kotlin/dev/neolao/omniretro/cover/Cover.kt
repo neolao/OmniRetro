@@ -64,6 +64,18 @@ fun coverInitials(title: String): String {
 /** A hue in degrees, stable for a title, for the placeholder colour. */
 fun coverHue(title: String): Int = Math.floorMod(title.hashCode(), HUES)
 
+/** The cover to show for a game: the player's own, else the fetched one unless covers are off. */
+fun keptCoverOf(
+    custom: KeptCover?,
+    fetched: KeptCover?,
+    download: Boolean,
+): KeptCover? {
+    if (custom != null || !download) {
+        return custom
+    }
+    return fetched
+}
+
 /** The urls the server answered "not found" for in this process, so they are not requested again. */
 class MissingCovers {
     private val urls = Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())

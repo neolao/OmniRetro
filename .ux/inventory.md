@@ -33,7 +33,7 @@
 | Systems tab — list | Systems tab | `home/Tabs.kt:95-122` | systems with game counts | `.ux/captures/baseline/systems.png` |
 | Systems tab — a system's games | tap a system | `home/Tabs.kt:101-104,151`, `home/GameRows.kt:71` | games of one system | `.ux/captures/baseline/system-games.png` |
 | Search tab | Search tab | `home/Tabs.kt:125-148` | find a game by title | `.ux/captures/baseline/search.png` |
-| Settings tab | Settings tab | `settings/SettingsScreen.kt`, `settings/*Section.kt` | folders, resume, save write, orientation, fast forward, rewind, covers, consoles, ROM and BIOS folders, updates | `.ux/captures/baseline/settings-1.png`…`settings-5.png`, `.ux/captures/baseline/settings-landscape.png` |
+| Settings tab | Settings tab | `settings/SettingsScreen.kt`, `settings/*Section.kt` | folders, resume, save write, orientation, fast forward, rewind, covers (with the ScreenScraper switch, its access dialog, a status line and a deletion row), consoles, ROM and BIOS folders, updates | `.ux/captures/baseline/settings-1.png`…`settings-5.png`, `.ux/captures/baseline/settings-landscape.png` |
 | Console screen | Settings › Consoles › a console | `settings/ConsoleScreen.kt`, `settings/DisplaySection.kt`, `settings/CoreOptionsSection.kt`, `settings/TouchProfilesSection.kt` | per-console display, core options, touch profiles | `.ux/captures/baseline/console-screen.png`, `.ux/captures/baseline/console-screen-2.png` |
 | Save states screen | long press a game › Save states | `home/SaveStatesScreen.kt` | view and delete states | none — needs a game with states |
 | Save backups screen | long press a game › Restore previous save | `home/SaveBackupsScreen.kt` | restore an older save | none — needs backups |
@@ -51,7 +51,7 @@
 | Component | Source | Used for | States / variants supported |
 |---|---|---|---|
 | `OmniRetroTheme` | `ui/OmniRetroTheme.kt:11` | every activity | dark only |
-| `GameCover` | `ui/GameCover.kt:28-55` | cards and rows | placeholder (initials on a hue), art loaded, art known missing, custom cover |
+| `GameCover` | `ui/GameCover.kt:28-55` | cards and rows | placeholder (initials on a hue), art loaded, art known missing, kept cover (the player's or fetched from ScreenScraper) |
 | `FavoriteStar` | `home/GameRows.kt:31` | cards and rows | on, off |
 | `GameRow` / `GameCardRow` | `home/GameRows.kt:71`, `home/GameCards.kt:25` | lists, Home rows | default; long press opens Game menu |
 | `GameMenu` | `home/GameMenu.kt:34` | long press on a game | bottom sheet of entries |

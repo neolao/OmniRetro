@@ -18,30 +18,31 @@ private const val EXTENSION = ".jpg"
 private const val TEMPORARY_SUFFIX = ".tmp"
 private val COVER_FILE = Regex("(.+)-([0-9a-f]{8})\\.jpg")
 
-/** A chosen cover; [changedAt] grows each time it is replaced, as the [file] keeps its name. */
-data class CustomCover(
+/** A kept cover; [changedAt] grows each time it is replaced, as the [file] keeps its name. */
+data class KeptCover(
     val file: File,
     val changedAt: Long,
 )
 
 /**
- * The covers the player chose, one JPEG per game in [dir] named `<system>-<crc8hex>.jpg`, so they outlive a rescan.
+ * The covers kept in [dir], one image per game named `<system>-<crc8hex>.jpg` whatever the image format, so they
+ * outlive a rescan: the ones the player chose, and in another folder the ones fetched from ScreenScraper.
  * [byGame] is empty until the folder is listed, then holds the covers; a name of another shape is ignored. Work runs
  * one at a time on the IO dispatcher; a cover is written aside and renamed over the old one, so a failure keeps it.
  */
-class CustomCovers(
+class KeptCovers(
     private val dir: File,
     scope: CoroutineScope,
 ) {
     private val lock = Mutex()
-    private val current = MutableStateFlow<Map<GameKey, CustomCover>>(emptyMap())
-    val byGame: StateFlow<Map<GameKey, CustomCover>> = current
+    private val current = MutableStateFlow<Map<GameKey, KeptCover>>(emptyMap())
+    val byGame: StateFlow<Map<GameKey, KeptCover>> = current
 
     init {
         scope.launch(Dispatchers.IO) { lock.withLock { current.value = listCovers() } }
     }
 
-    /** Keeps [jpeg] as the cover of [key]; false, with the previous cover kept, when it cannot be written. */
+    /** Keeps [jpeg], an image of any format, as the cover of [key]; false, with the previous cover kept, when it cannot be written. */
     suspend fun set(
         key: GameKey,
         jpeg: ByteArray,
@@ -58,6 +59,23 @@ class CustomCovers(
             return false
         }
         return withContext(Dispatchers.IO) { lock.withLock { delete(key) } }
+    }
+
+    /** Whether a cover of [key] is on disk, right even before [byGame] is loaded. */
+    suspend fun has(key: GameKey): Boolean = withContext(Dispatchers.IO) { File(dir, nameOf(key)).exists() }
+
+    /** Deletes every file of the folder, covers and leftovers; false when one cannot be deleted. */
+    suspend fun clear(): Boolean = withContext(Dispatchers.IO) { lock.withLock { deleteAll() } }
+
+    private fun deleteAll(): Boolean {
+        var allDeleted = true
+        for (file in dir.listFiles().orEmpty()) {
+            if (!file.delete()) {
+                allDeleted = false
+            }
+        }
+        current.value = listCovers()
+        return allDeleted
     }
 
     private fun write(
@@ -84,7 +102,7 @@ class CustomCovers(
             // Two changes can fall in one tick of the file system's clock.
             changedAt = maxOf(changedAt, before.changedAt + 1)
         }
-        current.value = current.value + (key to CustomCover(target, changedAt))
+        current.value = current.value + (key to KeptCover(target, changedAt))
         return true
     }
 
@@ -97,13 +115,13 @@ class CustomCovers(
         return true
     }
 
-    private fun listCovers(): Map<GameKey, CustomCover> {
-        val covers = mutableMapOf<GameKey, CustomCover>()
+    private fun listCovers(): Map<GameKey, KeptCover> {
+        val covers = mutableMapOf<GameKey, KeptCover>()
         for (file in dir.listFiles().orEmpty()) {
             val match = COVER_FILE.matchEntire(file.name)
             if (match != null && match.groupValues[1] in KNOWN_SYSTEMS) {
                 val key = GameKey(match.groupValues[1], match.groupValues[2].toLong(16))
-                covers[key] = CustomCover(file, file.lastModified())
+                covers[key] = KeptCover(file, file.lastModified())
             }
         }
         return covers

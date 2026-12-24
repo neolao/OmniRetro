@@ -67,4 +67,14 @@ class CoverTest {
         assertTrue("a" in missing)
         assertTrue("b" !in missing)
     }
+
+    @Test
+    fun `the player's cover wins over a fetched one and a fetched one needs covers on`() {
+        val own = KeptCover(java.io.File("own"), 1)
+        val fetched = KeptCover(java.io.File("fetched"), 2)
+        assertEquals(own, keptCoverOf(own, fetched, true))
+        assertEquals(own, keptCoverOf(own, fetched, false))
+        assertEquals(fetched, keptCoverOf(null, fetched, true))
+        assertNull(keptCoverOf(null, fetched, false))
+    }
 }

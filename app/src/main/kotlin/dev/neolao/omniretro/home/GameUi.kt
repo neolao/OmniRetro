@@ -1,7 +1,8 @@
 package dev.neolao.omniretro.home
 
-import dev.neolao.omniretro.cover.CustomCover
+import dev.neolao.omniretro.cover.KeptCover
 import dev.neolao.omniretro.cover.MissingCovers
+import dev.neolao.omniretro.cover.keptCoverOf
 import dev.neolao.omniretro.library.Game
 import dev.neolao.omniretro.library.GameKey
 import dev.neolao.omniretro.library.key
@@ -15,17 +16,28 @@ data class OpenedMenu(
     val opener: MenuOpener,
 )
 
-/** What every game card and row needs besides the game: its star state, its cover options and custom covers and its three actions: launch, star, menu. */
+/** What every game card and row needs besides the game: its star state, its cover options and kept covers and its three actions: launch, star, menu. */
 class GameUi(
     private val favorites: Set<GameKey>,
     val download: Boolean,
     val missing: MissingCovers,
-    private val customCovers: Map<GameKey, CustomCover>,
+    private val customCovers: Map<GameKey, KeptCover>,
+    private val fetchedCovers: Map<GameKey, KeptCover>,
+    private val fetchCover: ((GameKey) -> Unit)?,
     val onLaunch: (Game) -> Unit,
     val onToggleFavorite: (Game) -> Unit,
     val onMenu: (Game, MenuOpener) -> Unit,
 ) {
     fun isFavorite(game: Game): Boolean = game.key in favorites
 
-    fun customCoverOf(game: Game): CustomCover? = customCovers[game.key]
+    /** The player's own cover, else the one fetched from ScreenScraper unless covers are off. */
+    fun keptCoverOf(game: Game): KeptCover? = keptCoverOf(customCovers[game.key], fetchedCovers[game.key], download)
+
+    /** What to do when libretro has no art of [game]; null when no other source is wanted. */
+    fun onMissingCoverOf(game: Game): (() -> Unit)? {
+        if (fetchCover == null) {
+            return null
+        }
+        return { fetchCover.invoke(game.key) }
+    }
 }

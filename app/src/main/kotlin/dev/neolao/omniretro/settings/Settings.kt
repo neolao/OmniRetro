@@ -1,6 +1,8 @@
 package dev.neolao.omniretro.settings
 
 import android.content.Context
+import dev.neolao.omniretro.cover.ScreenScraperAccess
+import dev.neolao.omniretro.cover.wantedAccess
 import dev.neolao.omniretro.display.DisplaySettings
 import dev.neolao.omniretro.display.DsScreensSetting
 import dev.neolao.omniretro.display.DsStoredIds
@@ -21,6 +23,11 @@ private const val ROM_FOLDERS_KEY = "rom_folder_uris"
 private const val VIBRATE_ON_TOUCH_KEY = "vibrate_on_touch"
 private const val GAME_VIBRATION_KEY = "game_vibration"
 private const val DOWNLOAD_COVERS_KEY = "download_covers"
+private const val SCREEN_SCRAPER_ENABLED_KEY = "screenscraper_enabled"
+private const val SCREEN_SCRAPER_DEV_ID_KEY = "screenscraper_dev_id"
+private const val SCREEN_SCRAPER_DEV_PASSWORD_KEY = "screenscraper_dev_password"
+private const val SCREEN_SCRAPER_USER_ID_KEY = "screenscraper_user_id"
+private const val SCREEN_SCRAPER_USER_PASSWORD_KEY = "screenscraper_user_password"
 private const val CHECK_FOR_UPDATES_KEY = "check_for_updates"
 private const val LAST_UPDATE_CHECK_KEY = "last_update_check_at"
 private const val REMEMBERED_UPDATE_KEY = "remembered_update"
@@ -118,6 +125,36 @@ class Settings(
     var downloadCovers: Boolean
         get() = boolean(DOWNLOAD_COVERS_KEY, true)
         set(value) = store.set(DOWNLOAD_COVERS_KEY, value.toString())
+
+    /** Whether a game without a libretro cover gets one from ScreenScraper; needs [downloadCovers] too. */
+    var screenScraperEnabled: Boolean
+        get() = boolean(SCREEN_SCRAPER_ENABLED_KEY, false)
+        set(value) = store.set(SCREEN_SCRAPER_ENABLED_KEY, value.toString())
+
+    /** The ScreenScraper access typed in the settings; empty texts when never typed. */
+    fun screenScraperAccess(): ScreenScraperAccess =
+        ScreenScraperAccess(
+            devId = string(SCREEN_SCRAPER_DEV_ID_KEY).orEmpty(),
+            devPassword = string(SCREEN_SCRAPER_DEV_PASSWORD_KEY).orEmpty(),
+            userId = string(SCREEN_SCRAPER_USER_ID_KEY).orEmpty(),
+            userPassword = string(SCREEN_SCRAPER_USER_PASSWORD_KEY).orEmpty(),
+        )
+
+    /** The access to ask covers with; null when covers are off, ScreenScraper is off or its access is incomplete. */
+    fun wantedScreenScraperAccess(): ScreenScraperAccess? =
+        wantedAccess(downloadCovers, screenScraperEnabled, screenScraperAccess())
+
+    /** Stores the four texts of [access] in one write. */
+    fun saveScreenScraperAccess(access: ScreenScraperAccess) {
+        store.setAll(
+            mapOf(
+                SCREEN_SCRAPER_DEV_ID_KEY to access.devId,
+                SCREEN_SCRAPER_DEV_PASSWORD_KEY to access.devPassword,
+                SCREEN_SCRAPER_USER_ID_KEY to access.userId,
+                SCREEN_SCRAPER_USER_PASSWORD_KEY to access.userPassword,
+            ),
+        )
+    }
 
     /** Whether the app looks for a newer release when it starts. */
     var checkForUpdates: Boolean

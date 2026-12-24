@@ -44,11 +44,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
-import dev.neolao.omniretro.cover.CustomCovers
+import dev.neolao.omniretro.cover.KeptCovers
 import dev.neolao.omniretro.cover.MissingCovers
 import dev.neolao.omniretro.library.Game
+import dev.neolao.omniretro.library.GameKey
 import dev.neolao.omniretro.library.GameRecords
 import dev.neolao.omniretro.library.LibraryState
+import dev.neolao.omniretro.library.key
 import dev.neolao.omniretro.settings.Settings
 import dev.neolao.omniretro.settings.SettingsScreen
 import dev.neolao.omniretro.settings.ThemeChoice
@@ -89,7 +91,9 @@ fun LibraryScreen(
     onToggleFavorite: (Game) -> Unit,
     onAddToHome: (Game) -> Unit,
     states: GameStatesSource,
-    covers: CustomCovers,
+    covers: KeptCovers,
+    fetchedCovers: KeptCovers,
+    onFetchCover: (GameKey) -> Unit,
     backups: GameBackupsSource,
     saveFolderVersion: Int,
     onChooseSaveFolder: () -> Unit,
@@ -115,6 +119,14 @@ fun LibraryScreen(
     val settings = Settings(LocalContext.current)
     // Read again after each tab change: the Settings tab may have switched the covers.
     val download = remember(tab) { settings.downloadCovers }
+    val fetchCover =
+        remember(tab) {
+            if (settings.wantedScreenScraperAccess() == null) {
+                null
+            } else {
+                onFetchCover
+            }
+        }
     val television = rememberIsTelevision()
     val pickerAvailable = rememberIsSystemPickerAvailable()
     var openRom: (() -> Unit)? = null
@@ -127,8 +139,18 @@ fun LibraryScreen(
     val configShare = rememberConfigShare(state.games)
     val coverPicker = rememberCoverPicker(covers)
     val customCovers by covers.byGame.collectAsState()
+    val fetched by fetchedCovers.byGame.collectAsState()
     val ui =
-        GameUi(records.favorites, download, missing, customCovers, onLaunch, onToggleFavorite) { game, opener ->
+        GameUi(
+            records.favorites,
+            download,
+            missing,
+            customCovers,
+            fetched,
+            fetchCover,
+            onLaunch,
+            onToggleFavorite,
+        ) { game, opener ->
             openedMenu = OpenedMenu(game, opener)
         }
     val openedStates = statesGame
@@ -166,7 +188,7 @@ fun LibraryScreen(
             chooseCover = { coverPicker.choose(game) }
         }
         var removeCover: (() -> Unit)? = null
-        if (ui.customCoverOf(game) != null) {
+        if (customCovers[game.key] != null) {
             removeCover = { coverPicker.remove(game) }
         }
         val actions =

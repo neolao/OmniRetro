@@ -21,7 +21,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 
-class CustomCoversTest {
+class KeptCoversTest {
     @get:Rule
     val temporary = TemporaryFolder()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -31,9 +31,9 @@ class CustomCoversTest {
     @After
     fun tearDown() = scope.cancel()
 
-    private fun covers(dir: File) = CustomCovers(dir, scope)
+    private fun covers(dir: File) = KeptCovers(dir, scope)
 
-    private fun loaded(covers: CustomCovers) =
+    private fun loaded(covers: KeptCovers) =
         runBlocking { withTimeout(5000) { covers.byGame.first { it.isNotEmpty() } } }
 
     @Test
@@ -215,5 +215,47 @@ class CustomCoversTest {
                 assertTrue(system, covers.set(GameKey(system, 1), byteArrayOf(1)))
             }
             assertEquals(KNOWN_SYSTEMS.toSet(), loaded(covers(dir)).keys.map { it.system }.toSet())
+        }
+
+    @Test
+    fun `clearing deletes every file of the folder and empties the list`() =
+        runBlocking {
+            val dir = File(temporary.root, "custom")
+            val covers = covers(dir)
+            covers.set(gba, byteArrayOf(1))
+            covers.set(atari, byteArrayOf(2))
+            File(dir, "leftover.tmp").writeBytes(byteArrayOf(3))
+            File(dir, "notes.txt").writeBytes(byteArrayOf(4))
+            assertTrue(covers.clear())
+            assertTrue(covers.byGame.value.isEmpty())
+            assertEquals(emptyList<String>(), dir.list().orEmpty().toList())
+        }
+
+    @Test
+    fun `clearing an absent folder succeeds`() =
+        runBlocking {
+            assertTrue(covers(File(temporary.root, "none")).clear())
+        }
+
+    @Test
+    fun `clearing returns false when a file cannot be deleted`() =
+        runBlocking {
+            val dir = File(temporary.root, "custom")
+            val covers = covers(dir)
+            covers.set(gba, byteArrayOf(1))
+            val stuck = File(dir, "stuck")
+            File(stuck, "inside").apply { parentFile.mkdirs() }.writeBytes(byteArrayOf(1))
+            assertFalse(covers.clear())
+            assertTrue(File(stuck, "inside").exists())
+            assertFalse(File(dir, "gba-00abcdef.jpg").exists())
+        }
+
+    @Test
+    fun `a cover on disk is known before the folder is listed`() =
+        runBlocking {
+            File(temporary.root, "gba-00abcdef.jpg").writeBytes(byteArrayOf(1))
+            val stopped = KeptCovers(temporary.root, CoroutineScope(SupervisorJob().apply { cancel() }))
+            assertTrue(stopped.has(gba))
+            assertFalse(stopped.has(atari))
         }
 }

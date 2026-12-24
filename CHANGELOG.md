@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Games with no cover in the libretro collection can get one from ScreenScraper, found by the content of the game. Turn on **Covers from ScreenScraper** in **Settings** and type the developer access of ScreenScraper (and, optionally, your own account): nothing is built into the app. Covers found stay on the phone until you delete them from Settings, and a custom cover always wins. When ScreenScraper is out of quota, closed or refuses the access, Settings says so and the library goes on with the covers it has. Arcade games are not covered.
 - The Game Boy and the Game Boy Color can run on mGBA, the emulator of the Game Boy Advance, instead of Gambatte: pick it in the console's **Emulator** row of **Settings**. The in-game save is the same for both, so a game goes from one to the other without losing its progress. Save states stay with the emulator that made them: the Save states screen and the pause menu say "From another emulator (Gambatte)", they are not loaded, and they work again when you go back. A game left in the other emulator starts again from its in-game save. mGBA draws no Super Game Boy border here.
 
 ## [0.17.0] - 2026-12-24

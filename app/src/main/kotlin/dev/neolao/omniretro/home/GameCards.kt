@@ -60,7 +60,8 @@ fun GameCardRow(
                         ui.download,
                         ui.missing,
                         MaterialTheme.shapes.medium,
-                        ui.customCoverOf(game),
+                        ui.keptCoverOf(game),
+                        ui.onMissingCoverOf(game),
                         Modifier.fillMaxWidth().aspectRatio(COVER_RATIO),
                     )
                     Text(

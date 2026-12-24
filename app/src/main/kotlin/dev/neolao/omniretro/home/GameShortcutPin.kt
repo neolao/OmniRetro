@@ -20,14 +20,14 @@ private const val ICON_SIZE = 192
 
 fun canPinShortcut(context: Context): Boolean = ShortcutManagerCompat.isRequestPinShortcutSupported(context)
 
-/** Icon = the custom cover, else the cover if cached on disk (no download), else app icon; false when the launcher refuses. */
+/** Icon = the cover kept on this device, else the cover if cached on disk (no download), else app icon; false when the launcher refuses. */
 suspend fun pinGameShortcut(
     context: Context,
     game: Game,
     target: Class<*>,
-    customCover: File?,
+    keptCover: File?,
 ): Boolean {
-    val icon = coverIcon(context, game, customCover)
+    val icon = coverIcon(context, game, keptCover)
     val intent =
         Intent(ACTION_PLAY_GAME)
             .setClass(context, target)
@@ -53,10 +53,10 @@ suspend fun pinGameShortcut(
 private suspend fun coverIcon(
     context: Context,
     game: Game,
-    customCover: File?,
+    keptCover: File?,
 ): IconCompat {
     val fallback = IconCompat.createWithResource(context, R.mipmap.ic_launcher)
-    val cover: Any? = customCover ?: game.coverUrl()
+    val cover: Any? = keptCover ?: game.coverUrl()
     if (cover == null) {
         return fallback
     }

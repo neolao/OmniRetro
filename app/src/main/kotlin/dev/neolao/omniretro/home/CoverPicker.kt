@@ -15,7 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import dev.neolao.omniretro.R
-import dev.neolao.omniretro.cover.CustomCovers
+import dev.neolao.omniretro.cover.KeptCovers
 import dev.neolao.omniretro.library.Game
 import dev.neolao.omniretro.library.gameKeyOf
 import dev.neolao.omniretro.library.key
@@ -35,7 +35,7 @@ class CoverPicker(
  * nothing and says so; cancelling the picker says nothing. One work runs at a time: a second pick meanwhile is ignored.
  */
 @Composable
-fun rememberCoverPicker(covers: CustomCovers): CoverPicker {
+fun rememberCoverPicker(covers: KeptCovers): CoverPicker {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var targetKey by rememberSaveable { mutableStateOf<String?>(null) }
