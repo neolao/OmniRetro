@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-25
+
 ### Changed
 - Covers from ScreenScraper no longer ask you for a developer access: only the login and password of your ScreenScraper account, and they are optional. The option is hidden in an app built without the ScreenScraper access of OmniRetro.
 
@@ -201,7 +203,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A save the emulator did not take (for example a file from another emulator), or that the game erased or rewrote right after starting, was silently replaced by the game's blank save when leaving the game. The game now pauses and explains it, naming the sizes, the original file is never overwritten, and you can quit or play on with your progress set aside.
 - Force-stopping OmniRetro during a game no longer shows "stopped unexpectedly" at the next launch; the crash screen appears only after a real crash of the game (on Android 11 and later, which record why the game ended).
 
-[Unreleased]: https://github.com/neolao/OmniRetro/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/neolao/OmniRetro/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/neolao/OmniRetro/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/neolao/OmniRetro/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/neolao/OmniRetro/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/neolao/OmniRetro/compare/v0.15.0...v0.16.0
