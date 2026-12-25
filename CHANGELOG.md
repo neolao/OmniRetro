@@ -5,11 +5,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-### Changed
-- **Covers from ScreenScraper** in **Settings** is now a choice: **Off**, **On demand** (only what you ask for goes out) or **Automatic** (also when a game without a cover shows on screen, as before). Your previous choice is kept: on becomes Automatic.
-
 ### Added
 - You can look for the cover of a game yourself: **Search for a cover** in the game's menu (long press) searches ScreenScraper by name, which you can edit, and shows the covers found so that you pick the right one. It works for every game, arcade games and discs included, and for a game that already has a cover. **Remove custom cover** brings the automatic one back.
+
+### Changed
+- **Covers from ScreenScraper** in **Settings** is now a choice: **Off**, **On demand** (only what you ask for goes out) or **Automatic** (also when a game without a cover shows on screen, as before). Your previous choice is kept: on becomes Automatic.
 
 ## [0.19.0] - 2026-12-25
 
