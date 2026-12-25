@@ -6,84 +6,95 @@ import java.io.IOException
 import java.net.URLDecoder
 import java.net.URLEncoder
 
-private const val NO_COVER_KIND = "no-cover"
-private const val DAILY_LIMIT_KIND = "daily-limit"
 private const val FIELD_SEPARATOR = "\t"
 private const val FIELD_COUNT = 3
-private const val NO_COVER_MILLIS = 30L * 24 * 60 * 60 * 1000
-
-// Also written in the text settings_screenscraper_daily_limit.
-private const val DAILY_LIMIT_MILLIS = 24L * 60 * 60 * 1000
+private const val DAY_MILLIS = 24L * 60 * 60 * 1000
 private const val TEMPORARY_SUFFIX = ".tmp"
 
+/** [label] names the kind in the file. */
+private enum class Kind(
+    val label: String,
+    val lifetimeMillis: Long,
+) {
+    NoCover("no-cover", 30 * DAY_MILLIS),
+    NoAnswer("no-answer", DAY_MILLIS),
+
+    // Its lifetime is also written in the text settings_screenscraper_daily_limit.
+    DailyLimit("daily-limit", DAY_MILLIS),
+}
+
+private data class Entry(
+    val kind: Kind,
+    val subject: String,
+)
+
 /**
- * What ScreenScraper answered that is not worth asking again, kept in [file] so that it outlives the process: the
- * games it has no usable cover for (unknown, no front cover, or an image address that gives no image), for 30 days,
- * and the logins whose daily limit was met, for 24 hours. Only a game key, a login and a time are written, never a
- * password. A date after [now] counts as expired. Calls block on the file: run them on the IO dispatcher.
+ * What is not worth asking ScreenScraper again, kept in [file] so that it outlives the process: for 30 days the games
+ * it has no usable cover for (unknown, no front cover, or an image address that gives no image), and for 24 hours the
+ * games it gave no answer for and the logins whose daily limit was met. Only a game key, a login and a time are
+ * written, never a password. A date after [now] counts as expired. Calls block on the file: run them on the IO
+ * dispatcher.
  */
 class LookupMemory(
     private val file: File,
     private val now: () -> Long,
 ) {
     private val lock = Any()
-    private val noCoverTimes by lazy { loadTimes(NO_COVER_KIND, NO_COVER_MILLIS) }
-    private val dailyLimitTimes by lazy { loadTimes(DAILY_LIMIT_KIND, DAILY_LIMIT_MILLIS) }
+    private val times by lazy { load() }
 
-    fun hasNoCover(key: GameKey): Boolean = synchronized(lock) { isValid(noCoverTimes[key.text], NO_COVER_MILLIS) }
+    fun hasNoCover(key: GameKey): Boolean = holds(Entry(Kind.NoCover, key.text))
 
-    fun rememberNoCover(key: GameKey) =
-        synchronized(lock) {
-            noCoverTimes[key.text] = now()
-            save()
-        }
+    fun rememberNoCover(key: GameKey) = remember(Entry(Kind.NoCover, key.text))
+
+    fun hasNoAnswer(key: GameKey): Boolean = holds(Entry(Kind.NoAnswer, key.text))
+
+    fun rememberNoAnswer(key: GameKey) = remember(Entry(Kind.NoAnswer, key.text))
 
     /** Whether the daily limit was met with [login] (empty for no account) less than 24 hours ago. */
-    fun isDailyLimited(login: String): Boolean =
-        synchronized(lock) { isValid(dailyLimitTimes[login], DAILY_LIMIT_MILLIS) }
+    fun isDailyLimited(login: String): Boolean = holds(Entry(Kind.DailyLimit, login))
 
-    fun rememberDailyLimit(login: String) =
+    fun rememberDailyLimit(login: String) = remember(Entry(Kind.DailyLimit, login))
+
+    private fun holds(entry: Entry): Boolean =
         synchronized(lock) {
-            dailyLimitTimes[login] = now()
+            val time = times[entry]
+            time != null && isValid(entry, time)
+        }
+
+    private fun remember(entry: Entry) =
+        synchronized(lock) {
+            times[entry] = now()
             save()
         }
 
     private fun isValid(
-        time: Long?,
-        lifetime: Long,
+        entry: Entry,
+        time: Long,
     ): Boolean {
-        if (time == null) {
-            return false
-        }
         val age = now() - time
-        return age in 0 until lifetime
+        return age in 0 until entry.kind.lifetimeMillis
     }
 
-    private fun loadTimes(
-        kind: String,
-        lifetime: Long,
-    ): MutableMap<String, Long> {
-        val times = mutableMapOf<String, Long>()
+    private fun load(): MutableMap<Entry, Long> {
+        val loaded = mutableMapOf<Entry, Long>()
         for (line in readLines()) {
             val fields = line.split(FIELD_SEPARATOR)
-            val time = fields.getOrNull(2)?.toLongOrNull()
-            val key = decodedKey(fields, kind)
-            if (key != null && time != null && isValid(time, lifetime)) {
-                times[key] = time
+            val entry = entryOf(fields)
+            val time = fields.last().toLongOrNull()
+            if (entry != null && time != null) {
+                loaded[entry] = time
             }
         }
-        return times
+        return loaded
     }
 
-    private fun decodedKey(
-        fields: List<String>,
-        kind: String,
-    ): String? {
-        if (fields.size != FIELD_COUNT || fields[0] != kind) {
+    private fun entryOf(fields: List<String>): Entry? {
+        val kind = Kind.entries.firstOrNull { it.label == fields[0] }
+        if (kind == null || fields.size != FIELD_COUNT) {
             return null
         }
         try {
-            return URLDecoder.decode(fields[1], "UTF-8")
+            return Entry(kind, URLDecoder.decode(fields[1], "UTF-8"))
         } catch (_: IllegalArgumentException) {
             return null
         }
@@ -99,17 +110,7 @@ class LookupMemory(
 
     /** Writes the unexpired entries aside then renames over [file]; a failure keeps the memory in the process only. */
     private fun save() {
-        val lines = mutableListOf<String>()
-        for ((key, time) in noCoverTimes) {
-            if (isValid(time, NO_COVER_MILLIS)) {
-                lines.add(line(NO_COVER_KIND, key, time))
-            }
-        }
-        for ((login, time) in dailyLimitTimes) {
-            if (isValid(time, DAILY_LIMIT_MILLIS)) {
-                lines.add(line(DAILY_LIMIT_KIND, login, time))
-            }
-        }
+        val lines = times.filter { (entry, time) -> isValid(entry, time) }.map { (entry, time) -> lineOf(entry, time) }
         val temporary = File(file.parentFile, file.name + TEMPORARY_SUFFIX)
         try {
             temporary.writeText(lines.joinToString("\n", postfix = "\n"))
@@ -122,9 +123,10 @@ class LookupMemory(
         }
     }
 
-    private fun line(
-        kind: String,
-        key: String,
+    private fun lineOf(
+        entry: Entry,
         time: Long,
-    ): String = listOf(kind, URLEncoder.encode(key, "UTF-8"), time.toString()).joinToString(FIELD_SEPARATOR)
+    ): String =
+        listOf(entry.kind.label, URLEncoder.encode(entry.subject, "UTF-8"), time.toString())
+            .joinToString(FIELD_SEPARATOR)
 }

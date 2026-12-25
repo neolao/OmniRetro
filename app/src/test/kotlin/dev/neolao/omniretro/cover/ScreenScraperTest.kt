@@ -8,6 +8,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 
 class ScreenScraperTest {
     private val noAccount = ScreenScraperAccount("", "")
@@ -125,12 +127,12 @@ class ScreenScraperTest {
     }
 
     @Test
-    fun `a 200 that is not the expected JSON is unreachable, not no cover`() {
-        assertEquals(ScreenScraperResult.Unreachable, resultOfLookup(200) { "" })
-        assertEquals(ScreenScraperResult.Unreachable, resultOfLookup(200) { "<html>Maintenance</html>" })
-        assertEquals(ScreenScraperResult.Unreachable, resultOfLookup(200) { "{}" })
-        assertEquals(ScreenScraperResult.Unreachable, resultOfLookup(200) { """{"response":{}}""" })
-        assertEquals(ScreenScraperResult.Unreachable, resultOfLookup(200) { """{"response":{"jeu":[]}}""" })
+    fun `a 200 that is not the expected JSON is no answer, not no cover`() {
+        assertEquals(ScreenScraperResult.NoAnswer, resultOfLookup(200) { "" })
+        assertEquals(ScreenScraperResult.NoAnswer, resultOfLookup(200) { "<html>Maintenance</html>" })
+        assertEquals(ScreenScraperResult.NoAnswer, resultOfLookup(200) { "{}" })
+        assertEquals(ScreenScraperResult.NoAnswer, resultOfLookup(200) { """{"response":{}}""" })
+        assertEquals(ScreenScraperResult.NoAnswer, resultOfLookup(200) { """{"response":{"jeu":[]}}""" })
     }
 
     @Test
@@ -164,9 +166,23 @@ class ScreenScraperTest {
     }
 
     @Test
-    fun `other statuses and unreadable bodies are unreachable`() {
-        assertEquals(ScreenScraperResult.Unreachable, resultOfLookup(500) { "" })
+    fun `other statuses are no answer`() {
+        for (status in listOf(400, 500, 503)) {
+            assertEquals(status.toString(), ScreenScraperResult.NoAnswer, resultOfLookup(status) { "" })
+        }
+    }
+
+    @Test
+    fun `a read timeout is no answer and another network failure is unreachable`() {
+        assertEquals(ScreenScraperResult.NoAnswer, resultOfLookup(200) { throw SocketTimeoutException("slow") })
         assertEquals(ScreenScraperResult.Unreachable, resultOfLookup(200) { throw IOException("cut") })
+        assertEquals(ScreenScraperResult.NoAnswer, resultOfReadFailure(SocketTimeoutException("Read timed out")))
+        assertEquals(ScreenScraperResult.Unreachable, resultOfReadFailure(UnknownHostException("host")))
+    }
+
+    @Test
+    fun `a closed API is unreachable`() {
+        assertEquals(ScreenScraperResult.Unreachable, resultOfLookup(423) { "" })
     }
 
     @Test

@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+private const val NO_ANSWERS_BEFORE_PAUSE = 3
+
 enum class FetchProblem {
     /** The service asks to slow down; [CoverFetcher.resume] tries again. */
     TooFast,
@@ -38,9 +40,9 @@ data class FetchStatus(
 /**
  * Fetches the covers of the requested games from ScreenScraper, one at a time in the order requested, [delayBetween]
  * each. [access] is null when covers are not wanted from it. A game is asked once until [startOver], and not at all when
- * its cover [isKept] or when [memory] says ScreenScraper has no usable cover for it. A problem pauses the queue, with the game
- * it met still first; with the daily limit [memory] also refuses every lookup of that login for 24 hours, so
- * [resume] tries again by itself once they are over.
+ * its cover [isKept] or when [memory] says ScreenScraper has no usable cover for it or gave no answer for it lately. A
+ * problem pauses the queue, with the game it met still first; with the daily limit [memory] also refuses every lookup
+ * of that login for 24 hours, so [resume] tries again by itself once they are over.
  */
 class CoverFetcher(
     private val scope: CoroutineScope,
@@ -56,6 +58,9 @@ class CoverFetcher(
     private val queue = ArrayDeque<GameKey>()
     private val requested = mutableSetOf<GameKey>()
     private var running = false
+
+    // Kept when the queue empties: games are often requested one by one.
+    private var noAnswersInARow = 0
     private val current = MutableStateFlow(FetchStatus(FetchState.Idle, 0))
     val status: StateFlow<FetchStatus> = current
 
@@ -89,6 +94,7 @@ class CoverFetcher(
         synchronized(lock) {
             queue.clear()
             requested.clear()
+            noAnswersInARow = 0
             current.update { it.copy(found = 0) }
             if (!running) {
                 current.update { it.copy(state = FetchState.Idle) }
@@ -120,7 +126,7 @@ class CoverFetcher(
                 forget(key)
                 continue
             }
-            if (memory.hasNoCover(key)) {
+            if (memory.hasNoCover(key) || memory.hasNoAnswer(key)) {
                 continue
             }
             if (memory.isDailyLimited(used.account.login)) {
@@ -180,8 +186,12 @@ class CoverFetcher(
     private suspend fun fetch(
         key: GameKey,
         access: ScreenScraperAccess,
-    ): FetchProblem? =
-        when (val result = lookup(access, key.system, key.crc)) {
+    ): FetchProblem? {
+        val result = lookup(access, key.system, key.crc)
+        if (result != ScreenScraperResult.NoAnswer) {
+            noAnswersInARow = 0
+        }
+        return when (result) {
             is ScreenScraperResult.Found -> keep(key, result.coverAddress, access)
             ScreenScraperResult.NoCover -> {
                 memory.rememberNoCover(key)
@@ -190,8 +200,21 @@ class CoverFetcher(
             ScreenScraperResult.TooFast -> FetchProblem.TooFast
             ScreenScraperResult.DailyLimit -> dailyLimit(access)
             ScreenScraperResult.Refused -> FetchProblem.Refused
+            ScreenScraperResult.NoAnswer -> noAnswer(key)
             ScreenScraperResult.Unreachable -> FetchProblem.Unreachable
         }
+    }
+
+    /** The game is skipped for 24 hours; three in a row mean the service is not answering at all. */
+    private fun noAnswer(key: GameKey): FetchProblem? {
+        memory.rememberNoAnswer(key)
+        noAnswersInARow++
+        if (noAnswersInARow < NO_ANSWERS_BEFORE_PAUSE) {
+            return null
+        }
+        noAnswersInARow = 0
+        return FetchProblem.Unreachable
+    }
 
     private fun dailyLimit(access: ScreenScraperAccess): FetchProblem {
         memory.rememberDailyLimit(access.account.login)

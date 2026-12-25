@@ -6,12 +6,13 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
 import java.net.URL
 
 private const val CONNECT_TIMEOUT_MS = 15_000
 
-// The service can take well over 15 seconds before its first byte.
-private const val READ_TIMEOUT_MS = 60_000
+// The service takes 10 s for a refusal, seen 2026-12-25.
+private const val READ_TIMEOUT_MS = 30_000
 private const val MAX_BYTES = 5 * 1024 * 1024
 private const val BUFFER_BYTES = 16 * 1024
 private const val DEADLINE_NANOS = 60_000_000_000L
@@ -34,7 +35,7 @@ private fun open(address: String): HttpURLConnection? {
     return connection
 }
 
-/** All of [input], closed at the end; an [IOException] past 5 MiB or [DEADLINE_NANOS] of reading. */
+/** All of [input], closed at the end; an [IOException] past 5 MiB, a [SocketTimeoutException] past [DEADLINE_NANOS] of reading. */
 internal fun readCapped(input: InputStream): ByteArray {
     val deadline = System.nanoTime() + DEADLINE_NANOS
     val output = ByteArrayOutputStream()
@@ -50,7 +51,7 @@ internal fun readCapped(input: InputStream): ByteArray {
                 throw IOException("The answer is too large")
             }
             if (System.nanoTime() > deadline) {
-                throw IOException("The answer is too slow")
+                throw SocketTimeoutException("The answer is too slow")
             }
         }
     }
@@ -74,13 +75,25 @@ suspend fun lookupCover(
         // The address holds the passwords: no redirect may carry them elsewhere.
         connection.instanceFollowRedirects = false
         try {
-            resultOfLookup(connection.responseCode) { readCapped(connection.inputStream).toString(Charsets.UTF_8) }
-        } catch (_: IOException) {
-            ScreenScraperResult.Unreachable
+            lookupResultOf(connection)
         } finally {
             connection.disconnect()
         }
     }
+
+private fun lookupResultOf(connection: HttpURLConnection): ScreenScraperResult {
+    // Connected first, so that a connect timeout is no connection and a read timeout is no answer.
+    try {
+        connection.connect()
+    } catch (_: IOException) {
+        return ScreenScraperResult.Unreachable
+    }
+    try {
+        return resultOfLookup(connection.responseCode) { readCapped(connection.inputStream).toString(Charsets.UTF_8) }
+    } catch (failure: IOException) {
+        return resultOfReadFailure(failure)
+    }
+}
 
 /** Downloads the image at the HTTPS [address]; any failure is a result. */
 suspend fun downloadImage(address: String): ImageResult =

@@ -28,6 +28,7 @@ class CoverFetcherTest {
     private val first = GameKey("gba", 1)
     private val second = GameKey("nes", 2)
     private val third = GameKey("snes", 3)
+    private val fourth = GameKey("gb", 4)
     private val asked = Collections.synchronizedList(mutableListOf<GameKey>())
     private val stored = Collections.synchronizedMap(mutableMapOf<GameKey, ByteArray>())
     private var access: ScreenScraperAccess? = complete
@@ -168,6 +169,140 @@ class CoverFetcherTest {
             assertEquals(problem(kind), fetcher.status.value.state)
             assertEquals(kind.name, listOf(first), asked.toList())
         }
+    }
+
+    private fun unanswered(vararg keys: GameKey) {
+        answer = {
+            if (it in keys) {
+                ScreenScraperResult.NoAnswer
+            } else {
+                ScreenScraperResult.Found("https://x/${it.crc}.png")
+            }
+        }
+    }
+
+    @Test
+    fun `an unanswered game does not stop the next ones`() {
+        unanswered(first)
+        val fetcher = fetcher()
+        fetcher.request(first)
+        fetcher.request(second)
+        val status = finished(fetcher)
+        assertEquals(FetchStatus(FetchState.Idle, 1), status)
+        assertEquals(listOf(first, second), asked.toList())
+        assertTrue(second in stored)
+    }
+
+    @Test
+    fun `an unanswered game is not asked on resume nor after a restart nor after starting over within 24 hours`() {
+        unanswered(first)
+        val fetcher = fetcher()
+        fetcher.request(first)
+        finished(fetcher)
+        fetcher.resume()
+        fetcher.startOver()
+        fetcher.request(first)
+        finished(fetcher)
+        val restarted = fetcher()
+        restarted.request(first)
+        finished(restarted)
+        assertEquals(listOf(first), asked.toList())
+    }
+
+    @Test
+    fun `an unanswered game is asked again after 24 hours`() {
+        unanswered(first)
+        val fetcher = fetcher()
+        fetcher.request(first)
+        finished(fetcher)
+        clock += 86_400_000L
+        answer = { ScreenScraperResult.Found("https://x/a.png") }
+        val restarted = fetcher()
+        restarted.request(first)
+        assertEquals(1, finished(restarted).found)
+        assertEquals(listOf(first, first), asked.toList())
+    }
+
+    @Test
+    fun `three unanswered games in a row pause until resume which goes on with the fourth`() {
+        unanswered(first, second, third)
+        val fetcher = fetcher()
+        for (key in listOf(first, second, third, fourth)) {
+            fetcher.request(key)
+        }
+        assertEquals(problem(FetchProblem.Unreachable), finished(fetcher).state)
+        assertEquals(listOf(first, second, third), asked.toList())
+        fetcher.resume()
+        assertEquals(FetchStatus(FetchState.Idle, 1), finished(fetcher))
+        assertEquals(listOf(first, second, third, fourth), asked.toList())
+    }
+
+    @Test
+    fun `the count of unanswered games starts again after the pause`() {
+        val fifth = GameKey("gbc", 5)
+        unanswered(first, second, third, fourth, fifth)
+        val fetcher = fetcher()
+        for (key in listOf(first, second, third, fourth, fifth)) {
+            fetcher.request(key)
+        }
+        finished(fetcher)
+        fetcher.resume()
+        assertEquals(FetchState.Idle, finished(fetcher).state)
+        assertEquals(listOf(first, second, third, fourth, fifth), asked.toList())
+    }
+
+    @Test
+    fun `an answer between unanswered games resets the count`() {
+        unanswered(first, second, fourth)
+        val fetcher = fetcher()
+        for (key in listOf(first, second, third, fourth)) {
+            fetcher.request(key)
+        }
+        assertEquals(FetchStatus(FetchState.Idle, 1), finished(fetcher))
+        assertEquals(listOf(first, second, third, fourth), asked.toList())
+    }
+
+    @Test
+    fun `a game with no cover between unanswered games resets the count`() {
+        answer = {
+            if (it == third) {
+                ScreenScraperResult.NoCover
+            } else {
+                ScreenScraperResult.NoAnswer
+            }
+        }
+        val fetcher = fetcher()
+        for (key in listOf(first, second, third, fourth)) {
+            fetcher.request(key)
+        }
+        assertEquals(FetchState.Idle, finished(fetcher).state)
+        assertEquals(4, asked.size)
+    }
+
+    @Test
+    fun `starting over resets the count of unanswered games`() {
+        answer = { ScreenScraperResult.NoAnswer }
+        val fetcher = fetcher()
+        fetcher.request(first)
+        fetcher.request(second)
+        finished(fetcher)
+        fetcher.startOver()
+        fetcher.request(third)
+        assertEquals(FetchState.Idle, finished(fetcher).state)
+        assertEquals(listOf(first, second, third), asked.toList())
+    }
+
+    @Test
+    fun `a game skipped by the memory does not reset the count`() {
+        val memory = LookupMemory(File(folder.root, "lookups.tsv"), { clock })
+        memory.rememberNoCover(second)
+        unanswered(first, third, fourth)
+        val fetcher = fetcher(memory)
+        for (key in listOf(first, second, third, fourth)) {
+            fetcher.request(key)
+        }
+        assertEquals(problem(FetchProblem.Unreachable), finished(fetcher).state)
+        assertEquals(listOf(first, third, fourth), asked.toList())
     }
 
     @Test

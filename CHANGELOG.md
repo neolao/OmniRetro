@@ -10,7 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 - The search for covers respects the limits of ScreenScraper. Once the quota of the day is used up, or too many unknown games were asked, OmniRetro waits 24 hours before asking again, even after a restart, and Settings says so. A game ScreenScraper does not know, or has no usable cover for, is asked again after 30 days instead of at each start of the app.
-- ScreenScraper is given up to a minute to answer, instead of 15 seconds: a slow answer was taken for a service that cannot be reached.
+- A game ScreenScraper gives no answer for no longer keeps the others from getting their cover: the search goes on with the next one, and that game is asked again after 24 hours. The search pauses when three games in a row get no answer.
 
 ## [0.18.0] - 2026-12-24
 

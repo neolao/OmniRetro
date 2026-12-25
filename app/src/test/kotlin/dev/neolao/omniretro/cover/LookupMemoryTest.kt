@@ -44,6 +44,20 @@ class LookupMemoryTest {
     }
 
     @Test
+    fun `a game with no answer is remembered by a new instance and lasts 24 hours to the millisecond`() {
+        memory().rememberNoAnswer(game)
+        val reloaded = memory()
+        assertTrue(reloaded.hasNoAnswer(game))
+        assertFalse(reloaded.hasNoAnswer(other))
+        assertFalse(reloaded.hasNoCover(game))
+        clock += 86_399_999L
+        assertTrue(reloaded.hasNoAnswer(game))
+        clock += 1
+        assertFalse(reloaded.hasNoAnswer(game))
+        assertFalse(memory().hasNoAnswer(game))
+    }
+
+    @Test
     fun `a stop is remembered by a new instance and lasts 24 hours to the millisecond`() {
         memory().rememberDailyLimit("player")
         val reloaded = memory()

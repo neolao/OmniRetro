@@ -6,6 +6,7 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
+import java.net.SocketTimeoutException
 import java.net.URLEncoder
 import kotlin.io.encoding.Base64
 
@@ -26,7 +27,8 @@ private val IMAGE_STARTS =
 // 430 is the quota of the day spent, 431 too many unknown games asked today.
 private val DAILY_LIMIT_STATUSES = setOf(430, 431)
 
-// 401 is the API closed to non-members: it can pass, unlike a refused developer pair (403) or software (426).
+// 401 and 423 are the API closed: it can pass, unlike a refused developer pair (403) or software (426).
+private val API_CLOSED_STATUSES = setOf(401, 423)
 private val REFUSED_STATUSES = setOf(403, 426)
 
 /** The player's own ScreenScraper account, optional: both texts are empty when there is none. */
@@ -213,7 +215,19 @@ sealed interface ScreenScraperResult {
     /** The service refuses the developer pair, the account or the software. */
     data object Refused : ScreenScraperResult
 
+    /** The service was reached but gave no usable answer for this game: read timeout, unreadable or unexpected answer. */
+    data object NoAnswer : ScreenScraperResult
+
+    /** No connection, another network failure, or the API closed (401, 423). */
     data object Unreachable : ScreenScraperResult
+}
+
+/** A read timeout after the connection was made is [ScreenScraperResult.NoAnswer]; any other failure is no connection. */
+fun resultOfReadFailure(failure: IOException): ScreenScraperResult {
+    if (failure is SocketTimeoutException) {
+        return ScreenScraperResult.NoAnswer
+    }
+    return ScreenScraperResult.Unreachable
 }
 
 /** Maps the HTTP [status] of a lookup to its result; [body] is only read on a 200. */
@@ -233,18 +247,21 @@ fun resultOfLookup(
     if (status in REFUSED_STATUSES) {
         return ScreenScraperResult.Refused
     }
-    if (status != HTTP_OK) {
+    if (status in API_CLOSED_STATUSES) {
         return ScreenScraperResult.Unreachable
+    }
+    if (status != HTTP_OK) {
+        return ScreenScraperResult.NoAnswer
     }
     val text: String
     try {
         text = body()
-    } catch (_: IOException) {
-        return ScreenScraperResult.Unreachable
+    } catch (failure: IOException) {
+        return resultOfReadFailure(failure)
     }
     val game = gameOf(text)
     if (game == null) {
-        return ScreenScraperResult.Unreachable
+        return ScreenScraperResult.NoAnswer
     }
     val address = coverAddressOf(game)
     if (address == null) {
