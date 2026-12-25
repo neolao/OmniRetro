@@ -25,5 +25,5 @@ Product Owner, 2026-12-25: "Je veux tester B puis C" (B: Dolphin inside OmniRetr
 - Dolphin leaves a port unplugged until `retro_set_controller_port_device` is called: "GameCube Controller" is set through `ControllerTypes`.
 - Shader mode "Async (UberShaders)" does not compile on OpenGL ES there ("case label type does not match switch init-expression type"): the core's default, Synchronous, is kept, so a stutter the first time an effect shows is expected.
 - Saving a state fails ("The state could not be saved"): cause not looked for. In-game saves stay in the core's own folder, not in the save folder.
-- The Product Owner tries it on a Pixel 9a, with an APK reduced to the arm64 Dolphin core (22 MB); that reduced APK was not run before being sent.
+- The Product Owner tries it on a Pixel 9a, with an APK reduced to the arm64 Dolphin core (22 MB). The first one was refused by the phone: built with `-Pandroid.injected.build.abi`, it carried `testOnly`; the second is built without it and installs with `pm install`. On the emulator, which translates arm64 code, it reaches Dolphin's boot then stops on a standard instruction the translator does not know (0x5ea1b884).
 - Not verified: a held gamepad button (the emulator ran at about a quarter of the speed and `adb` presses were too short), sound by ear, any commercial game, real speed.
