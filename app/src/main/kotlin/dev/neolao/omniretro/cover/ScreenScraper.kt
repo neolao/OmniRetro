@@ -243,21 +243,6 @@ private fun ByteArray.hasAt(
     expected: ByteArray,
 ): Boolean = size >= offset + expected.size && expected.indices.all { this[offset + it] == expected[it] }
 
-/**
- * The access to ask covers with: null when covers are off, ScreenScraper is off or the build has no [developer] access.
- */
-fun wantedAccess(
-    downloadCovers: Boolean,
-    screenScraperEnabled: Boolean,
-    developer: ScreenScraperDeveloper?,
-    account: ScreenScraperAccount,
-): ScreenScraperAccess? {
-    if (!downloadCovers || !screenScraperEnabled || developer == null) {
-        return null
-    }
-    return ScreenScraperAccess(developer, account)
-}
-
 /** What asking ScreenScraper for the cover of a game gave. */
 sealed interface ScreenScraperResult {
     data class Found(

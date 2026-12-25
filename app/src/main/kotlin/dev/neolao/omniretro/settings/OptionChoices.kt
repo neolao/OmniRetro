@@ -19,7 +19,10 @@ import dev.neolao.omniretro.ui.ButtonKind
 import dev.neolao.omniretro.ui.ListRow
 import dev.neolao.omniretro.ui.startFocus
 
-/** A list of [labels] to pick one from, [selected] being the one in force; [onPick] gets the picked index. */
+/**
+ * A list of [labels] to pick one from, [selected] being the one in force; [onPick] gets the picked index. A label
+ * has a line under it when [descriptions] has one at its index.
+ */
 @Composable
 fun ChoiceDialog(
     title: String,
@@ -27,6 +30,7 @@ fun ChoiceDialog(
     selected: Int,
     onPick: (Int) -> Unit,
     onDismiss: () -> Unit,
+    descriptions: List<String> = emptyList(),
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -36,6 +40,7 @@ fun ChoiceDialog(
                 for ((index, label) in labels.withIndex()) {
                     Choice(
                         label = label,
+                        description = descriptions.getOrNull(index),
                         selected = index == selected,
                         onClick = { onPick(index) },
                         modifier = Modifier.startFocus(enabled = index == selected),

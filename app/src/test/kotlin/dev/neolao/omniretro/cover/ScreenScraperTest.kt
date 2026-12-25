@@ -214,16 +214,6 @@ class ScreenScraperTest {
     }
 
     @Test
-    fun `an access is wanted only with covers on, ScreenScraper on and a developer access in the build`() {
-        val account = ScreenScraperAccount("me", "pw")
-        assertEquals(ScreenScraperAccess(developer, account), wantedAccess(true, true, developer, account))
-        assertEquals(access, wantedAccess(true, true, developer, noAccount))
-        assertNull(wantedAccess(false, true, developer, account))
-        assertNull(wantedAccess(true, false, developer, account))
-        assertNull(wantedAccess(true, true, null, account))
-    }
-
-    @Test
     fun `reading stops past 5 MiB and keeps exactly 5 MiB`() {
         val limit = 5 * 1024 * 1024
         assertEquals(limit, readCapped(java.io.ByteArrayInputStream(ByteArray(limit))).size)

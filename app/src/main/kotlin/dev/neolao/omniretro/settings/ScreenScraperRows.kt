@@ -32,17 +32,17 @@ import dev.neolao.omniretro.cover.FetchProblem
 import dev.neolao.omniretro.cover.FetchState
 import dev.neolao.omniretro.cover.FetchStatus
 import dev.neolao.omniretro.cover.ScreenScraperAccount
+import dev.neolao.omniretro.cover.ScreenScraperMode
 import dev.neolao.omniretro.ui.AppButton
 import dev.neolao.omniretro.ui.ButtonKind
 import dev.neolao.omniretro.ui.GROUP_NOTE_PADDING
 import dev.neolao.omniretro.ui.ListRow
 import dev.neolao.omniretro.ui.StatusKind
 import dev.neolao.omniretro.ui.StatusLine
-import dev.neolao.omniretro.ui.SwitchRow
 import kotlinx.coroutines.launch
 import java.io.IOException
 
-/** The ScreenScraper switch and account, only in a build that can ask it; the covers already found can always be deleted. */
+/** The ScreenScraper choice and account, only in a build that can ask it; the covers already found can always be deleted. */
 @Composable
 fun ScreenScraperRows() {
     val context = LocalContext.current
@@ -52,7 +52,8 @@ fun ScreenScraperRows() {
     val status by app.coverFetcher.status.collectAsState()
     val fetched by app.fetchedCovers.byGame.collectAsState()
     val offered = remember { settings.screenScraperDeveloper() != null }
-    var enabled by remember { mutableStateOf(settings.screenScraperEnabled) }
+    var mode by remember { mutableStateOf(settings.screenScraperMode) }
+    var choosing by remember { mutableStateOf(false) }
     var account by remember { mutableStateOf(settings.screenScraperAccount()) }
     var editing by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
@@ -71,23 +72,20 @@ fun ScreenScraperRows() {
         return true
     }
     if (offered) {
-        SwitchRow(
+        ListRow(
             label = stringResource(R.string.settings_screenscraper),
-            description = stringResource(R.string.settings_screenscraper_hint),
-            checked = enabled,
-            onCheckedChange = {
-                if (stored { settings.screenScraperEnabled = it }) {
-                    enabled = it
-                    app.coverFetcher.startOver()
-                }
-            },
+            trailing = stringResource(modeName(mode)),
+            showChevron = true,
+            onClick = { choosing = true },
         )
-        if (enabled) {
+        if (mode != ScreenScraperMode.OFF) {
             ListRow(
                 label = stringResource(R.string.settings_screenscraper_account),
                 showChevron = true,
                 onClick = { editing = true },
             )
+        }
+        if (mode == ScreenScraperMode.AUTOMATIC) {
             FetchStatusLine(status)
         }
     }
@@ -103,6 +101,23 @@ fun ScreenScraperRows() {
     }
     if (deleteFailed) {
         SettingsStatus(StatusKind.Error, stringResource(R.string.settings_screenscraper_delete_failed))
+    }
+    if (choosing) {
+        val modes = ScreenScraperMode.entries
+        ChoiceDialog(
+            title = stringResource(R.string.settings_screenscraper),
+            labels = modes.map { stringResource(modeName(it)) },
+            descriptions = modes.map { stringResource(modeDescription(it)) },
+            selected = modes.indexOf(mode),
+            onPick = {
+                choosing = false
+                if (stored { settings.screenScraperMode = modes[it] }) {
+                    mode = modes[it]
+                    app.coverFetcher.startOver()
+                }
+            },
+            onDismiss = { choosing = false },
+        )
     }
     if (editing) {
         AccountDialog(
@@ -145,6 +160,20 @@ private fun FetchStatusLine(status: FetchStatus) {
             }
     }
 }
+
+private fun modeName(mode: ScreenScraperMode): Int =
+    when (mode) {
+        ScreenScraperMode.OFF -> R.string.display_off
+        ScreenScraperMode.ON_DEMAND -> R.string.settings_screenscraper_on_demand
+        ScreenScraperMode.AUTOMATIC -> R.string.settings_screenscraper_automatic
+    }
+
+private fun modeDescription(mode: ScreenScraperMode): Int =
+    when (mode) {
+        ScreenScraperMode.OFF -> R.string.settings_screenscraper_off_description
+        ScreenScraperMode.ON_DEMAND -> R.string.settings_screenscraper_on_demand_description
+        ScreenScraperMode.AUTOMATIC -> R.string.settings_screenscraper_automatic_description
+    }
 
 internal fun problemText(problem: FetchProblem): Int =
     when (problem) {

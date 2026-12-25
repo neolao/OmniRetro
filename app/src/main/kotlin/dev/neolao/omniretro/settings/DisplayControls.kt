@@ -245,6 +245,7 @@ internal fun Choice(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    description: String? = null,
 ) {
     Row(
         modifier
@@ -256,7 +257,12 @@ internal fun Choice(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RadioButton(selected = selected, onClick = null)
-        Text(label, Modifier.padding(start = 8.dp))
+        Column(Modifier.padding(start = 8.dp, top = 4.dp, bottom = 4.dp)) {
+            Text(label)
+            if (description != null) {
+                Text(description, style = MaterialTheme.typography.bodySmall)
+            }
+        }
     }
 }
 

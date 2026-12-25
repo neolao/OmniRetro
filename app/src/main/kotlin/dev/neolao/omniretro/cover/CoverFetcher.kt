@@ -39,10 +39,10 @@ data class FetchStatus(
 
 /**
  * Fetches the covers of the requested games from ScreenScraper, one at a time in the order requested, each request
- * through the [gate]. [access] is null when covers are not wanted from it. A game is asked once until [startOver], and
- * not at all when its cover [isKept] or when [memory] says ScreenScraper has no usable cover for it or gave no answer for
- * it lately. A problem pauses the queue, with the game it met still first; with the daily limit [memory] also refuses
- * every lookup of that login for 24 hours, so [resume] tries again by itself once they are over.
+ * through the [gate]. [access] is null when covers are not to be asked on their own. A game is asked once until
+ * [startOver], and not at all when its cover [isKept] or when [memory] says ScreenScraper has no usable cover for it or
+ * gave no answer for it lately. A problem pauses the queue, with the game it met still first; with the daily limit
+ * [memory] also refuses every lookup of that login for 24 hours, so [resume] tries again by itself once they are over.
  */
 class CoverFetcher(
     private val scope: CoroutineScope,

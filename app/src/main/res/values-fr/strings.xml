@@ -81,7 +81,11 @@
     <string name="settings_cancel">Annuler</string>
     <string name="settings_download_covers">Télécharger les jaquettes</string>
     <string name="settings_screenscraper">Jaquettes de ScreenScraper</string>
-    <string name="settings_screenscraper_hint">Pour les jeux sans jaquette</string>
+    <string name="settings_screenscraper_on_demand">À la demande</string>
+    <string name="settings_screenscraper_automatic">Automatique</string>
+    <string name="settings_screenscraper_off_description">Rien n\'est demandé à ScreenScraper.</string>
+    <string name="settings_screenscraper_on_demand_description">Seulement quand vous choisissez Chercher une jaquette dans le menu d\'un jeu.</string>
+    <string name="settings_screenscraper_automatic_description">Aussi quand un jeu sans jaquette s\'affiche à l\'écran.</string>
     <string name="settings_screenscraper_account">Compte ScreenScraper</string>
     <string name="settings_screenscraper_account_hint">Facultatif. C\'est le compte que vous avez créé sur screenscraper.fr.</string>
     <string name="settings_screenscraper_login">Identifiant</string>
@@ -94,7 +98,7 @@
     <string name="settings_screenscraper_unreachable">ScreenScraper est injoignable. OmniRetro réessaiera à votre retour dans l\'application.</string>
     <string name="settings_screenscraper_delete">Supprimer les jaquettes de ScreenScraper</string>
     <string name="settings_screenscraper_delete_title">Supprimer les jaquettes de ScreenScraper ?</string>
-    <string name="settings_screenscraper_delete_message">Elles seront recherchées à nouveau tant que l\'option est activée. Les jaquettes que vous avez choisies sont gardées.</string>
+    <string name="settings_screenscraper_delete_message">Elles ne seront recherchées à nouveau que si le réglage est sur Automatique. Les jaquettes que vous avez choisies sont gardées.</string>
     <string name="settings_screenscraper_delete_confirm">Supprimer</string>
     <string name="settings_screenscraper_delete_failed">Certaines jaquettes n\'ont pas pu être supprimées.</string>
     <string name="settings_screenscraper_save_failed">Les réglages ScreenScraper n\'ont pas pu être enregistrés.</string>

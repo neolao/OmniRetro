@@ -82,7 +82,11 @@
     <string name="settings_cancel">Cancel</string>
     <string name="settings_download_covers">Download covers</string>
     <string name="settings_screenscraper">Covers from ScreenScraper</string>
-    <string name="settings_screenscraper_hint">For the games without a cover</string>
+    <string name="settings_screenscraper_on_demand">On demand</string>
+    <string name="settings_screenscraper_automatic">Automatic</string>
+    <string name="settings_screenscraper_off_description">No request goes to ScreenScraper.</string>
+    <string name="settings_screenscraper_on_demand_description">Only when you choose Search for a cover in a game\'s menu.</string>
+    <string name="settings_screenscraper_automatic_description">Also when a game without a cover shows on screen.</string>
     <string name="settings_screenscraper_account">ScreenScraper account</string>
     <string name="settings_screenscraper_account_hint">Optional. This is the account you created on screenscraper.fr.</string>
     <string name="settings_screenscraper_login">Login</string>
@@ -95,7 +99,7 @@
     <string name="settings_screenscraper_unreachable">ScreenScraper cannot be reached. OmniRetro tries again when you come back to it.</string>
     <string name="settings_screenscraper_delete">Delete ScreenScraper covers</string>
     <string name="settings_screenscraper_delete_title">Delete the ScreenScraper covers?</string>
-    <string name="settings_screenscraper_delete_message">They are looked for again while the option is on. Covers you chose yourself are kept.</string>
+    <string name="settings_screenscraper_delete_message">They are looked for again only if the choice is Automatic. Covers you chose yourself are kept.</string>
     <string name="settings_screenscraper_delete_confirm">Delete</string>
     <string name="settings_screenscraper_delete_failed">Some covers could not be deleted.</string>
     <string name="settings_screenscraper_save_failed">Could not save the ScreenScraper settings.</string>

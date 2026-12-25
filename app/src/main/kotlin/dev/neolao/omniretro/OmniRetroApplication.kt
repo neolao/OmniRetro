@@ -192,7 +192,7 @@ class OmniRetroApplication :
     val coverFetcher: CoverFetcher by lazy {
         CoverFetcher(
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
-            access = { Settings(this).wantedScreenScraperAccess() },
+            access = { Settings(this).automaticScreenScraperAccess() },
             isKept = { customCovers.has(it) || fetchedCovers.has(it) },
             lookup = ::lookupCover,
             download = ::downloadImage,
