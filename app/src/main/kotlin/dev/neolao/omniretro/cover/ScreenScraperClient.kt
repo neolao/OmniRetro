@@ -8,7 +8,10 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
-private const val TIMEOUT_MS = 15_000
+private const val CONNECT_TIMEOUT_MS = 15_000
+
+// The service can take well over 15 seconds before its first byte.
+private const val READ_TIMEOUT_MS = 60_000
 private const val MAX_BYTES = 5 * 1024 * 1024
 private const val BUFFER_BYTES = 16 * 1024
 private const val DEADLINE_NANOS = 60_000_000_000L
@@ -25,8 +28,8 @@ private fun open(address: String): HttpURLConnection? {
     } catch (_: IOException) {
         return null
     }
-    connection.connectTimeout = TIMEOUT_MS
-    connection.readTimeout = TIMEOUT_MS
+    connection.connectTimeout = CONNECT_TIMEOUT_MS
+    connection.readTimeout = READ_TIMEOUT_MS
     connection.setRequestProperty("User-Agent", "OmniRetro")
     return connection
 }
