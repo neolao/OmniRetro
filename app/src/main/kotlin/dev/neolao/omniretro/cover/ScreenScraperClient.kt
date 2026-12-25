@@ -62,37 +62,59 @@ suspend fun lookupCover(
     access: ScreenScraperAccess,
     system: String,
     crc: Long,
-): ScreenScraperResult =
+): ScreenScraperResult {
+    val address = lookupAddress(access, system, crc)
+    if (address == null) {
+        return ScreenScraperResult.Unreachable
+    }
+    return ask(address, { it }, ::lookupResultOf)
+}
+
+/** Asks ScreenScraper for the games of [system] called [text], on every system when it has no id; any failure is a result. */
+suspend fun searchGames(
+    access: ScreenScraperAccess,
+    system: String,
+    text: String,
+): SearchResult = ask(searchAddress(access, system, text), ::searchEnded, ::searchResultOf)
+
+/**
+ * The answer at [address], by [parse] of its text or by [ended] of the result of any failure. The address holds the
+ * passwords: no redirect may carry them elsewhere.
+ */
+private suspend fun <T> ask(
+    address: String,
+    ended: (ScreenScraperResult) -> T,
+    parse: (String) -> T,
+): T =
     withContext(Dispatchers.IO) {
-        val address = lookupAddress(access, system, crc)
-        if (address == null) {
-            return@withContext ScreenScraperResult.Unreachable
-        }
         val connection = open(address)
         if (connection == null) {
-            return@withContext ScreenScraperResult.Unreachable
+            return@withContext ended(ScreenScraperResult.Unreachable)
         }
-        // The address holds the passwords: no redirect may carry them elsewhere.
         connection.instanceFollowRedirects = false
         try {
-            lookupResultOf(connection)
+            if (!tryConnect(connection)) {
+                return@withContext ended(ScreenScraperResult.Unreachable)
+            }
+            try {
+                val status = connection.responseCode
+                answerOf(status, { readCapped(connection.inputStream).toString(Charsets.UTF_8) }, ended, parse)
+            } catch (failure: IOException) {
+                ended(resultOfReadFailure(failure))
+            }
         } finally {
             connection.disconnect()
         }
     }
 
-private fun lookupResultOf(connection: HttpURLConnection): ScreenScraperResult {
-    // Connected first, so that a connect timeout is no connection and a read timeout is no answer.
+// Connected first, so that a connect timeout is no connection and a read timeout is no answer.
+private fun tryConnect(connection: HttpURLConnection): Boolean {
     try {
         connection.connect()
     } catch (_: IOException) {
-        return ScreenScraperResult.Unreachable
+        return false
     }
-    try {
-        return resultOfLookup(connection.responseCode) { readCapped(connection.inputStream).toString(Charsets.UTF_8) }
-    } catch (failure: IOException) {
-        return resultOfReadFailure(failure)
-    }
+    return true
 }
 
 /** Downloads the image at the HTTPS [address]; any failure is a result. */

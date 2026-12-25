@@ -17,11 +17,14 @@ import dev.neolao.omniretro.bios.mayBeBios
 import dev.neolao.omniretro.bios.refreshBios
 import dev.neolao.omniretro.bios.systemDirectory
 import dev.neolao.omniretro.cover.CoverFetcher
+import dev.neolao.omniretro.cover.CoverSearch
 import dev.neolao.omniretro.cover.KeptCovers
 import dev.neolao.omniretro.cover.LookupMemory
 import dev.neolao.omniretro.cover.MissingCovers
+import dev.neolao.omniretro.cover.RequestGate
 import dev.neolao.omniretro.cover.downloadImage
 import dev.neolao.omniretro.cover.lookupCover
+import dev.neolao.omniretro.cover.searchGames
 import dev.neolao.omniretro.library.ArcadeList
 import dev.neolao.omniretro.library.Game
 import dev.neolao.omniretro.library.GameDatabase
@@ -179,6 +182,13 @@ class OmniRetroApplication :
         KeptCovers(File(filesDir, "fetched-covers"), CoroutineScope(SupervisorJob() + Dispatchers.IO))
     }
 
+    /** Shared by every ScreenScraper request, images included. */
+    private val screenScraperGate = RequestGate { delay(COVER_LOOKUP_GAP_MS) }
+
+    private val lookupMemory by lazy {
+        LookupMemory(File(filesDir, "screenscraper-lookups.tsv"), System::currentTimeMillis)
+    }
+
     val coverFetcher: CoverFetcher by lazy {
         CoverFetcher(
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
@@ -187,8 +197,19 @@ class OmniRetroApplication :
             lookup = ::lookupCover,
             download = ::downloadImage,
             store = { key, image -> fetchedCovers.set(key, image) },
-            delayBetween = { delay(COVER_LOOKUP_GAP_MS) },
-            memory = LookupMemory(File(filesDir, "screenscraper-lookups.tsv"), System::currentTimeMillis),
+            gate = screenScraperGate,
+            memory = lookupMemory,
+        )
+    }
+
+    val coverSearch: CoverSearch by lazy {
+        CoverSearch(
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+            access = { Settings(this).wantedScreenScraperAccess() },
+            gate = screenScraperGate,
+            memory = lookupMemory,
+            searchGames = ::searchGames,
+            download = ::downloadImage,
         )
     }
 

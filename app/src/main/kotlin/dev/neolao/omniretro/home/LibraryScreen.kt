@@ -44,6 +44,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.R
+import dev.neolao.omniretro.cover.CoverSearch
 import dev.neolao.omniretro.cover.KeptCovers
 import dev.neolao.omniretro.cover.MissingCovers
 import dev.neolao.omniretro.library.Game
@@ -93,6 +94,7 @@ fun LibraryScreen(
     states: GameStatesSource,
     covers: KeptCovers,
     fetchedCovers: KeptCovers,
+    coverSearch: CoverSearch,
     onFetchCover: (GameKey) -> Unit,
     backups: GameBackupsSource,
     saveFolderVersion: Int,
@@ -136,6 +138,7 @@ fun LibraryScreen(
     var openedMenu by remember { mutableStateOf<OpenedMenu?>(null) }
     var statesGame by remember { mutableStateOf<Game?>(null) }
     var backupsGame by remember { mutableStateOf<Game?>(null) }
+    var coverSearchGame by remember { mutableStateOf<Game?>(null) }
     val configShare = rememberConfigShare(state.games)
     val coverPicker = rememberCoverPicker(covers)
     val customCovers by covers.byGame.collectAsState()
@@ -156,6 +159,11 @@ fun LibraryScreen(
     val openedStates = statesGame
     if (openedStates != null) {
         SaveStatesScreen(openedStates, states, saveFolderVersion, onChooseSaveFolder) { statesGame = null }
+        return
+    }
+    val openedCoverSearch = coverSearchGame
+    if (openedCoverSearch != null) {
+        CoverSearchScreen(openedCoverSearch, coverSearch, covers) { coverSearchGame = null }
         return
     }
     val openedBackups = backupsGame
@@ -183,6 +191,10 @@ fun LibraryScreen(
             exportConfig = { configShare.export(game) }
             importConfig = { configShare.import(game) }
         }
+        var searchCover: (() -> Unit)? = null
+        if (fetchCover != null) {
+            searchCover = { coverSearchGame = game }
+        }
         var chooseCover: (() -> Unit)? = null
         if (pickerAvailable) {
             chooseCover = { coverPicker.choose(game) }
@@ -199,6 +211,7 @@ fun LibraryScreen(
                 onRestoreSave = { backupsGame = game },
                 onExportConfig = exportConfig,
                 onImportConfig = importConfig,
+                onSearchCover = searchCover,
                 onChooseCover = chooseCover,
                 onRemoveCover = removeCover,
                 onAddToHome = addToHome,

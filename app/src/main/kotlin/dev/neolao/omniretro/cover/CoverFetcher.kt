@@ -38,11 +38,11 @@ data class FetchStatus(
 )
 
 /**
- * Fetches the covers of the requested games from ScreenScraper, one at a time in the order requested, [delayBetween]
- * each. [access] is null when covers are not wanted from it. A game is asked once until [startOver], and not at all when
- * its cover [isKept] or when [memory] says ScreenScraper has no usable cover for it or gave no answer for it lately. A
- * problem pauses the queue, with the game it met still first; with the daily limit [memory] also refuses every lookup
- * of that login for 24 hours, so [resume] tries again by itself once they are over.
+ * Fetches the covers of the requested games from ScreenScraper, one at a time in the order requested, each request
+ * through the [gate]. [access] is null when covers are not wanted from it. A game is asked once until [startOver], and
+ * not at all when its cover [isKept] or when [memory] says ScreenScraper has no usable cover for it or gave no answer for
+ * it lately. A problem pauses the queue, with the game it met still first; with the daily limit [memory] also refuses
+ * every lookup of that login for 24 hours, so [resume] tries again by itself once they are over.
  */
 class CoverFetcher(
     private val scope: CoroutineScope,
@@ -51,7 +51,7 @@ class CoverFetcher(
     private val lookup: suspend (ScreenScraperAccess, String, Long) -> ScreenScraperResult,
     private val download: suspend (String) -> ImageResult,
     private val store: suspend (GameKey, ByteArray) -> Boolean,
-    private val delayBetween: suspend () -> Unit,
+    private val gate: RequestGate,
     private val memory: LookupMemory,
 ) {
     private val lock = Any()
@@ -139,7 +139,6 @@ class CoverFetcher(
                 pause(key, problem)
                 return
             }
-            delayBetween()
         }
     }
 
@@ -187,7 +186,7 @@ class CoverFetcher(
         key: GameKey,
         access: ScreenScraperAccess,
     ): FetchProblem? {
-        val result = lookup(access, key.system, key.crc)
+        val result = gate.takeTurn { lookup(access, key.system, key.crc) }
         if (result != ScreenScraperResult.NoAnswer) {
             noAnswersInARow = 0
         }
@@ -197,11 +196,10 @@ class CoverFetcher(
                 memory.rememberNoCover(key)
                 null
             }
-            ScreenScraperResult.TooFast -> FetchProblem.TooFast
             ScreenScraperResult.DailyLimit -> dailyLimit(access)
-            ScreenScraperResult.Refused -> FetchProblem.Refused
             ScreenScraperResult.NoAnswer -> noAnswer(key)
-            ScreenScraperResult.Unreachable -> FetchProblem.Unreachable
+            ScreenScraperResult.TooFast, ScreenScraperResult.Refused, ScreenScraperResult.Unreachable ->
+                problemOf(result)
         }
     }
 
@@ -230,7 +228,7 @@ class CoverFetcher(
         address: String,
         access: ScreenScraperAccess,
     ): FetchProblem? {
-        when (val image = download(address)) {
+        when (val image = gate.takeTurn { download(address) }) {
             is ImageResult.Image -> {
                 if (store(key, image.bytes)) {
                     current.update { it.copy(found = it.found + 1) }

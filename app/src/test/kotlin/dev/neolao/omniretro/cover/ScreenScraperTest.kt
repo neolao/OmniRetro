@@ -268,4 +268,152 @@ class ScreenScraperTest {
         }
         assertEquals(ImageResult.Failed, resultOfImage(200) { throw IOException("too large") })
     }
+
+    private fun searchJson(vararg games: String) = """{"response":{"jeux":[${games.joinToString(",")}]}}"""
+
+    private fun name(
+        region: String,
+        text: String,
+    ) = """{"region":"$region","text":"$text"}"""
+
+    private fun game(
+        names: List<String>,
+        medias: List<String>,
+        console: String = "Game Boy Advance",
+    ) = """{"noms":[${names.joinToString(
+        ",",
+    )}],"systeme":{"id":12,"text":"$console"},"medias":[${medias.joinToString(",")}]}"""
+
+    private fun gamesIn(json: String): List<FoundGame> {
+        val result = resultOfSearch(200) { json }
+        assertTrue(result.toString(), result is SearchResult.Games)
+        return (result as SearchResult.Games).games
+    }
+
+    @Test
+    fun `search address carries the text, the system id and the account, encoded`() {
+        val address =
+            searchAddress(
+                ScreenScraperAccess(ScreenScraperDeveloper("dev", "secret"), ScreenScraperAccount("me", "a=b")),
+                "gba",
+                "Pokémon & Co",
+            )
+        assertEquals(
+            "https://www.screenscraper.fr/api2/jeuRecherche.php?devid=dev&devpassword=secret&softname=OmniRetro" +
+                "&output=json&recherche=Pok%C3%A9mon%20%26%20Co&systemeid=12&ssid=me&sspassword=a%3Db",
+            address,
+        )
+    }
+
+    @Test
+    fun `search address leaves out the system id of a system that has none`() {
+        assertEquals(
+            "https://www.screenscraper.fr/api2/jeuRecherche.php?devid=dev&devpassword=secret&softname=OmniRetro" +
+                "&output=json&recherche=pacman",
+            searchAddress(access, "arcade", "pacman"),
+        )
+    }
+
+    @Test
+    fun `search finds each game with its name, console and front cover`() {
+        val body =
+            searchJson(
+                game(listOf(name("us", "Metroid Fusion")), listOf(media("box-2D", "us", "https://x/a b.png"))),
+                game(listOf(name("eu", "Metroid")), listOf(media("box-2D", "eu", "https://x/b.png")), "NES"),
+            )
+        assertEquals(
+            listOf(
+                FoundGame("Metroid Fusion", "Game Boy Advance", "https://x/a%20b.png"),
+                FoundGame("Metroid", "NES", "https://x/b.png"),
+            ),
+            gamesIn(body),
+        )
+    }
+
+    @Test
+    fun `search names a game from the world, Europe, United States, ScreenScraper then any region`() {
+        val cover = listOf(media("box-2D", "wor", "https://x/a.png"))
+        val names =
+            listOf(
+                name("jp", "Japan"),
+                name("ss", "Own"),
+                name("us", "States"),
+                name("eu", "Europe"),
+                name("wor", "World"),
+            )
+        assertEquals("World", gamesIn(searchJson(game(names, cover))).single().name)
+        assertEquals("Europe", gamesIn(searchJson(game(names.dropLast(1), cover))).single().name)
+        assertEquals("States", gamesIn(searchJson(game(names.dropLast(2), cover))).single().name)
+        assertEquals("Own", gamesIn(searchJson(game(names.dropLast(3), cover))).single().name)
+        assertEquals("Japan", gamesIn(searchJson(game(names.take(1), cover))).single().name)
+    }
+
+    @Test
+    fun `search skips a game with no name, no front cover or nothing at all`() {
+        val cover = listOf(media("box-2D", "wor", "https://x/a.png"))
+        val body =
+            searchJson(
+                game(emptyList(), cover),
+                game(listOf(name("us", "")), cover),
+                game(listOf(name("us", "No cover")), listOf(media("ss", "us", "https://x/ss.png"))),
+                "{}",
+                "5",
+                game(listOf(name("us", "Kept")), cover),
+            )
+        assertEquals(listOf("Kept"), gamesIn(body).map { it.name })
+    }
+
+    @Test
+    fun `search finds nothing when the games are missing, empty or all unusable`() {
+        assertEquals(emptyList<FoundGame>(), gamesIn("""{"response":{}}"""))
+        assertEquals(emptyList<FoundGame>(), gamesIn("""{"response":{"jeux":[]}}"""))
+        assertEquals(emptyList<FoundGame>(), gamesIn(searchJson("{}", "{}")))
+        assertEquals(SearchResult.Games(emptyList()), resultOfSearch(404) { error("body must not be read") })
+    }
+
+    @Test
+    fun `search shows an empty console when the service gives none`() {
+        val body =
+            searchJson("""{"noms":[${name("us", "Solo")}],"medias":[${media("box-2D", "us", "https://x/a.png")}]}""")
+        assertEquals(FoundGame("Solo", "", "https://x/a.png"), gamesIn(body).single())
+    }
+
+    @Test
+    fun `search answers that are not the expected JSON are a problem`() {
+        for (text in listOf("", "<html>Maintenance</html>", "{}", "[]")) {
+            assertEquals(text, SearchResult.Problem(FetchProblem.Unreachable), resultOfSearch(200) { text })
+        }
+    }
+
+    @Test
+    fun `search statuses are the problems of a lookup`() {
+        val unread = { error("body must not be read") }
+        assertEquals(SearchResult.Problem(FetchProblem.TooFast), resultOfSearch(429, unread))
+        assertEquals(SearchResult.Problem(FetchProblem.DailyLimit), resultOfSearch(430, unread))
+        assertEquals(SearchResult.Problem(FetchProblem.DailyLimit), resultOfSearch(431, unread))
+        assertEquals(SearchResult.Problem(FetchProblem.Refused), resultOfSearch(403, unread))
+        assertEquals(SearchResult.Problem(FetchProblem.Refused), resultOfSearch(426, unread))
+        assertEquals(SearchResult.Problem(FetchProblem.Unreachable), resultOfSearch(401, unread))
+        assertEquals(SearchResult.Problem(FetchProblem.Unreachable), resultOfSearch(423, unread))
+        assertEquals(SearchResult.Problem(FetchProblem.Unreachable), resultOfSearch(500, unread))
+    }
+
+    @Test
+    fun `a search read that fails is a problem whatever its kind`() {
+        assertEquals(
+            SearchResult.Problem(FetchProblem.Unreachable),
+            resultOfSearch(200) { throw SocketTimeoutException("slow") },
+        )
+        assertEquals(
+            SearchResult.Problem(FetchProblem.Unreachable),
+            resultOfSearch(200) { throw UnknownHostException("offline") },
+        )
+    }
+
+    @Test
+    fun `search keeps at most 30 games of an answer`() {
+        val cover = listOf(media("box-2D", "wor", "https://x/a.png"))
+        val body = searchJson(*Array(31) { game(listOf(name("wor", "Game $it")), cover) })
+        assertEquals((0 until 30).map { "Game $it" }, gamesIn(body).map { it.name })
+    }
 }

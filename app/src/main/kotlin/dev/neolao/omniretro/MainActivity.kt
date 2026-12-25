@@ -209,6 +209,7 @@ class MainActivity : ComponentActivity() {
                     states = states,
                     covers = app.customCovers,
                     fetchedCovers = app.fetchedCovers,
+                    coverSearch = app.coverSearch,
                     onFetchCover = app.coverFetcher::request,
                     backups = backups,
                     saveFolderVersion = saveFolderVersion,

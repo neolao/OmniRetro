@@ -11,8 +11,13 @@ import java.net.URLEncoder
 import kotlin.io.encoding.Base64
 
 private const val LOOKUP_ADDRESS = "https://www.screenscraper.fr/api2/jeuInfos.php"
+private const val SEARCH_ADDRESS = "https://www.screenscraper.fr/api2/jeuRecherche.php"
 private const val COVER_TYPE = "box-2D"
 private val PREFERRED_REGIONS = listOf("wor", "eu", "us")
+
+// The service documents up to 30 games in an answer.
+private const val MAX_GAMES = 30
+private val NAME_REGIONS = PREFERRED_REGIONS + "ss"
 private const val HTTP_OK = 200
 private const val HTTP_NOT_FOUND = 404
 private const val HTTP_TOO_MANY_REQUESTS = 429
@@ -120,30 +125,62 @@ fun lookupAddress(
     if (systemId == null) {
         return null
     }
+    val ownParameters =
+        listOf(
+            "crc" to crcText(crc).uppercase(),
+            "systemeid" to systemId.toString(),
+            "romtype" to "rom",
+        )
+    return addressOf(LOOKUP_ADDRESS, access, ownParameters)
+}
+
+/**
+ * The address asking ScreenScraper for the games called [text], on [system] unless it has no id (arcade).
+ * It carries the passwords in its query string: never log it.
+ */
+fun searchAddress(
+    access: ScreenScraperAccess,
+    system: String,
+    text: String,
+): String {
+    val ownParameters = mutableListOf("recherche" to text)
+    val systemId = screenScraperSystemId(system)
+    if (systemId != null) {
+        ownParameters.add("systemeid" to systemId.toString())
+    }
+    return addressOf(SEARCH_ADDRESS, access, ownParameters)
+}
+
+private fun addressOf(
+    base: String,
+    access: ScreenScraperAccess,
+    ownParameters: List<Pair<String, String>>,
+): String {
     val parameters =
         mutableListOf(
             "devid" to access.developer.id,
             "devpassword" to access.developer.password,
             "softname" to AppInfo.NAME,
             "output" to "json",
-            "crc" to crcText(crc).uppercase(),
-            "systemeid" to systemId.toString(),
-            "romtype" to "rom",
         )
+    parameters.addAll(ownParameters)
     if (access.account.login.isNotEmpty()) {
         parameters.add("ssid" to access.account.login)
         parameters.add("sspassword" to access.account.password)
     }
     val query = parameters.joinToString("&") { (name, value) -> "$name=${encoded(value)}" }
-    return "$LOOKUP_ADDRESS?$query"
+    return "$base?$query"
 }
 
 private fun encoded(value: String): String = URLEncoder.encode(value, "UTF-8").replace("+", "%20")
 
 /** The game object of an answer; null when [json] is garbled or holds none. */
-private fun gameOf(json: String): JSONObject? {
+private fun gameOf(json: String): JSONObject? = responseOf(json)?.optJSONObject("jeu")
+
+/** The "response" object of an answer; null when [json] is garbled or holds none. */
+private fun responseOf(json: String): JSONObject? {
     try {
-        return JSONObject(json).optJSONObject("response")?.optJSONObject("jeu")
+        return JSONObject(json).optJSONObject("response")
     } catch (_: JSONException) {
         return null
     }
@@ -162,13 +199,37 @@ private fun coverAddressOf(game: JSONObject): String? {
             }
         }
     }
-    for (region in PREFERRED_REGIONS) {
-        val preferred = covers[region]
+    return preferredByRegion(covers, PREFERRED_REGIONS)
+}
+
+/** The value of the first of [order] that has one, else any; null when there is none. */
+private fun preferredByRegion(
+    byRegion: Map<String, String>,
+    order: List<String>,
+): String? {
+    for (region in order) {
+        val preferred = byRegion[region]
         if (preferred != null) {
             return preferred
         }
     }
-    return covers.values.firstOrNull()
+    return byRegion.values.firstOrNull()
+}
+
+/** The name of [game] in the world, Europe, United States, then ScreenScraper's own, then any region; null if none. */
+private fun nameOf(game: JSONObject): String? {
+    val names = game.optJSONArray("noms") ?: JSONArray()
+    val byRegion = mutableMapOf<String, String>()
+    for (index in 0 until names.length()) {
+        val name = names.optJSONObject(index)
+        if (name != null) {
+            val text = name.optString("text")
+            if (text.isNotEmpty()) {
+                byRegion.putIfAbsent(name.optString("region"), text)
+            }
+        }
+    }
+    return preferredByRegion(byRegion, NAME_REGIONS)
 }
 
 /**
@@ -230,11 +291,8 @@ fun resultOfReadFailure(failure: IOException): ScreenScraperResult {
     return ScreenScraperResult.Unreachable
 }
 
-/** Maps the HTTP [status] of a lookup to its result; [body] is only read on a 200. */
-fun resultOfLookup(
-    status: Int,
-    body: () -> String,
-): ScreenScraperResult {
+/** The result of a non-200 [status]; null for a 200, whose body tells. */
+private fun resultOfStatus(status: Int): ScreenScraperResult? {
     if (status == HTTP_NOT_FOUND) {
         return ScreenScraperResult.NoCover
     }
@@ -253,12 +311,36 @@ fun resultOfLookup(
     if (status != HTTP_OK) {
         return ScreenScraperResult.NoAnswer
     }
+    return null
+}
+
+/** [parse] of the text of a 200 answer; [ended] of the result of any other status or of a failed read. */
+internal fun <T> answerOf(
+    status: Int,
+    body: () -> String,
+    ended: (ScreenScraperResult) -> T,
+    parse: (String) -> T,
+): T {
+    val byStatus = resultOfStatus(status)
+    if (byStatus != null) {
+        return ended(byStatus)
+    }
     val text: String
     try {
         text = body()
     } catch (failure: IOException) {
-        return resultOfReadFailure(failure)
+        return ended(resultOfReadFailure(failure))
     }
+    return parse(text)
+}
+
+/** Maps the HTTP [status] of a lookup to its result; [body] is only read on a 200. */
+fun resultOfLookup(
+    status: Int,
+    body: () -> String,
+): ScreenScraperResult = answerOf(status, body, { it }, ::lookupResultOf)
+
+internal fun lookupResultOf(text: String): ScreenScraperResult {
     val game = gameOf(text)
     if (game == null) {
         return ScreenScraperResult.NoAnswer
@@ -268,6 +350,76 @@ fun resultOfLookup(
         return ScreenScraperResult.NoCover
     }
     return ScreenScraperResult.Found(address)
+}
+
+data class FoundGame(
+    val name: String,
+    val console: String,
+    val coverAddress: String,
+)
+
+sealed interface SearchResult {
+    /** The games found, most likely first; none when the service knows no such game. */
+    data class Games(
+        val games: List<FoundGame>,
+    ) : SearchResult
+
+    data class Problem(
+        val kind: FetchProblem,
+    ) : SearchResult
+}
+
+/** Maps the HTTP [status] of a search to its result; [body] is only read on a 200. */
+fun resultOfSearch(
+    status: Int,
+    body: () -> String,
+): SearchResult = answerOf(status, body, ::searchEnded, ::searchResultOf)
+
+internal fun searchEnded(result: ScreenScraperResult): SearchResult {
+    val problem = problemOf(result)
+    if (problem == null) {
+        return SearchResult.Games(emptyList())
+    }
+    return SearchResult.Problem(problem)
+}
+
+/** The problem a result stands for; null when it is not one (a cover found, or none for the game). */
+fun problemOf(result: ScreenScraperResult): FetchProblem? =
+    when (result) {
+        is ScreenScraperResult.Found, ScreenScraperResult.NoCover -> null
+        ScreenScraperResult.TooFast -> FetchProblem.TooFast
+        ScreenScraperResult.DailyLimit -> FetchProblem.DailyLimit
+        ScreenScraperResult.Refused -> FetchProblem.Refused
+        ScreenScraperResult.NoAnswer, ScreenScraperResult.Unreachable -> FetchProblem.Unreachable
+    }
+
+internal fun searchResultOf(text: String): SearchResult {
+    val answer = responseOf(text)
+    if (answer == null) {
+        return SearchResult.Problem(FetchProblem.Unreachable)
+    }
+    val entries = answer.optJSONArray("jeux") ?: JSONArray()
+    val games = mutableListOf<FoundGame>()
+    for (index in 0 until entries.length()) {
+        val game = foundGameOf(entries.optJSONObject(index))
+        if (game != null) {
+            games.add(game)
+        }
+    }
+    return SearchResult.Games(games.take(MAX_GAMES))
+}
+
+private fun foundGameOf(entry: JSONObject?): FoundGame? {
+    if (entry == null) {
+        return null
+    }
+    val name = nameOf(entry)
+    val address = coverAddressOf(entry)
+    if (name == null || address == null) {
+        return null
+    }
+    val console = entry.optJSONObject("systeme")?.optString("text").orEmpty()
+    return FoundGame(name, console, address)
 }
 
 /** What downloading the image at a cover address gave. */

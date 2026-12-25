@@ -42,8 +42,6 @@ fun rememberCoverPicker(covers: KeptCovers): CoverPicker {
     var removing by remember { mutableStateOf<Game?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
     var working by remember { mutableStateOf(false) }
-    val invalid = stringResource(R.string.cover_image_invalid)
-    val saveFailed = stringResource(R.string.cover_save_failed)
     val removeFailed = stringResource(R.string.cover_remove_failed)
 
     fun start(action: suspend () -> Unit) {
@@ -65,11 +63,9 @@ fun rememberCoverPicker(covers: KeptCovers): CoverPicker {
             val key = targetKey?.let { gameKeyOf(it) }
             if (uri != null && key != null) {
                 start {
-                    val jpeg = coverJpegOf(context, uri)
-                    if (jpeg == null) {
-                        notice = invalid
-                    } else if (!covers.set(key, jpeg)) {
-                        notice = saveFailed
+                    val failure = keepAsCover(covers, key, coverJpegOf(context, uri))
+                    if (failure != null) {
+                        notice = context.getString(failure)
                     }
                 }
             }

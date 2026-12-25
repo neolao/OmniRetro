@@ -537,6 +537,15 @@
     <string name="cover_remove_message">La jaquette automatique revient. Votre image n\'est pas conservée.</string>
     <string name="cover_remove_confirm">Retirer</string>
     <string name="cover_remove_failed">La jaquette n\'a pas pu être retirée.</string>
+    <string name="cover_search_title">Chercher une jaquette</string>
+    <string name="cover_search_name">Nom du jeu</string>
+    <string name="cover_search_button">Chercher</string>
+    <string name="cover_search_searching">Recherche en cours…</string>
+    <string name="cover_search_empty">Aucune jaquette trouvée. Essayez un nom plus court.</string>
+    <string name="cover_search_pick">Choisissez une jaquette</string>
+    <string name="cover_search_unavailable">Image indisponible</string>
+    <string name="cover_search_too_fast">ScreenScraper demande de ralentir. Réessayez dans un instant.</string>
+    <string name="cover_search_unreachable">ScreenScraper ne répond pas. Vérifiez votre connexion, puis réessayez.</string>
     <string name="config_import_invalid">Ce fichier n\'est pas une configuration de jeu OmniRetro.</string>
     <string name="config_import_made_on">Créée sur %1$s %2$s, Android %3$s, OmniRetro %4$s</string>
     <string name="config_import_made_for">Créée pour %1$s</string>

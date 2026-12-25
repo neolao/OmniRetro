@@ -42,6 +42,8 @@ class GameMenuActions(
     /** Null where the system folder picker is missing: it stands in for the file pickers and the share sheet, so the entry is not shown. */
     val onExportConfig: (() -> Unit)?,
     val onImportConfig: (() -> Unit)?,
+    /** Null when covers from ScreenScraper are not wanted: the entry is then not shown. */
+    val onSearchCover: (() -> Unit)?,
     /** Null where the file picker is missing; the entry reads "Change" when [onRemoveCover] shows a cover is set. */
     val onChooseCover: (() -> Unit)?,
     /** Null when no custom cover is set. */
@@ -120,6 +122,12 @@ fun GameMenu(
                 MenuEntry(stringResource(R.string.game_menu_import_config)) {
                     actions.onDismiss()
                     importConfig()
+                }
+            }
+            actions.onSearchCover?.let { searchCover ->
+                MenuEntry(stringResource(R.string.cover_search_title)) {
+                    actions.onDismiss()
+                    searchCover()
                 }
             }
             actions.onChooseCover?.let { chooseCover ->

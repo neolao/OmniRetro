@@ -33,6 +33,7 @@
 | Systems tab — list | Systems tab | `home/Tabs.kt:95-122` | systems with game counts | `.ux/captures/baseline/systems.png` |
 | Systems tab — a system's games | tap a system | `home/Tabs.kt:101-104,151`, `home/GameRows.kt:71` | games of one system | `.ux/captures/baseline/system-games.png` |
 | Search tab | Search tab | `home/Tabs.kt:125-148` | find a game by title | `.ux/captures/baseline/search.png` |
+| Cover search | game menu > Search for a cover | `home/CoverSearchScreen.kt` | suggested name to edit, Search, covers found in a grid (waiting, loaded, unavailable), searching, no result, problem | — |
 | Settings tab | Settings tab | `settings/SettingsScreen.kt`, `settings/*Section.kt` | folders, resume, save write, orientation, fast forward, rewind, covers (with the ScreenScraper switch, its account dialog, a status line and a deletion row), consoles, ROM and BIOS folders, updates | `.ux/captures/baseline/settings-1.png`…`settings-5.png`, `.ux/captures/baseline/settings-landscape.png` |
 | Console screen | Settings › Consoles › a console | `settings/ConsoleScreen.kt`, `settings/DisplaySection.kt`, `settings/CoreOptionsSection.kt`, `settings/TouchProfilesSection.kt` | per-console display, core options, touch profiles | `.ux/captures/baseline/console-screen.png`, `.ux/captures/baseline/console-screen-2.png` |
 | Save states screen | long press a game › Save states | `home/SaveStatesScreen.kt` | view and delete states | none — needs a game with states |

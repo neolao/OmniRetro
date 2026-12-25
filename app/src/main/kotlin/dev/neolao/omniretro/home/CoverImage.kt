@@ -10,6 +10,9 @@ import coil.imageLoader
 import coil.request.CachePolicy
 import coil.request.ImageRequest
 import coil.size.Precision
+import dev.neolao.omniretro.R
+import dev.neolao.omniretro.cover.KeptCovers
+import dev.neolao.omniretro.library.GameKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -31,6 +34,14 @@ suspend fun coverJpegOf(
     if (bytes == null) {
         return null
     }
+    return coverJpegOf(context, bytes)
+}
+
+/** The image [bytes] made into a cover, like the one of a picked file; null when it is not an image. */
+suspend fun coverJpegOf(
+    context: Context,
+    bytes: ByteArray,
+): ByteArray? {
     // Coil applies the orientation a camera writes; an inexact size keeps it from enlarging a small image.
     val request =
         ImageRequest
@@ -46,6 +57,21 @@ suspend fun coverJpegOf(
         return null
     }
     return withContext(Dispatchers.Default) { jpegOf(drawable.toBitmap()) }
+}
+
+/** Keeps [jpeg] as the custom cover of [key]; the text id of the failure, null when it is kept. */
+suspend fun keepAsCover(
+    covers: KeptCovers,
+    key: GameKey,
+    jpeg: ByteArray?,
+): Int? {
+    if (jpeg == null) {
+        return R.string.cover_image_invalid
+    }
+    if (!covers.set(key, jpeg)) {
+        return R.string.cover_save_failed
+    }
+    return null
 }
 
 /** A JPEG has no transparency: the [picture] is drawn on white. */

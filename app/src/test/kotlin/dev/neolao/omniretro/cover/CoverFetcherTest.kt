@@ -56,7 +56,7 @@ class CoverFetcherTest {
                 }
                 storeWorks
             },
-            delayBetween = {},
+            gate = RequestGate {},
             memory = memory,
         )
 
@@ -411,7 +411,7 @@ class CoverFetcherTest {
     fun `starting over during a lookup ends idle and asks a game requested afterwards`() {
         val release = CompletableDeferred<Unit>()
         val started = CompletableDeferred<Unit>()
-        val gate =
+        val blockedFetcher =
             CoverFetcher(
                 scope = scope,
                 access = { access },
@@ -424,16 +424,16 @@ class CoverFetcherTest {
                 },
                 download = { image },
                 store = { _, _ -> true },
-                delayBetween = {},
+                gate = RequestGate {},
                 memory = LookupMemory(File(folder.root, "gate.tsv"), { clock }),
             )
-        gate.request(first)
-        gate.request(second)
+        blockedFetcher.request(first)
+        blockedFetcher.request(second)
         runBlocking { withTimeout(5000) { started.await() } }
-        gate.startOver()
-        gate.request(second)
+        blockedFetcher.startOver()
+        blockedFetcher.request(second)
         release.complete(Unit)
-        assertEquals(FetchState.Idle, finished(gate).state)
+        assertEquals(FetchState.Idle, finished(blockedFetcher).state)
         assertEquals(listOf(first, second), asked.toList())
     }
 
@@ -537,7 +537,7 @@ class CoverFetcherTest {
                 },
                 download = { image },
                 store = { _, _ -> true },
-                delayBetween = {},
+                gate = RequestGate {},
                 memory = memory,
             )
         slow.request(first)
@@ -620,5 +620,52 @@ class CoverFetcherTest {
         assertEquals(FetchState.Idle, finished(fetcher).state)
         assertEquals(listOf(first, first), asked.toList())
         assertEquals(1, fetcher.status.value.found)
+    }
+
+    @Test
+    fun `each request of a game, the lookup then the image, goes through the gate with its gap`() {
+        val events = Collections.synchronizedList(mutableListOf<String>())
+        val fetcher =
+            CoverFetcher(
+                scope = scope,
+                access = { access },
+                isKept = { false },
+                lookup = { _, _, _ ->
+                    events.add("lookup")
+                    ScreenScraperResult.Found("https://x/a.png")
+                },
+                download = {
+                    events.add("image")
+                    image
+                },
+                store = { _, _ -> true },
+                gate = RequestGate { events.add("gap") },
+                memory = LookupMemory(File(folder.root, "events.tsv"), { clock }),
+            )
+        fetcher.request(first)
+        finished(fetcher)
+        assertEquals(listOf("lookup", "gap", "image", "gap"), events.toList())
+    }
+
+    @Test
+    fun `a game with no cover costs one gap, and a kept one none`() {
+        var gaps = 0
+        stored[second] = byteArrayOf(1)
+        answer = { ScreenScraperResult.NoCover }
+        val fetcher =
+            CoverFetcher(
+                scope = scope,
+                access = { access },
+                isKept = { it in stored },
+                lookup = { _, system, crc -> answer(GameKey(system, crc)) },
+                download = { image },
+                store = { _, _ -> true },
+                gate = RequestGate { gaps++ },
+                memory = LookupMemory(File(folder.root, "gaps.tsv"), { clock }),
+            )
+        fetcher.request(first)
+        fetcher.request(second)
+        finished(fetcher)
+        assertEquals(1, gaps)
     }
 }

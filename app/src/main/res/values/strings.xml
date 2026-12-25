@@ -538,6 +538,15 @@
     <string name="cover_remove_message">The automatic cover comes back. Your image is not kept.</string>
     <string name="cover_remove_confirm">Remove</string>
     <string name="cover_remove_failed">The cover could not be removed.</string>
+    <string name="cover_search_title">Search for a cover</string>
+    <string name="cover_search_name">Game name</string>
+    <string name="cover_search_button">Search</string>
+    <string name="cover_search_searching">Searching…</string>
+    <string name="cover_search_empty">No cover found. Try a shorter name.</string>
+    <string name="cover_search_pick">Pick a cover</string>
+    <string name="cover_search_unavailable">Image unavailable</string>
+    <string name="cover_search_too_fast">ScreenScraper asks to slow down. Try again in a moment.</string>
+    <string name="cover_search_unreachable">ScreenScraper does not answer. Check your connection, then try again.</string>
     <string name="config_import_invalid">This file is not an OmniRetro game config.</string>
     <string name="config_import_made_on">Made on %1$s %2$s, Android %3$s, OmniRetro %4$s</string>
     <string name="config_import_made_for">Made for %1$s</string>

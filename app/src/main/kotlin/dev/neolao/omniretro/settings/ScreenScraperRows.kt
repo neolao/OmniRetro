@@ -146,7 +146,7 @@ private fun FetchStatusLine(status: FetchStatus) {
     }
 }
 
-private fun problemText(problem: FetchProblem): Int =
+internal fun problemText(problem: FetchProblem): Int =
     when (problem) {
         FetchProblem.TooFast -> R.string.settings_screenscraper_too_fast
         FetchProblem.DailyLimit -> R.string.settings_screenscraper_daily_limit
