@@ -88,7 +88,8 @@
     <string name="settings_screenscraper_password">Mot de passe</string>
     <string name="settings_screenscraper_save">Enregistrer</string>
     <string name="settings_screenscraper_working">Recherche de jaquettes…</string>
-    <string name="settings_screenscraper_quota">Le quota ScreenScraper est épuisé. OmniRetro réessaiera à votre retour dans l\'application.</string>
+    <string name="settings_screenscraper_too_fast">ScreenScraper demande de ralentir. OmniRetro réessaiera à votre retour dans l\'application.</string>
+    <string name="settings_screenscraper_daily_limit">Le quota ScreenScraper du jour est épuisé. OmniRetro attend 24 heures avant de réessayer.</string>
     <string name="settings_screenscraper_refused">ScreenScraper a refusé l\'accès. Vérifiez votre compte ScreenScraper, ou mettez OmniRetro à jour.</string>
     <string name="settings_screenscraper_unreachable">ScreenScraper est injoignable. OmniRetro réessaiera à votre retour dans l\'application.</string>
     <string name="settings_screenscraper_delete">Supprimer les jaquettes de ScreenScraper</string>

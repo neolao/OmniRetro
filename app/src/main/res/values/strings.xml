@@ -89,7 +89,8 @@
     <string name="settings_screenscraper_password">Password</string>
     <string name="settings_screenscraper_save">Save</string>
     <string name="settings_screenscraper_working">Looking for covers…</string>
-    <string name="settings_screenscraper_quota">The ScreenScraper quota is used up. OmniRetro tries again when you come back to it.</string>
+    <string name="settings_screenscraper_too_fast">ScreenScraper asks to slow down. OmniRetro tries again when you come back to it.</string>
+    <string name="settings_screenscraper_daily_limit">The daily ScreenScraper quota is used up. OmniRetro waits 24 hours before trying again.</string>
     <string name="settings_screenscraper_refused">ScreenScraper refused the access. Check your ScreenScraper account, or update OmniRetro.</string>
     <string name="settings_screenscraper_unreachable">ScreenScraper cannot be reached. OmniRetro tries again when you come back to it.</string>
     <string name="settings_screenscraper_delete">Delete ScreenScraper covers</string>

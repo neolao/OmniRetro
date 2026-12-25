@@ -18,6 +18,7 @@ import dev.neolao.omniretro.bios.refreshBios
 import dev.neolao.omniretro.bios.systemDirectory
 import dev.neolao.omniretro.cover.CoverFetcher
 import dev.neolao.omniretro.cover.KeptCovers
+import dev.neolao.omniretro.cover.LookupMemory
 import dev.neolao.omniretro.cover.MissingCovers
 import dev.neolao.omniretro.cover.downloadImage
 import dev.neolao.omniretro.cover.lookupCover
@@ -187,6 +188,7 @@ class OmniRetroApplication :
             download = ::downloadImage,
             store = { key, image -> fetchedCovers.set(key, image) },
             delayBetween = { delay(COVER_LOOKUP_GAP_MS) },
+            memory = LookupMemory(File(filesDir, "screenscraper-lookups.tsv"), System::currentTimeMillis),
         )
     }
 

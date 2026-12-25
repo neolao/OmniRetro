@@ -8,7 +8,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-enum class FetchProblem { OverQuota, Refused, Unreachable }
+enum class FetchProblem {
+    /** The service asks to slow down; [CoverFetcher.resume] tries again. */
+    TooFast,
+
+    /** The quota of the day is spent: no lookup for 24 hours. */
+    DailyLimit,
+    Refused,
+    Unreachable,
+}
 
 sealed interface FetchState {
     data object Idle : FetchState
@@ -30,16 +38,19 @@ data class FetchStatus(
 /**
  * Fetches the covers of the requested games from ScreenScraper, one at a time in the order requested, [delayBetween]
  * each. [access] is null when covers are not wanted from it. A game is asked once until [startOver], and not at all when
- * its cover [isKept]. A problem pauses the queue, with the game it met still first.
+ * its cover [isKept] or when [memory] says ScreenScraper has no usable cover for it. A problem pauses the queue, with the game
+ * it met still first; with the daily limit [memory] also refuses every lookup of that login for 24 hours, so
+ * [resume] tries again by itself once they are over.
  */
 class CoverFetcher(
     private val scope: CoroutineScope,
     private val access: () -> ScreenScraperAccess?,
     private val isKept: suspend (GameKey) -> Boolean,
     private val lookup: suspend (ScreenScraperAccess, String, Long) -> ScreenScraperResult,
-    private val download: suspend (String) -> ByteArray?,
+    private val download: suspend (String) -> ImageResult,
     private val store: suspend (GameKey, ByteArray) -> Boolean,
     private val delayBetween: suspend () -> Unit,
+    private val memory: LookupMemory,
 ) {
     private val lock = Any()
     private val queue = ArrayDeque<GameKey>()
@@ -109,6 +120,13 @@ class CoverFetcher(
                 forget(key)
                 continue
             }
+            if (memory.hasNoCover(key)) {
+                continue
+            }
+            if (memory.isDailyLimited(used.account.login)) {
+                pause(key, FetchProblem.DailyLimit)
+                return
+            }
             val problem = fetchOrFail(key, used)
             // A problem met with an access replaced since then says nothing of the new one.
             if (problem != null && access() == used) {
@@ -164,24 +182,45 @@ class CoverFetcher(
         access: ScreenScraperAccess,
     ): FetchProblem? =
         when (val result = lookup(access, key.system, key.crc)) {
-            is ScreenScraperResult.Found -> {
-                keep(key, result.coverAddress)
+            is ScreenScraperResult.Found -> keep(key, result.coverAddress, access)
+            ScreenScraperResult.NoCover -> {
+                memory.rememberNoCover(key)
                 null
             }
-            ScreenScraperResult.NoCover -> null
-            ScreenScraperResult.OverQuota -> FetchProblem.OverQuota
+            ScreenScraperResult.TooFast -> FetchProblem.TooFast
+            ScreenScraperResult.DailyLimit -> dailyLimit(access)
             ScreenScraperResult.Refused -> FetchProblem.Refused
             ScreenScraperResult.Unreachable -> FetchProblem.Unreachable
         }
 
-    /** One image that fails is skipped, and not asked again until [startOver]. */
+    private fun dailyLimit(access: ScreenScraperAccess): FetchProblem {
+        memory.rememberDailyLimit(access.account.login)
+        return FetchProblem.DailyLimit
+    }
+
+    /**
+     * Downloads and stores the cover. An address with no usable image is remembered like a game with no cover; a failed
+     * download or store is only skipped, so that a restart asks again.
+     */
     private suspend fun keep(
         key: GameKey,
         address: String,
-    ) {
-        val image = download(address)
-        if (image != null && store(key, image)) {
-            current.update { it.copy(found = it.found + 1) }
+        access: ScreenScraperAccess,
+    ): FetchProblem? {
+        when (val image = download(address)) {
+            is ImageResult.Image -> {
+                if (store(key, image.bytes)) {
+                    current.update { it.copy(found = it.found + 1) }
+                }
+                return null
+            }
+            ImageResult.NoImage -> {
+                memory.rememberNoCover(key)
+                return null
+            }
+            ImageResult.TooFast -> return FetchProblem.TooFast
+            ImageResult.DailyLimit -> return dailyLimit(access)
+            ImageResult.Failed -> return null
         }
     }
 }

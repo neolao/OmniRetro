@@ -148,7 +148,8 @@ private fun FetchStatusLine(status: FetchStatus) {
 
 private fun problemText(problem: FetchProblem): Int =
     when (problem) {
-        FetchProblem.OverQuota -> R.string.settings_screenscraper_quota
+        FetchProblem.TooFast -> R.string.settings_screenscraper_too_fast
+        FetchProblem.DailyLimit -> R.string.settings_screenscraper_daily_limit
         FetchProblem.Refused -> R.string.settings_screenscraper_refused
         FetchProblem.Unreachable -> R.string.settings_screenscraper_unreachable
     }

@@ -16,6 +16,15 @@ class ScreenScraperTest {
 
     private fun json(vararg medias: String) = """{"response":{"jeu":{"medias":[${medias.joinToString(",")}]}}}"""
 
+    private fun coverAddressIn(json: String): String? {
+        val result = resultOfLookup(200) { json }
+        if (result is ScreenScraperResult.Found) {
+            return result.coverAddress
+        }
+        assertEquals(ScreenScraperResult.NoCover, result)
+        return null
+    }
+
     private fun media(
         type: String,
         region: String,
@@ -94,27 +103,18 @@ class ScreenScraperTest {
         val europe = media("box-2D", "eu", "https://x/eu.png")
         val us = media("box-2D", "us", "https://x/us.png")
         val japan = media("box-2D", "jp", "https://x/jp.png")
-        assertEquals("https://x/wor.png", parseCoverAddress(json(japan, us, europe, world)))
-        assertEquals("https://x/eu.png", parseCoverAddress(json(japan, us, europe)))
-        assertEquals("https://x/us.png", parseCoverAddress(json(japan, us)))
-        assertEquals("https://x/jp.png", parseCoverAddress(json(japan)))
+        assertEquals("https://x/wor.png", coverAddressIn(json(japan, us, europe, world)))
+        assertEquals("https://x/eu.png", coverAddressIn(json(japan, us, europe)))
+        assertEquals("https://x/us.png", coverAddressIn(json(japan, us)))
+        assertEquals("https://x/jp.png", coverAddressIn(json(japan)))
     }
 
     @Test
     fun `cover address ignores other media types`() {
         val screenshot = media("ss", "wor", "https://x/ss.png")
         val back = media("box-2D-back", "wor", "https://x/back.png")
-        assertNull(parseCoverAddress(json(screenshot, back)))
-        assertEquals("https://x/jp.png", parseCoverAddress(json(screenshot, media("box-2D", "jp", "https://x/jp.png"))))
-    }
-
-    @Test
-    fun `cover address is null for garbled, empty or unexpected JSON`() {
-        assertNull(parseCoverAddress(""))
-        assertNull(parseCoverAddress("Erreur : jeu non trouvée"))
-        assertNull(parseCoverAddress("{}"))
-        assertNull(parseCoverAddress("""{"response":{"jeu":{}}}"""))
-        assertNull(parseCoverAddress(json()))
+        assertNull(coverAddressIn(json(screenshot, back)))
+        assertEquals("https://x/jp.png", coverAddressIn(json(screenshot, media("box-2D", "jp", "https://x/jp.png"))))
     }
 
     @Test
@@ -125,14 +125,35 @@ class ScreenScraperTest {
     }
 
     @Test
+    fun `a 200 that is not the expected JSON is unreachable, not no cover`() {
+        assertEquals(ScreenScraperResult.Unreachable, resultOfLookup(200) { "" })
+        assertEquals(ScreenScraperResult.Unreachable, resultOfLookup(200) { "<html>Maintenance</html>" })
+        assertEquals(ScreenScraperResult.Unreachable, resultOfLookup(200) { "{}" })
+        assertEquals(ScreenScraperResult.Unreachable, resultOfLookup(200) { """{"response":{}}""" })
+        assertEquals(ScreenScraperResult.Unreachable, resultOfLookup(200) { """{"response":{"jeu":[]}}""" })
+    }
+
+    @Test
+    fun `a 200 with a game but no medias or no front cover is no cover`() {
+        assertEquals(ScreenScraperResult.NoCover, resultOfLookup(200) { """{"response":{"jeu":{}}}""" })
+        val back = media("box-2D-back", "wor", "https://x/back.png")
+        assertEquals(ScreenScraperResult.NoCover, resultOfLookup(200) { json(back) })
+    }
+
+    @Test
     fun `a 404 is no cover`() {
         assertEquals(ScreenScraperResult.NoCover, resultOfLookup(404) { error("body must not be read") })
     }
 
     @Test
-    fun `limits are over quota`() {
-        assertEquals(ScreenScraperResult.OverQuota, resultOfLookup(429) { "" })
-        assertEquals(ScreenScraperResult.OverQuota, resultOfLookup(430) { "" })
+    fun `429 is too fast`() {
+        assertEquals(ScreenScraperResult.TooFast, resultOfLookup(429) { "" })
+    }
+
+    @Test
+    fun `430 and 431 are the daily limit`() {
+        assertEquals(ScreenScraperResult.DailyLimit, resultOfLookup(430) { "" })
+        assertEquals(ScreenScraperResult.DailyLimit, resultOfLookup(431) { "" })
     }
 
     @Test
@@ -150,7 +171,7 @@ class ScreenScraperTest {
 
     @Test
     fun `a space in a cover address is escaped`() {
-        assertEquals("https://x/a%20b", parseCoverAddress(json(media("box-2D", "wor", "https://x/a b"))))
+        assertEquals("https://x/a%20b", coverAddressIn(json(media("box-2D", "wor", "https://x/a b"))))
     }
 
     @Test
@@ -195,5 +216,40 @@ class ScreenScraperTest {
                 readCapped(java.io.ByteArrayInputStream(ByteArray(limit + 1)))
             }.exceptionOrNull() is IOException,
         )
+    }
+
+    private val imageBytes = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 1)
+
+    @Test
+    fun `a 200 with image bytes is the image`() {
+        val result = resultOfImage(200) { imageBytes }
+        assertTrue(result is ImageResult.Image)
+        assertEquals(imageBytes.toList(), (result as ImageResult.Image).bytes.toList())
+    }
+
+    @Test
+    fun `a 404 or a 200 that is not an image is no image`() {
+        assertEquals(ImageResult.NoImage, resultOfImage(404) { error("body must not be read") })
+        assertEquals(ImageResult.NoImage, resultOfImage(200) { "Image non trouvée".toByteArray() })
+        assertEquals(ImageResult.NoImage, resultOfImage(200) { byteArrayOf() })
+    }
+
+    @Test
+    fun `an image answer of 429 is too fast and of 430 or 431 the daily limit`() {
+        assertEquals(ImageResult.TooFast, resultOfImage(429) { error("body must not be read") })
+        assertEquals(ImageResult.DailyLimit, resultOfImage(430) { error("body must not be read") })
+        assertEquals(ImageResult.DailyLimit, resultOfImage(431) { error("body must not be read") })
+    }
+
+    @Test
+    fun `other image statuses and a failed read are a failure`() {
+        for (status in listOf(301, 401, 403, 500, 503)) {
+            assertEquals(
+                status.toString(),
+                ImageResult.Failed,
+                resultOfImage(status) { error("body must not be read") },
+            )
+        }
+        assertEquals(ImageResult.Failed, resultOfImage(200) { throw IOException("too large") })
     }
 }

@@ -15,7 +15,6 @@ private val PREFERRED_REGIONS = listOf("wor", "eu", "us")
 private const val HTTP_OK = 200
 private const val HTTP_NOT_FOUND = 404
 private const val HTTP_TOO_MANY_REQUESTS = 429
-private const val HTTP_DAILY_QUOTA = 430
 private const val WEBP_MARK_OFFSET = 8
 private val IMAGE_STARTS =
     listOf(
@@ -23,6 +22,9 @@ private val IMAGE_STARTS =
         0 to byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte()),
         WEBP_MARK_OFFSET to "WEBP".toByteArray(),
     )
+
+// 430 is the quota of the day spent, 431 too many unknown games asked today.
+private val DAILY_LIMIT_STATUSES = setOf(430, 431)
 
 // 401 is the API closed to non-members: it can pass, unlike a refused developer pair (403) or software (426).
 private val REFUSED_STATUSES = setOf(403, 426)
@@ -136,9 +138,18 @@ fun lookupAddress(
 
 private fun encoded(value: String): String = URLEncoder.encode(value, "UTF-8").replace("+", "%20")
 
-/** The address of the front cover in [json], from the world, Europe, United States, then any region, spaces escaped; null if none. */
-fun parseCoverAddress(json: String): String? {
-    val medias = mediasOf(json)
+/** The game object of an answer; null when [json] is garbled or holds none. */
+private fun gameOf(json: String): JSONObject? {
+    try {
+        return JSONObject(json).optJSONObject("response")?.optJSONObject("jeu")
+    } catch (_: JSONException) {
+        return null
+    }
+}
+
+/** The address of the front cover of [game], from the world, Europe, United States, then any region, spaces escaped; null if none. */
+private fun coverAddressOf(game: JSONObject): String? {
+    val medias = game.optJSONArray("medias") ?: JSONArray()
     val covers = mutableMapOf<String, String>()
     for (index in 0 until medias.length()) {
         val media = medias.optJSONObject(index)
@@ -156,19 +167,6 @@ fun parseCoverAddress(json: String): String? {
         }
     }
     return covers.values.firstOrNull()
-}
-
-private fun mediasOf(json: String): JSONArray {
-    try {
-        val medias =
-            JSONObject(json)
-                .optJSONObject("response")
-                ?.optJSONObject("jeu")
-                ?.optJSONArray("medias")
-        return medias ?: JSONArray()
-    } catch (_: JSONException) {
-        return JSONArray()
-    }
 }
 
 /**
@@ -203,11 +201,14 @@ sealed interface ScreenScraperResult {
         val coverAddress: String,
     ) : ScreenScraperResult
 
-    /** The game is unknown to the service or has no front cover. */
+    /** The service does not know the game, or answers a game with no front cover. */
     data object NoCover : ScreenScraperResult
 
-    /** The per-minute or daily quota is spent. */
-    data object OverQuota : ScreenScraperResult
+    /** The service asks to slow down: the per-minute rate is exceeded. */
+    data object TooFast : ScreenScraperResult
+
+    /** The quota of the day is spent, or too many unknown games were asked today. */
+    data object DailyLimit : ScreenScraperResult
 
     /** The service refuses the developer pair, the account or the software. */
     data object Refused : ScreenScraperResult
@@ -223,8 +224,11 @@ fun resultOfLookup(
     if (status == HTTP_NOT_FOUND) {
         return ScreenScraperResult.NoCover
     }
-    if (status == HTTP_TOO_MANY_REQUESTS || status == HTTP_DAILY_QUOTA) {
-        return ScreenScraperResult.OverQuota
+    if (status == HTTP_TOO_MANY_REQUESTS) {
+        return ScreenScraperResult.TooFast
+    }
+    if (status in DAILY_LIMIT_STATUSES) {
+        return ScreenScraperResult.DailyLimit
     }
     if (status in REFUSED_STATUSES) {
         return ScreenScraperResult.Refused
@@ -238,9 +242,59 @@ fun resultOfLookup(
     } catch (_: IOException) {
         return ScreenScraperResult.Unreachable
     }
-    val address = parseCoverAddress(text)
+    val game = gameOf(text)
+    if (game == null) {
+        return ScreenScraperResult.Unreachable
+    }
+    val address = coverAddressOf(game)
     if (address == null) {
         return ScreenScraperResult.NoCover
     }
     return ScreenScraperResult.Found(address)
+}
+
+/** What downloading the image at a cover address gave. */
+sealed interface ImageResult {
+    class Image(
+        val bytes: ByteArray,
+    ) : ImageResult
+
+    /** The address answers "not found" or something that is not an image. */
+    data object NoImage : ImageResult
+
+    data object TooFast : ImageResult
+
+    data object DailyLimit : ImageResult
+
+    /** Anything that may pass: network, other status, too large, too slow, address not HTTPS. */
+    data object Failed : ImageResult
+}
+
+/** Maps the HTTP [status] of an image download to its result; [body] is only read on a 200. */
+fun resultOfImage(
+    status: Int,
+    body: () -> ByteArray,
+): ImageResult {
+    if (status == HTTP_NOT_FOUND) {
+        return ImageResult.NoImage
+    }
+    if (status == HTTP_TOO_MANY_REQUESTS) {
+        return ImageResult.TooFast
+    }
+    if (status in DAILY_LIMIT_STATUSES) {
+        return ImageResult.DailyLimit
+    }
+    if (status != HTTP_OK) {
+        return ImageResult.Failed
+    }
+    val bytes: ByteArray
+    try {
+        bytes = body()
+    } catch (_: IOException) {
+        return ImageResult.Failed
+    }
+    if (!isImage(bytes)) {
+        return ImageResult.NoImage
+    }
+    return ImageResult.Image(bytes)
 }

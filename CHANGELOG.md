@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 - Covers from ScreenScraper no longer ask you for a developer access: only the login and password of your ScreenScraper account, and they are optional. The option is hidden in an app built without the ScreenScraper access of OmniRetro.
 
+### Fixed
+- The search for covers respects the limits of ScreenScraper. Once the quota of the day is used up, or too many unknown games were asked, OmniRetro waits 24 hours before asking again, even after a restart, and Settings says so. A game ScreenScraper does not know, or has no usable cover for, is asked again after 30 days instead of at each start of the app.
+
 ## [0.18.0] - 2026-12-24
 
 ### Added

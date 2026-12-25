@@ -13,10 +13,16 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
 import java.util.Collections
 
 class CoverFetcherTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+    private var clock = 1_000_000_000_000L
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val complete = ScreenScraperAccess(ScreenScraperDeveloper("dev", "secret"), ScreenScraperAccount("", ""))
     private val first = GameKey("gba", 1)
@@ -26,13 +32,13 @@ class CoverFetcherTest {
     private val stored = Collections.synchronizedMap(mutableMapOf<GameKey, ByteArray>())
     private var access: ScreenScraperAccess? = complete
     private var storeWorks = true
-    private var image: ByteArray? = byteArrayOf(7)
+    private var image: ImageResult = ImageResult.Image(byteArrayOf(7))
     private var answer: (GameKey) -> ScreenScraperResult = { ScreenScraperResult.Found("https://x/${it.crc}.png") }
 
     @After
     fun tearDown() = scope.cancel()
 
-    private fun fetcher() =
+    private fun fetcher(memory: LookupMemory = LookupMemory(File(folder.root, "lookups.tsv"), { clock })) =
         CoverFetcher(
             scope = scope,
             access = { access },
@@ -50,6 +56,7 @@ class CoverFetcherTest {
                 storeWorks
             },
             delayBetween = {},
+            memory = memory,
         )
 
     private fun finished(fetcher: CoverFetcher) =
@@ -146,19 +153,41 @@ class CoverFetcherTest {
     fun `each problem pauses the queue`() {
         val problems =
             mapOf(
-                ScreenScraperResult.OverQuota to FetchProblem.OverQuota,
+                ScreenScraperResult.TooFast to FetchProblem.TooFast,
+                ScreenScraperResult.DailyLimit to FetchProblem.DailyLimit,
                 ScreenScraperResult.Refused to FetchProblem.Refused,
                 ScreenScraperResult.Unreachable to FetchProblem.Unreachable,
             )
         for ((result, kind) in problems) {
             asked.clear()
             answer = { result }
-            val fetcher = fetcher()
+            val fetcher = fetcher(LookupMemory(File(folder.root, "$kind.tsv"), { clock }))
             fetcher.request(first)
             assertEquals(problem(kind), finished(fetcher).state)
             fetcher.request(second)
             assertEquals(problem(kind), fetcher.status.value.state)
             assertEquals(kind.name, listOf(first), asked.toList())
+        }
+    }
+
+    @Test
+    fun `a problem other than the daily limit is not remembered after a restart`() {
+        for (result in listOf(
+            ScreenScraperResult.TooFast,
+            ScreenScraperResult.Refused,
+            ScreenScraperResult.Unreachable,
+        )) {
+            asked.clear()
+            stored.clear()
+            answer = { result }
+            val beforeRestart = fetcher()
+            beforeRestart.request(first)
+            finished(beforeRestart)
+            answer = { ScreenScraperResult.Found("https://x/a.png") }
+            val afterRestart = fetcher()
+            afterRestart.request(first)
+            assertEquals(result.toString(), 1, finished(afterRestart).found)
+            assertEquals(listOf(first, first), asked.toList())
         }
     }
 
@@ -211,7 +240,7 @@ class CoverFetcherTest {
 
     @Test
     fun `an image that fails is skipped and the next game is still asked`() {
-        image = null
+        image = ImageResult.Failed
         val fetcher = fetcher()
         fetcher.request(first)
         fetcher.request(second)
@@ -261,6 +290,7 @@ class CoverFetcherTest {
                 download = { image },
                 store = { _, _ -> true },
                 delayBetween = {},
+                memory = LookupMemory(File(folder.root, "gate.tsv"), { clock }),
             )
         gate.request(first)
         gate.request(second)
@@ -270,5 +300,190 @@ class CoverFetcherTest {
         release.complete(Unit)
         assertEquals(FetchState.Idle, finished(gate).state)
         assertEquals(listOf(first, second), asked.toList())
+    }
+
+    @Test
+    fun `a game with no cover is not asked again by a fetcher started later`() {
+        answer = { ScreenScraperResult.NoCover }
+        val firstRun = fetcher()
+        firstRun.request(first)
+        finished(firstRun)
+        val restarted = fetcher()
+        restarted.request(first)
+        restarted.request(second)
+        finished(restarted)
+        assertEquals(listOf(first, second), asked.toList())
+    }
+
+    @Test
+    fun `a game with no cover is not asked again after starting over`() {
+        answer = { ScreenScraperResult.NoCover }
+        val fetcher = fetcher()
+        fetcher.request(first)
+        finished(fetcher)
+        fetcher.startOver()
+        fetcher.request(first)
+        finished(fetcher)
+        assertEquals(listOf(first), asked.toList())
+    }
+
+    @Test
+    fun `a game with no cover is asked again after 30 days`() {
+        answer = { ScreenScraperResult.NoCover }
+        val firstRun = fetcher()
+        firstRun.request(first)
+        finished(firstRun)
+        clock += 30L * 24 * 60 * 60 * 1000
+        val later = fetcher()
+        later.request(first)
+        finished(later)
+        assertEquals(listOf(first, first), asked.toList())
+    }
+
+    @Test
+    fun `after a daily limit nothing is asked on resume or by a new fetcher before 24 hours`() {
+        answer = { ScreenScraperResult.DailyLimit }
+        val fetcher = fetcher()
+        fetcher.request(first)
+        assertEquals(problem(FetchProblem.DailyLimit), finished(fetcher).state)
+        fetcher.resume()
+        assertEquals(problem(FetchProblem.DailyLimit), finished(fetcher).state)
+        fetcher.startOver()
+        fetcher.request(second)
+        assertEquals(problem(FetchProblem.DailyLimit), finished(fetcher).state)
+        val restarted = fetcher()
+        restarted.request(third)
+        assertEquals(problem(FetchProblem.DailyLimit), finished(restarted).state)
+        assertEquals(listOf(first), asked.toList())
+    }
+
+    @Test
+    fun `after a daily limit the first game is asked again once 24 hours are over`() {
+        answer = { ScreenScraperResult.DailyLimit }
+        val fetcher = fetcher()
+        fetcher.request(first)
+        finished(fetcher)
+        clock += 24L * 60 * 60 * 1000
+        answer = { ScreenScraperResult.Found("https://x/a.png") }
+        fetcher.resume()
+        val status = finished(fetcher)
+        assertEquals(FetchState.Idle, status.state)
+        assertEquals(listOf(first, first), asked.toList())
+        assertEquals(1, status.found)
+    }
+
+    @Test
+    fun `a daily limit of one login does not stop another login`() {
+        answer = { ScreenScraperResult.DailyLimit }
+        val fetcher = fetcher()
+        fetcher.request(first)
+        finished(fetcher)
+        access = ScreenScraperAccess(complete.developer, ScreenScraperAccount("other", "pw"))
+        answer = { ScreenScraperResult.Found("https://x/a.png") }
+        fetcher.startOver()
+        fetcher.request(first)
+        assertEquals(1, finished(fetcher).found)
+    }
+
+    @Test
+    fun `a daily limit is kept for the login used by the call even when the access changed meanwhile`() {
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val memory = LookupMemory(File(folder.root, "slow.tsv"), { clock })
+        val slow =
+            CoverFetcher(
+                scope = scope,
+                access = { access },
+                isKept = { false },
+                lookup = { _, _, _ ->
+                    started.complete(Unit)
+                    release.await()
+                    ScreenScraperResult.DailyLimit
+                },
+                download = { image },
+                store = { _, _ -> true },
+                delayBetween = {},
+                memory = memory,
+            )
+        slow.request(first)
+        runBlocking { withTimeout(5000) { started.await() } }
+        access = ScreenScraperAccess(complete.developer, ScreenScraperAccount("other", "pw"))
+        release.complete(Unit)
+        finished(slow)
+        assertTrue(memory.isDailyLimited(""))
+        assertTrue(!memory.isDailyLimited("other"))
+    }
+
+    @Test
+    fun `an image that is not usable is remembered, skipped, and the next game is still asked`() {
+        image = ImageResult.NoImage
+        val run = fetcher()
+        run.request(first)
+        run.request(second)
+        assertEquals(FetchState.Idle, finished(run).state)
+        assertEquals(listOf(first, second), asked.toList())
+        val restarted = fetcher()
+        restarted.request(first)
+        restarted.request(third)
+        finished(restarted)
+        assertEquals(listOf(first, second, third), asked.toList())
+    }
+
+    @Test
+    fun `an image that fails to download or to store is asked again after a restart`() {
+        image = ImageResult.Failed
+        val run = fetcher()
+        run.request(first)
+        run.request(second)
+        assertEquals(FetchState.Idle, finished(run).state)
+        assertEquals(listOf(first, second), asked.toList())
+        image = ImageResult.Image(byteArrayOf(7))
+        storeWorks = false
+        val restarted = fetcher()
+        restarted.request(first)
+        assertEquals(FetchState.Idle, finished(restarted).state)
+        assertEquals(0, restarted.status.value.found)
+        storeWorks = true
+        val again = fetcher()
+        again.request(first)
+        assertEquals(1, finished(again).found)
+        assertEquals(listOf(first, second, first, first), asked.toList())
+    }
+
+    @Test
+    fun `an image answered too fast pauses the queue and resuming asks the game again`() {
+        image = ImageResult.TooFast
+        val fetcher = fetcher()
+        fetcher.request(first)
+        fetcher.request(second)
+        assertEquals(problem(FetchProblem.TooFast), finished(fetcher).state)
+        image = ImageResult.Image(byteArrayOf(7))
+        fetcher.resume()
+        val status = finished(fetcher)
+        assertEquals(listOf(first, first, second), asked.toList())
+        assertEquals(2, status.found)
+        val restarted = fetcher()
+        restarted.request(third)
+        assertEquals(FetchState.Idle, finished(restarted).state)
+    }
+
+    @Test
+    fun `an image answered with the daily limit stops every lookup of the login for 24 hours`() {
+        image = ImageResult.DailyLimit
+        val fetcher = fetcher()
+        fetcher.request(first)
+        assertEquals(problem(FetchProblem.DailyLimit), finished(fetcher).state)
+        fetcher.resume()
+        assertEquals(problem(FetchProblem.DailyLimit), finished(fetcher).state)
+        val restarted = fetcher()
+        restarted.request(second)
+        assertEquals(problem(FetchProblem.DailyLimit), finished(restarted).state)
+        assertEquals(listOf(first), asked.toList())
+        clock += 24L * 60 * 60 * 1000
+        image = ImageResult.Image(byteArrayOf(7))
+        fetcher.resume()
+        assertEquals(FetchState.Idle, finished(fetcher).state)
+        assertEquals(listOf(first, first), asked.toList())
+        assertEquals(1, fetcher.status.value.found)
     }
 }

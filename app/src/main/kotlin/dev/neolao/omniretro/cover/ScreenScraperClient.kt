@@ -79,24 +79,17 @@ suspend fun lookupCover(
         }
     }
 
-/** The bytes of the image at the HTTPS [address]; null when it fails, is not an image or is over 5 MiB. */
-suspend fun downloadImage(address: String): ByteArray? =
+/** Downloads the image at the HTTPS [address]; any failure is a result. */
+suspend fun downloadImage(address: String): ImageResult =
     withContext(Dispatchers.IO) {
         val connection = open(address)
         if (connection == null) {
-            return@withContext null
+            return@withContext ImageResult.Failed
         }
         try {
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                return@withContext null
-            }
-            val bytes = readCapped(connection.inputStream)
-            if (!isImage(bytes)) {
-                return@withContext null
-            }
-            bytes
+            resultOfImage(connection.responseCode) { readCapped(connection.inputStream) }
         } catch (_: IOException) {
-            null
+            ImageResult.Failed
         } finally {
             connection.disconnect()
         }
