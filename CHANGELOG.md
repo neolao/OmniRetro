@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 - You can look for the cover of a game yourself: **Search for a cover** in the game's menu (long press) searches ScreenScraper by name, which you can edit, and shows the covers found so that you pick the right one. It works for every game, arcade games and discs included, and for a game that already has a cover. **Remove custom cover** brings the automatic one back.
+- **Search for missing covers** in **Settings** goes through the whole library and asks ScreenScraper for the games that have no cover at all (arcade games excepted: use **Search for a cover** for them). It shows how far it is and how many covers it found, can be stopped, and goes on while you use the app. When the quota of the day is used up it stops and says so; started again later, it goes on with the games left.
 
 ### Changed
 - **Covers from ScreenScraper** in **Settings** is now a choice: **Off**, **On demand** (only what you ask for goes out) or **Automatic** (also when a game without a cover shows on screen, as before). Your previous choice is kept: on becomes Automatic.

@@ -23,11 +23,12 @@ import coil.compose.AsyncImage
 import coil.network.HttpException
 import coil.request.ImageRequest
 import dev.neolao.omniretro.cover.KeptCover
+import dev.neolao.omniretro.cover.LibretroCover
 import dev.neolao.omniretro.cover.MissingCovers
 import dev.neolao.omniretro.cover.coverHue
 import dev.neolao.omniretro.cover.coverInitials
-
-private const val NOT_FOUND = 404
+import dev.neolao.omniretro.cover.libretroCoverOf
+import dev.neolao.omniretro.cover.possibleAddress
 
 /** The width over the height of a cover. */
 const val COVER_RATIO = 3f / 4f
@@ -54,7 +55,7 @@ fun GameCover(
 ) {
     val color = remember(title) { Color.hsv(coverHue(title).toFloat(), PLACEHOLDER_SATURATION, PLACEHOLDER_VALUE) }
     val initials = remember(title) { coverInitials(title) }
-    var notFound by remember(url) { mutableStateOf(url == null || url in missing) }
+    var notFound by remember(url) { mutableStateOf(missing.possibleAddress(url) == null) }
     if (onMissing != null) {
         LaunchedEffect(notFound, kept == null) {
             if (notFound && kept == null) {
@@ -93,7 +94,7 @@ fun GameCover(
                 contentScale = ContentScale.Crop,
                 onError = {
                     val failure = it.result.throwable
-                    if (failure is HttpException && failure.response.code == NOT_FOUND) {
+                    if (failure is HttpException && libretroCoverOf(failure.response.code) == LibretroCover.Absent) {
                         missing.add(url)
                         notFound = true
                     }

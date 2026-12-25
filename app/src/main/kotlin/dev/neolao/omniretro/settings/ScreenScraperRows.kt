@@ -31,6 +31,8 @@ import dev.neolao.omniretro.R
 import dev.neolao.omniretro.cover.FetchProblem
 import dev.neolao.omniretro.cover.FetchState
 import dev.neolao.omniretro.cover.FetchStatus
+import dev.neolao.omniretro.cover.LibraryCoverSearch
+import dev.neolao.omniretro.cover.LibrarySearchState
 import dev.neolao.omniretro.cover.ScreenScraperAccount
 import dev.neolao.omniretro.cover.ScreenScraperMode
 import dev.neolao.omniretro.ui.AppButton
@@ -50,6 +52,7 @@ fun ScreenScraperRows() {
     val settings = Settings(context)
     val scope = rememberCoroutineScope()
     val status by app.coverFetcher.status.collectAsState()
+    val search by app.libraryCoverSearch.state.collectAsState()
     val fetched by app.fetchedCovers.byGame.collectAsState()
     val offered = remember { settings.screenScraperDeveloper() != null }
     var mode by remember { mutableStateOf(settings.screenScraperMode) }
@@ -74,18 +77,19 @@ fun ScreenScraperRows() {
     if (offered) {
         ListRow(
             label = stringResource(R.string.settings_screenscraper),
-            trailing = stringResource(modeName(mode)),
+            supporting = stringResource(modeName(mode)),
             showChevron = true,
             onClick = { choosing = true },
         )
-        if (mode != ScreenScraperMode.OFF) {
+        if (mode.allowsSearch) {
             ListRow(
                 label = stringResource(R.string.settings_screenscraper_account),
                 showChevron = true,
                 onClick = { editing = true },
             )
+            LibrarySearchRows(search, app.libraryCoverSearch)
         }
-        if (mode == ScreenScraperMode.AUTOMATIC) {
+        if (mode.asksByItself) {
             FetchStatusLine(status)
         }
     }
@@ -160,6 +164,51 @@ private fun FetchStatusLine(status: FetchStatus) {
             }
     }
 }
+
+/** One row whether the search runs or not, so that the focus stays on it when it turns into the progress with Stop. */
+@Composable
+private fun LibrarySearchRows(
+    state: LibrarySearchState,
+    search: LibraryCoverSearch,
+) {
+    var label = stringResource(R.string.settings_screenscraper_search)
+    var trailing: String? = null
+    var onClick = search::start
+    if (state is LibrarySearchState.Running) {
+        label = stringResource(R.string.settings_screenscraper_search_progress, state.done, state.total, state.found)
+        trailing = stringResource(R.string.settings_screenscraper_search_stop)
+        onClick = search::stop
+    }
+    ListRow(label = label, trailing = trailing, onClick = onClick)
+    if (state is LibrarySearchState.Ended) {
+        LibrarySearchResult(state)
+    }
+}
+
+@Composable
+private fun LibrarySearchResult(state: LibrarySearchState.Ended) {
+    if (state.problem != null) {
+        SettingsStatus(StatusKind.Error, stringResource(librarySearchProblemText(state.problem)))
+    }
+    if (state.found > 0) {
+        SettingsStatus(
+            StatusKind.Success,
+            pluralStringResource(R.plurals.settings_screenscraper_found, state.found, state.found),
+        )
+    }
+    if (state.found == 0 && state.problem == null) {
+        SettingsStatus(StatusKind.Info, stringResource(R.string.settings_screenscraper_search_none))
+    }
+}
+
+/** The texts of the automatic search say OmniRetro tries again by itself, which a search the player starts does not. */
+private fun librarySearchProblemText(problem: FetchProblem): Int =
+    when (problem) {
+        FetchProblem.TooFast -> R.string.cover_search_too_fast
+        FetchProblem.DailyLimit -> R.string.settings_screenscraper_search_daily_limit
+        FetchProblem.Refused -> R.string.settings_screenscraper_refused
+        FetchProblem.Unreachable -> R.string.cover_search_unreachable
+    }
 
 private fun modeName(mode: ScreenScraperMode): Int =
     when (mode) {

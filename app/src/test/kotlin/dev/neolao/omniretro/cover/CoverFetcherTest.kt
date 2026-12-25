@@ -43,21 +43,24 @@ class CoverFetcherTest {
         CoverFetcher(
             scope = scope,
             access = { access },
-            isKept = { it in stored },
-            lookup = { _, system, crc ->
-                val key = GameKey(system, crc)
-                asked.add(key)
-                answer(key)
-            },
-            download = { image },
-            store = { key, bytes ->
-                if (storeWorks) {
-                    stored[key] = bytes
-                }
-                storeWorks
-            },
-            gate = RequestGate {},
-            memory = memory,
+            asker =
+                CoverAsker(
+                    isKept = { it in stored },
+                    lookup = { _, system, crc ->
+                        val key = GameKey(system, crc)
+                        asked.add(key)
+                        answer(key)
+                    },
+                    download = { image },
+                    store = { key, bytes ->
+                        if (storeWorks) {
+                            stored[key] = bytes
+                        }
+                        storeWorks
+                    },
+                    gate = RequestGate {},
+                    memory = memory,
+                ),
         )
 
     private fun finished(fetcher: CoverFetcher) =
@@ -136,7 +139,7 @@ class CoverFetcherTest {
     fun `a game whose system the service cannot know is ignored`() {
         val fetcher = fetcher()
         fetcher.request(GameKey("arcade", 4))
-        assertEquals(FetchStatus(FetchState.Idle, 0), fetcher.status.value)
+        assertEquals(FetchStatus(FetchState.Idle, 0), finished(fetcher))
         assertTrue(asked.isEmpty())
     }
 
@@ -415,17 +418,20 @@ class CoverFetcherTest {
             CoverFetcher(
                 scope = scope,
                 access = { access },
-                isKept = { false },
-                lookup = { _, system, crc ->
-                    asked.add(GameKey(system, crc))
-                    started.complete(Unit)
-                    release.await()
-                    ScreenScraperResult.NoCover
-                },
-                download = { image },
-                store = { _, _ -> true },
-                gate = RequestGate {},
-                memory = LookupMemory(File(folder.root, "gate.tsv"), { clock }),
+                asker =
+                    CoverAsker(
+                        isKept = { false },
+                        lookup = { _, system, crc ->
+                            asked.add(GameKey(system, crc))
+                            started.complete(Unit)
+                            release.await()
+                            ScreenScraperResult.NoCover
+                        },
+                        download = { image },
+                        store = { _, _ -> true },
+                        gate = RequestGate {},
+                        memory = LookupMemory(File(folder.root, "gate.tsv"), { clock }),
+                    ),
             )
         blockedFetcher.request(first)
         blockedFetcher.request(second)
@@ -529,16 +535,19 @@ class CoverFetcherTest {
             CoverFetcher(
                 scope = scope,
                 access = { access },
-                isKept = { false },
-                lookup = { _, _, _ ->
-                    started.complete(Unit)
-                    release.await()
-                    ScreenScraperResult.DailyLimit
-                },
-                download = { image },
-                store = { _, _ -> true },
-                gate = RequestGate {},
-                memory = memory,
+                asker =
+                    CoverAsker(
+                        isKept = { false },
+                        lookup = { _, _, _ ->
+                            started.complete(Unit)
+                            release.await()
+                            ScreenScraperResult.DailyLimit
+                        },
+                        download = { image },
+                        store = { _, _ -> true },
+                        gate = RequestGate {},
+                        memory = memory,
+                    ),
             )
         slow.request(first)
         runBlocking { withTimeout(5000) { started.await() } }
@@ -629,18 +638,21 @@ class CoverFetcherTest {
             CoverFetcher(
                 scope = scope,
                 access = { access },
-                isKept = { false },
-                lookup = { _, _, _ ->
-                    events.add("lookup")
-                    ScreenScraperResult.Found("https://x/a.png")
-                },
-                download = {
-                    events.add("image")
-                    image
-                },
-                store = { _, _ -> true },
-                gate = RequestGate { events.add("gap") },
-                memory = LookupMemory(File(folder.root, "events.tsv"), { clock }),
+                asker =
+                    CoverAsker(
+                        isKept = { false },
+                        lookup = { _, _, _ ->
+                            events.add("lookup")
+                            ScreenScraperResult.Found("https://x/a.png")
+                        },
+                        download = {
+                            events.add("image")
+                            image
+                        },
+                        store = { _, _ -> true },
+                        gate = RequestGate { events.add("gap") },
+                        memory = LookupMemory(File(folder.root, "events.tsv"), { clock }),
+                    ),
             )
         fetcher.request(first)
         finished(fetcher)
@@ -656,12 +668,15 @@ class CoverFetcherTest {
             CoverFetcher(
                 scope = scope,
                 access = { access },
-                isKept = { it in stored },
-                lookup = { _, system, crc -> answer(GameKey(system, crc)) },
-                download = { image },
-                store = { _, _ -> true },
-                gate = RequestGate { gaps++ },
-                memory = LookupMemory(File(folder.root, "gaps.tsv"), { clock }),
+                asker =
+                    CoverAsker(
+                        isKept = { it in stored },
+                        lookup = { _, system, crc -> answer(GameKey(system, crc)) },
+                        download = { image },
+                        store = { _, _ -> true },
+                        gate = RequestGate { gaps++ },
+                        memory = LookupMemory(File(folder.root, "gaps.tsv"), { clock }),
+                    ),
             )
         fetcher.request(first)
         fetcher.request(second)

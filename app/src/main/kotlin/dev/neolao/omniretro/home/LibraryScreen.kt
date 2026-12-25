@@ -129,7 +129,7 @@ fun LibraryScreen(
                 onFetchCover
             }
         }
-    val searchWanted = remember(tab) { settings.wantedScreenScraperAccess() != null }
+    val canSearchCover = remember(tab) { settings.searchScreenScraperAccess() != null }
     val television = rememberIsTelevision()
     val pickerAvailable = rememberIsSystemPickerAvailable()
     var openRom: (() -> Unit)? = null
@@ -193,7 +193,7 @@ fun LibraryScreen(
             importConfig = { configShare.import(game) }
         }
         var searchCover: (() -> Unit)? = null
-        if (searchWanted) {
+        if (canSearchCover) {
             searchCover = { coverSearchGame = game }
         }
         var chooseCover: (() -> Unit)? = null

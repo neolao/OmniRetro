@@ -9,7 +9,7 @@ import dev.neolao.omniretro.cover.ScreenScraperMode
 import dev.neolao.omniretro.cover.automaticAccess
 import dev.neolao.omniretro.cover.developerOfBuild
 import dev.neolao.omniretro.cover.screenScraperModeOf
-import dev.neolao.omniretro.cover.wantedAccess
+import dev.neolao.omniretro.cover.searchAccess
 import dev.neolao.omniretro.display.DisplaySettings
 import dev.neolao.omniretro.display.DsScreensSetting
 import dev.neolao.omniretro.display.DsStoredIds
@@ -137,7 +137,11 @@ class Settings(
 
     /** When covers are asked from ScreenScraper; needs [downloadCovers] too. Off when never chosen. */
     var screenScraperMode: ScreenScraperMode
-        get() = screenScraperModeOf(string(SCREEN_SCRAPER_MODE_KEY), string(SCREEN_SCRAPER_LEGACY_ENABLED_KEY))
+        get() =
+            screenScraperModeOf(
+                string(SCREEN_SCRAPER_MODE_KEY),
+                string(SCREEN_SCRAPER_LEGACY_ENABLED_KEY)?.toBooleanStrictOrNull(),
+            )
         set(value) = store.set(SCREEN_SCRAPER_MODE_KEY, value.id)
 
     /** The player's ScreenScraper account; empty texts when never typed. */
@@ -165,8 +169,8 @@ class Settings(
         )
 
     /** The access for a search the player starts; null when covers are off, ScreenScraper is off or this build has no developer access. */
-    fun wantedScreenScraperAccess(): ScreenScraperAccess? =
-        wantedAccess(downloadCovers, screenScraperMode, screenScraperDeveloper(), screenScraperAccount())
+    fun searchScreenScraperAccess(): ScreenScraperAccess? =
+        searchAccess(downloadCovers, screenScraperMode, screenScraperDeveloper(), screenScraperAccount())
 
     /** The access for the covers asked on their own, when a game without a cover shows; null unless the mode is automatic. */
     fun automaticScreenScraperAccess(): ScreenScraperAccess? =

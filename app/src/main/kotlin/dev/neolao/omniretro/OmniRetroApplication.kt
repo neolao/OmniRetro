@@ -16,12 +16,15 @@ import dev.neolao.omniretro.bios.isBios
 import dev.neolao.omniretro.bios.mayBeBios
 import dev.neolao.omniretro.bios.refreshBios
 import dev.neolao.omniretro.bios.systemDirectory
+import dev.neolao.omniretro.cover.CoverAsker
 import dev.neolao.omniretro.cover.CoverFetcher
 import dev.neolao.omniretro.cover.CoverSearch
 import dev.neolao.omniretro.cover.KeptCovers
+import dev.neolao.omniretro.cover.LibraryCoverSearch
 import dev.neolao.omniretro.cover.LookupMemory
 import dev.neolao.omniretro.cover.MissingCovers
 import dev.neolao.omniretro.cover.RequestGate
+import dev.neolao.omniretro.cover.checkLibretroCover
 import dev.neolao.omniretro.cover.downloadImage
 import dev.neolao.omniretro.cover.lookupCover
 import dev.neolao.omniretro.cover.searchGames
@@ -189,11 +192,11 @@ class OmniRetroApplication :
         LookupMemory(File(filesDir, "screenscraper-lookups.tsv"), System::currentTimeMillis)
     }
 
-    val coverFetcher: CoverFetcher by lazy {
-        CoverFetcher(
-            scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
-            access = { Settings(this).automaticScreenScraperAccess() },
-            isKept = { customCovers.has(it) || fetchedCovers.has(it) },
+    private suspend fun hasKeptCover(key: GameKey) = customCovers.has(key) || fetchedCovers.has(key)
+
+    private val coverAsker by lazy {
+        CoverAsker(
+            isKept = ::hasKeptCover,
             lookup = ::lookupCover,
             download = ::downloadImage,
             store = { key, image -> fetchedCovers.set(key, image) },
@@ -202,10 +205,30 @@ class OmniRetroApplication :
         )
     }
 
+    val coverFetcher: CoverFetcher by lazy {
+        CoverFetcher(
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+            access = { Settings(this).automaticScreenScraperAccess() },
+            asker = coverAsker,
+        )
+    }
+
+    /** The covers of the whole library, asked on the player's request. */
+    val libraryCoverSearch: LibraryCoverSearch by lazy {
+        LibraryCoverSearch(
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+            access = { Settings(this).searchScreenScraperAccess() },
+            games = { library.state.value.games },
+            missing = missingCovers,
+            checkLibretro = ::checkLibretroCover,
+            asker = coverAsker,
+        )
+    }
+
     val coverSearch: CoverSearch by lazy {
         CoverSearch(
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
-            access = { Settings(this).wantedScreenScraperAccess() },
+            access = { Settings(this).searchScreenScraperAccess() },
             gate = screenScraperGate,
             memory = lookupMemory,
             searchGames = ::searchGames,

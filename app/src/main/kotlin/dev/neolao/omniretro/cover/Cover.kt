@@ -86,3 +86,11 @@ class MissingCovers {
 
     operator fun contains(url: String): Boolean = url in urls
 }
+
+/** [url] when the box art may exist; null when there is no address or the server answered "not found" for it. */
+fun MissingCovers.possibleAddress(url: String?): String? {
+    if (url == null || url in this) {
+        return null
+    }
+    return url
+}

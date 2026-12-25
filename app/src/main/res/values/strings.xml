@@ -85,7 +85,7 @@
     <string name="settings_screenscraper_on_demand">On demand</string>
     <string name="settings_screenscraper_automatic">Automatic</string>
     <string name="settings_screenscraper_off_description">No request goes to ScreenScraper.</string>
-    <string name="settings_screenscraper_on_demand_description">Only when you choose Search for a cover in a game\'s menu.</string>
+    <string name="settings_screenscraper_on_demand_description">Only when you start a search, from a game\'s menu or from Settings.</string>
     <string name="settings_screenscraper_automatic_description">Also when a game without a cover shows on screen.</string>
     <string name="settings_screenscraper_account">ScreenScraper account</string>
     <string name="settings_screenscraper_account_hint">Optional. This is the account you created on screenscraper.fr.</string>
@@ -97,6 +97,11 @@
     <string name="settings_screenscraper_daily_limit">The daily ScreenScraper quota is used up. OmniRetro waits 24 hours before trying again.</string>
     <string name="settings_screenscraper_refused">ScreenScraper refused the access. Check your ScreenScraper account, or update OmniRetro.</string>
     <string name="settings_screenscraper_unreachable">ScreenScraper cannot be reached. OmniRetro tries again when you come back to it.</string>
+    <string name="settings_screenscraper_search">Search for missing covers</string>
+    <string name="settings_screenscraper_search_progress">Searching: game %1$d of %2$d. Covers found: %3$d</string>
+    <string name="settings_screenscraper_search_stop">Stop</string>
+    <string name="settings_screenscraper_search_none">No new cover found.</string>
+    <string name="settings_screenscraper_search_daily_limit">The daily ScreenScraper quota is used up. Start the search again in 24 hours: it goes on with the games left.</string>
     <string name="settings_screenscraper_delete">Delete ScreenScraper covers</string>
     <string name="settings_screenscraper_delete_title">Delete the ScreenScraper covers?</string>
     <string name="settings_screenscraper_delete_message">They are looked for again only if the choice is Automatic. Covers you chose yourself are kept.</string>

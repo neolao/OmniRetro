@@ -84,7 +84,7 @@
     <string name="settings_screenscraper_on_demand">À la demande</string>
     <string name="settings_screenscraper_automatic">Automatique</string>
     <string name="settings_screenscraper_off_description">Rien n\'est demandé à ScreenScraper.</string>
-    <string name="settings_screenscraper_on_demand_description">Seulement quand vous choisissez Chercher une jaquette dans le menu d\'un jeu.</string>
+    <string name="settings_screenscraper_on_demand_description">Seulement quand vous lancez une recherche, depuis le menu d\'un jeu ou les réglages.</string>
     <string name="settings_screenscraper_automatic_description">Aussi quand un jeu sans jaquette s\'affiche à l\'écran.</string>
     <string name="settings_screenscraper_account">Compte ScreenScraper</string>
     <string name="settings_screenscraper_account_hint">Facultatif. C\'est le compte que vous avez créé sur screenscraper.fr.</string>
@@ -96,6 +96,11 @@
     <string name="settings_screenscraper_daily_limit">Le quota ScreenScraper du jour est épuisé. OmniRetro attend 24 heures avant de réessayer.</string>
     <string name="settings_screenscraper_refused">ScreenScraper a refusé l\'accès. Vérifiez votre compte ScreenScraper, ou mettez OmniRetro à jour.</string>
     <string name="settings_screenscraper_unreachable">ScreenScraper est injoignable. OmniRetro réessaiera à votre retour dans l\'application.</string>
+    <string name="settings_screenscraper_search">Chercher les jaquettes manquantes</string>
+    <string name="settings_screenscraper_search_progress">Recherche : jeu %1$d sur %2$d. Jaquettes trouvées : %3$d</string>
+    <string name="settings_screenscraper_search_stop">Arrêter</string>
+    <string name="settings_screenscraper_search_none">Aucune nouvelle jaquette trouvée.</string>
+    <string name="settings_screenscraper_search_daily_limit">Le quota ScreenScraper du jour est épuisé. Relancez la recherche dans 24 heures : elle reprendra avec les jeux restants.</string>
     <string name="settings_screenscraper_delete">Supprimer les jaquettes de ScreenScraper</string>
     <string name="settings_screenscraper_delete_title">Supprimer les jaquettes de ScreenScraper ?</string>
     <string name="settings_screenscraper_delete_message">Elles ne seront recherchées à nouveau que si le réglage est sur Automatique. Les jaquettes que vous avez choisies sont gardées.</string>
