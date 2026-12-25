@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-25
+
 ### Added
 - You can look for the cover of a game yourself: **Search for a cover** in the game's menu (long press) searches ScreenScraper by name, which you can edit, and shows the covers found so that you pick the right one. It works for every game, arcade games and discs included, and for a game that already has a cover. **Remove custom cover** brings the automatic one back.
 - **Search for missing covers** in **Settings** goes through the whole library and asks ScreenScraper for the games that have no cover at all (arcade games excepted: use **Search for a cover** for them). It shows how far it is and how many covers it found, can be stopped, and goes on while you use the app. When the quota of the day is used up it stops and says so; started again later, it goes on with the games left.
@@ -211,7 +213,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A save the emulator did not take (for example a file from another emulator), or that the game erased or rewrote right after starting, was silently replaced by the game's blank save when leaving the game. The game now pauses and explains it, naming the sizes, the original file is never overwritten, and you can quit or play on with your progress set aside.
 - Force-stopping OmniRetro during a game no longer shows "stopped unexpectedly" at the next launch; the crash screen appears only after a real crash of the game (on Android 11 and later, which record why the game ended).
 
-[Unreleased]: https://github.com/neolao/OmniRetro/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/neolao/OmniRetro/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/neolao/OmniRetro/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/neolao/OmniRetro/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/neolao/OmniRetro/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/neolao/OmniRetro/compare/v0.16.0...v0.17.0
