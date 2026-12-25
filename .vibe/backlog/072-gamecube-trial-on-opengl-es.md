@@ -7,7 +7,7 @@ status: in_progress
 A trial app runs GameCube games with the Dolphin libretro core inside OmniRetro, on OpenGL ES, so that the Product Owner judges on their own phone whether it is fast enough to keep. Nothing is released: the trial installs beside OmniRetro.
 
 ## Acceptance Criteria
-- [ ] A GameCube homebrew starts from the library and shows its picture on the emulator, or the exact reason why it cannot is written here.
+- [x] A GameCube homebrew starts from the library and shows its picture on the emulator, or the exact reason why it cannot is written here.
 - [ ] A trial APK installs beside the released app, without touching its data, and lists GameCube games of a ROM folder named like the console.
 - [ ] A GameCube game of the Product Owner starts with sound and answers to a gamepad and to touch controls.
 - [ ] The Product Owner's verdict (speed, picture faults, heat) is written here and decides whether GameCube joins the app, waits for Vulkan (item 104) or is dropped.
@@ -18,3 +18,11 @@ Product Owner, 2026-12-25: "Je veux tester B puis C" (B: Dolphin inside OmniRetr
 - Its info file: extensions gcm, iso, wbfs, ciso, gcz, elf, dol, dff, tgc, wad, rvz, m3u, wia; `needs_fullpath`; hardware API Vulkan >= 1.0 or OpenGL ES >= 3.0; needs Dolphin's `Sys` folder in `system/dolphin-emu`; IPL (BIOS) optional.
 - LibretroDroid: `RETRO_ENVIRONMENT_GET_PREFERRED_HW_RENDER` answers OpenGL ES 3, and a shared GL context exists (`sharedcontext.cpp`). Not verified: whether Dolphin's rendering thread works with it.
 - The emulator cannot judge speed. The Product Owner starts their own games.
+
+## Trial log
+2026-12-25, local branch `trial/gamecube` (commits fa9d010, 17e43c5; not pushed), APK `OmniRetro-GameCube-essai1.apk` given to the Product Owner. Tried on the x86_64 emulator with the homebrew Swiss 0.7.1 (`.dol` copied, `.iso` read in place):
+- Picture, audio stream open, touch controls, pause, resume, leaving and coming back work; no crash.
+- Dolphin leaves a port unplugged until `retro_set_controller_port_device` is called: "GameCube Controller" is set through `ControllerTypes`.
+- Shader mode "Async (UberShaders)" does not compile on OpenGL ES there ("case label type does not match switch init-expression type"): the core's default, Synchronous, is kept, so a stutter the first time an effect shows is expected.
+- Saving a state fails ("The state could not be saved"): cause not looked for. In-game saves stay in the core's own folder, not in the save folder.
+- Not verified: a held gamepad button (the emulator ran at about a quarter of the speed and `adb` presses were too short), sound by ear, any commercial game, real speed.
