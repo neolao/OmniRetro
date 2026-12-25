@@ -7,6 +7,7 @@ import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
 import java.net.URLEncoder
+import kotlin.io.encoding.Base64
 
 private const val LOOKUP_ADDRESS = "https://www.screenscraper.fr/api2/jeuInfos.php"
 private const val COVER_TYPE = "box-2D"
@@ -26,26 +27,49 @@ private val IMAGE_STARTS =
 // 401 is the API closed to non-members: it can pass, unlike a refused developer pair (403) or software (426).
 private val REFUSED_STATUSES = setOf(403, 426)
 
-/**
- * What ScreenScraper needs to answer: the developer [devId] and [devPassword] (every call carries them) and,
- * optionally, the player's own account ([userId], [userPassword]), which raises the quotas.
- */
-data class ScreenScraperAccess(
-    val devId: String,
-    val devPassword: String,
-    val userId: String,
-    val userPassword: String,
+/** The player's own ScreenScraper account, optional: both texts are empty when there is none. */
+data class ScreenScraperAccount(
+    val login: String,
+    val password: String,
 ) {
-    /** The developer pair is there and the account is either whole or absent. */
-    val isComplete: Boolean
-        get() = devId.isNotEmpty() && devPassword.isNotEmpty() && userId.isEmpty() == userPassword.isEmpty()
+    val isWholeOrAbsent: Boolean
+        get() = login.isEmpty() == password.isEmpty()
 
-    val isEmpty: Boolean
-        get() = devId.isEmpty() && devPassword.isEmpty() && userId.isEmpty() && userPassword.isEmpty()
-
-    /** Never the passwords, wherever this ends up printed. */
-    override fun toString(): String = "ScreenScraperAccess"
+    /** Never the password, wherever this ends up printed. */
+    override fun toString(): String = "ScreenScraperAccount"
 }
+
+/** The developer access every call carries: the one of OmniRetro, built into the app (ADR 053). */
+data class ScreenScraperDeveloper(
+    val id: String,
+    val password: String,
+) {
+    /** Never the password, wherever this ends up printed. */
+    override fun toString(): String = "ScreenScraperDeveloper"
+}
+
+/**
+ * The developer access from the two texts the build wrote in Base64, so that no character of them is read as resource
+ * syntax; null in a build made without one, which writes them empty.
+ */
+fun developerOfBuild(
+    encodedId: String,
+    encodedPassword: String,
+): ScreenScraperDeveloper? {
+    if (encodedId.isEmpty() || encodedPassword.isEmpty()) {
+        return null
+    }
+    return ScreenScraperDeveloper(
+        Base64.decode(encodedId).decodeToString(),
+        Base64.decode(encodedPassword).decodeToString(),
+    )
+}
+
+/** What a call to ScreenScraper carries. */
+data class ScreenScraperAccess(
+    val developer: ScreenScraperDeveloper,
+    val account: ScreenScraperAccount,
+)
 
 /**
  * The ScreenScraper id of each system, the same as in ES-DE's scraper. Arcade has none: the key of an arcade game comes
@@ -80,8 +104,8 @@ private val SYSTEM_IDS =
 fun screenScraperSystemId(system: String): Int? = SYSTEM_IDS[system]
 
 /**
- * The address asking ScreenScraper for the game of [system] with content CRC [crc]; null for an unknown system or an
- * incomplete [access]. It carries the passwords in its query string: never log it.
+ * The address asking ScreenScraper for the game of [system] with content CRC [crc]; null for an unknown system.
+ * It carries the passwords in its query string: never log it.
  */
 fun lookupAddress(
     access: ScreenScraperAccess,
@@ -89,22 +113,22 @@ fun lookupAddress(
     crc: Long,
 ): String? {
     val systemId = screenScraperSystemId(system)
-    if (systemId == null || !access.isComplete) {
+    if (systemId == null) {
         return null
     }
     val parameters =
         mutableListOf(
-            "devid" to access.devId,
-            "devpassword" to access.devPassword,
+            "devid" to access.developer.id,
+            "devpassword" to access.developer.password,
             "softname" to AppInfo.NAME,
             "output" to "json",
             "crc" to crcText(crc).uppercase(),
             "systemeid" to systemId.toString(),
             "romtype" to "rom",
         )
-    if (access.userId.isNotEmpty()) {
-        parameters.add("ssid" to access.userId)
-        parameters.add("sspassword" to access.userPassword)
+    if (access.account.login.isNotEmpty()) {
+        parameters.add("ssid" to access.account.login)
+        parameters.add("sspassword" to access.account.password)
     }
     val query = parameters.joinToString("&") { (name, value) -> "$name=${encoded(value)}" }
     return "$LOOKUP_ADDRESS?$query"
@@ -159,17 +183,18 @@ private fun ByteArray.hasAt(
 ): Boolean = size >= offset + expected.size && expected.indices.all { this[offset + it] == expected[it] }
 
 /**
- * The access to ask covers with: null when covers are off, ScreenScraper is off or [access] is incomplete.
+ * The access to ask covers with: null when covers are off, ScreenScraper is off or the build has no [developer] access.
  */
 fun wantedAccess(
     downloadCovers: Boolean,
     screenScraperEnabled: Boolean,
-    access: ScreenScraperAccess,
+    developer: ScreenScraperDeveloper?,
+    account: ScreenScraperAccount,
 ): ScreenScraperAccess? {
-    if (!downloadCovers || !screenScraperEnabled || !access.isComplete) {
+    if (!downloadCovers || !screenScraperEnabled || developer == null) {
         return null
     }
-    return access
+    return ScreenScraperAccess(developer, account)
 }
 
 /** What asking ScreenScraper for the cover of a game gave. */

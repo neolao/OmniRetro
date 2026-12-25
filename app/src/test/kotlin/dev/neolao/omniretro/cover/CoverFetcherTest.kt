@@ -18,7 +18,7 @@ import java.util.Collections
 
 class CoverFetcherTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val complete = ScreenScraperAccess("dev", "secret", "", "")
+    private val complete = ScreenScraperAccess(ScreenScraperDeveloper("dev", "secret"), ScreenScraperAccount("", ""))
     private val first = GameKey("gba", 1)
     private val second = GameKey("nes", 2)
     private val third = GameKey("snes", 3)
@@ -196,7 +196,7 @@ class CoverFetcherTest {
     fun `a problem met with a replaced access does not pause the queue`() {
         answer = {
             if (access == complete) {
-                access = complete.copy(devPassword = "corrected")
+                access = complete.copy(developer = ScreenScraperDeveloper("dev", "corrected"))
                 ScreenScraperResult.Refused
             } else {
                 ScreenScraperResult.NoCover

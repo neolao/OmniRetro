@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- Covers from ScreenScraper no longer ask you for a developer access: only the login and password of your ScreenScraper account, and they are optional. The option is hidden in an app built without the ScreenScraper access of OmniRetro.
+
 ## [0.18.0] - 2026-12-24
 
 ### Added

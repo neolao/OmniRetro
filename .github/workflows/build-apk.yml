@@ -43,6 +43,9 @@ jobs:
           KEY_PASSWORD: ${{ secrets.OMNIRETRO_DEBUG_KEY_PASSWORD }}
         run: .github/scripts/signing-key.sh OMNIRETRO_DEBUG optional
       - name: Debug build
+        env:
+          OMNIRETRO_SCREENSCRAPER_DEV_ID: ${{ secrets.OMNIRETRO_SCREENSCRAPER_DEV_ID }}
+          OMNIRETRO_SCREENSCRAPER_DEV_PASSWORD: ${{ secrets.OMNIRETRO_SCREENSCRAPER_DEV_PASSWORD }}
         run: |
           ./gradlew assembleStandardDebug
           cp app/build/outputs/apk/standard/debug/app-standard-debug.apk "$RUNNER_TEMP/app-debug.apk"
@@ -107,7 +110,12 @@ jobs:
       - name: Release build
         env:
           TAG: ${{ github.ref_name }}
+          OMNIRETRO_SCREENSCRAPER_DEV_ID: ${{ secrets.OMNIRETRO_SCREENSCRAPER_DEV_ID }}
+          OMNIRETRO_SCREENSCRAPER_DEV_PASSWORD: ${{ secrets.OMNIRETRO_SCREENSCRAPER_DEV_PASSWORD }}
         run: |
+          if [ -z "$OMNIRETRO_SCREENSCRAPER_DEV_ID" ]; then
+            echo "::warning::No ScreenScraper developer access: this release does not offer ScreenScraper."
+          fi
           ./gradlew assembleStandardRelease
           cp app/build/outputs/apk/standard/release/app-standard-release.apk "$RUNNER_TEMP/OmniRetro-$TAG.apk"
           ./gradlew assembleStandardRelease -Pomniretro.32bit

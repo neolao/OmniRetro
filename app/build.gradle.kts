@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -85,6 +87,22 @@ val packagedAbis =
 val driveClientId = namedValue("omniretro.drive.clientId", "OMNIRETRO_DRIVE_CLIENT_ID").value.orEmpty()
 val driveClientSecret = namedValue("omniretro.drive.clientSecret", "OMNIRETRO_DRIVE_CLIENT_SECRET").value.orEmpty()
 
+// The developer access of ScreenScraper, built into the APK (ADR 053); without it the app does not offer ScreenScraper.
+val screenScraperDevId = namedValue("omniretro.screenscraper.devId", "OMNIRETRO_SCREENSCRAPER_DEV_ID")
+val screenScraperDevPassword =
+    namedValue("omniretro.screenscraper.devPassword", "OMNIRETRO_SCREENSCRAPER_DEV_PASSWORD")
+if ((screenScraperDevId.value == null) != (screenScraperDevPassword.value == null)) {
+    throw GradleException(
+        "ScreenScraper needs both ${screenScraperDevId.env} and ${screenScraperDevPassword.env}, or neither",
+    )
+}
+
+/** In Base64, so that no character of the value is read as resource syntax. */
+fun base64Resource(value: NamedValue): String {
+    val text = value.value.orEmpty().trim()
+    return Base64.getEncoder().encodeToString(text.toByteArray())
+}
+
 android {
     namespace = "dev.neolao.omniretro"
     compileSdk = 35
@@ -96,6 +114,8 @@ android {
         versionCode = 19
         versionName = "0.18.0"
         ndk { abiFilters += packagedAbis }
+        resValue("string", "screenscraper_dev_id", base64Resource(screenScraperDevId))
+        resValue("string", "screenscraper_dev_password", base64Resource(screenScraperDevPassword))
     }
 
     // Google Drive sync exists only in the drive flavor (ADR 044): standard, the one released, holds none of its code.

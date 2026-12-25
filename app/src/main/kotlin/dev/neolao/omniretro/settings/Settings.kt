@@ -1,7 +1,11 @@
 package dev.neolao.omniretro.settings
 
 import android.content.Context
+import dev.neolao.omniretro.R
 import dev.neolao.omniretro.cover.ScreenScraperAccess
+import dev.neolao.omniretro.cover.ScreenScraperAccount
+import dev.neolao.omniretro.cover.ScreenScraperDeveloper
+import dev.neolao.omniretro.cover.developerOfBuild
 import dev.neolao.omniretro.cover.wantedAccess
 import dev.neolao.omniretro.display.DisplaySettings
 import dev.neolao.omniretro.display.DsScreensSetting
@@ -24,10 +28,8 @@ private const val VIBRATE_ON_TOUCH_KEY = "vibrate_on_touch"
 private const val GAME_VIBRATION_KEY = "game_vibration"
 private const val DOWNLOAD_COVERS_KEY = "download_covers"
 private const val SCREEN_SCRAPER_ENABLED_KEY = "screenscraper_enabled"
-private const val SCREEN_SCRAPER_DEV_ID_KEY = "screenscraper_dev_id"
-private const val SCREEN_SCRAPER_DEV_PASSWORD_KEY = "screenscraper_dev_password"
-private const val SCREEN_SCRAPER_USER_ID_KEY = "screenscraper_user_id"
-private const val SCREEN_SCRAPER_USER_PASSWORD_KEY = "screenscraper_user_password"
+private const val SCREEN_SCRAPER_LOGIN_KEY = "screenscraper_user_id"
+private const val SCREEN_SCRAPER_PASSWORD_KEY = "screenscraper_user_password"
 private const val CHECK_FOR_UPDATES_KEY = "check_for_updates"
 private const val LAST_UPDATE_CHECK_KEY = "last_update_check_at"
 private const val REMEMBERED_UPDATE_KEY = "remembered_update"
@@ -72,6 +74,7 @@ class Settings(
     context: Context,
 ) {
     private val store = settingsFile(context.applicationContext)
+    private val resources = context.applicationContext.resources
 
     private fun string(key: String): String? = store.get(key)
 
@@ -131,30 +134,33 @@ class Settings(
         get() = boolean(SCREEN_SCRAPER_ENABLED_KEY, false)
         set(value) = store.set(SCREEN_SCRAPER_ENABLED_KEY, value.toString())
 
-    /** The ScreenScraper access typed in the settings; empty texts when never typed. */
-    fun screenScraperAccess(): ScreenScraperAccess =
-        ScreenScraperAccess(
-            devId = string(SCREEN_SCRAPER_DEV_ID_KEY).orEmpty(),
-            devPassword = string(SCREEN_SCRAPER_DEV_PASSWORD_KEY).orEmpty(),
-            userId = string(SCREEN_SCRAPER_USER_ID_KEY).orEmpty(),
-            userPassword = string(SCREEN_SCRAPER_USER_PASSWORD_KEY).orEmpty(),
+    /** The player's ScreenScraper account; empty texts when never typed. */
+    fun screenScraperAccount(): ScreenScraperAccount =
+        ScreenScraperAccount(
+            login = string(SCREEN_SCRAPER_LOGIN_KEY).orEmpty(),
+            password = string(SCREEN_SCRAPER_PASSWORD_KEY).orEmpty(),
         )
 
-    /** The access to ask covers with; null when covers are off, ScreenScraper is off or its access is incomplete. */
-    fun wantedScreenScraperAccess(): ScreenScraperAccess? =
-        wantedAccess(downloadCovers, screenScraperEnabled, screenScraperAccess())
-
-    /** Stores the four texts of [access] in one write. */
-    fun saveScreenScraperAccess(access: ScreenScraperAccess) {
+    /** Stores both texts of [account] in one write. */
+    fun saveScreenScraperAccount(account: ScreenScraperAccount) {
         store.setAll(
             mapOf(
-                SCREEN_SCRAPER_DEV_ID_KEY to access.devId,
-                SCREEN_SCRAPER_DEV_PASSWORD_KEY to access.devPassword,
-                SCREEN_SCRAPER_USER_ID_KEY to access.userId,
-                SCREEN_SCRAPER_USER_PASSWORD_KEY to access.userPassword,
+                SCREEN_SCRAPER_LOGIN_KEY to account.login,
+                SCREEN_SCRAPER_PASSWORD_KEY to account.password,
             ),
         )
     }
+
+    /** The developer access of ScreenScraper built into the app; null in a build without one, which does not offer it. */
+    fun screenScraperDeveloper(): ScreenScraperDeveloper? =
+        developerOfBuild(
+            resources.getString(R.string.screenscraper_dev_id),
+            resources.getString(R.string.screenscraper_dev_password),
+        )
+
+    /** The access to ask covers with; null when covers are off, ScreenScraper is off or this build has no developer access. */
+    fun wantedScreenScraperAccess(): ScreenScraperAccess? =
+        wantedAccess(downloadCovers, screenScraperEnabled, screenScraperDeveloper(), screenScraperAccount())
 
     /** Whether the app looks for a newer release when it starts. */
     var checkForUpdates: Boolean

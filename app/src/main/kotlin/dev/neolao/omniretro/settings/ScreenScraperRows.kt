@@ -31,7 +31,7 @@ import dev.neolao.omniretro.R
 import dev.neolao.omniretro.cover.FetchProblem
 import dev.neolao.omniretro.cover.FetchState
 import dev.neolao.omniretro.cover.FetchStatus
-import dev.neolao.omniretro.cover.ScreenScraperAccess
+import dev.neolao.omniretro.cover.ScreenScraperAccount
 import dev.neolao.omniretro.ui.AppButton
 import dev.neolao.omniretro.ui.ButtonKind
 import dev.neolao.omniretro.ui.GROUP_NOTE_PADDING
@@ -42,6 +42,7 @@ import dev.neolao.omniretro.ui.SwitchRow
 import kotlinx.coroutines.launch
 import java.io.IOException
 
+/** The ScreenScraper switch and account, only in a build that can ask it; the covers already found can always be deleted. */
 @Composable
 fun ScreenScraperRows() {
     val context = LocalContext.current
@@ -50,8 +51,9 @@ fun ScreenScraperRows() {
     val scope = rememberCoroutineScope()
     val status by app.coverFetcher.status.collectAsState()
     val fetched by app.fetchedCovers.byGame.collectAsState()
+    val offered = remember { settings.screenScraperDeveloper() != null }
     var enabled by remember { mutableStateOf(settings.screenScraperEnabled) }
-    var access by remember { mutableStateOf(settings.screenScraperAccess()) }
+    var account by remember { mutableStateOf(settings.screenScraperAccount()) }
     var editing by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var deleteFailed by remember { mutableStateOf(false) }
@@ -68,25 +70,26 @@ fun ScreenScraperRows() {
         saveFailed = false
         return true
     }
-    SwitchRow(
-        label = stringResource(R.string.settings_screenscraper),
-        description = stringResource(R.string.settings_screenscraper_hint),
-        checked = enabled,
-        onCheckedChange = {
-            if (stored { settings.screenScraperEnabled = it }) {
-                enabled = it
-                app.coverFetcher.startOver()
-                editing = it && !access.isComplete
-            }
-        },
-    )
-    if (enabled) {
-        ListRow(
-            label = stringResource(R.string.settings_screenscraper_access),
-            showChevron = true,
-            onClick = { editing = true },
+    if (offered) {
+        SwitchRow(
+            label = stringResource(R.string.settings_screenscraper),
+            description = stringResource(R.string.settings_screenscraper_hint),
+            checked = enabled,
+            onCheckedChange = {
+                if (stored { settings.screenScraperEnabled = it }) {
+                    enabled = it
+                    app.coverFetcher.startOver()
+                }
+            },
         )
-        AccessStatus(access, status)
+        if (enabled) {
+            ListRow(
+                label = stringResource(R.string.settings_screenscraper_account),
+                showChevron = true,
+                onClick = { editing = true },
+            )
+            FetchStatusLine(status)
+        }
     }
     if (fetched.isNotEmpty()) {
         ListRow(
@@ -102,12 +105,12 @@ fun ScreenScraperRows() {
         SettingsStatus(StatusKind.Error, stringResource(R.string.settings_screenscraper_delete_failed))
     }
     if (editing) {
-        AccessDialog(
-            stored = access,
+        AccountDialog(
+            stored = account,
             onDismiss = { editing = false },
             onSave = {
-                if (stored { settings.saveScreenScraperAccess(it) }) {
-                    access = it
+                if (stored { settings.saveScreenScraperAccount(it) }) {
+                    account = it
                     app.coverFetcher.startOver()
                     editing = false
                 }
@@ -129,14 +132,7 @@ fun ScreenScraperRows() {
 }
 
 @Composable
-private fun AccessStatus(
-    access: ScreenScraperAccess,
-    status: FetchStatus,
-) {
-    if (!access.isComplete) {
-        SettingsStatus(StatusKind.Warning, stringResource(R.string.settings_screenscraper_incomplete))
-        return
-    }
+private fun FetchStatusLine(status: FetchStatus) {
     when (val state = status.state) {
         is FetchState.Problem -> SettingsStatus(StatusKind.Error, stringResource(problemText(state.kind)))
         FetchState.Working -> SettingsStatus(StatusKind.Info, stringResource(R.string.settings_screenscraper_working))
@@ -163,42 +159,31 @@ private fun SettingsStatus(
     text: String,
 ) = StatusLine(kind, text, Modifier.padding(GROUP_NOTE_PADDING))
 
-/** The four texts of the access; it can be saved complete, or empty to forget it. */
+/** Saved whole, or empty to forget the account. */
 @Composable
-private fun AccessDialog(
-    stored: ScreenScraperAccess,
+private fun AccountDialog(
+    stored: ScreenScraperAccount,
     onDismiss: () -> Unit,
-    onSave: (ScreenScraperAccess) -> Unit,
+    onSave: (ScreenScraperAccount) -> Unit,
 ) {
-    var devId by remember { mutableStateOf(stored.devId) }
-    var devPassword by remember { mutableStateOf(stored.devPassword) }
-    var userId by remember { mutableStateOf(stored.userId) }
-    var userPassword by remember { mutableStateOf(stored.userPassword) }
-    val typed = ScreenScraperAccess(devId.trim(), devPassword.trim(), userId.trim(), userPassword.trim())
+    var login by remember { mutableStateOf(stored.login) }
+    var password by remember { mutableStateOf(stored.password) }
+    val typed = ScreenScraperAccount(login.trim(), password.trim())
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.settings_screenscraper_access)) },
+        title = { Text(stringResource(R.string.settings_screenscraper_account)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.settings_screenscraper_access_hint))
-                AccessField(R.string.settings_screenscraper_dev_id, devId, secret = false) { devId = it }
-                AccessField(
-                    R.string.settings_screenscraper_dev_password,
-                    devPassword,
-                    secret = true,
-                ) { devPassword = it }
-                AccessField(R.string.settings_screenscraper_user_id, userId, secret = false) { userId = it }
-                AccessField(R.string.settings_screenscraper_user_password, userPassword, secret = true) {
-                    userPassword =
-                        it
-                }
+                Text(stringResource(R.string.settings_screenscraper_account_hint))
+                AccountField(R.string.settings_screenscraper_login, login, secret = false) { login = it }
+                AccountField(R.string.settings_screenscraper_password, password, secret = true) { password = it }
             }
         },
         dismissButton = {
             AppButton(ButtonKind.Text, onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) }
         },
         confirmButton = {
-            AppButton(ButtonKind.Text, onClick = { onSave(typed) }, enabled = typed.isComplete || typed.isEmpty) {
+            AppButton(ButtonKind.Text, onClick = { onSave(typed) }, enabled = typed.isWholeOrAbsent) {
                 Text(stringResource(R.string.settings_screenscraper_save))
             }
         },
@@ -206,7 +191,7 @@ private fun AccessDialog(
 }
 
 @Composable
-private fun AccessField(
+private fun AccountField(
     label: Int,
     text: String,
     secret: Boolean,

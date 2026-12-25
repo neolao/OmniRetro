@@ -10,7 +10,9 @@ import org.junit.Test
 import java.io.IOException
 
 class ScreenScraperTest {
-    private val access = ScreenScraperAccess("dev", "secret", "", "")
+    private val noAccount = ScreenScraperAccount("", "")
+    private val developer = ScreenScraperDeveloper("dev", "secret")
+    private val access = ScreenScraperAccess(developer, noAccount)
 
     private fun json(vararg medias: String) = """{"response":{"jeu":{"medias":[${medias.joinToString(",")}]}}}"""
 
@@ -36,17 +38,24 @@ class ScreenScraperTest {
     }
 
     @Test
-    fun `access without developer password is incomplete`() {
-        assertTrue(access.isComplete)
-        assertFalse(ScreenScraperAccess("dev", "", "", "").isComplete)
-        assertFalse(ScreenScraperAccess("", "secret", "", "").isComplete)
+    fun `the developer access of the build is read back whatever its characters`() {
+        // Base64 of "omni" and of "p'a\s@&é".
+        assertEquals(ScreenScraperDeveloper("omni", "p'a\\s@&é"), developerOfBuild("b21uaQ==", "cCdhXHNAJsOp"))
     }
 
     @Test
-    fun `access with only half of the account is incomplete`() {
-        assertTrue(ScreenScraperAccess("dev", "secret", "me", "pw").isComplete)
-        assertFalse(ScreenScraperAccess("dev", "secret", "me", "").isComplete)
-        assertFalse(ScreenScraperAccess("dev", "secret", "", "pw").isComplete)
+    fun `a build without the whole developer access has none`() {
+        assertNull(developerOfBuild("", ""))
+        assertNull(developerOfBuild("b21uaQ==", ""))
+        assertNull(developerOfBuild("", "b21uaQ=="))
+    }
+
+    @Test
+    fun `an account is whole or absent, not half typed`() {
+        assertTrue(ScreenScraperAccount("me", "pw").isWholeOrAbsent)
+        assertTrue(noAccount.isWholeOrAbsent)
+        assertFalse(ScreenScraperAccount("me", "").isWholeOrAbsent)
+        assertFalse(ScreenScraperAccount("", "pw").isWholeOrAbsent)
     }
 
     @Test
@@ -61,7 +70,12 @@ class ScreenScraperTest {
 
     @Test
     fun `lookup address adds the account when there is one and encodes values`() {
-        val address = lookupAddress(ScreenScraperAccess("d&v", "p w", "me", "a=b"), "nes", 1)
+        val address =
+            lookupAddress(
+                ScreenScraperAccess(ScreenScraperDeveloper("d&v", "p w"), ScreenScraperAccount("me", "a=b")),
+                "nes",
+                1,
+            )
         assertEquals(
             "https://www.screenscraper.fr/api2/jeuInfos.php?devid=d%26v&devpassword=p%20w&softname=OmniRetro" +
                 "&output=json&crc=00000001&systemeid=3&romtype=rom&ssid=me&sspassword=a%3Db",
@@ -70,9 +84,8 @@ class ScreenScraperTest {
     }
 
     @Test
-    fun `lookup address is null for an unknown system or an incomplete access`() {
+    fun `lookup address is null for an unknown system`() {
         assertNull(lookupAddress(access, "unknown", 1))
-        assertNull(lookupAddress(ScreenScraperAccess("", "", "", ""), "gba", 1))
     }
 
     @Test
@@ -158,24 +171,19 @@ class ScreenScraperTest {
 
     @Test
     fun `the printed access never shows a password`() {
-        val printed = ScreenScraperAccess("dev", "secret", "me", "hidden").toString()
+        val printed = ScreenScraperAccess(developer, ScreenScraperAccount("me", "hidden")).toString()
         assertFalse(printed.contains("secret"))
         assertFalse(printed.contains("hidden"))
     }
 
     @Test
-    fun `an access is empty only when its four texts are`() {
-        assertTrue(ScreenScraperAccess("", "", "", "").isEmpty)
-        assertFalse(ScreenScraperAccess("d", "", "", "").isEmpty)
-        assertFalse(ScreenScraperAccess("", "", "", "p").isEmpty)
-    }
-
-    @Test
-    fun `an access is wanted only with covers on, ScreenScraper on and a complete access`() {
-        assertEquals(access, wantedAccess(true, true, access))
-        assertNull(wantedAccess(false, true, access))
-        assertNull(wantedAccess(true, false, access))
-        assertNull(wantedAccess(true, true, ScreenScraperAccess("dev", "", "", "")))
+    fun `an access is wanted only with covers on, ScreenScraper on and a developer access in the build`() {
+        val account = ScreenScraperAccount("me", "pw")
+        assertEquals(ScreenScraperAccess(developer, account), wantedAccess(true, true, developer, account))
+        assertEquals(access, wantedAccess(true, true, developer, noAccount))
+        assertNull(wantedAccess(false, true, developer, account))
+        assertNull(wantedAccess(true, false, developer, account))
+        assertNull(wantedAccess(true, true, null, account))
     }
 
     @Test

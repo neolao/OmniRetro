@@ -1,6 +1,6 @@
 ---
 date: 2026-12-24
-status: accepted
+status: superseded by 053 (developer access only)
 ---
 # ScreenScraper as a second source of covers, with the player's own access
 **Context:** Some games have no cover in libretro-thumbnails, which are found by title. ScreenScraper finds a game by its content, but each call needs a developer name and password.
