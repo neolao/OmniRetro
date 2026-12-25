@@ -168,6 +168,9 @@
     <string name="settings_bios_folder_none">No BIOS folder. Select to choose one.</string>
     <string name="settings_bios_picker_prompt">Choose your BIOS folder</string>
     <string name="settings_bios_removed">The BIOS folder is no longer used. Its files were not touched.</string>
+    <string name="settings_bios_files">BIOS files</string>
+    <string name="settings_bios_summary_found">Found: %1$d</string>
+    <string name="settings_bios_summary_required_missing">Found: %1$d · Required missing: %2$d</string>
     <string name="settings_bios_checking">Checking…</string>
     <string name="settings_bios_found_bios_folder">Found in the BIOS folder</string>
     <string name="settings_bios_found_rom_folder">Found in a ROM folder</string>

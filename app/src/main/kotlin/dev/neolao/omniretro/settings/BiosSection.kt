@@ -4,8 +4,6 @@ import android.net.Uri
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -22,21 +20,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import dev.neolao.omniretro.OmniRetroApplication
 import dev.neolao.omniretro.R
 import dev.neolao.omniretro.bios.BiosFolderState
-import dev.neolao.omniretro.bios.BiosLine
-import dev.neolao.omniretro.bios.BiosSource
-import dev.neolao.omniretro.bios.BiosStatus
+import dev.neolao.omniretro.bios.BiosState
+import dev.neolao.omniretro.bios.biosCounts
 import dev.neolao.omniretro.ui.AppButton
 import dev.neolao.omniretro.ui.ButtonKind
 import dev.neolao.omniretro.ui.GroupNote
-import dev.neolao.omniretro.ui.GroupSubtitle
 import dev.neolao.omniretro.ui.ListRow
-import dev.neolao.omniretro.ui.StatusKind
-import dev.neolao.omniretro.ui.StatusLine
-import dev.neolao.omniretro.ui.systemName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -122,53 +114,32 @@ private fun folderText(folder: BiosFolderState): String {
     return stringResource(R.string.settings_bios_folder_none)
 }
 
-/** The BIOS folder row and, for each system, the status of its BIOS files. */
+/** The BIOS folder row, then a row with the count of BIOS files found that opens the page listing them. */
 @Composable
-fun BiosSection() {
+fun BiosSection(
+    onOpenFiles: () -> Unit,
+    filesModifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val state by (context.applicationContext as OmniRetroApplication).bios.state.collectAsState()
     BiosFolderRow(onChosenChange = {})
-    Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-        if (state.refreshing) {
-            GroupNote(stringResource(R.string.settings_bios_checking))
-        }
-        for ((system, lines) in state.lines.groupBy { it.entry.system }) {
-            GroupSubtitle(systemName(system))
-            for (line in lines) {
-                Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
-                    Text(line.entry.fileName)
-                    BiosStatusLine(line)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun BiosStatusLine(line: BiosLine) {
-    val status = line.status
-    if (status is BiosStatus.Found && line.copyFailed) {
-        StatusLine(StatusKind.Error, stringResource(R.string.settings_bios_not_prepared))
-    } else if (status is BiosStatus.Found && status.source is BiosSource.BiosFolder) {
-        StatusLine(StatusKind.Success, stringResource(R.string.settings_bios_found_bios_folder))
-    } else if (status is BiosStatus.Found) {
-        StatusLine(StatusKind.Success, stringResource(R.string.settings_bios_found_rom_folder))
-    } else if (status == BiosStatus.WrongVersion) {
-        StatusLine(StatusKind.Warning, stringResource(R.string.settings_bios_wrong_version))
-    } else {
-        MissingBios(line)
-    }
-}
-
-@Composable
-private fun MissingBios(line: BiosLine) {
-    if (line.entry.required) {
-        StatusLine(StatusKind.Warning, stringResource(R.string.settings_bios_missing_required))
-        return
-    }
-    Text(
-        stringResource(R.string.settings_bios_missing_optional),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        style = MaterialTheme.typography.bodySmall,
+    ListRow(
+        label = stringResource(R.string.settings_bios_files),
+        supporting = biosSummary(state),
+        showChevron = true,
+        modifier = filesModifier,
+        onClick = onOpenFiles,
     )
+}
+
+@Composable
+private fun biosSummary(state: BiosState): String {
+    if (state.refreshing) {
+        return stringResource(R.string.settings_bios_checking)
+    }
+    val counts = biosCounts(state.lines)
+    if (counts.requiredMissing > 0) {
+        return stringResource(R.string.settings_bios_summary_required_missing, counts.found, counts.requiredMissing)
+    }
+    return stringResource(R.string.settings_bios_summary_found, counts.found)
 }

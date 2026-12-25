@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 - **Covers from ScreenScraper** in **Settings** is now a choice: **Off**, **On demand** (only what you ask for goes out) or **Automatic** (also when a game without a cover shows on screen, as before). Your previous choice is kept: on becomes Automatic.
+- The BIOS files have a page of their own: **Settings** keeps the BIOS folder and one row, **BIOS files**, that says how many were found and how many required ones are missing, and opens the full list. Coming back from this page or from a console's page, Settings is where you left it.
 
 ## [0.19.0] - 2026-12-25
 

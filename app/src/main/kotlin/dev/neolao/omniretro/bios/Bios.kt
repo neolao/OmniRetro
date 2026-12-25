@@ -116,3 +116,19 @@ class Bios(
         mutableState.update { it.copy(lines = lines, folder = snapshot.folder) }
     }
 }
+
+/** How many BIOS files are usable ([found]) and how many required ones are not ([requiredMissing]). */
+data class BiosCounts(
+    val found: Int,
+    val requiredMissing: Int,
+)
+
+/** Found, and prepared for the games. */
+val BiosLine.isUsable: Boolean
+    get() = status is BiosStatus.Found && !copyFailed
+
+fun biosCounts(lines: List<BiosLine>): BiosCounts =
+    BiosCounts(
+        found = lines.count { it.isUsable },
+        requiredMissing = lines.count { it.entry.required && !it.isUsable },
+    )

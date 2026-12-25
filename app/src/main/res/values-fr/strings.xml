@@ -167,6 +167,9 @@
     <string name="settings_bios_folder_none">Aucun dossier de BIOS. Sélectionnez pour en choisir un.</string>
     <string name="settings_bios_picker_prompt">Choisissez votre dossier de BIOS</string>
     <string name="settings_bios_removed">Le dossier de BIOS n\'est plus utilisé. Ses fichiers n\'ont pas été touchés.</string>
+    <string name="settings_bios_files">Fichiers de BIOS</string>
+    <string name="settings_bios_summary_found">Trouvés : %1$d</string>
+    <string name="settings_bios_summary_required_missing">Trouvés : %1$d · Requis manquants : %2$d</string>
     <string name="settings_bios_checking">Vérification…</string>
     <string name="settings_bios_found_bios_folder">Trouvé dans le dossier de BIOS</string>
     <string name="settings_bios_found_rom_folder">Trouvé dans un dossier de ROM</string>

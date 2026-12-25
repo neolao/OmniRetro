@@ -32,7 +32,15 @@ import dev.neolao.omniretro.ui.rememberIsTelevision
 import dev.neolao.omniretro.ui.startFocus
 import dev.neolao.omniretro.update.UpdateState
 
-/** Every setting, in one scrolling column; a console opens its own screen. */
+private sealed interface SettingsPage {
+    data class OfConsole(
+        val system: String,
+    ) : SettingsPage
+
+    data object BiosFiles : SettingsPage
+}
+
+/** Every setting, in one scrolling column; a console and the BIOS files open their own screen. */
 @Composable
 fun SettingsScreen(
     theme: ThemeChoice,
@@ -47,15 +55,23 @@ fun SettingsScreen(
     var configVersion by remember { mutableIntStateOf(0) }
     var config by remember { mutableStateOf<ConfigStore?>(null) }
     LaunchedEffect(configVersion) { config = activeConfigStore(context) }
-    var opened by remember { mutableStateOf<String?>(null) }
-    var lastOpened by remember { mutableStateOf<String?>(null) }
-    val console = opened
-    if (console != null) {
-        ConsoleScreen(console, config, onBack = { opened = null }, modifier)
-        return
+    var opened by remember { mutableStateOf<SettingsPage?>(null) }
+    var lastOpened by remember { mutableStateOf<SettingsPage?>(null) }
+    // Hoisted above the pages so the scroll position survives a page opened and closed.
+    val scrollState = rememberScrollState()
+    when (val page = opened) {
+        is SettingsPage.OfConsole -> {
+            ConsoleScreen(page.system, config, onBack = { opened = null }, modifier)
+            return
+        }
+        SettingsPage.BiosFiles -> {
+            BiosScreen(onBack = { opened = null }, modifier)
+            return
+        }
+        null -> {}
     }
-    Column(modifier.verticalScroll(rememberScrollState())) {
-        // Back from a console, the focus returns to the row that opened it.
+    Column(modifier.verticalScroll(scrollState)) {
+        // Back from a page, the focus returns to the row that opened it.
         Column(Modifier.readingWidth().startFocus(enabled = lastOpened == null)) {
             ScreenHeader(stringResource(R.string.settings))
             SettingsGroup(stringResource(R.string.settings_appearance)) { ThemeSection(theme, onThemeChange) }
@@ -79,10 +95,10 @@ fun SettingsScreen(
                     ListRow(
                         label = stringResource(console.nameRes),
                         showChevron = true,
-                        modifier = Modifier.startFocus(enabled = console.system == lastOpened),
+                        modifier = Modifier.startFocus(enabled = SettingsPage.OfConsole(console.system) == lastOpened),
                         onClick = {
-                            lastOpened = console.system
-                            opened = console.system
+                            lastOpened = SettingsPage.OfConsole(console.system)
+                            opened = lastOpened
                         },
                     )
                 }
@@ -96,7 +112,13 @@ fun SettingsScreen(
                 GroupSubtitle(stringResource(R.string.settings_config_folder))
                 ConfigFolderSection(onChanged = { configVersion += 1 })
                 GroupSubtitle(stringResource(R.string.settings_bios_folder))
-                BiosSection()
+                BiosSection(
+                    onOpenFiles = {
+                        lastOpened = SettingsPage.BiosFiles
+                        opened = SettingsPage.BiosFiles
+                    },
+                    filesModifier = Modifier.startFocus(enabled = lastOpened == SettingsPage.BiosFiles),
+                )
             }
             if (onCheckUpdates != null) {
                 SettingsGroup(
