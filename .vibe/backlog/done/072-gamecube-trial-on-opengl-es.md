@@ -1,5 +1,5 @@
 ---
-status: in_progress
+status: done
 ---
 # GameCube Trial On OpenGL ES
 
@@ -9,7 +9,7 @@ A trial app runs GameCube games with the Dolphin libretro core inside OmniRetro,
 ## Acceptance Criteria
 - [x] A GameCube homebrew starts from the library and shows its picture on the emulator, or the exact reason why it cannot is written here.
 - [x] A trial APK installs beside the released app, without touching its data, and lists GameCube games of a ROM folder named like the console.
-- [ ] A GameCube game of the Product Owner starts with sound and answers to a gamepad and to touch controls.
+- [x] A GameCube game of the Product Owner starts with sound and answers to a gamepad and to touch controls.
 - [x] The Product Owner's verdict (speed, picture faults, heat) is written here and decides whether GameCube joins the app, waits for Vulkan (item 104) or is dropped.
 
 ## Notes

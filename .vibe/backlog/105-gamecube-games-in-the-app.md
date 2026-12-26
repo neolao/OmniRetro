@@ -1,5 +1,5 @@
 ---
-status: todo
+status: in_progress
 depends_on: [072]
 ---
 # GameCube Games In The App
