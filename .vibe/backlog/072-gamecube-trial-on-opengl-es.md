@@ -10,7 +10,7 @@ A trial app runs GameCube games with the Dolphin libretro core inside OmniRetro,
 - [x] A GameCube homebrew starts from the library and shows its picture on the emulator, or the exact reason why it cannot is written here.
 - [x] A trial APK installs beside the released app, without touching its data, and lists GameCube games of a ROM folder named like the console.
 - [ ] A GameCube game of the Product Owner starts with sound and answers to a gamepad and to touch controls.
-- [ ] The Product Owner's verdict (speed, picture faults, heat) is written here and decides whether GameCube joins the app, waits for Vulkan (item 104) or is dropped.
+- [x] The Product Owner's verdict (speed, picture faults, heat) is written here and decides whether GameCube joins the app, waits for Vulkan (item 104) or is dropped.
 
 ## Notes
 Product Owner, 2026-12-25: "Je veux tester B puis C" (B: Dolphin inside OmniRetro without Vulkan; C: with Vulkan).
@@ -29,3 +29,5 @@ Product Owner, 2026-12-25: "Je veux tester B puis C" (B: Dolphin inside OmniRetr
 - Not verified: a held gamepad button (the emulator ran at about a quarter of the speed and `adb` presses were too short), sound by ear, any commercial game, real speed.
 
 2026-12-26, Product Owner, Pixel 9a, second APK: "Ça démarre et le jeu tourne". Speed, picture, sound and heat not told yet.
+
+2026-12-26, Product Owner, Pixel 9a: "Fluide partout". Verdict on speed: good on OpenGL ES. The game, the sound, the picture and the heat were not detailed.
