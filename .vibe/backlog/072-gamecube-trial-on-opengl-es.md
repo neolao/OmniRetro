@@ -8,7 +8,7 @@ A trial app runs GameCube games with the Dolphin libretro core inside OmniRetro,
 
 ## Acceptance Criteria
 - [x] A GameCube homebrew starts from the library and shows its picture on the emulator, or the exact reason why it cannot is written here.
-- [ ] A trial APK installs beside the released app, without touching its data, and lists GameCube games of a ROM folder named like the console.
+- [x] A trial APK installs beside the released app, without touching its data, and lists GameCube games of a ROM folder named like the console.
 - [ ] A GameCube game of the Product Owner starts with sound and answers to a gamepad and to touch controls.
 - [ ] The Product Owner's verdict (speed, picture faults, heat) is written here and decides whether GameCube joins the app, waits for Vulkan (item 104) or is dropped.
 
@@ -27,3 +27,5 @@ Product Owner, 2026-12-25: "Je veux tester B puis C" (B: Dolphin inside OmniRetr
 - Saving a state fails ("The state could not be saved"): cause not looked for. In-game saves stay in the core's own folder, not in the save folder.
 - The Product Owner tries it on a Pixel 9a, with an APK reduced to the arm64 Dolphin core (22 MB). The first one was refused by the phone: built with `-Pandroid.injected.build.abi`, it carried `testOnly`; the second is built without it and installs with `pm install`. On the emulator, which translates arm64 code, it reaches Dolphin's boot then stops on a standard instruction the translator does not know (0x5ea1b884).
 - Not verified: a held gamepad button (the emulator ran at about a quarter of the speed and `adb` presses were too short), sound by ear, any commercial game, real speed.
+
+2026-12-26, Product Owner, Pixel 9a, second APK: "Ça démarre et le jeu tourne". Speed, picture, sound and heat not told yet.
